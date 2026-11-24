@@ -1,0 +1,556 @@
+# docs/truth/log/session-06 - the running record of session 6 (the challengers, the composition and freeze C)
+
+Written so that a successor with none of this session's context can resume. Newest entries at the
+bottom of each section. Labels as in [`../LOG.md`](../LOG.md) and session 5's record: **measured** (a
+command run in this session; the command is given), **read**, **checked** (an outside page opened by
+the main session that day), **snippet** (a search result only), **reported** (a subagent's return,
+not re-checked), **recalled**, **inferred**, **hypothesis**, **unknown**. Identifiers: S6-M-nn
+measurements, S6-D-nn decisions, F-nn findings (continuing `TRUTH-MAP.md`).
+
+## How to resume
+
+1. Read "State" below, then the stage you are in under "Stages".
+2. Re-check the preservation snapshot (S6-M-08) before changing anything.
+3. Outside actions are approved as listed in the gate, section 9: O1 to O6 approved at the gate,
+   merges (O3) and freeze C's push (O6) under standing approvals with their conditions.
+4. Subagents: at most two or three at a time, each with a cap on calls, this file written first.
+5. Never run `scripts/world/fit_release_world.py` or `scripts/kernel/tune_incumbent.py` with their
+   default output paths: both point at frozen files. Run the legacy twin with no `TW_*` variable set
+   (E-TP-04). No confirmatory seed is fetched, derived or used before freeze C is pushed.
+
+## State
+
+- **2026-11-24, after the gate.** The operator approved the gate through plan mode (S6-D-01), with
+  standing approvals for merges and for freeze C's push, the calibration override (deviation 1) and
+  gitleaks kept local-only (S6-D-02 to S6-D-04). Record branch `docs/truth-session-6` (worktree
+  `.claude/worktrees/s6-record`). Stage A is next.
+
+## Usage of the Claude plan
+
+Not measured: the operator waived it on 2026-11-18.
+
+## The gate (approved 2026-11-24)
+
+The full text approved, as it was approved; it was written in plan mode, whose plan file lives
+outside the repository, and copied here at approval with its headings one level down.
+
+### Context
+
+PREREG-1 section 5 requires **freeze C**, pushed before **2026-12-11T00:00:00Z** (drand quicknet
+round 34714612): the composition, its named components and its trust map (fitted on exploratory
+seeds only, evaluation counts published), `s_c` and `n_c` computed with the frozen arms, the
+analysis code and the numpy version. Session 5 froze the world and the incumbent (freeze W, `main`
+at `f78914c`). This session builds SYNAPSE's challenger on that world under exactly the
+incumbent's information, composes it incumbent first behind the D-4(b) guard, fits the trust map on
+exploratory seeds, writes and tests the analysis, computes power, and pushes freeze C with a margin.
+The operator also chose, at this gate, to override freeze W's calibration reading: a recorded
+deviation that adds a second world beside the frozen one (stage A2).
+
+Labels as in session 5's record: **measured**, **read**, **checked** (an outside page opened that
+day), **snippet**, **recalled**, **inferred**, **unknown**. Identifiers: S6-M-nn measurements,
+S6-D-nn decisions, F-nn findings (continuing `TRUTH-MAP.md`; F-41 was the last).
+
+**Where this gate lives.** The operator invoked `/plan`, so this was written in plan mode, where only
+the plan file can be written. At approval it becomes, verbatim, the opening of
+`docs/truth/log/session-06.md`, and `LOG.md`'s "How to resume" points there. The scoping scripts of
+section 1 ran from the session's scratch folder; stage B commits them as instruments.
+
+### 0. Session 5's return to Section 0, carried and acted on
+
+1. Can each claim be won at all? Answered first, with instruments (F-42 to F-46).
+2. Seals enforced by a machine: `seals.yml` exists; deviation 1 and freeze C add their checkers.
+3. A freeze depends on merge order: freeze C's sums are built on `main` after every stage merges.
+4. The operator's attention: one list of outside actions; standing approvals given at this gate.
+5. Line endings: freeze C hashes the bytes git stores, as W does.
+6. Pyodide ran under Node, not a browser page: still true; session 8 measures browsers.
+7. No perfect-information bound in N: a day-level bound measured now (F-45).
+8. Instruments need attacking: this gate's attack checked them (finding 7 below); they are committed
+   with tests, and freeze C's attack covers the analysis and the runner, not only the composition.
+9. Reviews cut off by the usage limit: this gate's attack ran early (12 of 15 calls); freeze C's is
+   dispatched as soon as its candidate exists.
+
+### 1. What changed since session 5 (measured 2026-11-24, 20:31-21:30 IST; on battery 90%, Balanced plan, 8% CPU at start; i5-12450HX, 12 logical CPUs, 15.7 GB)
+
+- **S6-M-01 Session 5 landed.** `origin/main` = `main` = `f78914c`. #104 06:00:31Z, #105 06:27:27Z,
+  #108 06:48:22Z, #107 07:17:27Z, #106 07:41:29Z, **#109 (freeze W) 08:08:05Z**, its server-side
+  merge time being freeze W's GitHub time witness. PLAN 9.3's tripwire (sessions 3 to 5 by
+  2026-12-06) is met. Eight worktrees as before (`frontend-gates` holds #89's uncommitted work);
+  `.kiro/settings/` untracked. Session 5's scratch `ots-venv` (opentimestamps) and `pyodide` (npm)
+  still exist; FreshRetailNet-50K is still on disk (S5-M-10).
+- **S6-M-02 Baselines on `main`.** `python -m scripts.verdict`: PASS in **25.2 s** (orchestrator
+  shard 331 passed; Sentinel and core 333; E5 miniature consensus 3.9073, tuned 2.5119, worse 12 of
+  12; kernel Sentinel equal 12 of 12; pins unchanged; `test_internal_only_routes.py` left out,
+  E-TP-03). Session 5 measured 53-54 s on mains with the same counts; the halving is unexplained and
+  not claimed. `pytest tests/kernel tests/verdict tests/hooks`: 153 passed, 33.8 s. `check_prereg.py`
+  OK; `check_freeze_w.py` OK, 38 files, every item ticked. `python -m scripts.kernel.bench`: **all
+  seven digests equal session 5's** (scenario `92c52f4ef9a0dd09`; I1 `b222aeca8d9fddd5`,
+  `8408c832097e4fa1`, `edc844739e5d5789`; I2 `7aa87417303e8111`, `b496815faa973cf8`,
+  `da366049425c3802`); a replicate 35-42 ms alone, 24-34 ms each in batches; a simulated day 2.7-3.2
+  ms. `test_incumbent_frozen.py` 4 passed.
+- **S6-M-07 The beacon is on schedule (checked about 15:55 UTC).** `api.drand.sh`, `api2.drand.sh`
+  and `drand.cloudflare.com` serve quicknet's `/info` identical to the sealed chain (public key,
+  period 3, genesis 1692803367, hash `52db9ba7...`, `bls-unchained-g1-rfc9380`); the latest rounds
+  34243697 to 34243700 match the clock, so R_C = 34714612 is still emitted at 2026-12-11T00:00:00Z.
+  No confirmatory round exists; none was fetched.
+- **Scoping, before any SYNAPSE component exists on the release world (measured; frozen arms and
+  instruments only; development seeds k 1000 to 1063, a range no later fit uses; integrity imported
+  first; `scope.py` ran all three frozen asserts before and after, `scope2.py` `assert_frozen` before
+  and all three after; scratch `scope/`, 48 s and 146 s).** Means over 64 seeds, money per
+  store-day, standard errors in brackets:
+  - **S6-M-03 Cell L.** I2-L 394.39 (fill 81.5%, waste 6.4% of sales). I1-L +16.56. **I2-N +294.15
+    (waste 25.6%), I2-P +547.70 (waste 37.5%)**. I2-L passed through the guard around I2-P: **+25.69
+    (1.16), 44.7% of decisions clipped**; around I2-N: +4.68 (0.33), 23.7%. In N, I2-P trails I2-N
+    by +2.18 (0.34) (freeze W on validation: 2.2); fill 92.3% against 91.9%.
+  - **S6-M-04 Cell S1, the gate's oracle with its onset information delayed by delta (end, size and
+    items still known), guarded around I2-P:** delta 0 **+22.86 (2.29)**; 6 h +17.10 (2.13); 12 h
+    +12.92 (1.88); 24 h +6.04 (1.36); 48 h +0.32 (0.47). Unguarded: 0 h +21.07, 12 h +11.15.
+  - **S6-M-05 Cell S1, the gate's oracle with foresight, guarded (as freeze W ran it):** +32.59
+    (2.41); freeze W on validation +29.92. Foresight of the onset is worth about 10.
+  - **S6-M-06 Day-level clairvoyance** (the cell's incumbent planning against the scenario's true
+    expected hourly demand, day factors included). N, I2-N: every day **-55.00 (1.34)**, fill +2.0
+    points; today only **-7.91 (0.35)**. N, I2-P: every day -49.75; today only -4.39 (0.43). L, I2-L:
+    every day -84.84, waste at cost -45.58; **today only -17.60 (0.51), waste at cost -6.19 (0.57)**,
+    fill +0.77 points.
+- **F-42 C1 in L needs SYNAPSE to hold I2-L (measured; inferred).** Under the guard around I2-P any
+  challenger must order at least half of I2-P's order wherever I2-P orders, the bind that costs I2-L
+  itself +25.7 against `M_L` 14.527. A composition holding I2-P alone is therefore very likely to
+  fail C1 in L before any challenger acts. *False if* any challenger guarded around I2-P comes inside
+  the margin in L on development seeds.
+- **F-43 No shock-blind challenger is likely to clear `M_S1` (measured; inferred).** The reference
+  point is +22.9 at instant detection of the onset with end, size and items known, +17.1 at 6 h;
+  C2's one-sided bound at `n_c` = 200 (Holm's first step, z about 2.50, SD about 17) needs a mean
+  near 19 against 16.0. A blind challenger knows less than this instrument, though it may use what it
+  knows better than the gate's rule does (FREEZE-W: the oracles bound the information's worth from
+  below). *False if* a blind challenger's mean advantage on development seeds exceeds 19.
+- **F-44 C3 is out of reach of demand sensing (measured; inferred).** Perfect knowledge of today's
+  demand level, I2-L's factors unchanged, cuts waste at cost in L by 6.2 (0.6) against 14.527, spending
+  most of its gain on fill (+0.77 points); re-tuned factors could move part of that into waste, but
+  closing the remaining 8.3 needs about 13 more units a day. Knowing every day's level would (45.6),
+  but each day's level is an independent draw no policy can see before the day. The sealed tuning
+  minimises J, not waste, so trading fill for waste to reach C3 needs an objective the seal does not
+  allow. *False if* a J-tuned blind challenger cuts waste at cost in L by more than 14.5 on
+  development seeds.
+- **F-45 Most of the incumbent's cost in calm conditions is the price of not knowing each day's
+  level (measured; answers session 5's open item 7 in part).** Day-level clairvoyance is worth 29% of
+  I2-N's cost in N (-55.0 of 187.3); same-day sensing can reach at most 4.4 to 7.9 of it. A full
+  demand-clairvoyant bound (a dynamic program over 300 items) is not attempted.
+- **F-46 D-4(a)'s zero margin makes trust hard to earn (inferred from the sealed rule).** If a
+  challenger's true effect in a cell is zero, the upper end of its 95% interval lies above zero about
+  97.5% of the time, so it fails the mark there. A challenger earns trust only by never acting where
+  it does not help, or by helping measurably in every cell where it acts. Expected: same-day sensing
+  can earn it; the surge response only with a detector silent outside surges; the supply response
+  probably not (S2's room is about zero, F-40). *False if* a challenger that acts in a cell with no
+  measurable benefit passes the mark there on D2.
+- **Consequence (inferred), told to the operator before work starts.** Every superiority claim (C2
+  in S1, S2, S3; C3) should be expected null; C1 should hold if SYNAPSE holds I2-L for short shelf
+  lives and every challenger passes D-4(a). This is PLAN's bet B4 coming true, published as found. The
+  world and claims are sealed and are not changed to make room. Effort goes first to C1's safety, then
+  to the strongest honest challenger the map can describe (S1 detection, same-day sensing), then to
+  the analysis and freeze C's guarantees.
+
+### 2. Frontier calibration for this session's properties
+
+Rows 1 to 16, PV, P1 to P15, KB, U and W of session 5's scorecard carry forward in definition.
+
+| # | Property | Leading practice, its number (label, 2026-11-24) | SYNAPSE now | Target this session |
+|---|---|---|---|---|
+| P16 | Regime inference from censored sales and receipts | CUSUM optimal for a known rate change, also on a time-varying baseline (Lorden 1971, Moustakides 1986, recalled; call-centre illustration arXiv 2006.04576, snippet); BOCPD (Adams and MacKay 2007, arXiv 0710.3742, snippet); unknown affected fraction of streams, mixture procedure (Xie and Siegmund, Ann. Stat. 41(2) 2013, snippet); finite changes, window-limited CUSUM (arXiv 2210.17342, snippet); stock-out timing as evidence (Jain, Rudi and Wang 2015, snippet). None treats censored perishable sales with independent day factors | No detector; instruments: the oracle loses about 1 a store-day per hour of onset delay (S6-M-04) | Per-item exact evidence, censored hours as lower bounds; delay and false alarms per store-week against the oracle; supply disruptions detected at the first missed delivery with zero false alarms by construction (a test) |
+| P17 | Each challenger alone, cell by cell | Learned policies 0.79% to 5.68% better than base stock (EX-02, checked S2); no deep RL consistently beats capped base stock in lost sales (Temizoz et al., arXiv 2011.15122, snippet); BSP-low-EW near the SDP optimum for perishables (Haijema and Minner, IJPE 209, 2019, snippet) | Not run on the release world | Every component alone on D1, all five cells, both worlds, against the cell's incumbent, the lane incumbent and the headroom |
+| P18 | Who decides, fitted without peeking | Simplex runtime assurance, a verified baseline and a decision module (Sha 2001, recalled; Neural Simplex arXiv 1908.00528, snippet); SPIBB, fall back to the baseline where data are thin (Laroche et al., ICML 2019, snippet); conservative bandits (Wu et al., ICML 2016, snippet) | Legacy: argmax of self-reported confidence (F-04) | Trust map from (lane, regime) to decider by D-4(a) on D2, every look published; validation and confirmatory untouched |
+| P19 | The guard's bite | Definitional (D-4(b)) | Oracle 3.9% to 6.9% (freeze W); I2-L around I2-P 44.7% (S6-M-03) | Clipped share and the cost of clipping per cell and decider |
+| P20 | Power of the confirmatory run | Plan repetitions for a target Monte Carlo error (Morris, White and Crowther, Stat. Med. 38, 2019, snippet) | Not computed | `s_c`, `n_c` per cell and world; the minimum detectable advantage per claim |
+| P21 | Analysis correctness | BCa second-order accurate (DiCiccio and Efron 1996, recalled); unstable with few distinct bootstrap values (NIST bootBCa manual, snippet); an independent implementation (scipy) | None | Known answers and an exact scipy cross-check, each test failing on a planted fault; numpy pinned, its bootstrap stream digested on three runtimes |
+| P22 | Freeze guarantees | Freeze W: digests, stdlib checker, CI seals, add-only, run-time integrity, OpenTimestamps | W on `main`, its proof pending Bitcoin | The same for C, plus: the challenger in a fresh process of its own per replicate, with no simulator reachable from its code; every outcome replayed from its decision log by a challenger-free engine; every decision re-derived from its observation log by a fresh composition |
+| P23 | Cross-runtime exactness of the composition | The world's (Windows, Linux, Pyodide, S5-M-21/38) | n/a | Decision digests equal on Windows and Linux CI (accepted), Pyodide measured and recorded; no libm or float reduction in the decision path (an AST test) |
+| P24 | A bound in calm conditions | None found | Unknown (session 5, item 7) | Day-level clairvoyance -55.0 (29%) in N; same-day -4.4 to -7.9 (S6-M-06) |
+
+### 3. Questions, ranked by leverage
+
+1. Which incumbent does SYNAPSE hold, and what does the guard anchor on? Section 7 items 1-3.
+2. Can any superiority claim be won blind? Expected not (F-43, F-44); effort is planned around it.
+3. What must hold for C1 in every cell? Lanes, the guard, D-4(a) trust, false alarms, the fill floor.
+4. How is trust fitted without peeking? Seed ranges, inputs without per-seed records, one opening of D2.
+5. Uncomfortable: can a challenger see what the incumbent cannot? The simulator is importable in its
+   process through `integrity`; a process kept across cells carries seed j's demand from N into S1;
+   a long memory can tell the last day; the launch can carry the cell. Section 7 items 9-10, 16.
+6. Can the composition be bit-exact in a browser (the contest's C4)? Exact arithmetic, measured.
+7. Uncomfortable: would writing the analysis after the first challenger numbers invite a fork? It is
+   written first, from PREREG-1 alone.
+8. What do PREREG-1's words leave open in the analysis? Fixed in section 7 item 11.
+9. What can the confirmatory run detect? `n_c` and the minimum detectable advantage.
+10. Is the Sentinel worth naming? Measured alone; named only by the trust rule.
+11. Does freeze W's proof confirm in Bitcoin? Stage A.
+12. What will the contest ask of the composition (120 days, overlapping shocks)? Bounded memory and no
+    horizon; the contest's world is session 8's.
+
+### 4. Assumptions
+
+- **Verified:** section 1.
+- **Read in the frozen code, each to become a test:** L, S2 and S3 share N's demand at a seed, and S1
+  adds its surge from streams of its own (`scenario.py`); each day's store and item factors are
+  uniform draws from the declared 16-point tables (`scenario._factors`); a supply disruption is
+  exactly "an open order older than its supplier's lead time", which N, L and S1 never raise
+  (`scenario.arrival_hour`).
+- **Inferred:** the lane rule tells L from N at the first decision with an observed receipt; no
+  component couples items, so tuning items together stays exact.
+- **Unknown:** the blind S1 delay and gain; same-day sensing's gain in N and L; `s_c`; the
+  composition's speed split across processes; its exactness under Pyodide; when Bitcoin confirms
+  freeze W; W-d1's calibrated scale.
+
+### 5. What must be preserved, and the proof
+
+| What | Proof |
+|---|---|
+| Freeze W's 38 files and PREREG-1's seal | `check_freeze_w.py`, `check_prereg.py`, `sealed_add_only.py` on every PR; integrity asserts in every run |
+| Deviation 1 adds, never edits | The fit script and the driver are never run with their default output paths (both point at frozen files); A2's diff shows only `A` lines plus `DEVIATIONS.md`; freeze W's checker unchanged and passing |
+| Legacy and kernel behaviour | Verdict PASS, pins unchanged; the seven bench digests unchanged; `tests/kernel` green |
+| Nothing under `synapse_kernel/` edited | `git diff --name-status origin/main...` shows only `A` there |
+| Sealed source sets (`uplift/`, `digital_twin/simulation/`, `digital_twin/config.py`, `comparator-tuning.yaml`, `uplift/baselines/`) | Untouched in every diff |
+| Worktrees, stash, `.kiro/settings/`, frontend-gates' 17 files | Porcelain digests before and after, as S5-M-09 |
+| No confirmatory seed before freeze C | Only the runner derives one, after a pushed attempt record, and only once freeze C holds |
+| `main` green | Each PR synced and green on the synced head; the composed tree rehearsed with CI's inline shell gates too (E-TP-07) |
+
+### 6. The stages
+
+**The operator's answers at this gate (2026-11-24, asked in plan mode before approval).** (1)
+Standing approval to merge this session's pull requests in order, each once green on a head synced
+with `main`. (2) Standing approval to push and merge freeze C if its checker holds, every finding of
+its fresh-context attack is resolved, and it is before 2026-12-08T23:59Z. (3) **Override the
+calibration's stopping reading** (stage A2, deviation 1). (4) gitleaks stays local-only.
+
+**Order: A, A2, D1, B, C, D2, E.** The analysis moves ahead of the challengers: it depends on nothing
+they produce, and written before any SYNAPSE number exists on the release world it cannot be bent
+toward one (question 7); it also keeps freeze C pushable if a later stage runs short. A2's run goes in
+the background while D1 is written; A2 is merged before any challenger runs on its world. Each stage is
+complete, verified and committed before the next, one branch and one pull request off `main`.
+
+#### A. Freeze W's proof confirmed (`docs/freeze-w-proof`)
+Upgrade `SHA256SUMS-W.ots` through the `opentimestamps` library in session 5's scratch `ots-venv`
+(the CLI does not start on Windows, E-TP-09), asking only the whitelisted calendars; check each
+attested block against two block explorers, as S3-M-35 did. *Accepted when* the proof carries a
+Bitcoin attestation, `check_freeze_w.py` holds and `seals.yml` passes with the add-only rule. If
+Bitcoin has not confirmed, retry later; nothing waits on it.
+
+#### A2. Deviation 1: the calibration's other reading, a second world frozen before any challenger (`docs/deviation-1-calibration`)
+PREREG-1 section 2 says any recalibration "happens before freeze W, never after"; sections 5 and 11
+make a later change a deviation, recorded in `DEVIATIONS.md` and reported "on both worlds, the frozen
+one primary". So the override never edits freeze W: it **adds** a second world, W-d1. Every claim's
+primary result stays on freeze W's world.
+- **The reading, fixed now, before it runs.** From the uncalibrated world (the fit script re-run on the
+  local FreshRetailNet-50K copy into a new path, never its default; checked by rebuilding freeze W's
+  world from it: `scaled(uncalibrated, 1/sqrt(2))` must equal the frozen world in every item,
+  supplier, profile and table, provenance aside), the frozen driver's loop with one change: it does
+  not stop on entering [2.7%, 10.9%]; it bisects the log scale toward 5.46% (a share below moves to
+  shorter lives, above to longer) for the frozen six steps after scale 1, in the frozen bracket [0.5,
+  2]; W-d1's scale is the evaluated scale whose waste share is closest to 5.46% (ties: the larger
+  scale), the gate's own "freeze at the closest point". Same tuning seeds, tuner, measure and rounding
+  (`scaled()`). Steps 0 and 1 (2.38% at 1, 3.09% at 1/sqrt(2)) must reproduce session 5's exactly.
+- **Then everything freeze W fixed, recomputed for W-d1** by a new wrapper that imports the frozen
+  driver's functions (`tune_incumbent.py` is frozen): six versions tuned, selection on validation
+  seeds, contest incumbent, `D_c`, `p_c`, `M_c` (unchanged: demand does not move), the headroom (gate
+  and informed oracles, guarded and not, DiD), the restart, the 1-D profiles.
+- **Files, all new:** `synapse_kernel/worlds/release_world_d1.json`, `incumbent_tables_d1.json`,
+  `docs/truth/world/incumbent-report-d1.json`, the wrapper and its tests; in `docs/truth/sealed/`:
+  the `DEVIATIONS.md` entry (date, the operator's decision, reason, effect), `DEVIATION-1.md`,
+  `deviation-1.json`, `SHA256SUMS-D1` (also listing `SHA256SUMS-W`'s digest), a stdlib
+  `check_deviation_1.py`, an OpenTimestamps stamp; a `seals.yml` step; a run-time integrity check for
+  W-d1's world and tables beside freeze W's.
+- *Accepted when* steps 0 and 1 reproduce session 5's, its checker holds, freeze W's still holds
+  unchanged, and it is merged before any challenger runs on W-d1.
+- **Cost, stated:** about half a day, and every later fit, `s_c`, `n_c` and dry run doubled in
+  compute; the push target moves to 2026-12-05; the hard deadline does not move.
+
+#### D1. The analysis, before any SYNAPSE result (`feat/proof-analysis`)
+`synapse_kernel/proof/analysis.py` (numpy and the standard library; strict types): the bootstrap index
+stream, BCa as sealed, C1's intersection-union test, Holm over C2's three cells and C3, C3's two parts,
+the D-4(a) autonomy mark (both comparators, section 7 item 1), the ablation rule, the 27-point band
+(re-pricing recorded L, W and H), per-item breakdowns, clipped share and end stock, with every open
+choice of section 7 item 11. Tests in `tests/kernel/proof/`: known answers (all deltas equal gives the
+value; a hand-computed jackknife acceleration; a symmetric bootstrap distribution gives the percentile
+interval; ties in z0; one-sided level mapping; the pole; share 0 and share 1; Holm's step-down on
+constructed bounds; one failing cell fails C1); an exact cross-check against an independent
+implementation: `scipy.stats.bootstrap(method="BCa", n_resamples=0, bootstrap_result=...)` given our
+own bootstrap distribution recomputes z0 (scipy also counts ties as half), the jackknife acceleration
+and the endpoints (scipy 1.17.1 takes quantiles by the same linear rule), agreeing to 1e-12 on 20
+synthetic sets, the pole and share-0/1 cases excluded (scipy does not guard them; read 2026-11-24 in
+`scipy/stats/_resampling.py`; scipy in the test only); a golden digest of the index stream. Planted
+faults, each caught: ties counted as zero, acceleration's sign flipped, the quantile rule changed, one-
+and two-sided levels swapped, the pole unguarded, Bonferroni for Holm, "any" for "every" in C1, the cell
+order permuted, 9,999 resamples. *Accepted when* every known answer holds, every plant is caught, the
+kernel's closure stays numpy and simpy, and the stream digest equals on Windows and Linux CI (Pyodide
+measured and recorded).
+
+#### B. SYNAPSE's components on the frozen world, as fair policies (`feat/challengers`)
+New package `synapse_kernel/challengers/` (new files only), each component doing the job PLAN 5.4 gives
+its agent. The agents' own models (isolation forest, LSTM, GNN, Pyro, Prophet/TFT) are untrained,
+heavy and not bit-exact in a browser, so they are not ported: their jobs are, as light, exact kernel
+policies, and the record says so. The Sentinel's rule, measured to be SYNAPSE's whole decision on the
+legacy world (#104), is ported as built. **Day 1: time one replicate split across processes with
+exact arithmetic**, and re-plan the compute if it exceeds 1 s.
+- `inputs.py`: what a component is built from (cell N's declared world, the six frozen incumbent
+  tables, its fitted-parameter file); **no per-seed records**; canonical bytes; no cell argument.
+- `history.py`: each replicate's memory from its own observations, within a stated window: the
+  hourly on-hand path rebuilt exactly (sales, receipts, known expiries), so every item-hour is either
+  exact demand or censored (sold out within the hour); each batch's life at receipt where the receipt
+  was observed.
+- `shelf.py` (Freshness Guardian): the observed shelf-life lane (section 7 item 2).
+- `sentinel_release.py` (Inventory Sentinel): the newsvendor as built (fractile 8/9; rate since start
+  from cumulative sales, which stand in for the legacy `demand_to_date` because the sealed observation
+  holds sales only; landed lead mean or the 24 h prior; 1 h review; Poisson spread; the legacy arm kept
+  fractional quantities, so whole units by rounding half up, a chosen translation) and for this world
+  (fractile from J's weights, the declared profile mean, Poisson plus declared day-factor variance,
+  I2's expected outdating). Measured alone.
+- `sensing.py` (Demand Prophet): the exact posterior mean of today's demand level, store times item
+  factor, the declared 16 x 16 tables as prior, censored hours as lower bounds; applied to the hours of
+  today that the order's window covers (in practice the hub's 11:00 order).
+- `surge.py` (Disruption Shield, demand): per-item evidence of a multiplier that persists across days,
+  day factors marginalised by their declared tables, in product (likelihood-ratio) form; an alarm at the
+  fitted threshold (section 7 item 6); while it stands, the lane's rule plans against mean x (1 + kappa
+  (u_hat - 1)).
+- `supply.py` (Supplier Trust): disruption = an open order older than its supplier's declared lead
+  time; response: cover from expected arrival to the next expected arrival given projected stock,
+  arrival estimated from overdue ages, times kappa.
+- `exact.py`: integer and sequential sums, `release.sampling.exp_neg`, powers by squaring.
+- `scripts/challengers/isolate.py`: the comparison harness of section 7 item 9; `instruments.py`:
+  section 1's instruments, hardened (the oracle's hour-alignment check in every call counter; all three
+  asserts before and after), so S6-M-03 to -06 reproduce; `measure.py`: each component alone on D1.
+- Tests, each shown failing on a planted fault: construction bytes identical across the five cells,
+  with no per-seed record and no D1, D2, D3, D4 or validation seed in them (plants: a cell argument; a
+  record of a D2 seed); the allowlist (plants: `import synapse_kernel.release.scenario`;
+  `integrity.harness`; `getattr` with a computed name; `open`; `sys.modules`); the audit hook (plants: a
+  file write, `gc.get_objects`, a socket, a late import); exact arithmetic (plants: `np.exp`, a float
+  `np.sum`, `np.dot`); no module or class mutable state, no mutable defaults, no caches (plants for
+  each); batch independence (plant: a cross-replicate pooler); cross-replicate and cross-cell carry-over
+  (N seed j then S1 seed j in one child equals S1 seed j in a fresh child; plants: a module-level
+  memory, a disk cache); bounded-memory equivalence on the last measured day (plant: a call counter);
+  launch byte-identity (plant: the cell in an environment variable); outcome replay (plant: an
+  engine-side tamper) and decision replay (plant: hidden nondeterministic state); the lane rule on every
+  development seed (plant: off by one hour); zero supply alarms in N, L and S1 on D1; the sensing
+  posterior equal to brute enumeration on random small cases; item non-interference for every
+  component.
+- *Accepted when* every component runs on both worlds through the harness, every test fails on its
+  plant, and the D1 measurements (cost, fill, waste at cost, clipped share, with 95% intervals, against
+  the cell's incumbent, the lane incumbent and the headroom; detection delay and false alarms against
+  the oracle) are committed as a report.
+
+#### C. The composition and its trust map (`feat/composition`)
+- **First, by about 2026-12-03, the lanes-only composition** (lane incumbents, guard, decision record,
+  no challenger trusted), committed and dry-run, so a reduced freeze C exists early (finding 22).
+- `synapse_kernel/challengers/composition.py`: per decision, the lane gives the incumbent and `q_I`;
+  per item, the regime (supply-disrupted, then surge, then calm); the trusted decider for (lane,
+  regime); `guard(q_c, q_I)`; a decision record (lane, regime, decider, `q_I`, `q_c`, clipped).
+- `scripts/challengers/fit.py`, one committed script for every fitted number, run once per world:
+  thresholds (section 7 item 6); kappa tables by the sealed search (lane P on N+S1+S2+S3's tuning seeds
+  pooled, lane L on L's); the trust map by section 7 item 7 on D2; the whole composition checked on D2.
+- Report `docs/truth/composition/fit-report.json`: thresholds, kappa tables, evaluation counts and
+  per-item convergence, every look at D2 with its intervals, detection against the oracle (D1, D2),
+  clipped shares, speed per replicate. ADR-063 (the composition).
+- *Accepted when* it runs on both worlds, detection is measured against the oracle, a test shows the
+  fit's seed lists exclude validation, D3 and confirmatory seeds, and decision digests equal on Windows
+  and Linux CI (Pyodide measured and recorded, not a gate).
+
+#### D2. Power, the runner and a dry run (`feat/confirm-runner`)
+- `s_c`, `n_c` per cell and world on the 32 validation seeds with the composition as committed in C
+  (its commit recorded first); every delta published; the minimum detectable advantage per claim.
+- `scripts/confirm/`: **`attempt`** writes a record (a fresh nonce, the time, the commit, freeze C's
+  sums digest), to be committed and pushed **before any execution reads R_C's signature**; **`run
+  --attempt <nonce>`** refuses unless that record is on `origin/main`, unused (no results file names
+  its nonce) and freeze C holds; it then fetches and verifies R_C with `synapse_beacon`, derives the
+  seeds per PREREG-1 section 5, runs per cell and world the incumbent, SYNAPSE and each ablation, one
+  replicate per fresh child, keeps decision and observation logs, replays both, and calls the frozen
+  analysis. A crashed or repeated execution needs a new pushed record, so every execution that reads
+  the signature is logged before its output is opened. Session 7 executes it.
+- Dry run on development seeds D3 standing in for confirmatory seeds, both worlds: every claim's
+  statistic, the band, the ablations, timings. ADR-064 (the analysis and the runner).
+- *Accepted when* the dry run reports every statistic and no confirmatory seed was derived.
+
+#### E. Freeze C (`docs/freeze-c`)
+As freeze W: `FREEZE-C.md`, `freeze-c.json`, `SHA256SUMS-C` (every file of the challengers,
+composition, fitted parameters for both worlds, analysis, runner and their reports, plus
+`SHA256SUMS-W`'s and `SHA256SUMS-D1`'s own digests, chaining the freezes), a stdlib
+`check_freeze_c.py` ticking PREREG-1 section 5's freeze-C items one by one, a `seals.yml` step,
+run-time integrity for the composition's modules, the analysis and the runner, an OpenTimestamps
+stamp, a fresh-context attack before the push. *Accepted when* the push precedes round 34714612 by at
+least the margin of section 7 item 12, recorded.
+
+### 7. Implementation choices fixed now, before any result (frozen at C)
+
+1. **SYNAPSE's incumbent, and the guard's `q_I`, are the lane incumbent: I2-P in lane P, I2-L in
+   lane L.** A reading, recorded as one (attack finding 1), with the operator's yes at this gate: the
+   sealed text does not say which version SYNAPSE holds (session 5 left it open), and the literal
+   alternative, the cell's selected incumbent, is impossible for a policy that is not told its cell
+   (PREREG-1 section 1), because N and S1 to S3 look alike until a shock. Why I2-P in lane P: a
+   cell-blind default must lose somewhere by construction, and I2-P loses least: +2.2 in N (15% of
+   `M_N`) against I2-N's 5.4 to 7.9 in each of three shock cells; it is also the contest's
+   incumbent. Stated before any result: **the D-4(a) mark against N's selected incumbent will fail
+   in N by construction**, because it includes I2-P's +2.2; the mark and the clipped share are
+   reported against both the cell's incumbent (PREREG-1 section 7, literal) and the lane incumbent
+   (the comparator the trust map uses, item 7). *Rejected:* I2-N as default (three cells lose
+   instead of one); I2-P alone with an L challenger under the guard (F-42); switching between I2-N and
+   I2-P by detected shocks (a challenger for the trust map, not a default).
+2. **The lane rule, built from the observation and cell N's declared parameters only** (finding 3:
+   no parameter of cell L). A batch whose receipt the component observed has a known life at receipt,
+   `hours_to_expiry` plus the hours since that receipt. Lane L once some observed life at receipt is
+   shorter than the item's declared shelf life (`PolicyInputs.world`); lane P until then, and for
+   good once an observed life equals the declared one. In the five cells this settles the lane at the
+   first decision after the first delivery (the hub's 11:00 on day 0, in the warm-up); a test checks it
+   on every development seed.
+3. **Regimes and precedence, per item:** supply-disrupted (an open order of its supplier older than the
+   declared lead time), then surge (its alarm stands), then calm. The trust map sends (lane, regime) to
+   one decider. Lane L's surge and supply entries stay with the incumbent: no exploratory cell can
+   show their effect (SPIBB's principle). Reading recorded: "the regime the store is detected to be
+   in" is resolved per item for demand, per supplier for supply, per store for shelf life.
+4. **Seed ranges, each opening logged:** tuning k 0-31 (kappa tuning; thresholds); D1 k 64-191
+   (design, thresholds, component measurements); D2 k 192-319 (the trust map, opened once, after the
+   challengers are committed; at most one redesign after it, judged on D4 k 648-775); validation k
+   32-63 (`s_c`, `n_c` only, after the composition is committed); D3 k 448-647 (the dry run);
+   scoping k 1000-1063 (used before this gate, instruments only); confirmatory never before freeze C.
+5. **Tuning exactly as sealed** for every tuned part: kappa per item and part of the day, from 1, steps
+   0.5 to 1/32, `J_i` at the primary weights, `release.tuning.coordinate_search`. No component couples
+   items, so tuning items together is exact; a non-interference test shows it.
+6. **Thresholds are fitted, not tuned (a reading of PREREG-1 section 3, as freeze W read its mean
+   table from records):** the surge threshold is the smallest power of two at which the detector,
+   fed exactly what it sees in operation (the lane incumbent run on cells N, S2 and S3 at the tuning
+   and D1 seeds, censored sales and all, finding 12), raises **no alarm at all**. No J enters. D1's
+   own false-alarm figures are therefore zero by construction; D2 measures them honestly.
+7. **The trust rule: D-4(a) against the lane incumbent, on D2.** For a candidate in (lane, regime),
+   delta_k = J with it trusted there minus J without, per cell; trust iff in every cell the upper end
+   of the two-sided 95% BCa interval of mean delta is <= 0, the lower end of the 95% interval of the
+   mean fill difference is >= -0.01, and in at least one cell the mean delta is < 0 (D1's analysis
+   code, 10,000 resamples, generator seeded from `SHA-256("synapse/session-6/trust/" || world ||
+   cell)`). **One candidate per entry**: the lowest mean J on D1, pooled with equal weight over the
+   cells where the lane occurs (lane P: N, S1, S2, S3; lane L: L); an entry whose candidate's pooled D1
+   mean J is not below the lane incumbent's stays with the incumbent without opening D2 for it. Order:
+   L calm, P calm, P surge, P supply, each tested with the earlier trusted entries in place; then the
+   whole re-checked against the lane incumbents alone; if it fails, entries are removed in reverse
+   order until it passes. Every look at D2 is published with its intervals.
+8. **Exact arithmetic in the decision path:** + - x /, sqrt, comparisons, floor, ceil, integers,
+   `math.fsum` or `cumsum`, `exp_neg`; no libm transcendentals, no float reductions, no BLAS (an AST
+   test); a golden digest of decisions on fixed development seeds.
+9. **Isolation (findings 13, 14, 16, 20, 21).** The engine stays in the harness's process; the
+   challenger runs in a child process that imports `synapse_kernel.release.integrity` first, asserts
+   the freeze, then installs a `sys.addaudithook` refusing file opens other than its parameter file and
+   the frozen tables, file writes, `gc.get_objects` and its kin, sockets, subprocesses and imports of
+   any module not already loaded; observations reach it over a pipe. Its code passes an allowlist
+   (numpy, a short standard-library list, and named kernel modules; never `integrity`, `sys`,
+   `importlib`, `gc`, `inspect`, `builtins`, `os`, `pathlib`, `open`, `eval`, `exec`, `compile`,
+   `getattr`/`vars`/`globals`, or dunder access), because `integrity` itself imports the simulator.
+   **Reported runs** (anything published, entering freeze C or judging a claim) use a fresh child per
+   (world, cell, replicate, arm) in an empty temporary folder, in parallel workers. **Tuning** uses a
+   child per (world, cell, arm, evaluation) with a fresh policy object per replicate, guarded by the
+   cross-replicate test; the final table of every tuning is re-evaluated in reported mode with `J_i`
+   equal to the bit. Everything a child receives before its first observation (arguments,
+   environment, handshake) is byte-identical across cells, a test. Each outcome is replayed from its
+   decision log by a challenger-free engine, and each decision re-derived from its observation log by
+   a fresh composition; both must be equal.
+10. **Memory:** every component states its window, capped at 72 hours, below `(warmup_days - 1) x 24`
+    in both worlds, so no component can tell the last measured day from the same weekday a week before
+    (finding 17); no counts of calls; the equivalence test runs on the last measured day.
+11. **The analysis, where PREREG-1 is silent.** One stream, `Generator(PCG64(s))`, cells in order N, L,
+    S1, S2, S3, each `integers(0, n_c, size=(10_000, n_c))`, one world after the other (W, then W-d1,
+    each with its own stream from the same `s` re-created); every statistic of a cell uses that cell's
+    index matrix (paired); the estimate and every resample mean are sequential sums (`cumsum`) in
+    replicate order divided by n, so ties are detected exactly; z0 from the share below the estimate
+    plus half the ties; a share of 0 gives the minimum bootstrap value at both ends and a share of 1
+    the maximum; all deltas equal gives that value; acceleration from the jackknife, zero if its
+    denominator is zero; past the pole (`1 - a(z0 + z) <= 0`) an upper end takes level 1 and a lower
+    end level 0 (finding 18); quantiles by numpy's `linear` rule; Phi from `statistics.NormalDist`; C1
+    two-sided 95% with strict inequalities; C2 and C3 one-sided at `1 - 0.025/h` (both of C3's parts),
+    Holm rejecting every hypothesis that clears at the current `h`, repeated until a step rejects
+    none; ablations two-sided 90% inside (-M_c, M_c); `s_c` with ddof 1, `s_c = 0` giving 200; numpy
+    2.4.4, another version accepted only if the stream digest is equal.
+12. **The push margin:** target 2026-12-05; hard internal deadline 2026-12-08T23:59Z, at least 48 hours
+    before R_C. If E cannot be done by then, the operator chooses between the reduced freeze C (the
+    lanes-only composition, stage C's first step) and PREREG-1's 24-hour rule as a deviation.
+13. **The Sentinel** is measured alone in both forms; it reaches D2 only by item 7's rule, and is
+    otherwise unnamed and unablated, stated so.
+14. **What a component reads:** its observations and its own history within its window; cell N's
+    declared world; the six frozen tables (integrity-checked); its fitted-parameter file. Nothing else.
+15. **Both worlds.** SYNAPSE is its code plus its committed fitting procedure. On W (primary) and W-d1
+    (secondary) the same procedure runs from that world's own inputs: thresholds, kappa tables, the
+    trust map, `s_c` and `n_c`, the dry run; freeze C fixes both fits. Claims are judged on W; W-d1 is
+    reported beside every one of them.
+16. **Named components, for the ablations:** the lane rule (Freshness Guardian), and each trusted
+    challenger (same-day sensing: Demand Prophet; surge: Disruption Shield; supply: Supplier Trust;
+    the Sentinel if trusted). The guard and the arbiter are governance, required by D-2 and D-4, and are
+    not ablated.
+
+### 8. Verification, end to end
+
+Per stage: its tests, each shown failing on a planted fault; `make verdict` (pins unchanged); `pytest
+tests/kernel tests/verdict tests/hooks`; the seal checks (W, D1 once it exists, C once it exists); the
+bench's seven digests; ruff and `mypy --strict synapse_kernel/`; the truth gates (`verify_claims`,
+`doc_truth`, `gate_surface`, `workflow_shape_truth`); CI green on a head synced with `main`; before each
+merge the composed tree rehearsed with CI's inline shell gates (E-TP-07). At the close: `main`
+re-measured, preservation re-checked, the panel, the scorecard, session 7's prompt saved locally
+(git-ignored) and given to the operator.
+
+### 9. Outside actions
+
+| # | Action | Status |
+|---|---|---|
+| O1 | Upgrade freeze W's OpenTimestamps proof (asks the public calendars; reads only) | with this plan |
+| O2 | Push this session's branches and open their PRs: `docs/freeze-w-proof`, `docs/deviation-1-calibration`, `feat/proof-analysis`, `feat/challengers`, `feat/composition`, `feat/confirm-runner`, `docs/freeze-c`, `docs/truth-session-6` | with this plan |
+| O3 | Merge each, in that order, once green on a head synced with `main` | **standing approval given** |
+| O4 | Run Pyodide under Node from session 5's scratch install (may fetch Pyodide's numpy from its CDN) | with this plan |
+| O5 | Stamp deviation 1's and freeze C's sums through OpenTimestamps; upgrade later | with this plan |
+| O6 | Push and merge freeze C | **standing approval given**, on its conditions |
+| - | Not requested: Docker, Colab, Google Cloud, any account, any download of data | - |
+
+### 10. The attack at the gate (one fresh-context reviewer, read-only, 12 of 15 calls, 2026-11-24)
+
+Each finding was checked against the code and the sealed text before use. **Adopted:** 1 (blocker:
+the lane-incumbent reading recorded, item 1); 2 (one comparator for trust, both reported); 3 (the
+lane rule rebuilt without L's parameter); 4 (one pushed attempt record per execution that reads the
+signature); 5 (thresholds called a reading); 6 (S6-M-04 relabelled; +22.9 a reference point); 7 (the
+instruments hardened; the asserts stated as run); 8 (F-42 softened, its test widened); 9 and 10 (the
+D1 choice, the back-off and every D2 look fixed); 11 (redesign capped at one; the threshold made
+zero-alarm); 12 (thresholds fitted on censored operation); 13 (allowlist and audit hook, since
+`integrity` imports the simulator); 14 (a fresh child per replicate in reported runs; cross-cell and
+disk plants); 15 (no per-seed records in construction inputs); 16 (launch byte-identity); 17 (memory
+capped at 72 hours); 18 (the pole handled); 19 (sequential estimate, share 0 and 1); 20 (tuning split
+per evaluation, final tables re-checked); 21 (decision replay; integrity for the analysis and the
+runner); 22 (lanes-only composition early; Pyodide recorded, not a gate; day-1 timing). **Not
+adopted:** none. **Did not hold:** nothing found false; one claim was narrowed (finding 11 read the
+earlier 0.1% budget, already replaced before its report).
+
+### 11. The panel at the gate
+
+Domain Expert: passes with a condition (C2 and C3 expected null are told to the operator now; the
+lane incumbent's cost in N is pre-declared). Architect: passes (one engine, components beside it,
+lanes and regimes explicit, one fit script per world). Adversary: passes with notes (the simulator is
+reachable from the child, closed by allowlist and audit hook, not by process boundary alone; tampering
+below Python remains out of reach of any in-process check). Verifier: passes if every test is shown
+failing on its plant, including the isolation plants. Operator at 3 a.m.: passes (each checker names
+the file, binding, seed range or attempt that failed). Release Engineer: passes with a condition (eight
+PRs, merged in order under the standing approval, each synced; the lanes-only fallback early).
+Maintainer: passes (ADR-063, ADR-064, the record). Performance Engineer: pending day 1's split timing.
+Craftsman: passes with a note (the isolation layer is the largest new piece; justified by findings 13
+and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; sessions 8 to 10).
+
+## Decisions of this session
+
+- **S6-D-01 (2026-11-24). The gate is approved**, through plan mode, with its outside actions O1 to
+  O6 as listed in its section 9.
+- **S6-D-02 (2026-11-24). Standing approvals.** Asked in plan mode before approval: "May I merge each
+  one myself, in that order, only once its CI is green on a head synced with main?" Answer: "Yes,
+  standing approval". "May I push and merge it [freeze C] without asking again, provided its checker
+  holds, every finding of the fresh-context attack on it is resolved, and it happens before my hard
+  internal deadline of 2026-12-08T23:59Z?" Answer: "Yes, on those conditions".
+- **S6-D-03 (2026-11-24). The calibration's stopping reading is overridden** (the operator: "Override
+  it", to "Keep the frozen reading?"). Freeze W is not edited: deviation 1 adds a second world,
+  W-d1, calibrated by the other reading and frozen before any challenger runs on it; every claim is
+  judged on freeze W's world and reported on W-d1 beside it (gate, stage A2).
+- **S6-D-04 (2026-11-24). gitleaks stays local-only** (the operator: "Keep it local-only"). Nothing
+  changes; session 5's S5-D-04 stands.
+
+## Stages
+
+### Preparation
+
+- **S6-M-08 Preservation snapshot (measured 2026-11-24 21:21 IST, before any change; kept in the
+  session's scratch folder).** Heads of all eight worktrees (`main` `f78914c`; `frontend-gates`
+  `9da8ceb`, 20 status lines, digest `8ed18b06953eade0`, its changed files hashed `2ba43a2dbbecbed2`;
+  the other six clean), the stash (1 entry, `adb7c37156c3ac6a`, as S5-M-09), `.kiro/settings/`
+  (`15f381d03b8eebcc`, as S5-M-09) and the ref list (155 refs without `refs/codex/`,
+  `3f6a81cd0ea9f434`).
