@@ -554,3 +554,49 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   the other six clean), the stash (1 entry, `adb7c37156c3ac6a`, as S5-M-09), `.kiro/settings/`
   (`15f381d03b8eebcc`, as S5-M-09) and the ref list (155 refs without `refs/codex/`,
   `3f6a81cd0ea9f434`).
+
+### A. Freeze W's proof confirmed (PR #110, merged as `53c991a` at 2026-11-24T16:15:18Z)
+
+- **S6-M-09 Freeze W is anchored in Bitcoin (measured 2026-11-24, about 16:00 UTC; session 3's
+  `ots_upgrade.py`, `ots_info.py` and `btc_check.py`, copied into this session's scratch folder, run
+  with `python -I` in session 5's scratch `ots-venv`, opentimestamps 0.4.5).** One pass of the upgrade
+  asked only the whitelisted calendars: alice, bob and catallaxy answered block **977338**, finney
+  block **977367**. The upgraded proof (2,912 bytes, sha256 `cf4e5451f50e9763...`) still commits to
+  `SHA256SUMS-W` (`089aed72...a5059`) and keeps its four pending entries, as the client does. Each
+  block checked on mempool.space and blockstream.info: the header hashes to the named block, its
+  merkle root is the attested message, its work meets its target, both explorers agree. Block 977338
+  `00000000000000000000aa47e9c32058b32483d1a0d9424e7bef49cd996c0ed9` at 07:13:15Z (44 confirmations
+  then); block 977367 `0000000000000000000149815f74ebe24750314def0b78ba173ac3614539fb30` at
+  13:08:34Z. Freeze W's time witnesses are now #109's server-side merge time (08:08:05Z) and this
+  proof (before 07:13:15Z, within the usual tolerance of block timestamps). Both seal checks and the
+  add-only rule passed before the push; #110's checks: 19 passed, 3 skipped.
+
+### A2. Deviation 1 (branch `docs/deviation-1-calibration`, worktree `.claude/worktrees/s6-dev1`)
+
+- **S6-M-10 The uncalibrated world, regenerated (measured 2026-11-24; `python -m
+  scripts.world.fit_release_world --data <local FreshRetailNet-50K> --world-out <scratch>
+  --report-out <scratch>`, 397 s).** The regenerated fit report is identical to the frozen
+  `fit-report.json` field by field and in its canonical digest (`fd058e1f...`, CRLF read as LF; the
+  raw bytes differ only because `Path.write_text` writes CRLF on Windows). Scaled by `sqrt(0.5)`, the
+  uncalibrated world equals freeze W's world in every item, supplier, profile and table (provenance
+  aside); its shelf lives are 24, 48, 72, 120 and 168 hours; canonical sha256 `65176502...53772`. It is
+  committed as `synapse_kernel/worlds/release_world_uncalibrated.json`, so the deviation reproduces
+  without the dataset.
+- **The wrapper** `scripts/kernel/deviation_1.py` imports the frozen driver's functions; its own
+  calibration loop pivots on 5.46% and never stops early; then the frozen driver's `main` runs
+  unchanged on W-d1 with new output paths. Seven tests in `tests/kernel/release/test_deviation_1.py`;
+  seven planted faults each caught (pivot on the band's edge, stop on entering the band, ties to the
+  smaller scale, the last step kept, frozen paths not refused, the reproduction check ignoring the
+  share, or the tuned record). The run started at 21:34 IST.
+
+### D1. The analysis (PR #111, branch `feat/proof-analysis`, worktree `.claude/worktrees/s6-d1`)
+
+- **S6-M-11 Written and checked before any SYNAPSE number exists on the release world (measured).**
+  `synapse_kernel/proof/analysis.py`, 19 tests passing (32 s), `ruff`, format and `mypy --strict
+  synapse_kernel/` clean (29 files), the closure test still numpy and simpy. The scipy cross-check is
+  exact: `scipy.stats.bootstrap(method="BCa", n_resamples=0, bootstrap_result=<this module's
+  distribution>)` reproduces both endpoints to 1e-12 on at least 15 of 20 synthetic sets (the rest
+  have a share of 0 or 1, which scipy does not guard). Ten planted faults, each caught (scratch
+  `tools/plant.py`, `plants/analysis.json`). The golden stream digest on numpy 2.4.4 is
+  `1b3cf648752b35a5...`. Gate surface unchanged (761 rows); `doc_truth` 20/20; `verify_claims`
+  56 PASS, 0 FAIL, 12 SKIP.
