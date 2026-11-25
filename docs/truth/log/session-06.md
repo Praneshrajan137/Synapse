@@ -867,3 +867,13 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
 - **D2 opened for the first time at 15:55Z (round 2, run 45649733792)**, after the challengers were
   committed and merged (#113, 15:48Z), as gate item 4 requires: W's `P/calm` (with sensing against
   without, on N, S1, S2, S3) and W-d1's `P/surge`, every replicate in a fresh child with both replays.
+- **S6-M-27 Trust round 2: the first D2 looks (GitHub run 45649733792, 15:55-16:04Z, 16 runs with
+  both replays).** D-4(a) with zero margin, two-sided 95% BCa (10,000 resamples, seeded per world and
+  cell), 128 seeds per cell, against the composition without the entry. **W, `P/calm` sensing: not
+  trusted.** Mean change in J N -0.098 [-0.258, +0.070], S1 -0.615 [-0.780, -0.445], S2 -0.083 [-0.235,
+  +0.083], S3 -0.108 [-0.285, +0.066]; fill +0.0014 to +0.0017. It helps on average in every cell, but
+  its upper ends in N, S2 and S3 lie above zero: finding F-46 in action (a small, real benefit cannot
+  clear a zero margin where it barely acts). **W-d1, `P/surge` surge-today: trusted.** S1 -2.145
+  [-2.888, -1.621], fill +0.0023; N, S2 and S3 exactly 0 (no alarm, identical orders).
+- **Round 3 launched (16:05Z, run 45650999790):** W's `P/surge` against the composition without it
+  (sensing having failed, that is the lane incumbent), and W-d1's whole check, which needs cell L.
