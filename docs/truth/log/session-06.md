@@ -824,3 +824,29 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   list and timeouts), opened 2026-11-25 after `gate_surface`, `workflow_shape_truth`,
   `required_checks_truth`, `doc_truth` (20/20; verify_claims 56 PASS, 0 FAIL, 12 SKIP) and the jitter
   hook passed locally.
+- **S6-M-25 Kappa for every tuned candidate, both worlds (measured on GitHub, run 45635834163,
+  14:36-15:44Z, stage C at `ba90d68`; `docs/truth/composition/kappa-*.json`, committed as
+  `1e2a8af`).** The sealed coordinate search from 1 over lane P's tuning seeds pooled (N, S1, S2, S3,
+  k 0-31, 128 replicates); a replicate where the candidate never acts at kappa 1 priced once; every
+  final table re-evaluated in reported mode and equal to the tuning's `J_i` to the bit. In-sample
+  pooled J (per replicate, the four cells together): supply W 231.545 -> 230.411 (-1.134, acts in 64
+  of 128 replicates), W-d1 -1.049; surge whole-window W 231.796 -> 229.672 (-2.124, acts in 29), W-d1
+  -2.011; surge today's-hours W 231.185 -> 230.920 (-0.265, acts in 29), W-d1 -0.340. The search's
+  record was stale on 12 to 21 items for the surge plans (largest gap 0.0072), never for supply: the
+  coupling S6-D-09 expected. **The whole-window plan gains more once tuned, in-sample; the candidate
+  for `P/surge` is still today's hours, chosen at kappa 1 before tuning by S6-D-08, as the rule
+  says.** Both plans were tuned only to save waiting.
+- **Trust round 1 launched (15:46Z, run 45648692286, `compute/s6-runs` at `dcb7ec5`):** 36 runs on D1
+  without decision replay, 18 per world: the lane incumbent on its five cells, and each entry's
+  candidate alone over its lane's cells (`L/calm` sensing on L; `P/calm` sensing, `P/surge`
+  surge-today and `P/supply` supply on N, S1, S2, S3). The planner (`fit.py trust`) asks for D2 only
+  after these decide which entries open it, one step at a time.
+- **A side task done in this session (the operator: "Do this task here"):** the scheduled `SYNAPSE
+  Integration` job failed on Ubuntu 26.04 (Playwright 1.60.0 refuses chromium there). PR #114 pins the
+  four jobs that install Playwright's chromium to `ubuntu-24.04` and copies `spec/contract-fidelity`
+  into the frontend image, whose typecheck had failed (TS2307) since `src/lib/contract-coverage.ts`
+  began importing it. Dispatched on its branch, `Real_Stack_Run` now installs chromium and builds,
+  boots and health-checks the stack, then reaches its documented "EXPECTED RED" fidelity verdict (five
+  divergences: the production image has no `window.__atlasHarness`). The frontend PR jobs that
+  install chromium pass on 24.04; three other frontend reds (zod advisory, ratchet, FE-INV coverage)
+  predate it and are what PR #89 repairs.
