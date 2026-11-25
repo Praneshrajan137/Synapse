@@ -740,3 +740,15 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   `python -m scripts.challengers.measure`).** Nine component variants, five cells, 128 seeds, both
   worlds, a fresh child per replicate with both replays; the lane rule checked against its frozen
   version on every seed.
+- **Error patterns found so far (to enter CLAUDE.md at the close, continuing E-TP):**
+  E-TP-10 `Path.write_text` writes CRLF on Windows: a digested or canonical file needs
+  `newline="\n"` (or bytes). E-TP-11 Pickling a frozen dataclass makes Python cache `__slotnames__`
+  on its class, which a freeze check comparing class dictionaries reports as a binding added after
+  import: send the fields and rebuild. E-TP-12 The kernel's `exp_neg` takes [0, 600] only; a
+  likelihood beyond it needs `challengers.exact.exp_neg_clamped` (or `exp_neg_live`, the same
+  bits). E-TP-13 On this machine the Bash tool's heredocs can turn `\` into `\` even when quoted,
+  so a patch script containing backslashes is written as a file first. E-TP-14 A likelihood ratio
+  between hypotheses must scale every hypothesis by the same constant; the first surge detector
+  scaled each to its own grid minimum and overstated no-sales days. E-TP-15 A long run that digests
+  its own source when it ends must not share a worktree with work in progress: stage C was written in
+  its own worktree while stage B's measurement ran.
