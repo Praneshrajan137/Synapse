@@ -856,3 +856,14 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   digests recorded on Windows with numpy 2.4.4 were reproduced bit for bit across platforms and numpy
   patch versions (scorecard P23), and the analysis stream's golden digest held there too. GitHub's API
   answered two merge calls with 502 while performing the first.
+- **S6-M-26 Trust round 1: every entry's D1 check (GitHub run 45648692286, 15:46-15:54Z, 36 runs, all
+  passed).** Each candidate set in the composition alone, against the lane incumbent, D1 mean J pooled
+  over the lane's cells (per-cell differences in brackets). **W:** `L/calm` sensing +0.901, stays with
+  the incumbent; `P/calm` sensing **-0.156, opens D2** (N -0.047, S1 -0.575, S2 +0.006, S3 -0.009);
+  `P/surge` surge-today (tuned) **-0.501, opens D2** (S1 -2.004, the other cells exactly 0); `P/supply`
+  (tuned) +0.053, stays (S2 -1.435 but S3 +1.645: the tuned table does not carry from S3's tuning seeds
+  to D1). **W-d1:** `L/calm` +1.346 and `P/calm` +0.761, both stay; `P/surge` **-0.526, opens D2** (S1
+  -2.105); `P/supply` +0.097, stays.
+- **D2 opened for the first time at 15:55Z (round 2, run 45649733792)**, after the challengers were
+  committed and merged (#113, 15:48Z), as gate item 4 requires: W's `P/calm` (with sensing against
+  without, on N, S1, S2, S3) and W-d1's `P/surge`, every replicate in a fresh child with both replays.
