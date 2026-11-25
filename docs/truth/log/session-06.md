@@ -623,3 +623,78 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   `verify_claims` 57 PASS, 0 FAIL, 11 SKIP; gate surface 763 rows. `SHA256SUMS-D1` (sha256
   `c7751cad90a7934c...`) stamped at 2026-11-25T03:07:09Z through four calendars, pending Bitcoin.
   PR #112.
+- **Merged under the standing approval (S6-D-02), each green on a head synced with `main`:** #112
+  (deviation 1) at 2026-11-25T03:32:02Z as `e51ef15`; #111 (the analysis), re-synced onto it and
+  green again, at 06:25:02Z as `fba83c6`.
+
+### B. SYNAPSE's components as fair policies (branch `feat/challengers`, worktree `.claude/worktrees/s6-b`)
+
+- **S6-M-14 The memory and the lane, exact (measured on D1 seeds, in-process).** `history.py`
+  rebuilds each replicate's hourly on-hand path from its own observations with no mismatch in any
+  cell: an hour is exact demand when stock remained, censored when the item sold out within it,
+  unobserved otherwise. The engine keeps sold-out batches as zero slots, so the replay compacts after
+  every sale. `shelf.py`'s lane rule (a life at receipt shorter than declared means lane L; one equal
+  to it means lane P for good) orders bit-identically to I2-P in N, S1, S2 and S3 and to I2-L in L.
+- **S6-M-15 The isolation harness works, at about 2 s a replicate with both replays (measured).**
+  `scripts/challengers/{child,isolate}.py`: a fresh child per replicate, `integrity` imported first,
+  the freeze asserted before and after, an audit hook refusing files, writes, sockets, subprocesses,
+  frame and garbage-collector walks, `exec` and new imports (eight refusals, each tested in a fresh
+  process), the handshake digest equal across cells. One trap found: pickling a frozen
+  `StoreObservation` makes Python cache `__slotnames__` on its class, which `assert_frozen` rightly
+  reports as a binding added after import; the harness sends the observation's fields instead.
+- **F-47 Blind same-day sensing earns almost none of its clairvoyant bound (measured on D1 seeds k 64
+  to 79, in-process; scratch `b/sensing_*.py`).** The posterior mean of today's level (store times
+  item factor, the declared 16 x 16 prior, censored hours as lower bounds) is calibrated: regression
+  slopes of the true level on it 1.007, 1.046 and 1.017 for items under 10, 10 to 30 and over 30 units
+  a day at the 11:00 decision; correlations 0.39, 0.54, 0.72; RMSE 0.25 against the prior's 0.29.
+  Knowing today's true level after the order lands is worth -2.36 at 02:00, -3.60 at 11:00, -0.22 at
+  17:00 and -0.05 at 22:00 (money per store-day, N); every sensed variant came within +-0.5 of the
+  incumbent (fast items only: -0.47, SE 0.25). The day's own hours before the decision say too little
+  about the day. *False if* a sensing variant gains more than 1 a store-day on D1 at 128 seeds.
+- **S6-D-05 The supply response is a scaled plan, not the gate's cover rule (decided 2026-11-25).**
+  While a supplier has an order older than its declared lead, its items plan their lane's I2 at
+  `kappa` times the mean, `kappa` tuned by the sealed search from 1. At `kappa = 1` it is the lane
+  incumbent to the bit, so alone and untuned it measures nothing; the gate's sketch (cover to the
+  next expected arrival from projected stock) is not built. Reason: S2's room is about zero (F-40) and
+  S3's about 8 even for the informed oracle, against a fixed budget of days.
+- **S6-M-16 The per-item surge detector of the gate finds surges too late (measured 2026-11-25 on
+  tuning k 0-1 and D1 k 64-65, in split mode; scratch `b/smoke`).** Per item, a CUSUM over calendar
+  days of the likelihood ratio "the day's demand was `m` times its usual level", the level
+  marginalised over the 256-point prior: at its zero-false-alarm threshold (2^12 on these seeds, all
+  items at every decision), 20% to 28% of surged items were alarmed before the surge's end plus a day,
+  a median 40 to 47 hours after the onset; the oracle's value at 24 hours' delay is +6.0 (S6-M-04).
+  Reading the code found a defect too: a day with no sales was normalised per hypothesis, which
+  overstated its evidence by `e^(c_min (m - 1) M)`.
+- **S6-D-06 The surge detector pools every item (decided 2026-11-25, on D1 design looks; D2
+  untouched).** The gate's stage B said "per-item evidence"; it is replaced by the store-level
+  mixture test the gate's own frontier row cites (Xie and Siegmund 2013, an unknown subset of
+  streams): per day, the product over all 300 items of `(1 - p) L0 + p mean_m(Lm)` against the product
+  of `L0`, both summed over the 16 store levels the items share; from each onset day, the product of
+  the days' ratios, averaged over shares `p` in {1/16, 1/8, 1/4, 1/2}; the evidence is the largest over
+  onsets; the threshold rule (gate item 6) is unchanged. Per item, a forward filter from the onset day
+  with a declared end hazard of 1/2 per midnight gives the probability the item is surged today, the
+  surged share is estimated by EM, and an item is planned as surged at probability 1/2 or more while
+  the store is alarmed. Products are kept as (mantissa, exponent), and `ln` comes from an atanh series
+  on `frexp`, so the arithmetic stays exact. **What this costs:** items are coupled through the store's
+  evidence, so gate item 5's "tuning items together is exact" no longer holds for the surge
+  component. PREREG-1 section 3 provides for it ("each item's own cost `J_i` is read from them, jointly
+  over items if the world couples them"), so its kappa is tuned by the sealed procedure as written,
+  every item moving in the same replicates. The non-interference test covers the other components.
+- **S6-M-17 The pooled detector on design seeds (measured in-process, D1 k 64 to 69; scratch
+  `b2/pooled_look.py`).** The largest evidence in N and S2 is 2^1.5 to 2^2.9; in S1 it passes 2^20 to
+  2^120 within 6 to 15 hours of the onset. With the end filter and EM, attribution while alarmed: 50%
+  to 90% of surged items during the surge, 1% to 7% of unsurged items, 5% to 50% of surged items after
+  the surge ended (before the filter: 15% of unsurged items). A replicate took 27 s in-process, then 12
+  s once the likelihood became one exponential of `S (y - 1 - ln y)` (exact `ln`; the kernel's
+  `exp_neg` bits kept, checked equal on 400,000 values).
+- **S6-M-18 What the surge response is worth, by plan (measured in-process, D1 k 64-79, S1, threshold
+  2^8 provisional, `kappa = 1`; scratch `b2/diag_look.py`; delta = component minus lane incumbent,
+  money per store-day, SE in brackets).** Planning the whole window at the surge level: **+26.15
+  (8.21)**, worse, through holding and waste. Today's hours after arrival only: **-2.61 (0.84)**. The
+  whole window weighted by the hazard: +2.19 (5.19); the same behind the guard: -3.00 (4.88). The gate's
+  oracle, guarded around I2-P, on the same seeds: **-40.74 (8.31)**. In N, no alarm, delta exactly 0.
+- **S6-D-07 Both plans are candidates, chosen by the gate's rule (decided 2026-11-25).** `surge_today`
+  (today's hours after arrival) and `surge_ahead` (the hazard-weighted window) share the detector and
+  threshold; gate item 7 puts forward the one with the lower pooled D1 mean J, so neither is chosen by
+  eye. Every candidate is measured behind the D-4(b) guard (`guarded.py`, which also counts the clipped
+  share), since that is how the composition would run it.
