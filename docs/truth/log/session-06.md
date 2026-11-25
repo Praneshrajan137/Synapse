@@ -765,3 +765,35 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   `measure.py` gained `--cells/--raw-out/--merge` (a smoke run on two seeds merged five parts
   correctly, and a W-d1 part no longer leaks into W's merge), and the hardened instruments
   reproduce all eight sections of S6-M-03 to S6-M-06 exactly (`instruments.json`, 902 s).
+- **S6-M-23 The first runs on GitHub (runs 45585110778 and 45585102451, 09:24-10:26Z).** All ten
+  measurement parts passed (12 to 21 minutes each on 4-vCPU runners, every replicate in its own
+  child with both replays); supply's tuning passed on both worlds (29 to 33 minutes). Two checks
+  stopped the rest, both as designed:
+  - *The merge* refused because the lane incumbent's J missed its frozen version (I2-L) in W's cell
+    L. In L the first decision (02:00, day 0) precedes any receipt, so the cell-blind lane rule
+    orders as I2-P there, and the trace of that order reaches the measured week on **4 of 128 D1
+    seeds** (k 72 +0.0886, k 129 -0.0000152, k 135 +0.0000152, k 150 +0.0000379; mean +0.0007 a
+    store-day). S6-M-14's "bit-identical to I2-L in L" was wrong: the 16-seed test compared sales,
+    which are equal on all four. The check now stays strict outside L and reports L's seeds; the
+    test asserts the lane decision by decision and whole outcomes outside L.
+  - Merged by hand from the downloaded parts, the check exposed a defect: on **W-d1, cell L, the
+    lane incumbent cost +448 a store-day against I2-L on every D1 seed**. W-d1's 12-hour items keep
+    their whole life in L (the halving stops at a floor), and the gate's "lane P for good once a life
+    equals the declared one" locked lane P. See S6-D-10.
+  - *Every surge tuning* stopped at the re-check that the final table, in reported mode, gives the
+    search's `J_i` to the bit. See S6-D-09.
+- **S6-D-09 The tuning's final check is fidelity (decided 2026-11-25).** The pooled surge detector
+  couples items (S6-D-06): an item's cost moves when other items' kappa moves, so the sealed search's
+  record of each item's cost, kept from its last accepted step, goes stale, and gate item 9's check
+  (reported `J_i` equal to the search's) cannot hold. The search runs as sealed; then the final
+  table is evaluated once more as the search evaluates, and reported mode must give that to the bit;
+  the search's record and its largest stale gap are published beside it.
+- **S6-D-10 The lane rule lets any shorter life decide (decided 2026-11-25).** Lane L once any
+  observed life at receipt is shorter than its item's declared life; the "lane P for good" clause is
+  gone. No parameter of cell L is used. On W, where no life stays whole in L, every lane is as
+  before (the golden decision digests are unchanged); on W-d1 the lane in L now settles to L, and the
+  lane incumbent then equals I2-L on the 16 seeds checked. Tests on both worlds, the old rule planted
+  and caught; the whole challenger suite passes (101).
+- **Re-launched on the corrected code (14:35Z):** the measurement (run 45635668986, stage B at
+  `b268407`) and all six tunings (run 45635834163, stage C at `ba90d68`, which merges stage B's
+  fixes).
