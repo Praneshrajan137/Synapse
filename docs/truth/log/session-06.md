@@ -896,3 +896,15 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   validation seeds, the fitted composition against each cell's incumbent, one runner per world and
   cell, every replicate in a fresh child with both replays. The validation seeds are used for the
   first time, after the composition is committed (gate item 4).
+- **S6-M-29 Power (GitHub run 45655113872, 16:33-16:37Z; `docs/truth/composition/power.json`,
+  committed as `15337b4` with ADR-064).** The fitted composition against each cell's incumbent on the
+  32 validation seeds (k 32-63), every replicate in a fresh child with both replays. **`n_c` = 200 in
+  every cell of both worlds** (PREREG-1's floor): W N +2.195 (`s_c` 2.338; SYNAPSE's I2-P against N's
+  I2-N), S1 -1.204 (2.183), L, S2 and S3 exactly equal to the cell's incumbent on these seeds (`s_c`
+  0, so 200 by the rule); W-d1 N +2.603 (2.153), S1 -0.820 (3.146), L, S2, S3 equal. At `n_c` = 200 the
+  run can detect, by a normal guide, a C1 breach in N only above about +14.2, and C2 in S1 needs a mean
+  advantage above about 16.4 (W) or 16.6 (W-d1): against a measured 1 to 2, as F-43 said.
+- **The dry run launched (16:37Z, run 45655919440):** D3 (k 448-647, 200 a cell), both worlds, every
+  arm (the cell's incumbent, SYNAPSE, its lane incumbent, SYNAPSE without the lane rule, SYNAPSE
+  without the surge response), 100 runner jobs of 20 replicates, each SYNAPSE arm in a fresh child
+  with both replays.
