@@ -797,3 +797,30 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
 - **Re-launched on the corrected code (14:35Z):** the measurement (run 45635668986, stage B at
   `b268407`) and all six tunings (run 45635834163, stage C at `ba90d68`, which merges stage B's
   fixes).
+- **S6-M-24 Every component alone on D1, both worlds (measured on GitHub, run 45635668986,
+  14:35-14:56Z; stage B at `b268407`; parts, merge and branch share code digest `e7cbd125`;
+  `docs/truth/challengers/measure-d1-{W,W-d1}.json`).** Change in J against the lane incumbent, money
+  per store-day, two-sided 95% BCa (10,000 resamples), 128 seeds per cell, every replicate in a fresh
+  child with both replays. On **W**: surge, today's hours, **-2.37 [-3.03, -1.81] in S1** and exactly
+  0 in N, L, S2, S3 (no alarm outside S1, none before an onset); surge, whole window, -0.87 [-3.95,
+  +2.27] in S1; same-day sensing -0.05 [-0.24, +0.15] in N, +0.90 [+0.63, +1.18] in L, -1.86 [-2.16,
+  -1.57] in S1 (it senses the surged days), about 0 in S2 and S3; supply at kappa 1 is the incumbent
+  itself, its flags catching all 128 disruptions in S2 (median 31 h) and S3 (19 h) with no false
+  alarm; the Sentinel far worse (for this world, guarded, +60 to +144; as built +708 to +972). On
+  **W-d1**: surge, today's hours, -2.37 [-3.07, -1.77] in S1 and 0 elsewhere; sensing +1.0 to +1.4
+  in N, L, S2, S3 and -1.42 in S1; the same pattern otherwise. Against the cell's incumbent the lane
+  incumbent costs +2.39 [+1.84, +2.92] in N (I2-P against I2-N, as gate item 1 said it would). The
+  gate's headroom oracle is 36.8 better than the lane incumbent in S1 and 30.2 and 21.6 *worse* in
+  S2 and S3 (its gate rule for supply orders too much; freeze W's informed variant is the useful
+  reference there). The lane rule against its frozen version in L: 4 of 128 seeds differ on W (mean
+  +0.0007), 12 on W-d1 (mean -0.006), all from the first decision; exactly equal elsewhere.
+- **The candidates by gate item 7 (S6-D-08: lowest pooled D1 mean J over the lane's cells, behind
+  the guard, kappa 1).** `P/surge`: **surge, today's hours** on both worlds (W 237.735 against the
+  whole-window plan's 238.110; W-d1 360.221 against 360.814). `P/calm` and `L/calm`: **same-day
+  sensing** on both (the Sentinels far behind); only W's `P/calm` is below its lane incumbent
+  (237.872 against 238.328), so the others will not open D2 unless the composition's own D1 check
+  says otherwise. `P/supply`: the supply response, judged once tuned.
+- **Stage B is PR #113** (`feat/challengers`, 32 files, all new apart from `kernel.yml`'s test
+  list and timeouts), opened 2026-11-25 after `gate_surface`, `workflow_shape_truth`,
+  `required_checks_truth`, `doc_truth` (20/20; verify_claims 56 PASS, 0 FAIL, 12 SKIP) and the jitter
+  hook passed locally.
