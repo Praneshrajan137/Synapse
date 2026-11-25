@@ -698,3 +698,45 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   threshold; gate item 7 puts forward the one with the lower pooled D1 mean J, so neither is chosen by
   eye. Every candidate is measured behind the D-4(b) guard (`guarded.py`, which also counts the clipped
   share), since that is how the composition would run it.
+- **S6-M-19 The surge threshold, fitted on both worlds (measured 2026-11-25, 06:23-07:49Z; `python -m
+  scripts.challengers.calibrate_surge`, 10 workers, every replicate in a fresh child with both
+  replays; `docs/truth/challengers/surge-threshold.json`).** Largest evidence on N, S2 and S3 at the
+  tuning and D1 seeds (160 each): W 2^11.65 (N, k 16, hour 218), 2^7.06 (S2), 2^7.06 (S3), so the
+  threshold is **2^12**; W-d1 2^12.23 (N, k 16, hour 218), 2^8.99, 2^6.73, so **2^13**. On D1's S1
+  seeds (a look, not a fit): W detects 120 of 128 surges before their end plus a day, median **12.3
+  hours** after the onset (quartiles 8.2 and 19.7); W-d1 119 of 128, median 14.5 hours; no alarm
+  before an onset, none after a surge has left the memory. While alarmed, 49.7% of surged deciding
+  items are attributed during the surge, 3.1% of unsurged ones, 12.1% of surged ones after the end;
+  the planned multiplier's median over the true size is 1.01. The delay hardly depends on the
+  threshold (median 10.6 hours at 2^4, 15.1 at 2^24): the evidence climbs steeply once a surge
+  shows. The committed code (`dcff3ca`) reproduces both recorded maxima to the bit.
+- **S6-M-20 Stage B's tests (measured 2026-11-25).** `tests/kernel/challengers`: exact helpers
+  against `fractions` and `math.log` (8), the surge evidence against a scipy brute force to 1e-8 in
+  log2 on three real windows, kept days equal to a fresh detector's bits (5), and every component's
+  batch independence, absence of carry-over, last-day equivalence on 96 hours, the lane on D1 seeds,
+  no supply flag without a supply shock, item non-interference where claimed, no protected seed in a
+  parameter file, and golden decision digests (38); each claim with a planted failure, each plant
+  caught. 4 min 51 s on the laptop alone. The light kernel job now runs them (timeout 15 to 25
+  minutes). The lane rule and the supply flags are also checked on all 128 D1 seeds of both worlds by
+  the D1 measurement.
+- **S6-D-08 The surge candidate is chosen before either plan is tuned (decided 2026-11-25).** Gate
+  item 7's "one candidate per entry, the lowest pooled D1 mean J" is applied to stage B's D1
+  measurement at `kappa = 1`, behind the guard; only the chosen plan is tuned (halving the tuning's
+  compute). The tuned candidate must then still be below the lane incumbent on D1, pooled over lane
+  P's cells, before D2 is opened for it.
+- **The composition (stage C, branch `feat/composition`, worktree `.claude/worktrees/s6-c`, commit
+  `fa00899`).** `synapse_kernel/challengers/composition.py`: the lane gives `q_I`; per item the
+  regime (supply, then surge, then calm; assessed only when a lane-P entry is trusted); the trust
+  map sends (lane, regime) to one decider; every order behind the guard; a per-replicate digest of the
+  record. With nothing trusted it equals the lane incumbent to the bit in all five cells (the reduced
+  freeze C's fallback); with `P/calm` trusted it equals the guarded component where nothing alarms.
+  `scripts/challengers/fit.py`: `tune` (kappa by the sealed search, a replicate where the candidate
+  never acts priced once since its orders are the lane incumbent's at every kappa; the final table
+  re-evaluated in reported mode must give `J_i` to the bit) and `trust` (gate item 7). Smoke tests
+  use non-protected seeds only (tuning k 0-1, D1 k 64-65, and k 2000-2001 standing in for D2, which
+  stays unopened). The tuning's smoke run: 8 replicates, 49 evaluations, the reported re-check equal
+  to the bit, 402 s.
+- **S6-M-21 The D1 measurement started (2026-11-25T08:31:43Z, head `dcff3ca`;
+  `python -m scripts.challengers.measure`).** Nine component variants, five cells, 128 seeds, both
+  worlds, a fresh child per replicate with both replays; the lane rule checked against its frozen
+  version on every seed.
