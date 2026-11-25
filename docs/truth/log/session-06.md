@@ -752,3 +752,16 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   scaled each to its own grid minimum and overstated no-sales days. E-TP-15 A long run that digests
   its own source when it ends must not share a worktree with work in progress: stage C was written in
   its own worktree while stage B's measurement ran.
+- **S6-M-22 The long runs moved to GitHub's runners (the operator, 2026-11-25: "if it will take
+  longer then 30 minutes, you can test that in github and wait").** The repository is public, so the
+  standard 4-vCPU runners cost nothing; no existing workflow fires on a `compute/**` push. The local
+  D1 measurement (started 08:31Z) and supply tuning were stopped, no process left. Two temporary
+  branches, never merged, each carrying one workflow: `compute/s6-measure` (stage B's code at
+  `0d773e0` plus the workflow; run 45585110778: one job per world and cell, then a merge that
+  assembles the parts and analyses them) and `compute/s6-tune` (stage C's code at `87fafe1` plus the
+  workflow; run 45585102451: kappa for supply, surge_today and surge_ahead on both worlds; both
+  surge plans are tuned only to save waiting, the candidate still being chosen at kappa 1 by
+  S6-D-08). The isolation tests passed on every runner before its part began. Meanwhile, locally:
+  `measure.py` gained `--cells/--raw-out/--merge` (a smoke run on two seeds merged five parts
+  correctly, and a W-d1 part no longer leaks into W's merge), and the hardened instruments
+  reproduce all eight sections of S6-M-03 to S6-M-06 exactly (`instruments.json`, 902 s).
