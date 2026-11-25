@@ -600,3 +600,26 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   `tools/plant.py`, `plants/analysis.json`). The golden stream digest on numpy 2.4.4 is
   `1b3cf648752b35a5...`. Gate surface unchanged (761 rows); `doc_truth` 20/20; `verify_claims`
   56 PASS, 0 FAIL, 12 SKIP.
+- **S6-M-12 Deviation 1's run (measured; `python -m scripts.kernel.deviation_1 --uncalibrated
+  synapse_kernel/worlds/release_world_uncalibrated.json`, started 2026-11-24 21:34 IST, finished
+  23:46).** Steps 0 and 1 reproduced freeze W's record (2.38% at 1, 3.09% at `1/sqrt(2)`); then
+  3.72% (0.5946), 4.24% (0.5453), 4.38% (0.5221), 4.40% (0.5109), 4.52% (0.5054). 5.46% is not
+  reachable inside the frozen bracket [0.5, 2], so the closest evaluated point is kept: **scale
+  0.5054, shelf lives 12, 24, 36, 61, 85 hours**, a 5-day warm-up, 12-day replicates. The frozen
+  driver's `main` then ran unchanged on W-d1 (5,248 s): the same versions selected (I2-N in N, I2-L in
+  L, I2-P in S1 to S3; contest I2-P); N's incumbent costs 300.45 (waste 4.79% of sales, fill 86.0%)
+  against freeze W's 189.69; L's 482.03 against 395.91; `M_c` 14.527 and S1 16.063 (`D_c` of S1
+  4,227.2, the measured week moved by the shorter warm-up: inferred). Headroom on W-d1: S1 the gate's
+  oracle +39.37 unguarded, +36.05 guarded; S2 the informed variant -1.58, guarded -2.28; S3 +9.69,
+  guarded +7.74. The pattern is freeze W's: room in S1, none in S2 or S3.
+- **The session's process ended overnight (2026-11-24 after 23:47 IST to 2026-11-25 08:27).** Deviation
+  1 had already finished; the in-process sensing comparison (design seeds) was lost and re-run. No
+  outside action was in flight.
+- **S6-M-13 Deviation 1 frozen and stamped (measured 2026-11-25).** `check_deviation_1.py` (stdlib)
+  ticks every item: 12 files hashed, chained to `SHA256SUMS-W` (`089aed72...`), steps 0 and 1 equal to
+  freeze W's, the bisection recomputed from the shares, W-d1 rebuilt from the uncalibrated world,
+  `M_c` derived, headroom as reported. Four planted faults against it, each caught (an edited world, an
+  edited stated scale, the chain dropped, an edited share); `seals.yml` runs it. 15 tests;
+  `verify_claims` 57 PASS, 0 FAIL, 11 SKIP; gate surface 763 rows. `SHA256SUMS-D1` (sha256
+  `c7751cad90a7934c...`) stamped at 2026-11-25T03:07:09Z through four calendars, pending Bitcoin.
+  PR #112.
