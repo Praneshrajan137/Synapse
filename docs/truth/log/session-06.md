@@ -850,3 +850,9 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   divergences: the production image has no `window.__atlasHarness`). The frontend PR jobs that
   install chromium pass on 24.04; three other frontend reds (zod advisory, ratchet, FE-INV coverage)
   predate it and are what PR #89 repairs.
+- **Stage B merged (2026-11-25T15:48:47Z, #113 as `3254f1c`)** under the standing approval, every
+  check green on a head containing `main`. The light kernel job ran the challenger suite on Linux with
+  **numpy 2.4.6 and simpy 4.1.2** (230 passed, 3 skipped for scipy), so the seven golden decision
+  digests recorded on Windows with numpy 2.4.4 were reproduced bit for bit across platforms and numpy
+  patch versions (scorecard P23), and the analysis stream's golden digest held there too. GitHub's API
+  answered two merge calls with 502 while performing the first.
