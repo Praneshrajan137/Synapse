@@ -877,3 +877,22 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   [-2.888, -1.621], fill +0.0023; N, S2 and S3 exactly 0 (no alarm, identical orders).
 - **Round 3 launched (16:05Z, run 45650999790):** W's `P/surge` against the composition without it
   (sensing having failed, that is the lane incumbent), and W-d1's whole check, which needs cell L.
+- **S6-M-28 The trust maps, both worlds (rounds 3 and 4 on GitHub, runs 45650999790 and
+  45652046108, 16:05-16:25Z; `docs/truth/composition/trust-{W,W-d1}.json`).** **W:** `P/surge`
+  surge-today **trusted**, S1 -1.941 [-2.537, -1.501], fill +0.0017, N, S2 and S3 exactly 0; the whole
+  map re-checked against the lane incumbent in all five cells passes (L, N, S2, S3 exactly 0). **W-d1:**
+  the whole map passes likewise (S1 -2.145 [-2.888, -1.621]). **Both worlds' trust map is `{P/surge:
+  surge_today}`**: SYNAPSE is the lane incumbent everywhere, plus the surge response planning today's
+  hours with its tuned kappa for items attributed to a surge while the store's alarm stands, behind the
+  guard. Named components for the ablations (gate item 16): the lane rule (Freshness Guardian) and the
+  surge response (Disruption Shield). No entry was backed off. 60 run files (W 32, W-d1 28) are
+  workflow artifacts; the records name each with its sha256 and keep every D2 look's per-seed deltas.
+  The decision path is unchanged since the runs' code (`1e2a8af`): only the planner's record changed.
+- **Stage C is PR #115** (`feat/composition`, 20 files): the composition, `fit.py`, the kappa tables,
+  the trust records and parameters, ADR-063, and tests including the fit's seed ranges against every
+  protected range (with a plant) and the fitted composition's golden decisions (W, S1, k 67:
+  `9af66520...`). Locally: 243 kernel tests, ruff, mypy, and the four truth gates pass.
+- **Power launched (16:33Z, run 45655113872, `compute/s6-confirm`):** `s_c` and `n_c` on the 32
+  validation seeds, the fitted composition against each cell's incumbent, one runner per world and
+  cell, every replicate in a fresh child with both replays. The validation seeds are used for the
+  first time, after the composition is committed (gate item 4).
