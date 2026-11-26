@@ -1050,3 +1050,15 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   4. Is the dry run a faithful stand-in? Compare its code path with the confirmatory path line by
      line.
   5. Does anything in the challenger processes reach what PREREG-1 section 1 forbids?
+- **S6-M-32 Deviation 1's proof confirmed in Bitcoin (2026-11-26, about 04:40Z; through the
+  `opentimestamps` library in session 5's `ots-venv`, E-TP-09).** All four whitelisted calendars
+  answered (alice and bob 977462, catallaxy 977468, finney 977485). Each attestation was checked
+  against mempool.space and blockstream.info:
+  - the header hashes to the block;
+  - its merkle root is the attested message;
+  - its work meets its target;
+  - both explorers name the same block.
+
+  `SHA256SUMS-D1` existed by **block 977462, 2026-11-25T03:56:39Z**. The upgraded
+  `SHA256SUMS-D1.ots` is committed on this record branch; `.ots` files are editable under the
+  add-only rule.
