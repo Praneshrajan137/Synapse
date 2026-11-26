@@ -24,6 +24,9 @@ measurements, S6-D-nn decisions, F-nn findings (continuing `TRUTH-MAP.md`).
   standing approvals for merges and for freeze C's push, the calibration override (deviation 1) and
   gitleaks kept local-only (S6-D-02 to S6-D-04). Record branch `docs/truth-session-6` (worktree
   `.claude/worktrees/s6-record`). Stage A is next.
+- **2026-11-26, 04:30Z.** Stages A, A2, D1, B and C are merged (#110 to #113, #115). The runner
+  (D2) is #116, its dry run re-run to the bit with the per-item breakdown (S6-M-31). Freeze C
+  (stage E) is drafted in the session's scratch folder; it is built on `main` once #116 merges.
 
 ## Usage of the Claude plan
 
@@ -908,3 +911,84 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   arm (the cell's incumbent, SYNAPSE, its lane incumbent, SYNAPSE without the lane rule, SYNAPSE
   without the surge response), 100 runner jobs of 20 replicates, each SYNAPSE arm in a fresh child
   with both replays.
+- **S6-M-30 The dry run (GitHub run 45655919440, 2026-11-25 16:37-16:50Z; 100 jobs, all success;
+  merged locally, committed `2cf86b0`).** D3, 200 replicates a cell, both worlds. Each value is
+  money per store-day, with its 95% interval.
+  - **C1 holds on both worlds.**
+    - N +2.27 [+1.87, +2.67] on W and +2.16 on W-d1, against `M_N` 14.5.
+    - L -0.001 [-0.004, +0.001] on W and -0.003 on W-d1.
+    - S1 -2.09 [-2.55, -1.73] on W and -2.48 [-3.08, -1.98] on W-d1.
+    - S2 and S3 exactly 0.
+  - **C2 fails.** In S1 the one-sided bound is 1.64 against 16.02 on W, and 1.84 against 16.06 on
+    W-d1. S2 and S3 fail too. **C3 fails.** Holm rejects nothing at its first step.
+  - **D-4(a) against the cell's incumbent** fails in N, by construction (ADR-063). It also fails in
+    L, by a hair: the upper end is +0.001, from the first decisions, which come before any receipt
+    shows the shelf life. It holds in S1, S2 and S3. **D-4(a) against the lane incumbent** holds in
+    every cell.
+  - **The ablations.** The lane rule has a measured effect: L +552 [+545, +559] on W and +447 on
+    W-d1. The surge response has no measured effect, by D-5's rule: S1 +2.09 [+1.78, +2.47], inside
+    ±16.0.
+  - **The clipped share** of the surge response's decisions in S1 is 4.6% on W and 6.3% on W-d1.
+  - **Time.** The longest part took 136 s on W and 146 s on W-d1.
+- **PR #115 merged** (stage C) at 2026-11-26T03:26:42Z, as `31db5b8`, under the standing approval.
+  Its head contained `main`, and its 22 checks passed (3 skipped).
+- **F-48 The runner as first written could not have produced section 7's per-item breakdown, and its
+  merge was looser than ADR-064 said (read, 2026-11-26, while writing #116's description; found
+  before any attack).** The defects were these:
+  - **No per-item breakdown.** PREREG-1 section 7 reports every cell "with per-item breakdowns".
+    The analysis of #111 computes the band and the clipped share but no per-item breakdown. Worse,
+    the runner discarded each replicate's per-item costs. A confirmatory run would have needed a
+    second attempt to produce one.
+  - **The merge skipped instead of refusing.** It skipped parts of another attempt rather than
+    refusing them.
+  - **The merge checked too little.** It checked no part's round, signature, seeds, or code
+    against the checkout.
+  - **The attempt check was incomplete.** `check_attempt` accepted a record naming another round,
+    or one recorded against other freeze C sums.
+  - **A bad record crashed the runner.** For a record not on `origin/main`, git's error escaped as
+    a traceback.
+- **S6-D-11 (2026-11-26). The runner is repaired before the freeze, and the dry run re-run** (my
+  call, within stage D2's remit; nothing frozen yet).
+  - **`20546c3`.** `check_parts` refuses each of the following:
+    - a part of another attempt (label, round or signature);
+    - a part of another world, or holding a cell outside the five;
+    - challenger code that differs from the merging checkout's;
+    - other arms than the world's;
+    - a missing or repeated replicate;
+    - a replicate run with another seed than the round, or D3, gives it.
+
+    `check_attempt` also refuses a record for another round or for other sums.
+  - **`9a2b3e8`.** The runner keeps item costs for the incumbent, SYNAPSE and the lane incumbent,
+    and reports each item's mean cost per arm and cell, by `math.fsum`. This is description only.
+    `analysis.py` is untouched, so #111's "written before any SYNAPSE number" still holds for every
+    claim test.
+  - **Tests.** `tests/confirm` grows from 8 to 28. Each of 14 faults planted one at a time in
+    `run.py` is caught.
+  - **The re-merge.** The 100 parts of S6-M-30 re-merge through the stricter merge with a
+    byte-identical analysis (`2fe4b9e`).
+- **S6-M-31 The dry run re-run (GitHub run 45751534699, 2026-11-26 03:51-04:07Z; 100 jobs, all
+  success; committed `9b2d9fd`).** It reproduces S6-M-30 to the bit: the analysis and every cell's
+  SYNAPSE orders digest are identical on both worlds. That makes two independent runs of the same
+  seeds on different runners. The per-item breakdown is new, and in every cell the per-item deltas
+  sum to the analysis's mean delta (W N +2.265183032 both ways).
+- **The light job on #116 went red, from my own edit (E-TP-13 again).** A heredoc wrote a literal
+  `\n` where a line continuation belonged, so pytest received `n` as a path. `9ab050d` fixes it.
+  Checking that fix, I echoed the workflow's lint lines through bash with an off-by-one `sed` range,
+  so its `pip install "ruff==0.14.14" "mypy==1.20.0"` really ran against the operator's
+  `C:\Python314`.
+  - **What it upgraded:**
+    - mypy 1.19.1 to 1.20.0;
+    - pathspec 0.12.1 to 1.1.1;
+    - librt 0.7.8 to 0.17.0;
+    - mypy_extensions 1.1.0 to 1.2.0.
+
+    pip then flagged dbt-core 1.9.10 and dbt-common 1.37.5 as conflicting with the new pathspec.
+  - **Reverted at once** with `pip install --no-deps` of the four previous versions. `pip check`
+    then shows only black 26.1.0 wanting pathspec ≥ 1.0. That conflict was already there, since
+    pathspec was 0.12.1 before. **E-TP-16:** never run a workflow's `run:` lines on this machine to
+    inspect them; print them instead.
+- **The runner's pull request is #116** (`feat/confirm-runner`). It holds:
+  - power and the attempt record;
+  - the runner and the dry run;
+  - ADR-064;
+  - the light job's new scope, with `GATE_SURFACE.md` regenerated.
