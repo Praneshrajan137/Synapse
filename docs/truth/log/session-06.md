@@ -1062,3 +1062,28 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   `SHA256SUMS-D1` existed by **block 977462, 2026-11-25T03:56:39Z**. The upgraded
   `SHA256SUMS-D1.ots` is committed on this record branch; `.ots` files are editable under the
   add-only rule.
+- **S6-M-33 The composition and the analysis under Pyodide (measured 2026-11-26, about 05:00Z;
+  outside action O4).** Setup: Node 24.11.0 with session 5's scratch install, Pyodide 314.0.8,
+  Python 3.14.2, numpy 2.4.6 in WebAssembly. The harness is `scratchpad/pyodide_s6/parity_c.mjs`,
+  and the files were copied from the freeze candidate as git stores them.
+  - **The bootstrap stream.** The analysis's index stream digest equals the frozen
+    `GOLDEN_DIGEST` (`1b3cf648...`), in 0.41 s.
+  - **The golden decisions.** The fitted composition's 52 decisions (W's parameters, S1, D1 seed
+    k 67) give `9af66520...`, the digest Windows (numpy 2.4.4) and Linux CI give. One replicate
+    takes 3.37 s, about 0.26 s per simulated day, against session 8's budget of 3 s a day.
+  - **The frozen data.** `assert_world_frozen` and `assert_tables_frozen` passed.
+
+  So the composition and the analysis are exact on three runtimes.
+- **F-49 Freeze W's run-time check refuses a clean kernel under Python 3.14 (measured, S6-M-33).**
+  `integrity.assert_frozen()` raised `synapse_kernel.release.engine.ReleasePolicy.__protocol_attrs__
+  was changed in place in memory after import`. Python 3.14 fills a Protocol's
+  `__protocol_attrs__` lazily, after import, and the check compares class dictionaries with
+  their state at import. That is the same class of false alarm as E-TP-11 (`__slotnames__`).
+  - **Not affected:** the native runs on Python 3.11, which include the confirmatory run.
+  - **Affected:** a browser that runs the check, which is session 8's concern.
+  - **The fix is a deviation.** `integrity.py` is frozen by freeze W, so changing it needs a
+    deviation (or a new module beside it) that ignores attributes the interpreter itself fills
+    in lazily.
+
+  *False if* the refusal also occurs under Python 3.11, or a 3.14 build that does not fill the
+  attribute lazily passes.
