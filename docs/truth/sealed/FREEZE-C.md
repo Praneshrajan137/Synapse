@@ -54,6 +54,17 @@ evidence (session 6, F-48 and the attack's entries).
 | B, fixes | A failed part had no defined path; executions were neither confined to nor recorded on GitHub's runners; the attempt trusted the checkout's own freeze C; a rehearsal would overwrite frozen files; failures came only after the signature was read; the confirmatory path had never run | ADR-064's rules (below), each enforced in `run.py` and tested. The rehearsal ran on GitHub's runners and found that `drand.cloudflare.com` refuses urllib's default User-Agent; the runner now sends a generic one |
 | Notes | Power's provenance; the surge threshold's provenance; the test context; completion of a run; partial merges; numpy per part; the difference in differences; launch parity in the run | See "The numbers fixed here" and "Rules from here" |
 
+Three more causes surfaced while the repairs were proven. Each was shown failing before its fix and
+passing after (truth log F-52 to F-54):
+
+- **CI's numpy 2.4.6 masked every argument test.** The numpy refusal sat ahead of the argument
+  rules; the two now live apart.
+- **`drand.cloudflare.com` refuses urllib's default User-Agent.** The runner sends a generic client
+  name, and all three relays now verify a known round on the runners.
+- **The analysis's normal distribution was not the same function on every platform.** Phi and its
+  inverse are now exact, and merges of the same parts on Windows and on a Linux runner give a
+  byte-identical analysis (decision S6-D-14).
+
 ## What is frozen, item by item (PREREG-1 section 5)
 
 | Item | Where | What it holds |
@@ -64,10 +75,10 @@ evidence (session 6, F-48 and the attack's entries).
 | Fitted on exploratory seeds only | the six kappa records (tuning, k 0-31); `docs/truth/challengers/surge-threshold.json` (tuning and D1); the trust records (D1, k 64-191; D2, k 192-319) | No fit touched validation (k 32-63), D3, D4 or the scoping seeds. The checker reads every record's seed range and checks it against its role (see the list after the table) |
 | Evaluation counts | the kappa records, the trust records | 2,040 to 4,672 replicate-evaluations per kappa table. Each final table was re-run in reported mode and equals the record to the bit, and the counts are consistent with the search's record. Every look at D2 is published, with its per-replicate deltas and the digests of its run files: 32 on W, 28 on W-d1 |
 | `s_c` and `n_c` | `docs/truth/composition/power.json` | On the 32 validation seeds, run with the code frozen here. **`n_c` = 200 in every cell on both worlds** |
-| The analysis code | `synapse_kernel/proof/analysis.py`, and the runner's merge and its description | See "What the analysis computes" below the table |
+| The analysis code | `synapse_kernel/proof/analysis.py`, and the runner's merge and its description | See "What the analysis computes" below the table. Phi and its inverse are exact and correctly rounded, so the analysis gives the same bits on every platform |
 | The numpy version | `freeze-c.json`, `numpy`; `scripts/confirm/run.py`, `NUMPY` | 2.4.4. The runner and the merge refuse any other version, and the bootstrap stream's golden digest (`1b3cf648...`) is also checked |
 | The runner and its attempt rule | `scripts/confirm/` (a closed tree), `scripts/challengers/child.py` and `isolate.py`, `synapse_beacon/` | One attempt per pushed record and one workflow run (ADR-064). See "What the runner refuses" below |
-| The dry run | `docs/truth/composition/dry-run-{W,W-d1}.json` | Every statistic of the confirmatory run, on D3 (k 448-647) standing in for the round. Its parts and its merge ran on GitHub's runners |
+| The dry run | `docs/truth/composition/dry-run-{W,W-d1}.json` | Every statistic of the confirmatory run, on D3 (k 448-647) standing in for the round. Its 100 parts ran in GitHub run 45956771216 and were merged on a runner in run 45963703517 |
 | The tests that define a defect | `tests/kernel/challengers/`, `tests/kernel/proof/`, `tests/confirm/`, `tests/kernel/__init__.py` | PREREG-1 section 5 allows a corrected run only after "a failure of a test committed before freeze C, or a crash". `freeze-c.json` names them, and records the invocation and the digests of the shared test context (`conftest.py`, `pyproject.toml`, which are not frozen) |
 
 **Seed ranges, by role.** The checker reads each range from its record and checks it against its
@@ -111,6 +122,12 @@ existed on the release world. It computes:
 - the ablations;
 - the 27-point band;
 - the clipped share.
+
+Phi and its inverse are computed in decimal arithmetic to 80 digits and rounded once. Against 60-
+and 80-digit mpmath, both are correct to the bit at every point tested, and a golden digest of their
+bits is pinned in `tests/kernel/proof/test_phi.py`. The gate had fixed Phi from
+`statistics.NormalDist`, whose bits follow the platform and the Python version; S6-D-14 records the
+change, and no verdict moved.
 
 The runner adds, as description: the per-item breakdown; each shock cell's difference in differences
 against N; and every replicate's totals.
@@ -183,8 +200,9 @@ incumbent, with `s_c` in parentheses.
 
 **The dry run.** D3 stands in for the round, with 200 replicates per cell. Each value is a mean
 delta with its 95% interval, except the ablations', which are 90% intervals, as PREREG-1 section 7
-defines them. Three runs on GitHub's runners agree to the bit: the analysis and every cell's SYNAPSE
-orders digest are identical.
+defines them. Three runs on GitHub's runners agree on every replicate: every cell's SYNAPSE orders
+digest is identical across them. The final run's parts, merged on a Linux runner and on Windows by
+the code frozen here, give a byte-identical analysis.
 
 | | W | W-d1 |
 |---|---|---|
@@ -200,6 +218,7 @@ orders digest are identical.
 | D-4(a) against the lane incumbent | holds in every cell | holds in every cell |
 | Ablation: the lane rule (90%) | measured effect: L +552 [+545, +559] | measured effect: L +447 [+441, +453] |
 | Ablation: the surge response (90%) | no measured effect: S1 +2.09 [+1.78, +2.47], inside ±16.0 | no measured effect: S1 +2.48 [+2.06, +2.98] |
+| Difference in differences against N (description) | S1 -4.36; S2 and S3 -2.27 | S1 -4.64; S2 and S3 -2.16 |
 
 ## Read plainly, before the round
 
@@ -265,8 +284,9 @@ They are published as found. The world and the claims were not changed to make r
   (`scripts/truth/make_freeze_c.py`), not by the checker.
 - **The trust looks' raw run files are not committed.** Their digests are. The per-replicate deltas
   that the trust rule reads are in the trust records.
-- **A BCa endpoint's last bits can depend on the platform.** `statistics.NormalDist` uses
-  `math.erf`. The merge runs on a runner, and records its environment.
+- **The run's environment is pinned, not universal.** It requires numpy 2.4.4 and CPython 3.11, as
+  the runner and the merge enforce and record. The analysis is the same bits on Windows and Linux,
+  and Phi under Pyodide too. A different numpy is refused rather than trusted.
 - **The checks inside a process cannot see tampering below Python,** such as a patched interpreter
   or a patched numpy. That is why:
   - the challenger runs in a process of its own;
