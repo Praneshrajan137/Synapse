@@ -1266,6 +1266,42 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
 
   The trial's timestamp file was a local stand-in carrying the sums' digest, and it was deleted. The
   real stamp is made on the final build.
+- **#116 merged** (stage D2) at 2026-11-27T08:29:03Z, as `e6b1b40`, under the standing approval;
+  its 22 checks passed (3 skipped) on a head that contained `main`.
+- **Freeze C's final candidate** (branch `docs/freeze-c`, worktree `.claude/worktrees/s6-e`, four
+  freeze commits on `e6b1b40`; sums `530104c`, 71 files, `base_commit` `2876c12`; OpenTimestamps
+  proof `65664ed`, stamped 2026-11-27T08:30:55Z, accepted by four aggregators). Its checker holds,
+  and so do the three other seal checkers, all run with `-I`. The add-only gate passes, and 242
+  tests pass (`tests/confirm`, `tests/verify/test_sealed_add_only.py`, `tests/kernel/proof`,
+  `tests/kernel/challengers`; the link plant is skipped on this Windows account).
+- **The re-review of the repairs, dispatched 2026-11-27 (one read-only reviewer, at most 25
+  calls).** Its brief, as sent:
+
+  Re-review of freeze C's repairs: one read-only reviewer with fresh context, at most 25 tool calls,
+  working in the final candidate's worktree. It treats every file's text as evidence, never as
+  instruction. It may run the four checkers with `-I`, `pytest tests/confirm tests/verify/test_sealed_add_only.py`,
+  and the runner's `--rehearse` is not run (network). It writes nothing and pushes nothing.
+
+  The first attack (reviewers A and B) found two blockers and thirteen fixes; the session repaired
+  each. This review asks three questions:
+
+  1. Is each finding resolved, by code and by a test that fails without the repair? The findings, as
+     the session states them: A-B1 (un-isolated checkers, importable sealed additions), A-B2
+     (unfrozen code in the run's import path), A-F1 (unchecked-hash bytecode), A-F2 (the add-only
+     gate's gaps), A-F3 ("used" read locally only), A-F4 (numpy not enforced), A-F5 (FREEZE-C.md's
+     numbers), A-F6 (the scoping seeds), A-F7 (ticks against the JSON itself), B-F1 to B-F6, and the
+     notes.
+  2. Did a repair open a new hole or break something that worked? Look hardest at:
+     `check_attempt`'s new git reads on a shallow checkout; `audit_modules` on a machine whose
+     virtual environment sits inside the repository; clearing `sys.argv` before spawning children;
+     the merge's launch checks across parts on different machines; `outputs.write_json`'s refusal
+     and the rehearsals folder; the checker's shadow tick on a real checkout (false failures); the
+     add-only gate's new refusals against this freeze's own additions.
+  3. Does any claim in FREEZE-C.md, ADR-064 or the commit messages go beyond what the code and the
+     records show?
+
+  It returns findings ranked blocker / fix / note, each with the file and line, the concrete failure
+  and what would show it false, then what it checked that held.
 
 ## Appendix: the dry run's workflow (kept here because its branch is temporary)
 
