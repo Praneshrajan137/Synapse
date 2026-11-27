@@ -372,7 +372,9 @@ def tick_items(failures: list[str], listed: dict[str, str]) -> None:
             f"{len(trust['run_files'])} run files",
         )
 
-    spans: dict[str, tuple[tuple[int, int], tuple[str, ...]]] = {}
+    # Each range: (first, last), the ranges its role allows, and whether it is a fit (a fit must
+    # also stay off every protected range). The role is stated, never read out of a name.
+    spans: dict[str, tuple[tuple[int, int], tuple[str, ...], bool]] = {}
     for rel in files["kappa"]:
         record = _load(rel)
         name = Path(rel).name
@@ -394,46 +396,50 @@ def tick_items(failures: list[str], listed: dict[str, str]) -> None:
             "evaluations, the last the lowest; the parameters' table is the record's",
         )
         first, last = record["seeds"]["k"]
-        spans[f"{name} (a fit)"] = ((int(first), int(last)), ("tuning",))
+        spans[f"{name}"] = ((int(first), int(last)), ("tuning",), True)
     for rel in files["trust"]:
         record = _load(rel)
         first, last = record["d1"]
-        spans[f"{Path(rel).name} D1 (a fit)"] = ((int(first), int(last)), ("D1",))
+        spans[f"{Path(rel).name} D1"] = ((int(first), int(last)), ("D1",), True)
         found = re.search(r"\(k (\d+)-(\d+)\)", record["rule"])
         d2 = (int(found.group(1)), int(found.group(2))) if found else (-1, -1)
-        spans[f"{Path(rel).name} D2 (a fit)"] = (d2, ("D2",))
+        spans[f"{Path(rel).name} D2"] = (d2, ("D2",), True)
     for world in WORLDS:
         seeds = threshold["worlds"][world]["seeds"]
         for first, last in seeds["fit"]["k"]:
-            spans[f"threshold {world} {first}-{last} (a fit)"] = (
+            spans[f"threshold {world} {first}-{last}"] = (
                 (int(first), int(last)),
                 ("tuning", "D1"),
+                True,
             )
         for first, last in seeds["s1_look"]["k"]:
-            spans[f"threshold {world} S1 look {first}-{last}"] = ((int(first), int(last)), ("D1",))
+            spans[f"threshold {world} S1 look {first}-{last}"] = (
+                (int(first), int(last)),
+                ("D1",),
+                False,
+            )
     for rel in files["measurements"]:
         first, last = _load(rel)["seeds_k"]
-        spans[f"{Path(rel).name} (a measurement)"] = ((int(first), int(last)), ("D1",))
+        spans[f"{Path(rel).name}"] = ((int(first), int(last)), ("D1",), False)
     first, last = _load(files["instruments"])["seeds_k"]
-    spans["instruments.json (the gate's instruments, no fit)"] = (
-        (int(first), int(last)),
-        ("scoping",),
-    )
+    spans["instruments.json"] = ((int(first), int(last)), ("scoping",), False)
     power_rule = re.search(r"\(k (\d+)-(\d+)\)", _load(files["power"])["rule"])
-    spans["power.json (s_c, section 6)"] = (
+    spans["power.json"] = (
         (int(power_rule.group(1)), int(power_rule.group(2))) if power_rule else (-1, -1),
         ("validation",),
+        False,
     )
     run_py = (ROOT / "scripts/confirm/run.py").read_text(encoding="utf-8")
     d3 = re.search(r"^D3 = range\((\d+), (\d+)\)$", run_py, re.MULTILINE)
-    spans["the dry run (D3 standing in)"] = (
+    spans["the dry run"] = (
         (int(d3.group(1)), int(d3.group(2)) - 1) if d3 else (-1, -1),
         ("D3",),
+        False,
     )
     wrong = {
         name: span
-        for name, (span, allowed) in spans.items()
-        if not within(span, *allowed) or ("fit" in name and meets(span, *PROTECTED))
+        for name, (span, allowed, fit) in spans.items()
+        if not within(span, *allowed) or (fit and meets(span, *PROTECTED))
     }
     tick(
         failures,
