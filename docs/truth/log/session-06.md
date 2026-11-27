@@ -1181,3 +1181,155 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   text's instructions bind only where the operator's words ask. F-52 and F-53 above were each
   proven by intervention, before and after, as it asks. Whether to run the template as a session of
   its own is left to the operator.
+
+## Appendix: the dry run's workflow (kept here because its branch is temporary)
+
+`compute/s6-confirm` ran it from `.github/workflows/session6-confirm.yml`. The branch was never
+merged and is deleted at the close; session 7's confirmatory workflow starts from this text. It
+differs from what the confirmatory run needs in three ways:
+- it reads its stage from `docs/truth/composition/compute-stage.txt`, which is not a closed tree;
+- it runs `--dry-run`, not `--attempt <nonce>`;
+- its parts install no py_ecc, which a confirmatory part needs, and the rehearsal job shows how.
+
+```yaml
+# Truth session 6, stage D2: power on the validation seeds, then the dry run on D3, on runners.
+# Temporary: this file lives only on the compute/s6-confirm branch, which is never merged.
+# docs/truth/composition/compute-stage.txt names the stage that runs:
+#   - "power": one job per world and cell;
+#   - "dry-run": one job per world, cell and slice of ten. The dry run's merge is a job on a runner,
+#     as the confirmatory merge will be. Beside it, two rehearsals of the confirmatory path's outside
+#     steps on a known past round run on a shallow and a full checkout.
+name: Session 6 compute - power and dry run
+
+on:
+  push:
+    branches: ["compute/s6-confirm"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: session6-compute-confirm
+  cancel-in-progress: false
+
+jobs:
+  stage:
+    name: Which stage
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.read.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: echo "name=$(tr -d '[:space:]' < docs/truth/composition/compute-stage.txt)" >> "$GITHUB_OUTPUT"
+
+  power:
+    needs: stage
+    if: needs.stage.outputs.name == 'power' || needs.stage.outputs.name == 'final'
+    name: power ${{ matrix.world }} ${{ matrix.cell }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        world: ["W", "W-d1"]
+        cell: ["N", "L", "S1", "S2", "S3"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the kernel's closure, pinned as on the laptop
+        run: pip install "numpy==2.4.4" "simpy==4.1.1"
+      - name: s_c's paired differences on the validation seeds, this part
+        run: |
+          python -u -m scripts.confirm.power --worlds "${{ matrix.world }}" \
+            --cells "${{ matrix.cell }}" --workers 4 --raw-out parts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: power-${{ matrix.world }}-${{ matrix.cell }}
+          path: parts/
+          retention-days: 30
+
+  dry-run:
+    needs: stage
+    if: needs.stage.outputs.name == 'dry-run' || needs.stage.outputs.name == 'final'
+    name: dry run ${{ matrix.world }} ${{ matrix.cell }} ${{ matrix.slice }}/10
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        world: ["W", "W-d1"]
+        cell: ["N", "L", "S1", "S2", "S3"]
+        slice: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the kernel's closure, pinned as on the laptop
+        run: pip install "numpy==2.4.4" "simpy==4.1.1"
+      - name: Every arm at this slice of D3 (a fresh child per replicate, both replays)
+        run: |
+          python -u -m scripts.confirm.run --dry-run --worlds "${{ matrix.world }}" \
+            --cells "${{ matrix.cell }}" --chunk "${{ matrix.slice }}/10" --workers 4 --raw-out parts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dry-${{ matrix.world }}-${{ matrix.cell }}-${{ matrix.slice }}
+          path: parts/
+          retention-days: 30
+
+  merge:
+    needs: dry-run
+    name: merge the dry run's parts, on a runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the kernel's closure, pinned as on the laptop
+        run: pip install "numpy==2.4.4" "simpy==4.1.1"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dry-*
+          path: parts
+      - name: Both worlds, every part checked whole, nothing written before both are analysed
+        run: python -u -m scripts.confirm.run --dry-run --merge parts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dry-run-merged
+          path: docs/truth/composition/dry-run-*.json
+          retention-days: 30
+
+  rehearse:
+    needs: stage
+    if: needs.stage.outputs.name == 'dry-run' || needs.stage.outputs.name == 'final'
+    name: rehearse the outside steps (fetch-depth ${{ matrix.depth }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        depth: [1, 0]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ matrix.depth }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: The kernel's closure and the beacon verifier's
+        run: pip install "numpy==2.4.4" "simpy==4.1.1" -r synapse_beacon/requirements.txt
+      - name: The verifier, every relay and the git reads, on a known past round (never R_C)
+        run: python -u -m scripts.confirm.run --rehearse | tee rehearsal.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rehearsal-depth-${{ matrix.depth }}
+          path: rehearsal.json
+          retention-days: 30
+```
