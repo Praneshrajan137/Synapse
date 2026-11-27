@@ -1,23 +1,44 @@
-"""Check freeze C against itself: python docs/truth/sealed/check_freeze_c.py
+"""Check freeze C against itself: python -I docs/truth/sealed/check_freeze_c.py
 
-Standard library only, and no git, so anyone can run it anywhere on a copy of the repository.
-Freeze C (PREREG-1 section 5, truth session 6) fixes SYNAPSE's composition, its named components and
-its trust map, ``s_c`` and ``n_c``, the analysis code and the numpy version before the confirmatory
-round. This script refuses on any disagreement:
+Standard library only, and no git, so anyone can run it anywhere on a copy of the repository. Run it
+isolated (``-I``), so that no file beside it, nor the working directory, can stand in for a module
+it imports.
 
-1. every file listed in ``SHA256SUMS-C`` exists and has the digest recorded there, read as git
-   stores it (CRLF read as LF); the list includes ``SHA256SUMS``, ``SHA256SUMS-W`` and
-   ``SHA256SUMS-D1``, so freeze C is chained to PREREG-1's seal, to freeze W and to deviation 1;
-   and the frozen code trees hold no file the list does not name, so nothing can be added beside
-   the frozen code without a deviation;
-2. each item PREREG-1 section 5 lists for freeze C is ticked against the frozen files themselves:
-   the composition, its named components and its trust map, stated alike in the parameters, the
-   trust records and ``freeze-c.json``; fitted on exploratory seeds only, with every look at D2 and
-   every evaluation count published; ``s_c`` and ``n_c`` recomputed from the published deltas by
-   section 6's rule; the analysis code with its pinned bootstrap stream; the numpy version; the
-   round and its time, recomputed from the beacon's genesis and period; the runner and its
-   constants; the challenger code the dry run ran, recomputed; the dry run itself; the tests that
-   define a defect (section 5: "a failure of a test committed before freeze C").
+Freeze C (PREREG-1 section 5, truth session 6) fixes these before the confirmatory round:
+- SYNAPSE's composition, its named components and its trust map;
+- ``s_c`` and ``n_c``;
+- the analysis code and the numpy version.
+
+This script refuses on any disagreement, in two groups.
+
+**1. The files.**
+- Every file listed in ``SHA256SUMS-C`` exists and has the digest recorded there, read as git stores
+  it (CRLF read as LF). No listed name is absolute or climbs out of the repository.
+- The list includes ``SHA256SUMS``, ``SHA256SUMS-W`` and ``SHA256SUMS-D1``, so freeze C is
+  chained to PREREG-1's seal, to freeze W and to deviation 1.
+- The frozen code trees hold no file and no link that the list does not name.
+- Nothing unfrozen can stand in for the run's code:
+  - no ``scripts/__init__``;
+  - no package or extension module beside a frozen module;
+  - no bytecode loaded without its source;
+  - no root-level module named after the standard library or the run's third-party packages.
+- ``SHA256SUMS-C.ots``, the OpenTimestamps proof, is a proof of these very sums.
+
+**2. Each item of PREREG-1 section 5**, ticked against the frozen files themselves:
+- the composition, its named components and its trust map, stated alike in the parameters, the trust
+  records and ``freeze-c.json``;
+- the kappa tables of the parameters, equal to their records, whose evaluation counts are published
+  and consistent;
+- fitted on exploratory seeds only: every record's seeds lie where its role allows;
+- every look at D2 published;
+- ``s_c`` and ``n_c``, recomputed from the published deltas by section 6's rule;
+- the analysis code, with its pinned bootstrap stream;
+- the numpy version, as stated and as the runner enforces it;
+- the round and its time, recomputed from the beacon's genesis and period;
+- the runner and its constants;
+- the challenger code that the dry run ran, recomputed;
+- the dry run itself, run on GitHub's runners;
+- the tests that define a defect (section 5: "a failure of a test committed before freeze C").
 
 Exit 0 when everything agrees, 1 otherwise. A later change to a frozen file or choice is a deviation
 (``DEVIATIONS.md``, PREREG-1 section 11).
@@ -28,6 +49,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import re
 import sys
 from datetime import UTC, datetime
@@ -53,19 +75,44 @@ CLOSED = (
 )
 #: The challenger code a run records (``scripts.challengers.measure.code_digest``).
 CODE = ("synapse_kernel/challengers", "scripts/challengers")
+#: Where the run's own modules live, so where planted bytecode could be loaded.
+IMPORT_ROOTS = ("synapse_kernel", "scripts", "synapse_beacon")
 TESTS = ("tests/kernel/challengers", "tests/kernel/proof", "tests/confirm")
+#: Top-level modules a run imports besides the standard library: none may sit at the root.
+THIRD_PARTY = (
+    "numpy",
+    "simpy",
+    "py_ecc",
+    "eth_typing",
+    "eth_utils",
+    "eth_hash",
+    "cytoolz",
+    "toolz",
+    "tlz",
+    "pydantic",
+    "pydantic_core",
+    "typing_extensions",
+    "sitecustomize",
+    "usercustomize",
+)
 WORLD_FILES = {
     "W": "synapse_kernel/worlds/release_world.json",
     "W-d1": "synapse_kernel/worlds/release_world_d1.json",
 }
 REPORTED = "the final table in reported mode gives the tuning's J_i to the bit; both replays held"
-#: Seed ranges (k) a fit may not touch: validation (s_c only), D3 (the dry run), D4, scoping.
-PROTECTED = {
+OTS_MAGIC = b"\x00OpenTimestamps\x00\x00Proof\x00\xbf\x89\xe2\xe8\x84\xe8\x92\x94"
+#: Seed ranges (k), as the gate names them (section 7, item 4).
+RANGES = {
+    "tuning": (0, 31),
     "validation": (32, 63),
+    "D1": (64, 191),
+    "D2": (192, 319),
     "D3": (448, 647),
     "D4": (648, 775),
     "scoping": (1000, 1063),
 }
+#: Ranges a fit may not touch: validation (s_c only), D3 (the dry run), D4, scoping (instruments).
+PROTECTED = ("validation", "D3", "D4", "scoping")
 
 
 def canonical_sha256(path: Path) -> str:
@@ -89,22 +136,47 @@ def check_sums(failures: list[str]) -> dict[str, str]:
             continue
         recorded, name = line.split(maxsplit=1)
         name = name.lstrip("*").strip()
+        if name.startswith(("/", "\\")) or ":" in name or "\\" in name or ".." in name.split("/"):
+            failures.append(f"{name}: a frozen name must be a plain path inside the repository")
+            continue
         listed[name] = recorded
         path = ROOT / name
-        if not path.is_file():
-            failures.append(f"{name}: frozen file is missing")
+        if not path.is_file() or path.is_symlink():
+            failures.append(f"{name}: frozen file is missing (or a link)")
         elif canonical_sha256(path) != recorded:
             failures.append(f"{name}: sha256 {canonical_sha256(path)} is not freeze C's {recorded}")
     return listed
 
 
-def present(tree: str) -> set[str]:
-    """Every file under ``tree`` in this copy, bytecode caches aside."""
-    return {
-        path.relative_to(ROOT).as_posix()
-        for path in (ROOT / tree).rglob("*")
-        if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"
-    }
+def frozen_everywhere() -> set[str]:
+    """Every name that PREREG-1's seal, freeze W, deviation 1 or freeze C lists."""
+    names: set[str] = set()
+    for sums in (*CHAIN, "SHA256SUMS-C"):
+        for line in (HERE / sums).read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                names.add(line.split(maxsplit=1)[1].lstrip("*").strip())
+    return names
+
+
+def walk(tree: str) -> tuple[set[str], list[str]]:
+    """Every file under ``tree`` in this copy, bytecode caches aside, and every link found."""
+    files: set[str] = set()
+    links: list[str] = []
+    for current, dirs, names in os.walk(ROOT / tree, followlinks=False):
+        here = Path(current)
+        for name in list(dirs):
+            if (here / name).is_symlink():
+                links.append((here / name).relative_to(ROOT).as_posix())
+            if name == "__pycache__":
+                dirs.remove(name)
+        for name in names:
+            path = here / name
+            rel = path.relative_to(ROOT).as_posix()
+            if path.is_symlink():
+                links.append(rel)
+            elif not name.endswith(".pyc"):
+                files.add(rel)
+    return files, links
 
 
 def code_digest() -> str:
@@ -118,6 +190,58 @@ def code_digest() -> str:
     return whole.hexdigest()
 
 
+def _importable(base: Path) -> list[Path]:
+    """Files that would load as the module ``base`` names: source, bytecode or an extension."""
+    found = [base.with_name(base.name + suffix) for suffix in (".py", ".pyc", ".so", ".pyd")]
+    found = [p for p in found if p.is_file()]
+    found += [p for p in base.parent.glob(base.name + ".*.so") if p.is_file()]
+    found += [p for p in base.parent.glob(base.name + ".*.pyd") if p.is_file()]
+    return found
+
+
+def shadows(frozen: set[str]) -> list[str]:
+    """What could stand in for the run's code without changing a frozen byte."""
+    found: list[str] = []
+    for init in _importable(ROOT / "scripts" / "__init__"):
+        found.append(f"{init.relative_to(ROOT).as_posix()}: a scripts package would run first")
+    for rel in sorted(frozen):
+        if not rel.endswith(".py"):
+            continue
+        module = ROOT / rel
+        stem = module.with_suffix("")
+        if module.name != "__init__.py" and stem.is_dir():
+            found.append(f"{stem.relative_to(ROOT).as_posix()}/: a package beside frozen {rel}")
+        for other in _importable(stem):
+            if other.suffix in (".so", ".pyd"):
+                found.append(f"{other.relative_to(ROOT).as_posix()}: loads before frozen {rel}")
+    for top in IMPORT_ROOTS:
+        for cache in (ROOT / top).rglob("__pycache__"):
+            for pyc in cache.glob("*.pyc"):
+                header = pyc.read_bytes()[:8]
+                flags = int.from_bytes(header[4:8], "little") if len(header) == 8 else 0
+                if flags & 1 and not flags & 2:
+                    rel = pyc.relative_to(ROOT).as_posix()
+                    found.append(f"{rel}: bytecode that loads without checking its source")
+    names = set(sys.stdlib_module_names) | set(THIRD_PARTY)
+    for name in sorted(names):
+        base = ROOT / name
+        package = base.is_dir() and bool(_importable(base / "__init__"))
+        if _importable(base) or package:
+            found.append(f"{name}: a root-level module that shadows {name} for a run started here")
+    return found
+
+
+def ots_digest(path: Path) -> str | None:
+    """The file digest an OpenTimestamps detached proof commits to, or None if it is not one."""
+    data = path.read_bytes() if path.is_file() else b""
+    if not data.startswith(OTS_MAGIC) or len(data) < len(OTS_MAGIC) + 34:
+        return None
+    version, op = data[len(OTS_MAGIC)], data[len(OTS_MAGIC) + 1]
+    if version != 1 or op != 0x08:  # version 1, a sha256 of the file
+        return None
+    return data[len(OTS_MAGIC) + 2 : len(OTS_MAGIC) + 34].hex()
+
+
 def sample_sd(values: list[float]) -> float:
     centre = math.fsum(values) / len(values)
     return math.sqrt(math.fsum((x - centre) * (x - centre) for x in values) / (len(values) - 1))
@@ -129,9 +253,15 @@ def n_c_for(s_c: float, margin: float) -> int:
     return min(2000, max(200, math.ceil(ratio * ratio)))
 
 
-def _meets(span: tuple[int, int]) -> list[str]:
+def within(span: tuple[int, int], *allowed: str) -> bool:
+    """Whether every k in ``span`` lies inside one of the named ranges."""
     first, last = span
-    return [name for name, (lo, hi) in PROTECTED.items() if not (last < lo or first > hi)]
+    return first <= last and any(RANGES[a][0] <= first and last <= RANGES[a][1] for a in allowed)
+
+
+def meets(span: tuple[int, int], *names: str) -> bool:
+    first, last = span
+    return any(not (last < RANGES[n][0] or first > RANGES[n][1]) for n in names)
 
 
 def main() -> int:
@@ -150,9 +280,8 @@ def main() -> int:
     return 1 if failures else 0
 
 
-def tick_items(failures: list[str], listed: dict[str, str]) -> None:
-    """Tick each freeze-C item of PREREG-1 section 5 against the frozen files."""
-    freeze = json.loads((HERE / "freeze-c.json").read_text(encoding="utf-8"))
+def tick_files(failures: list[str], freeze: dict[str, Any], listed: dict[str, str]) -> None:
+    """The chain, the closed trees, what could shadow the run's code, and the timestamp proof."""
     files = freeze["files"]
     named = [
         rel for group in files.values() for rel in (group if isinstance(group, list) else [group])
@@ -168,23 +297,54 @@ def tick_items(failures: list[str], listed: dict[str, str]) -> None:
         json.dumps({k: v[:16] for k, v in chain.items()}, sort_keys=True),
     )
 
-    extra = sorted(name for tree in CLOSED for name in present(tree) if name not in listed)
+    extra: list[str] = []
+    links: list[str] = []
+    for tree in CLOSED:
+        present, found = walk(tree)
+        extra += sorted(name for name in present if name not in listed)
+        links += found
     tick(
         failures,
-        not extra and sorted(freeze["closed_trees"]) == sorted(CLOSED),
+        not extra and not links and sorted(freeze["closed_trees"]) == sorted(CLOSED),
         "the frozen code trees hold nothing the sums do not list",
-        ", ".join(CLOSED) if not extra else f"unlisted: {extra}",
+        ", ".join(CLOSED) if not (extra or links) else f"unlisted: {extra}; links: {links}",
     )
+
+    found = shadows(frozen_everywhere())
+    tick(
+        failures,
+        not found,
+        "nothing unfrozen can stand in for the run's code",
+        "no scripts/__init__, no package or extension beside a frozen module, no bytecode without "
+        "its source, no root-level shadow"
+        if not found
+        else "; ".join(found[:5]),
+    )
+
+    stamped = ots_digest(HERE / "SHA256SUMS-C.ots")
+    tick(
+        failures,
+        stamped == canonical_sha256(HERE / "SHA256SUMS-C"),
+        "the OpenTimestamps proof is of these sums",
+        f"SHA256SUMS-C.ots commits to {str(stamped)[:16]}",
+    )
+
+
+def tick_items(failures: list[str], listed: dict[str, str]) -> None:
+    """Tick each freeze-C item of PREREG-1 section 5 against the frozen files."""
+    freeze = json.loads((HERE / "freeze-c.json").read_text(encoding="utf-8"))
+    tick_files(failures, freeze, listed)
+    files = freeze["files"]
 
     threshold = _load(files["threshold_record"])
     for world in WORLDS:
         params = _load(files["params"][WORLDS.index(world)])
         trust = _load(files["trust"][WORLDS.index(world)])
         stated = freeze["worlds"][world]
-        components = ["lane rule (Freshness Guardian)", *sorted(set(stated["trust"].values()))]
+        components = ["lane rule (Freshness Guardian)", *sorted(set(params["trust"].values()))]
         tick(
             failures,
-            params["trust"] == trust["trust"] == stated["trust"]
+            params["trust"] == trust["trust"] == trust["params"]["trust"] == stated["trust"]
             and stated["named_components"] == components
             and params["surge_threshold"]
             == threshold["worlds"][world]["threshold"]
@@ -212,37 +372,77 @@ def tick_items(failures: list[str], listed: dict[str, str]) -> None:
             f"{len(trust['run_files'])} run files",
         )
 
-    spans: dict[str, tuple[int, int]] = {}
+    spans: dict[str, tuple[tuple[int, int], tuple[str, ...]]] = {}
     for rel in files["kappa"]:
         record = _load(rel)
-        first, last = record["seeds"]["k"]
-        spans[rel] = (int(first), int(last))
+        name = Path(rel).name
+        component, world = name.removeprefix("kappa-").removesuffix(".json").split("-", 1)
+        params = _load(f"docs/truth/composition/params-{world}.json")
+        evaluations = [float(e["pooled_cost"]) for e in record["evaluations"]]
+        consistent = (
+            record["replicate_evaluations"]
+            == (len(evaluations) - 1) * record["replicates_where_it_acts"]
+            and record["pooled_cost"] == evaluations[-1] == min(evaluations)
+            and record["pooled_cost_at_one"] == evaluations[0]
+            and record["reported_check"] == REPORTED
+        )
         tick(
             failures,
-            record["replicate_evaluations"] > 0
-            and len(record["evaluations"]) > 0
-            and record["reported_check"] == REPORTED,
-            f"evaluation counts published, the final table checked ({Path(rel).name})",
-            f"{record['replicate_evaluations']} replicate-evaluations, "
-            f"{len(record['evaluations'])} evaluations",
+            consistent and params[f"{component}_kappa"] == record["kappa"],
+            f"the kappa table and its evaluation counts ({name})",
+            f"{record['replicate_evaluations']} replicate-evaluations in {len(evaluations)} "
+            "evaluations, the last the lowest; the parameters' table is the record's",
         )
+        first, last = record["seeds"]["k"]
+        spans[f"{name} (a fit)"] = ((int(first), int(last)), ("tuning",))
     for rel in files["trust"]:
         record = _load(rel)
         first, last = record["d1"]
-        spans[f"{rel} D1"] = (int(first), int(last))
+        spans[f"{Path(rel).name} D1 (a fit)"] = ((int(first), int(last)), ("D1",))
         found = re.search(r"\(k (\d+)-(\d+)\)", record["rule"])
-        spans[f"{rel} D2"] = (int(found.group(1)), int(found.group(2))) if found else (-1, -1)
+        d2 = (int(found.group(1)), int(found.group(2))) if found else (-1, -1)
+        spans[f"{Path(rel).name} D2 (a fit)"] = (d2, ("D2",))
     for world in WORLDS:
-        for first, last in threshold["worlds"][world]["seeds"]["fit"]["k"]:
-            spans[f"threshold {world} {first}-{last}"] = (int(first), int(last))
-    meets = {name: _meets(span) for name, span in spans.items() if _meets(span)}
+        seeds = threshold["worlds"][world]["seeds"]
+        for first, last in seeds["fit"]["k"]:
+            spans[f"threshold {world} {first}-{last} (a fit)"] = (
+                (int(first), int(last)),
+                ("tuning", "D1"),
+            )
+        for first, last in seeds["s1_look"]["k"]:
+            spans[f"threshold {world} S1 look {first}-{last}"] = ((int(first), int(last)), ("D1",))
+    for rel in files["measurements"]:
+        first, last = _load(rel)["seeds_k"]
+        spans[f"{Path(rel).name} (a measurement)"] = ((int(first), int(last)), ("D1",))
+    first, last = _load(files["instruments"])["seeds_k"]
+    spans["instruments.json (the gate's instruments, no fit)"] = (
+        (int(first), int(last)),
+        ("scoping",),
+    )
+    power_rule = re.search(r"\(k (\d+)-(\d+)\)", _load(files["power"])["rule"])
+    spans["power.json (s_c, section 6)"] = (
+        (int(power_rule.group(1)), int(power_rule.group(2))) if power_rule else (-1, -1),
+        ("validation",),
+    )
+    run_py = (ROOT / "scripts/confirm/run.py").read_text(encoding="utf-8")
+    d3 = re.search(r"^D3 = range\((\d+), (\d+)\)$", run_py, re.MULTILINE)
+    spans["the dry run (D3 standing in)"] = (
+        (int(d3.group(1)), int(d3.group(2)) - 1) if d3 else (-1, -1),
+        ("D3",),
+    )
+    wrong = {
+        name: span
+        for name, (span, allowed) in spans.items()
+        if not within(span, *allowed) or ("fit" in name and meets(span, *PROTECTED))
+    }
     tick(
         failures,
-        not meets and all(span != (-1, -1) for span in spans.values()),
-        "fitted on exploratory seeds only",
-        f"{len(spans)} seed ranges, none in validation, D3, D4 or scoping"
-        if not meets
-        else str(meets),
+        not wrong,
+        "fitted on exploratory seeds only, every record's seeds where its role allows",
+        f"{len(spans)} seed ranges: fits in tuning, D1 and D2; measurements in D1; instruments in "
+        "scoping; s_c in validation; the dry run in D3"
+        if not wrong
+        else str(wrong),
     )
 
     power = _load(files["power"])
@@ -282,13 +482,16 @@ def tick_items(failures: list[str], listed: dict[str, str]) -> None:
         freeze["numpy"]["stream_digest"][:16],
     )
     dry = {world: _load(files["dry_run"][WORLDS.index(world)]) for world in WORLDS}
+    numpys = {dry[w]["analysis"]["numpy"] for w in WORLDS} | {
+        part["environment"]["numpy"] for w in WORLDS for part in dry[w]["parts"]
+    }
     tick(
         failures,
         freeze["numpy"]["version"] == NUMPY
-        and all(dry[w]["analysis"]["numpy"] == NUMPY for w in WORLDS),
+        and f'NUMPY = "{NUMPY}"\n' in run_py
+        and numpys == {NUMPY},
         "the numpy version",
-        f"{freeze['numpy']['version']}, the dry run's too; another is accepted only if the "
-        "stream digest is equal",
+        f"{NUMPY}: stated, refused otherwise by the runner and the merge, and the dry run's",
     )
     emitted = datetime.fromtimestamp(GENESIS + (ROUND - 1) * PERIOD, UTC)
     tick(
@@ -299,7 +502,6 @@ def tick_items(failures: list[str], listed: dict[str, str]) -> None:
         "the confirmatory round",
         f"drand quicknet {freeze['round']}, emitted at genesis + (r - 1) x 3 s = {ROUND_TIME}",
     )
-    run_py = (ROOT / "scripts/confirm/run.py").read_text(encoding="utf-8")
     attempt_py = (ROOT / "scripts/confirm/attempt.py").read_text(encoding="utf-8")
     constants = (
         f"ROUND = {ROUND}\n" in run_py
@@ -324,6 +526,9 @@ def tick_items(failures: list[str], listed: dict[str, str]) -> None:
         run = dry[world]
         items = len(_load(WORLD_FILES[world])["items"])
         per_item = run["per_item"]
+        on_runners = bool(run["parts"]) and all(
+            part["environment"]["github"]["GITHUB_RUN_ID"] for part in run["parts"]
+        )
         dry_ok[world] = (
             run["world"] == world
             and run["attempt"] == "dry-run"
@@ -339,19 +544,23 @@ def tick_items(failures: list[str], listed: dict[str, str]) -> None:
             and all(
                 len(per_item["cells"][c][arm]) == items for c in CELLS for arm in per_item["arms"]
             )
+            and sorted(run["launches"]) == sorted(run["arms"])
+            and all(len(run["rows"][c]) == run["replicates"][c] for c in CELLS)
+            and on_runners
+            and bool(run["merge_environment"]["github"]["GITHUB_RUN_ID"])
         )
     tick(
         failures,
         all(dry_ok.values()),
-        "the dry run, on D3 standing in for the round",
+        "the dry run, on D3 standing in for the round, parts and merge on GitHub's runners",
         json.dumps(dry_ok, sort_keys=True),
     )
     tests = sorted(name for name in listed if name.startswith(tuple(f"{t}/" for t in TESTS)))
     tick(
         failures,
-        any(name.endswith(".py") for name in tests),
+        bool(tests) and tests == sorted(freeze["defect_tests"]),
         "the tests that define a defect, committed before this freeze",
-        f"{len(tests)} files under {', '.join(TESTS)}",
+        f"{len(tests)} files under {', '.join(TESTS)}, as freeze-c.json names them",
     )
 
 

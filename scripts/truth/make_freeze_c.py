@@ -4,11 +4,16 @@
 
 Run once, from the repository root, on the commit freeze C is taken from (``main`` after the
 composition's and the runner's pull requests merged, with ``FREEZE-C.md`` and ``check_freeze_c.py``
-in place and committed); then run ``python docs/truth/sealed/check_freeze_c.py``. It refuses
-unless every frozen file is committed unchanged (the sums are of the bytes git stores), no
-untracked file sits in a code tree the freeze closes, and the power run's composition commit holds
-the same challenger code and parameters as this commit (``git diff``), since the power record names
-that commit and not a code digest. The frozen set is truth session 6's (gate, stage E):
+in place and committed); then run ``python -I docs/truth/sealed/check_freeze_c.py``. It refuses
+unless all of these hold:
+- every frozen file is committed unchanged (the sums are of the bytes git stores);
+- no untracked file sits in a code tree the freeze closes;
+- the power run's composition commit holds this commit's whole frozen arm (``git diff``): the
+  kernel, the challenger harness, power itself, the parameters, and the world's and the
+  challengers' records.
+  The power record names that commit and not a code digest, so this is how it is checked.
+
+The frozen set is truth session 6's (gate, stage E):
 
 - every tracked file of the challengers and the composition (``synapse_kernel/challengers/``), the
   analysis (``synapse_kernel/proof/``), the challenger harness and the fit
@@ -17,7 +22,9 @@ that commit and not a code digest. The frozen set is truth session 6's (gate, st
   ``docs/truth/composition/``): thresholds, kappa tables, trust maps and their looks, parameters,
   power and the dry run, for both worlds;
 - the tests that define a defect (PREREG-1 section 5: "a failure of a test committed before freeze
-  C"): ``tests/kernel/challengers/``, ``tests/kernel/proof/``, ``tests/confirm/``;
+  C"): ``tests/kernel/challengers/``, ``tests/kernel/proof/``, ``tests/confirm/``, and the package
+  marker ``tests/kernel/__init__.py``. The digests of the shared test context (the root
+  ``conftest.py`` and ``pyproject.toml``, not frozen) and the invocation are recorded;
 - the beacon verifier the runner uses and its requirement, the two ADRs, the PREREG-1 seal's and
   freeze W's and deviation 1's sums (the chain), and the freeze's own document, JSON and checker.
 
@@ -51,6 +58,7 @@ TREES = [
     "tests/confirm",
 ]
 SINGLE = [
+    "tests/kernel/__init__.py",
     "synapse_beacon/__init__.py",
     "synapse_beacon/requirements.txt",
     "docs/adr/ADR-063-the-composition.md",
@@ -65,6 +73,11 @@ OWN = [
     "docs/truth/sealed/check_freeze_c.py",
 ]
 CHAIN = ("SHA256SUMS", "SHA256SUMS-W", "SHA256SUMS-D1")
+TESTS = ("tests/kernel/challengers", "tests/kernel/proof", "tests/confirm")
+INVOCATION = (
+    'python -m pytest tests/kernel/challengers tests/kernel/proof tests/confirm -q -o addopts="'
+    '--strict-markers" -p no:cacheprovider'
+)
 WORLDS = ("W", "W-d1")
 CELLS = ("N", "L", "S1", "S2", "S3")
 
@@ -96,10 +109,14 @@ def refuse_unless_ready(power_commit: str) -> None:
     if dirty:
         raise SystemExit(f"frozen paths are not committed as they stand:\n{dirty}")
     code = [
-        "synapse_kernel/challengers",
+        "synapse_kernel",
         "scripts/challengers",
+        "scripts/confirm/power.py",
+        "scripts/confirm/outputs.py",
         "docs/truth/composition/params-W.json",
         "docs/truth/composition/params-W-d1.json",
+        "docs/truth/world",
+        "docs/truth/challengers",
     ]
     changed = git("diff", "--name-only", power_commit, "HEAD", "--", *code).strip()
     if changed:
@@ -158,12 +175,22 @@ def main() -> None:
                 "scripts/confirm/run.py",
                 "scripts/confirm/attempt.py",
                 "scripts/confirm/power.py",
+                "scripts/confirm/outputs.py",
                 "scripts/challengers/child.py",
                 "scripts/challengers/isolate.py",
                 "synapse_beacon/__init__.py",
                 "synapse_beacon/requirements.txt",
             ],
             "dry_run": [f"docs/truth/composition/dry-run-{w}.json" for w in WORLDS],
+            "measurements": [f"docs/truth/challengers/measure-d1-{w}.json" for w in WORLDS],
+            "instruments": "docs/truth/challengers/instruments.json",
+        },
+        "defect_tests": sorted(name for tree in TESTS for name in tracked(tree)),
+        "test_context": {
+            "invocation": INVOCATION,
+            "not frozen, recorded": {
+                name: canonical_sha256(ROOT / name) for name in ("conftest.py", "pyproject.toml")
+            },
         },
         "incumbent_reports": {
             "W": "docs/truth/world/incumbent-report.json",
@@ -189,10 +216,12 @@ def main() -> None:
             "(PREREG-1 section 5)",
         },
         "run_time_check": (
-            "scripts.confirm.run refuses unless check_freeze_c.py passes, on every machine and "
-            "for every part and merge, before it asks for the round; every challenger process "
-            "imports synapse_kernel.release.integrity first and asserts freeze W (and deviation 1 "
-            "on W-d1)"
+            "scripts.confirm.run refuses unless check_freeze_c.py passes, run isolated (-I), on "
+            "every machine and for every part and merge, before it asks for the round; it also "
+            "refuses a module loaded from an unfrozen file under the repository and another "
+            "numpy; "
+            "every challenger process imports synapse_kernel.release.integrity first and asserts "
+            "freeze W (and deviation 1 on W-d1)"
         ),
         "rules": [
             "A later change to any frozen file or choice, or a file added to a closed tree, is a "
