@@ -1302,6 +1302,26 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
 
   It returns findings ranked blocker / fix / note, each with the file and line, the concrete failure
   and what would show it false, then what it checked that held.
+- **S6-M-38 Main re-measured at the close (2026-11-27, about 08:50Z, `e6b1b40`, in a throwaway
+  worktree, no `TW_` variable set).**
+  - **The verdict passes (exit 0).** Orchestrator shard 331 passed; Sentinel and core 333; E5
+    miniature: consensus 3.9073, tuned 2.5119, consensus worse in 12 of 12; the kernel's Sentinel
+    equal on 12 of 12; pins unchanged. It took 49.2 s, and 62.7 s on a first run, against S6-M-02's
+    25.2 s. Both ran while the re-review subagent was running tests on the same machine, so the times
+    are not comparable and no claim is made about them.
+  - **The bench's seven digests equal S6-M-02's and session 5's:** `92c52f4ef9a0dd09`,
+    `b222aeca8d9fddd5`, `8408c832097e4fa1`, `edc844739e5d5789`, `7aa87417303e8111`,
+    `b496815faa973cf8`, `da366049425c3802`.
+  - **Preservation, re-checked directly.**
+    - `frontend-gates`: head `9da8ceb`, 20 status lines, as at S6-M-08.
+    - `consensus`, `gate-defects`, `ledger`, `open-access`, `.gl_scratch/uplift-wt` and
+      `.gl_scratch/wt`: clean.
+    - The stash: one entry, the same one.
+    - `.kiro/settings/`: untracked, untouched.
+
+    S6-M-08's digests were taken with a recipe kept only in a scratch folder that is gone, so they
+    could not be recomputed the same way. The heads, counts and entries above are the evidence
+    instead.
 
 ## Appendix: the dry run's workflow (kept here because its branch is temporary)
 
