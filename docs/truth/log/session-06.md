@@ -1087,3 +1087,97 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
 
   *False if* the refusal also occurs under Python 3.11, or a 3.14 build that does not fill the
   attribute lazily passes.
+- **S6-M-34 The attack on freeze C reported (2026-11-26).** Two blockers, thirteen fixes and ten
+  notes; reviewer A used 20 calls, reviewer B 24. Each finding was checked against the code before
+  any repair. Neither reviewer found a way to see a confirmatory seed before the round, and both
+  found that the analysis computes what section 7 seals. The findings that held:
+  - **F-50, blocker (verified).** The checkers ran without `-I`, so the checker's own folder came
+    first on `sys.path`. `hashlib` is not loaded at startup under 3.11 (measured: `'hashlib' in
+    sys.modules` is False, `sys.flags.safe_path` False). A file added under `docs/truth/sealed/`,
+    which the add-only rule allowed, could therefore stand in for it in all four checkers, CI's and
+    the runner's alike.
+  - **F-51, blocker (verified).** `scripts/` has no `__init__.py` (measured), so it is a namespace
+    package. An added one would run inside every process of the run before any frozen module. A
+    root-level file named after a standard module would shadow it for `python -m`. No frozen byte
+    would change, and no check looked.
+  - **Fixes.** All of these were confirmed by reading:
+    - unchecked-hash bytecode loads without its source;
+    - the add-only gate let a rewritten history re-add sealed files, and let `DEVIATIONS.md` be
+      edited rather than appended to;
+    - "already used" read only the checkout's results;
+    - numpy was stated but not enforced;
+    - three numbers in FREEZE-C.md were wrong (S1's -0.61 [-0.78, -0.44] and S2's lower end -0.23
+      were rounded wrongly, and W-d1 has 28 run files, not 32);
+    - the scoping seeds' record was unaccounted for;
+    - several ticks checked `freeze-c.json` against itself;
+    - a part failing after the signature was read had no workable path;
+    - executions were neither confined to the runners nor recorded;
+    - the attempt trusted the checkout's own freeze C;
+    - a rehearsal would overwrite frozen files;
+    - argument errors and a missing py_ecc surfaced only after the read;
+    - the confirmatory path had never run.
+- **S6-D-11, continued (2026-11-26 to 27). Every finding repaired before the push**, under the gate's
+  standing condition that each must be resolved:
+  - **The runner, on #116.**
+    - The attempt must hold `origin/main`'s freeze C and sit on `origin/main`.
+    - "Used" also reads `origin/main`'s results.
+    - The checker runs isolated.
+    - Arguments, numpy (exactly 2.4.4: S6-D-12) and the beacon verifier are checked before the
+      read, and every loaded module is audited against the freezes.
+    - `sys.argv` is cleared, so no child's launch inputs carry the part.
+    - Parts record their machine and GitHub run.
+    - The merge checks each arm's launch inputs, refuses another numpy, and writes nothing until
+      both worlds are analysed.
+    - The results keep every replicate's totals and the shock cells' difference in differences.
+    - `outputs.py` never overwrites a frozen file.
+    - `--rehearse` exercises the outside steps on a known past round.
+    - `tests/confirm` grew from 28 to 61 tests, and 33 planted faults are each caught.
+  - **The freeze, on `docs/freeze-c`.**
+    - All four checkers run isolated.
+    - The add-only gate refuses importable additions and a rewritten history, and keeps
+      `DEVIATIONS.md` append-only.
+    - The checker gains these ticks:
+      - nothing unfrozen can stand in for the run's code;
+      - links and unlisted files in closed trees;
+      - names that leave the repository;
+      - the kappa tables equal their records, with consistent counts;
+      - every record's seeds where its role allows;
+      - the tests named in `freeze-c.json`;
+      - the dry run's parts and merge ran on runners;
+      - the OpenTimestamps proof commits to these sums.
+    - `tests/confirm/test_freeze_c.py` has 26 plants, each failing on the named item.
+- **S6-D-12 (2026-11-26). numpy is exactly 2.4.4**, refused otherwise by the runner and the merge.
+  The gate's item 11 accepted another version if the bootstrap stream's digest was equal. Reviewer
+  A showed the analysis also does float work that the digest does not cover (`cumsum`, `quantile`).
+  The stricter reading needs nothing that the session's runs did not already have: every dry-run
+  and power part ran 2.4.4.
+- **S6-D-13 (2026-11-26). An attempt is one pushed record and one workflow run** (ADR-064). A part
+  whose job fails before writing may be re-run within that run (deterministic, so the same bytes). A
+  run is complete when every part is written. A failed merge is repeated on the same parts. Anything
+  else needs a new record. This is the reading of PREREG-1 section 5's "logged publicly (a pushed
+  commit)", recorded before the round.
+- **F-52 The runner's argument tests were coupled to the machine's numpy (proven by intervention).**
+  #116's light job installs numpy 2.4.6. The first numpy refusal sat inside `validate()`, ahead of
+  every argument rule, so 11 tests failed in CI while all passed on the laptop's 2.4.4. In a scratch
+  venv with numpy 2.4.6, the same tests fail at `dda2a31` (11) and pass at `2580ed1` (61), where
+  `check_environment()` holds the refusal and `validate()` reads only the arguments. The class: a
+  test of logic that reads the environment. The guard is CI's unpinned light job, which caught it.
+- **F-53 drand.cloudflare.com refuses urllib's default User-Agent (proven by intervention).** The
+  rehearsal (GitHub run 45758758053, both checkout depths) found api.drand.sh and api2.drand.sh
+  serving round 34052212's known signature, and drand.cloudflare.com answering 403. Two
+  explanations competed: the default agent, or datacenter addresses. From the laptop, the default
+  `Python-urllib/3.11` gets 403 and `synapse-confirm/1` gets 200 with the known signature, so the
+  default agent is refused. The runner now sends the generic name; the rehearsal test asserts it.
+  The rest of the rehearsal behaved as expected on both depths: `git fetch` succeeded, `main` has no
+  freeze C yet, and a compute branch is not on `main`.
+- **S6-M-35 The surge threshold reproduced (2026-11-27).** `calibrate_surge` was re-run with the code
+  frozen here on the threshold-defining seeds (k 16 and 64, both worlds; output to scratch, the
+  record untouched). It gives each recorded maximum to the bit: W 3207.501383694368 and W-d1
+  4806.059862806081, both at N, k 16, hour 218. So 4,096 and 8,192 stand, which closes reviewer A's
+  provenance note.
+- **The pasted root-cause template (2026-11-27).** After a restart, the operator sent "CONTINUE" with
+  a pasted root-cause-analysis template (mode GATED). It was read as the standard for the work in
+  hand, not as a new whole-project mandate: the operator's own word was to continue, and a pasted
+  text's instructions bind only where the operator's words ask. F-52 and F-53 above were each
+  proven by intervention, before and after, as it asks. Whether to run the template as a session of
+  its own is left to the operator.
