@@ -1236,6 +1236,36 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
 
     One false alarm also came up: mpmath's bisection, used as a reference, was inaccurate for roots
     near 0. Newton in mpmath settled it.
+- **S6-M-37 The exact Phi decides F-54 (2026-11-27).** The final run's 100 parts were merged with
+  `ac757dd`'s analysis twice:
+  - on Windows, locally;
+  - on a Linux runner (GitHub run 45963703517).
+
+  Both give a byte-identical analysis on both worlds, and also identical differences in differences,
+  per-item breakdowns, replicate rows, launch digests and part records. With `statistics.NormalDist`
+  the same comparison had differed in 32 and 27 endpoints. The libm explanation is confirmed by
+  intervention, and the numpy-quantile one refuted: with exact levels, the quantiles agree. Every
+  verdict equals the earlier dry runs'. The runner's merge is committed as the dry run (`b7ad393`).
+- **F-55 The download action's cross-run listing stops at 100 artifacts (measured).** The first
+  attempt at that merge (run 45963492366) listed "Found 100 artifact(s)" of the final run's 113.
+  Thirteen parts never arrived, and the merge refused: "W N: replicates are missing or repeated".
+  The guard did what it was built for. `gh run download` pages through all of them, and the second
+  attempt used it. **For session 7:**
+  - the confirmatory merge must fetch its parts in a way that pages: `gh run download`, or the
+    download action within the same run;
+  - the final run's same-run merge listed all 112 artifacts that existed at the time;
+  - the merge refuses a gap whatever the cause.
+- **The trial build of the final candidate found a defect in my own hardening (2026-11-27).** The
+  seed tick took any label containing "fit" for a fit. The scoping instruments' label read "no
+  fit", so they were refused. Each range now carries an explicit role (`2e4d71a`; the class of
+  E-S13-04). With that fixed, the trial holds:
+  - "OK freeze C holds" over 71 files;
+  - 124 tests pass across `tests/confirm` (the runner and freeze C's 26 plants),
+    `tests/verify/test_sealed_add_only.py` and `tests/kernel/proof`. The link plant is skipped on
+    this Windows account; CI runs it.
+
+  The trial's timestamp file was a local stand-in carrying the sums' digest, and it was deleted. The
+  real stamp is made on the final build.
 
 ## Appendix: the dry run's workflow (kept here because its branch is temporary)
 
