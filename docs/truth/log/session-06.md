@@ -1181,6 +1181,61 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   text's instructions bind only where the operator's words ask. F-52 and F-53 above were each
   proven by intervention, before and after, as it asks. Whether to run the template as a session of
   its own is left to the operator.
+- **S6-M-36 The final run (GitHub run 45956771216, 2026-11-27 07:11-07:28Z, 114 jobs, all
+  success).** Power, the dry run, its merge on a runner, and both rehearsals, all with the repaired
+  runner (`2580ed1`):
+  - **Power reproduces.** Every delta, `s_c`, `n_c`, `M_c` and descriptive value is identical to
+    the record of S6-M-29, in every cell and on both worlds. It is re-merged at `ac757dd`, the commit
+    holding the analysis frozen here.
+  - **The dry run's replicates reproduce.** Every cell's SYNAPSE orders digest, the per-item
+    breakdown and every replicate's totals are identical to the second run's. That makes three runs
+    of the same seeds on GitHub's runners that agree on every decision.
+  - **Where each part ran is recorded.** 50 parts per world, each recording run 45956771216,
+    attempt 1 and numpy 2.4.4. The merge ran on a Linux runner. Every arm's children had one launch
+    input, and the argument digest is that of an empty argument list.
+  - **The rehearsal proves F-53's fix:** all three relays verify round 34052212, at both checkout
+    depths.
+- **F-54 The analysis's normal distribution was not the same function on every platform (proven by
+  measurement and by intervention).** The final run's merge on a Linux runner and the earlier merge
+  on Windows agree on every replicate. They disagree in BCa endpoints:
+  - W: 32 of 1,357 values differ, by at most 3 units in the last place;
+  - W-d1: 27 differ, by at most 326 units on a value of 1.5e-6;
+  - no verdict differs.
+
+  Every differing value is an endpoint, and endpoints alone pass through `statistics.NormalDist`.
+  Run directly, `NormalDist.cdf` differs at 592 of 1,025 points between CPython 3.11 on Windows and
+  3.14 under Pyodide, while `inv_cdf` agrees at all 2,047. On 3.11, `cdf` is also wrong in the lower
+  tail: 2% off at -8, and 0.0 below -10.
+
+  The competing explanation was numpy's quantile interpolation. It predicts that the endpoints still
+  differ once Phi is exact; the libm explanation predicts that they agree. The runner merge with the
+  exact Phi decides it (S6-M-37).
+
+  The class: a published number that depends on the platform's libm. It matters because the release
+  promises a map recomputed in a browser, byte for byte (PLAN C4).
+- **S6-D-14 (2026-11-27). Phi and its inverse in exact decimal arithmetic** (`analysis.phi`,
+  `analysis.phi_inverse`, `ac757dd`).
+  - **How.** 80 digits, rounded once. Phi uses erf's series below t = 3 and Laplace's continued
+    fraction above. The inverse bisects to a 1/64 bracket, then applies Newton's method, testing
+    convergence before the bracket's fallback.
+  - **Correct rounding.** Against 60- and 80-digit mpmath, both are correct to the bit at 17,902
+    points (Phi, -38 to 38) and 4,965 levels (the inverse, 5e-324 to 1 - 1e-16).
+  - **The same bits everywhere.** A golden digest of their bits over fixed grids is pinned in
+    `tests/kernel/proof/test_phi.py`. It was reproduced under Pyodide (WebAssembly, CPython 3.14.2),
+    and CI on Linux is the third platform.
+  - **No verdict moves.** All 22 trust-look cells, re-derived from their published deltas, keep
+    their verdicts, and no interval end moves by more than 1e-12. The dry run's verdicts are
+    unchanged.
+  - **Why it stands as a decision.** The gate fixed "Phi from statistics.NormalDist" (item 11), so
+    this changes the gate's reading before freeze C. It is made after D3's numbers were seen. It
+    cannot favour any claim: it changes the last bits of endpoints and nothing else, as the
+    re-derivations show.
+  - **Two defects of my own, found on the way and fixed before the commit:**
+    - Newton from 0 crawled into the far tail and stopped short, at p = 1e-199 to 1e-217;
+    - a converged root was undone when the bracket's fallback was tested first.
+
+    One false alarm also came up: mpmath's bisection, used as a reference, was inaccurate for roots
+    near 0. Newton in mpmath settled it.
 
 ## Appendix: the dry run's workflow (kept here because its branch is temporary)
 
