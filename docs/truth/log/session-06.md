@@ -1443,7 +1443,8 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
     interpreter went first, its libraries minutes later. Session 7 reinstalls the same pins to
     upgrade the proof.
 - **The third review, dispatched 2026-11-30 (one read-only reviewer, at most 20 calls).** Its brief,
-  as sent (also kept on this machine at `.gl_scratch/session-6/review3-brief.md`):
+  summarised here. The full text, as sent, was written to this machine before the dispatch, at
+  `.gl_scratch/session-6/review3-brief.md` (git-ignored):
   - **The question.** Do the repairs of `f93598a` close B1 and B2? It names the claims in full:
     - root-level importables of the run's packages, the standard library's names and the measured
       third-party list;
@@ -1474,6 +1475,124 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
     most 20 calls.
   - **The report:** findings ranked blocker, fix, note, each with `file:line`, why it matters, and
     what would show it false or the plant that showed it true; then what held.
+- **S6-M-43 The final candidate's suites (2026-11-30, `41a688a`).** 269 passed and 1 skipped (the
+  link plant), in 716.8 s: `tests/confirm`, `tests/verify/test_sealed_add_only.py`,
+  `tests/kernel/proof` and `tests/kernel/challengers`.
+- **The third review's report (reported; 14 tool calls).** Its verdict: the repairs do not close B1
+  and B2. The exact plants are refused, but other routes pass through the same opening.
+  - **Two blockers**, F-58 and F-59 below.
+  - **Three fixes:**
+    - the runner checks the freeze after its own imports, so a stand-in that deletes itself
+      passes;
+    - caches written under `PYTHONNODEBUGRANGES` fail the checker;
+    - "the run's bytecode is the bytecode compared" is false under a cache prefix.
+  - **Notes:**
+    - code equality skips `co_qualname` and `co_stacksize`;
+    - caches written by tools, or for other interpreters, fail the checker;
+    - a case-folded root name fails it on Windows;
+    - it passes under 3.12 and 3.14;
+    - `scripts` shares its name with an installed namespace;
+    - the `.ots` rule accepts a downgrade;
+    - micro versions can compile differently;
+    - some wording.
+- **F-58 A root-level `org/python/core.py` ran inside `import scripts.confirm.run` (proven by
+  intervention, 2026-11-30).**
+  - **The plant.** In an export of `41a688a`: a namespace folder holding `core.py`, which writes a
+    marker.
+  - **What happened.** The frozen checker printed "OK freeze C holds". The import, started at the
+    root, printed the marker.
+  - **Cause.** CPython 3.11's `copy.py` and `pickle.py` both run
+    `from org.python.core import PyStringMap` (measured with `inspect`). A list measured from the
+    modules that loaded cannot contain a name that is only tried.
+  - **Recorded** as E-TP-22.
+- **F-59 A root-level `.dist-info` ran a plugin inside the beacon self-test (proven by
+  intervention).**
+  - **The plant.** `zz_plugin-1.0.dist-info` with `[pydantic] zz = docs.zz_plugin`, and a marker in
+    `docs/zz_plugin.py`.
+  - **What happened.** The checker passed. `beacon_self_test()` ran the plant and still passed.
+  - **Cause.** pydantic 2.12.5's loader walks `importlib.metadata.distributions()`. It honours
+    `PYDANTIC_DISABLE_PLUGINS`, which the runner did not set.
+- **S6-D-17 (2026-11-30). An attempt starts through a frozen launcher: the opening is closed by
+  construction, not listed.**
+  - **Why.** Three reviews each found routes the previous list lacked, all through one opening: a
+    process started at the root imports from the root. Some routes are names only tried, or names a
+    library loads by itself, and no list measured from loaded modules contains those.
+  - **What the launcher does** (`scripts/confirm/launch.py`, `python -I`):
+    - it keeps the root off the import path;
+    - it serves the three packages only from files a freeze lists, checked and compiled from
+      source, never from a cache;
+    - it switches pydantic's plugins off.
+  - **How the runner enforces it.** `run.py` refuses an attempt it did not start. Each part and merge
+    records `launched_frozen` and `imports`, a digest of every module the launcher could serve. The
+    checker recomputes that digest from the frozen sums.
+  - **Measured first:**
+    - an isolated parent's spawned child, on this Windows venv, keeps numpy 2.4.4 and the isolated
+      flag, and re-runs the main module by path;
+    - the dry run's workflow never set `PYTHONHASHSEED`, so `-I`'s random hash seeds change
+      nothing it relied on;
+    - no frozen module uses `importlib.resources`, `importlib.metadata`, `sys.path` or `pkgutil`.
+  - **Rejected:**
+    - more names and bytecode rules in the checker, for the reasons above;
+    - a checkout of the frozen files only, made by the workflow. That is procedure in an unfrozen
+      file, not frozen code.
+- **S6-D-18 (2026-11-30). The checker's lists are cut to rules that cannot fail falsely.**
+  - **Removed, each because it failed correct trees:**
+    - the standard library's and third-party root names: a scratch `test.py` failed the frozen
+      checker, and a case-folded name did on Windows;
+    - the bytecode comparison and the hash refusal: caches without debug ranges, tool-written hash
+      caches and other interpreters' caches failed it, and `==` skipped fields.
+  - **Kept, for runs started at the root:**
+    - no `scripts/__init__`;
+    - no root-level module named after the three packages;
+    - no package or extension beside a frozen module, names matched with their case;
+    - no unlisted file in a closed tree, a `.pyc` included;
+    - no environment holding the repository.
+  - **New, the launcher tick.** It ticks four things:
+    - the launcher is frozen;
+    - run.py's refusals and launch.py's definition are present;
+    - every dry-run part and merge was launched;
+    - each imported exactly the frozen modules.
+- **S6-D-19 (2026-12-01). Pushes as the repository's owner, per command (the operator's answer).**
+  A push was refused (403): the GitHub CLI's active account had changed since #116. The operator
+  chose to keep it active and have this session pass the owner's stored login per command. No
+  account setting was changed.
+- **S6-M-44 The launcher, measured (2026-11-30).**
+  - **One replicate.** One replicate of N on W took 43 s through the launcher and 44 s at the root.
+    Every arm's orders digest is equal, as are the incumbent's outcome and the challenger code
+    digest. `launched_frozen` is true and false.
+  - **The tests.** `tests/confirm/test_launch.py` and the runner's tests (71) pass in 104.6 s.
+    Every stand-in the three reviews found is planted at once in a copy:
+    - root `scripts.py`;
+    - a checked-hash `.pyc`;
+    - a live timestamp `.pyc`;
+    - root `org/python/core.py`;
+    - a package beside `engine.py` that runs the real module;
+    - a `.dist-info` plugin.
+
+    Started at the root, each runs and the run completes. Through the launcher none runs, and every
+    arm's orders are the same.
+  - **Two mutations of the launcher each fail that test:** compiling through `SourceFileLoader`'s
+    own `get_code` (the two bytecode plants ran), and finding submodules by the normal search (the
+    package beside `engine.py` ran).
+  - **The runner.** An attempt not started through the launcher is refused before the numpy check.
+    A merge refuses an attempt's part not started through it.
+  - **The imports digest.** The launcher's function, the checker's standard-library copy and the
+    compute branch's recorded value agree: `48f30fd159237dd4`.
+- **The dry run through the launcher (dispatched 2026-11-30T18:05:37Z).**
+  - **The branch:** temporary branch `compute/s6-launch`. It holds `fae8411`, plus scaffolding sums
+    and the workflow in `fb876af`.
+  - **The run:** run 46480488941, 100 parts, merged in the same run. The merge fetches the parts
+    with `gh run download`, which pages past 100 (F-55).
+- **The fourth review, dispatched 2026-11-30 (one read-only reviewer, at most 20 calls).** Its full
+  brief was written before the dispatch to `.gl_scratch/session-6/review4-brief.md` (git-ignored).
+  It asks five things:
+  1. whether code the repository supplies, other than frozen files, can execute in any process of
+     an attempt started through the launcher;
+  2. whether the launcher or the runner's new checks can fail on a correct tree or run, on Windows
+     or Linux;
+  3. whether the dry run's evidence is sufficient;
+  4. whether the documents say only what the code does;
+  5. whether cutting the checker's rules lost anything an attempt needs.
 
 ## Appendix: the dry run's workflow (kept here because its branch is temporary)
 
