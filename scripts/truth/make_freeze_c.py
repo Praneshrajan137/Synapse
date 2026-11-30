@@ -172,6 +172,7 @@ def main() -> None:
             "power": "docs/truth/composition/power.json",
             "analysis": "synapse_kernel/proof/analysis.py",
             "runner": [
+                "scripts/confirm/launch.py",
                 "scripts/confirm/run.py",
                 "scripts/confirm/attempt.py",
                 "scripts/confirm/power.py",
@@ -217,14 +218,17 @@ def main() -> None:
             "(PREREG-1 section 5)",
         },
         "run_time_check": (
-            "scripts.confirm.run refuses unless check_freeze_c.py passes, run isolated (-I), on "
-            "every machine and for every part and merge of an attempt, before it asks for the "
-            "round; that checker also re-hashes every file of the chained sums and runs the "
-            "earlier seals' checkers, so freeze W's and deviation 1's files are checked before "
-            "the round too. The runner also refuses a module loaded from an unfrozen file under "
-            "the repository and another numpy; it records the interpreter and does not refuse "
-            "another. Every challenger process imports synapse_kernel.release.integrity first and "
-            "asserts freeze W (and deviation 1 on W-d1)"
+            "An attempt starts through python -I scripts/confirm/launch.py, and run.py refuses "
+            "one started otherwise: the launcher keeps the repository's root off the import path "
+            "and serves the run's three packages from files a freeze lists, each checked against "
+            "its digest and compiled from those bytes, never from a bytecode cache; spawned "
+            "processes re-run it. Every part and merge records that it started this way and the "
+            "digest of the modules it could import. Before it asks for the round, the runner "
+            "refuses unless check_freeze_c.py passes, run isolated (-I), which also re-hashes "
+            "every file of the chained sums and runs the earlier seals' checkers; it refuses "
+            "another numpy and records the interpreter without refusing another. Every "
+            "challenger process imports synapse_kernel.release.integrity first and asserts "
+            "freeze W (and deviation 1 on W-d1)"
         ),
         "rules": [
             "A later change to any frozen file or choice, or a file added to a closed tree, is a "

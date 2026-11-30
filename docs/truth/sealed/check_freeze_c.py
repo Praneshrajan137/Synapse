@@ -19,17 +19,22 @@ This script refuses on any disagreement, in two groups.
   re-hashed by its own sums file's rule, and then each earlier seal's own checker runs, isolated.
   So a run that checks freeze C before asking for the round also checks the frozen world and the
   incumbent's tables.
-- The frozen code trees hold no file and no link that the list does not name.
-- Nothing unfrozen can stand in for the run's code:
-  - no ``scripts/__init__``;
-  - no package or extension module beside a frozen module;
-  - no hash-based bytecode under the run's packages. CPython loads it without reading the source,
-    or on a hash anyone can compute;
-  - no timestamp bytecode that this interpreter would load in place of a frozen source and whose
-    code differs from that source's own;
-  - no root-level module that a run started at the root would import in place of one it needs.
-    That covers the standard library, the third-party packages the run imports (measured) and
-    the run's own packages. ``scripts`` has no ``__init__``, so a ``scripts.py`` would win.
+- The frozen code trees hold no file and no link that the list does not name. A ``.pyc`` outside
+  ``__pycache__`` counts as a file.
+- An attempt imports only frozen code. It starts through ``scripts/confirm/launch.py``: isolated,
+  with the repository's root off the import path, serving the run's three packages from frozen
+  files only, compiled from checked source with no bytecode cache. ``run.py`` refuses an attempt
+  started any other way, and a merge refuses an attempt's part that was. This is ticked against
+  the frozen launcher and runner, and against the dry run, whose every part and merge recorded that
+  it started through the launcher.
+- For a run started at the root instead (``python -m``, as tests and local runs are), the root
+  holds no stand-in for the run's own packages:
+  - no ``scripts/__init__`` (``scripts`` is a namespace package);
+  - no root-level module named ``scripts``, ``synapse_kernel`` or ``synapse_beacon``;
+  - no package or extension module beside a frozen module.
+
+  Names are matched with their case, as CPython matches them. Such a run is not protected against
+  every other route: three reviews found routes no list bounds. Nothing published comes from one.
 - This interpreter's environment does not hold the repository. The runner treats a module under the
   environment as the environment's own, so an environment that held the repository would hide the
   repository from the runner's module audit.
@@ -60,9 +65,7 @@ Exit 0 when everything agrees, 1 otherwise. A later change to a frozen file or c
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
-import marshal
 import math
 import os
 import re
@@ -100,37 +103,32 @@ CLOSED = (
 )
 #: The challenger code a run records (``scripts.challengers.measure.code_digest``).
 CODE = ("synapse_kernel/challengers", "scripts/challengers")
-#: The run's own top-level packages, so where planted bytecode could be loaded (measured: the run
-#: imports these three from the repository and nothing else). ``scripts`` has no ``__init__``:
-#: it is a namespace package, which a root-level module of the same name would replace.
+#: The run's own top-level packages (measured: the run imports these three from the repository and
+#: nothing else). ``scripts`` has no ``__init__``: it is a namespace package, which a root-level
+#: module of the same name would replace in a run started at the root.
 IMPORT_ROOTS = ("synapse_kernel", "scripts", "synapse_beacon")
 TESTS = ("tests/kernel/challengers", "tests/kernel/proof", "tests/confirm")
-#: Top-level modules a run imports besides the standard library and its own packages: none may sit
-#: at the root. Measured 2026-11-30 from the run's imports, the beacon self-test's (py_ecc) and a
-#: challenger's, under numpy 2.4.4 (``annotated_types`` and ``typing_inspection`` come with
-#: pydantic, which py_ecc's ``eth_utils`` loads); ``simpy``, ``tlz`` and the two site hooks are kept
-#: although the run does not import them.
-THIRD_PARTY = (
-    "numpy",
-    "simpy",
-    "py_ecc",
-    "eth_typing",
-    "eth_utils",
-    "eth_hash",
-    "cytoolz",
-    "toolz",
-    "tlz",
-    "pydantic",
-    "pydantic_core",
-    "typing_extensions",
-    "annotated_types",
-    "typing_inspection",
-    "sitecustomize",
-    "usercustomize",
-)
 #: The suffixes CPython imports a module from, on any platform: source (``.pyw`` on Windows),
 #: bytecode, and extension modules (``.pyd`` on Windows, ``.so`` elsewhere, either with a tag).
 SUFFIXES = (".py", ".pyw", ".pyc", ".pyd", ".so")
+#: The launcher an attempt starts through, and the lines that make it so: the runner's refusals
+#: and the launcher's own definition of what it serves.
+LAUNCHER = "scripts/confirm/launch.py"
+RUNNER_LAUNCH_LINES = (
+    'LAUNCHER = "scripts/confirm/launch.py"\n',
+    "    if args.attempt is not None and not launched_frozen():\n",
+    '    return bool(sys.flags.isolated) and not on_path and loader == "FrozenSourceLoader"\n',
+    "            raise RuntimeError(f\"{world_label}: an attempt's part not started through "
+    '{LAUNCHER}")\n',
+)
+LAUNCHER_LINES = (
+    'PACKAGES: Final[tuple[str, ...]] = ("scripts", "synapse_kernel", "synapse_beacon")\n',
+    'SUMS: Final[tuple[str, ...]] = ("SHA256SUMS-C", "SHA256SUMS-W", "SHA256SUMS-D1")\n',
+    'NO_PLUGINS: Final[tuple[str, str]] = ("PYDANTIC_DISABLE_PLUGINS", "__all__")\n',
+    '        return compile(data, path, "exec", dont_inherit=True)\n',
+    "    if not sys.flags.isolated:\n",
+    "    sys.meta_path.insert(0, finder)\n",
+)
 WORLD_FILES = {
     "W": "synapse_kernel/worlds/release_world.json",
     "W-d1": "synapse_kernel/worlds/release_world_d1.json",
@@ -290,97 +288,69 @@ def code_digest() -> str:
     return whole.hexdigest()
 
 
+def imports_digest() -> str:
+    """``scripts/confirm/launch.py``'s ``imports_digest``, recomputed from the three sums the
+    launcher reads: every ``.py`` file under the run's packages, as its path, a space and its
+    digest, one per line, in path order. A run whose recorded value equals this imported exactly
+    the code these sums freeze."""
+    digests: dict[str, str] = {}
+    for sums in ("SHA256SUMS-C", "SHA256SUMS-W", "SHA256SUMS-D1"):
+        for line in (HERE / sums).read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                digest, rel = line.split(maxsplit=1)
+                digests[rel.lstrip("*").strip()] = digest
+    lines = sorted(
+        f"{rel} {digest}"
+        for rel, digest in digests.items()
+        if rel.endswith(".py") and rel.partition("/")[0] in IMPORT_ROOTS
+    )
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()
+
+
+def _names(folder: Path) -> set[str]:
+    """The entries of ``folder``, each with its own case, or none if it cannot be listed."""
+    try:
+        return set(os.listdir(folder))
+    except OSError:
+        return set()
+
+
 def _importable(base: Path) -> list[Path]:
-    """Files that would load as the module ``base`` names: source, bytecode or an extension."""
+    """Files that would load as the module ``base`` names: source, bytecode or an extension. Names
+    are matched with their case, as CPython's finder matches them, so on a case-insensitive file
+    system a file whose name differs only in case is not taken for the module."""
+    present = _names(base.parent)
     found = [base.with_name(base.name + suffix) for suffix in SUFFIXES]
-    found = [p for p in found if p.is_file()]
-    found += [p for p in base.parent.glob(base.name + ".*.so") if p.is_file()]
-    found += [p for p in base.parent.glob(base.name + ".*.pyd") if p.is_file()]
-    return found
-
-
-def _bytecode_flags(header: bytes) -> int | None:
-    """The flags CPython reads from a ``.pyc`` header, or None where it would reject the file (too
-    short, or flags it does not know) and compile the source instead."""
-    if len(header) < 16:
-        return None
-    flags = int.from_bytes(header[4:8], "little")
-    return None if flags & ~0b11 else flags
-
-
-def stand_in_bytecode(source: Path) -> list[str]:
-    """Timestamp bytecode that this interpreter would load in place of compiling ``source``, and
-    whose code is not the source's own.
-
-    CPython loads a timestamp ``.pyc`` when its recorded mtime and size are the source's. git does
-    not store mtimes, so one committed with a guessed checkout time could carry other code. Each
-    such file is compared (``==``, which ignores the file name) with a fresh compile of the
-    source. Hash-based bytecode is refused on its own, whatever its source (:func:`shadows`)."""
-    tag = sys.implementation.cache_tag
-    if tag is None:
-        return []
-    found: list[str] = []
-    stat = source.stat()
-    stamp = (int(stat.st_mtime) & 0xFFFFFFFF, stat.st_size & 0xFFFFFFFF)
-    for level, optimization in ((0, ""), (1, ".opt-1"), (2, ".opt-2")):
-        pyc = source.parent / "__pycache__" / f"{source.stem}.{tag}{optimization}.pyc"
-        if not pyc.is_file():
-            continue
-        data = pyc.read_bytes()
-        flags = _bytecode_flags(data[:16])
-        if data[:4] != importlib.util.MAGIC_NUMBER or flags is None or flags & 1:
-            continue  # another interpreter's, rejected by CPython, or hash-based
-        recorded = (int.from_bytes(data[8:12], "little"), int.from_bytes(data[12:16], "little"))
-        if recorded != stamp:
-            continue  # stale: CPython compiles the source instead
-        fresh = compile(source.read_bytes(), str(source), "exec", dont_inherit=True, optimize=level)
-        try:
-            same = marshal.loads(data[16:]) == fresh
-        except (ValueError, EOFError, TypeError):
-            same = False
-        if not same:
-            rel = pyc.relative_to(ROOT).as_posix()
-            found.append(f"{rel}: bytecode that would load in place of its source, with other code")
-    return found
+    found += [
+        base.parent / name
+        for name in sorted(present)
+        if name.startswith(base.name + ".")
+        and name.endswith((".so", ".pyd"))
+        and name.count(".") >= 2
+    ]
+    return [p for p in found if p.name in present and p.is_file()]
 
 
 def shadows(frozen: set[str]) -> list[str]:
-    """What could stand in for the run's code without changing a frozen byte."""
+    """Stand-ins for the run's own packages, for a run started at the root (``python -m``). An
+    attempt does not depend on these rules: it starts through the launcher, which never searches
+    the root and imports frozen sources only (:data:`LAUNCHER`)."""
     found: list[str] = []
     for init in _importable(ROOT / "scripts" / "__init__"):
         found.append(f"{init.relative_to(ROOT).as_posix()}: a scripts package would run first")
-    roots = tuple(f"{top}/" for top in IMPORT_ROOTS)
+    for name in IMPORT_ROOTS:
+        for module in _importable(ROOT / name):
+            found.append(f"{module.name}: a root-level module named after the run's {name}")
     for rel in sorted(frozen):
         if not rel.endswith(".py"):
             continue
         module = ROOT / rel
         stem = module.with_suffix("")
-        if module.name != "__init__.py" and stem.is_dir():
+        if module.name != "__init__.py" and stem.name in _names(stem.parent) and stem.is_dir():
             found.append(f"{stem.relative_to(ROOT).as_posix()}/: a package beside frozen {rel}")
         for other in _importable(stem):
             if other.suffix in (".so", ".pyd"):
                 found.append(f"{other.relative_to(ROOT).as_posix()}: loads before frozen {rel}")
-        if rel.startswith(roots) and module.is_file():
-            found += stand_in_bytecode(module)
-    for top in IMPORT_ROOTS:
-        for cache in (ROOT / top).rglob("__pycache__"):
-            for pyc in cache.glob("*.pyc"):
-                with pyc.open("rb") as handle:
-                    flags = _bytecode_flags(handle.read(16))
-                if flags is not None and flags & 1:
-                    rel = pyc.relative_to(ROOT).as_posix()
-                    found.append(
-                        f"{rel}: hash-based bytecode, loaded without reading its source or on a "
-                        "hash anyone can compute"
-                    )
-    for name in sorted(set(sys.stdlib_module_names) | set(THIRD_PARTY) | set(IMPORT_ROOTS)):
-        base = ROOT / name
-        # The run's own packages are regular packages or, for scripts, checked above.
-        package = (
-            name not in IMPORT_ROOTS and base.is_dir() and bool(_importable(base / "__init__"))
-        )
-        if _importable(base) or package:
-            found.append(f"{name}: a root-level module that a run started here imports as {name}")
     return found
 
 
@@ -473,9 +443,9 @@ def tick_files(failures: list[str], freeze: dict[str, Any], listed: dict[str, st
     tick(
         failures,
         not found,
-        "nothing unfrozen can stand in for the run's code",
-        "no scripts/__init__, no package or extension beside a frozen module, no hash-based "
-        "bytecode, no live bytecode other than its source's, no root-level shadow"
+        "the root holds no stand-in for the run's packages",
+        "for a run started at the root: no scripts/__init__, no root-level scripts, synapse_kernel "
+        "or synapse_beacon module, no package or extension beside a frozen module"
         if not found
         else "; ".join(found[:5]),
     )
@@ -697,6 +667,33 @@ def tick_items(failures: list[str], listed: dict[str, str]) -> None:
         all(rel in listed for rel in files["runner"]) and constants,
         "the runner and its attempt rule",
         ", ".join(Path(rel).name for rel in files["runner"]) + "; R_C and the seed label in both",
+    )
+    launcher = ROOT / LAUNCHER
+    launch_py = launcher.read_text(encoding="utf-8") if launcher.is_file() else ""
+    launched = [
+        part["environment"].get("launched_frozen") for w in WORLDS for part in dry[w]["parts"]
+    ]
+    launched += [dry[w]["merge_environment"].get("launched_frozen") for w in WORLDS]
+    started = sum(flag is True for flag in launched)
+    frozen_imports = imports_digest()
+    imported = [part["environment"].get("imports") for w in WORLDS for part in dry[w]["parts"]]
+    imported += [dry[w]["merge_environment"].get("imports") for w in WORLDS]
+    same = sum(value == frozen_imports for value in imported)
+    lines = all(line in run_py for line in RUNNER_LAUNCH_LINES) and all(
+        line in launch_py for line in LAUNCHER_LINES
+    )
+    tick(
+        failures,
+        LAUNCHER in listed
+        and lines
+        and bool(launched)
+        and started == len(launched)
+        and same == len(imported),
+        "an attempt imports only frozen code, through the launcher",
+        f"{LAUNCHER} {'is frozen' if LAUNCHER in listed else 'is not frozen'}; the runner's "
+        f"refusals and the launcher's definition {'hold' if lines else 'differ'}; the dry run's "
+        f"parts and merges started through it: {started} of {len(launched)}, importing exactly "
+        f"the frozen modules ({frozen_imports[:16]}): {same} of {len(imported)}",
     )
     digest = code_digest()
     tick(

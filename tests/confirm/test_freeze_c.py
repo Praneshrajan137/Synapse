@@ -7,9 +7,15 @@ rewrite the file's line in ``SHA256SUMS-C``, so the sums still agree and only th
 catch the fault. Each plant must turn the checker red, and it must be the named item that fails,
 not some other.
 
-The plants that could stand in for the run's code are also shown to work: CPython, started at the
-copy's root as the runner is, runs them (the second review's B1 and B2). Genuine bytecode, written
-the way an import writes it, must not be refused.
+An attempt imports only frozen code because it starts through ``scripts/confirm/launch.py``.
+``test_launch.py`` plants every stand-in the three reviews found and shows the launcher keeps each
+out. Here the checker's own rules are planted, each failing on its own:
+- the launcher, and the runner's refusal of an attempt started otherwise, as frozen;
+- the dry run started through the launcher, importing exactly the frozen modules;
+- for a run started at the root, no stand-in for the run's own packages.
+
+What the checker must not refuse is shown too: genuine bytecode, a root-level name that differs
+only in case, and a scratch file named after a standard module, which the attempt never imports.
 """
 
 from __future__ import annotations
@@ -17,7 +23,6 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
-import marshal
 import os
 import py_compile
 import subprocess
@@ -130,21 +135,12 @@ def _plant_scripts_package(root: Path) -> None:
     _write(root, "scripts/__init__.py", b"import os\n")
 
 
-def _plant_root_shadow(root: Path) -> None:
-    _write(root, "json.py", b"loads = None\n")
-
-
 def _plant_package_beside_frozen(root: Path) -> None:
     _write(root, "synapse_kernel/release/engine/__init__.py", b"")
 
 
 def _plant_extension_beside_frozen(root: Path) -> None:
     _write(root, "synapse_kernel/release/engine.cpython-311-x86_64-linux-gnu.so", b"\x7fELF")
-
-
-def _plant_unchecked_bytecode(root: Path) -> None:
-    header = b"\xa7\r\r\n" + (1).to_bytes(4, "little") + bytes(8)
-    _write(root, "synapse_kernel/challengers/__pycache__/surge.cpython-311.pyc", header)
 
 
 MARKER = "PLANTED CODE RAN"
@@ -182,46 +178,83 @@ def _plant_root_kernel_module(root: Path) -> None:
     _write(root, "synapse_kernel.py", b"X = 1\n")
 
 
-def _plant_root_pydantic_dependency(root: Path) -> None:
-    """py_ecc's ``eth_utils`` loads pydantic, which loads ``typing_inspection`` (measured)."""
-    _write(root, "typing_inspection.py", b"X = 1\n")
-
-
-def _plant_checked_hash_bytecode(root: Path) -> None:
-    """B2: a checked-hash ``.pyc`` (flags 0b11) carrying the frozen source's own hash and other
-    code. CPython checks only the hash, whose key is public, then runs the ``.pyc``'s code."""
-    source = (root / TARGET).read_bytes()
-    code = compile(source + STAND_IN, str(root / TARGET), "exec", dont_inherit=True)
-    header = (
-        importlib.util.MAGIC_NUMBER
-        + (0b11).to_bytes(4, "little")
-        + importlib.util.source_hash(source)
-    )
-    path = _pyc_path(root, TARGET)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(header + marshal.dumps(code))
-
-
-def _plant_live_bytecode_with_other_code(root: Path) -> None:
-    """A timestamp ``.pyc`` stamped with the source's own mtime and size, as one committed with a
-    guessed checkout time would be, carrying other code."""
-    source_path = root / TARGET
-    source = source_path.read_bytes()
-    code = compile(source + STAND_IN, str(source_path), "exec", dont_inherit=True)
-    stat = source_path.stat()
-    header = (
-        importlib.util.MAGIC_NUMBER
-        + bytes(4)
-        + (int(stat.st_mtime) & 0xFFFFFFFF).to_bytes(4, "little")
-        + (stat.st_size & 0xFFFFFFFF).to_bytes(4, "little")
-    )
-    path = _pyc_path(root, TARGET)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(header + marshal.dumps(code))
-
-
 def _plant_sourceless_bytecode_in_closed_tree(root: Path) -> None:
     _write(root, "scripts/confirm/extra.pyc", b"\xa7\r\r\n" + bytes(12))
+
+
+def _edit_text(root: Path, rel: str, old: str, new: str) -> None:
+    """Change one line of a frozen file and its line in the sums."""
+    path = root / rel
+    text = path.read_text(encoding="utf-8")
+    assert text.count(old) == 1, old
+    path.write_text(text.replace(old, new), encoding="utf-8", newline="\n")
+    _rehash(root, rel)
+
+
+def _restamp_dry_run_imports(root: Path) -> None:
+    """Make the dry run's records claim the imports these sums now freeze, so that only another
+    check can catch the plant."""
+    expected = _load_checker(root).imports_digest()
+    for world in ("W", "W-d1"):
+
+        def change(doc: Any) -> None:
+            for part in doc["parts"]:
+                part["environment"]["imports"] = expected
+            doc["merge_environment"]["imports"] = expected
+
+        _edit_json(root, f"docs/truth/composition/dry-run-{world}.json", change)
+
+
+def _plant_attempt_without_launcher(root: Path) -> None:
+    _edit_text(
+        root,
+        "scripts/confirm/run.py",
+        "    if args.attempt is not None and not launched_frozen():\n",
+        "    if False:\n",
+    )
+    _restamp_dry_run_imports(root)
+
+
+def _plant_launcher_serves_the_root(root: Path) -> None:
+    _edit_text(
+        root,
+        "scripts/confirm/launch.py",
+        '("scripts", "synapse_kernel", "synapse_beacon")',
+        '("scripts", "synapse_kernel", "synapse_beacon", "docs")',
+    )
+    _restamp_dry_run_imports(root)
+
+
+def _plant_launcher_reads_caches(root: Path) -> None:
+    _edit_text(
+        root,
+        "scripts/confirm/launch.py",
+        '        return compile(data, path, "exec", dont_inherit=True)\n',
+        "        return super().get_code(fullname)\n",
+    )
+    _restamp_dry_run_imports(root)
+
+
+def _plant_module_changed_after_the_dry_run(root: Path) -> None:
+    """A frozen module edited after the dry run, its line in the sums updated: the dry run no
+    longer imported the code these sums freeze."""
+    path = root / "scripts" / "confirm" / "outputs.py"
+    path.write_bytes(path.read_bytes() + b"\n# edited after the dry run\n")
+    _rehash(root, "scripts/confirm/outputs.py")
+
+
+def _plant_dry_run_not_launched(root: Path) -> None:
+    def change(doc: Any) -> None:
+        doc["parts"][0]["environment"]["launched_frozen"] = False
+
+    _edit_json(root, "docs/truth/composition/dry-run-W.json", change)
+
+
+def _plant_dry_run_other_imports(root: Path) -> None:
+    def change(doc: Any) -> None:
+        doc["merge_environment"]["imports"] = "0" * 64
+
+    _edit_json(root, "docs/truth/composition/dry-run-W-d1.json", change)
 
 
 def _plant_freeze_w_file(root: Path) -> None:
@@ -392,19 +425,20 @@ def _plant_ots_of_other_sums(root: Path) -> None:
     [
         (_plant_code_byte, "is not freeze C's"),
         (_plant_added_module, "the frozen code trees hold nothing"),
-        (_plant_scripts_package, "nothing unfrozen can stand in"),
-        (_plant_root_shadow, "nothing unfrozen can stand in"),
-        (_plant_package_beside_frozen, "nothing unfrozen can stand in"),
-        (_plant_extension_beside_frozen, "nothing unfrozen can stand in"),
-        (_plant_unchecked_bytecode, "nothing unfrozen can stand in"),
-        (_plant_root_scripts_module, "nothing unfrozen can stand in"),
-        (_plant_root_scripts_pyw, "nothing unfrozen can stand in"),
-        (_plant_root_scripts_extension, "nothing unfrozen can stand in"),
-        (_plant_root_kernel_module, "nothing unfrozen can stand in"),
-        (_plant_root_pydantic_dependency, "nothing unfrozen can stand in"),
-        (_plant_checked_hash_bytecode, "nothing unfrozen can stand in"),
-        (_plant_live_bytecode_with_other_code, "nothing unfrozen can stand in"),
+        (_plant_scripts_package, "the root holds no stand-in"),
+        (_plant_package_beside_frozen, "the root holds no stand-in"),
+        (_plant_extension_beside_frozen, "the root holds no stand-in"),
+        (_plant_root_scripts_module, "the root holds no stand-in"),
+        (_plant_root_scripts_pyw, "the root holds no stand-in"),
+        (_plant_root_scripts_extension, "the root holds no stand-in"),
+        (_plant_root_kernel_module, "the root holds no stand-in"),
         (_plant_sourceless_bytecode_in_closed_tree, "the frozen code trees hold nothing"),
+        (_plant_attempt_without_launcher, "an attempt imports only frozen code"),
+        (_plant_launcher_serves_the_root, "an attempt imports only frozen code"),
+        (_plant_launcher_reads_caches, "an attempt imports only frozen code"),
+        (_plant_module_changed_after_the_dry_run, "an attempt imports only frozen code"),
+        (_plant_dry_run_not_launched, "an attempt imports only frozen code"),
+        (_plant_dry_run_other_imports, "an attempt imports only frozen code"),
         (_plant_freeze_w_file, "incumbent_tables.json: sha256"),
         (_plant_freeze_w_file, "freeze W holds"),
         (_plant_earlier_checker, "check_freeze_w.py: sha256"),
@@ -455,43 +489,16 @@ def test_a_link_under_a_closed_tree_is_caught(copy: Path) -> None:
     assert "links:" in done.stdout or "the frozen code trees" in done.stdout
 
 
-def _import_at_root(root: Path) -> subprocess.CompletedProcess[str]:
-    """Import a frozen module the way the runner's processes do: started at the root, with the
-    root first on the import path, bytecode read but not written."""
-    return subprocess.run(
-        [sys.executable, "-E", "-B", "-c", "import scripts.confirm.outputs as o; o.write_json"],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-
-
-@pytest.mark.parametrize(
-    "plant",
-    [
-        _plant_root_scripts_module,
-        _plant_checked_hash_bytecode,
-        _plant_live_bytecode_with_other_code,
-    ],
-)
-def test_each_stand_in_really_runs_and_is_refused(
-    copy: Path, plant: Callable[[Path], None]
-) -> None:
-    """Without the checker these plants would work: CPython runs their code in place of the frozen
-    module's, and the frozen module still loads, so nothing else would notice."""
-    clean = _import_at_root(copy)
-    assert clean.returncode == 0 and MARKER not in clean.stderr, clean.stderr
-    plant(copy)
-    planted = _import_at_root(copy)
-    assert planted.returncode == 0 and MARKER in planted.stderr, planted.stderr
+def test_what_the_attempt_never_imports_is_not_refused(copy: Path) -> None:
+    """A root-level file whose name differs from a package's only in case is not that package
+    (CPython matches names with their case; third review, N3). A scratch file named after a
+    standard module is left alone too: the attempt never searches the root (``test_launch.py``),
+    and refusing it made the frozen checker fail on ordinary developer trees."""
+    _write(copy, "Scripts.py", b"X = 1\n")
+    _write(copy, "test.py", b"X = 1\n")
+    _write(copy, "json.py", b"X = 1\n")
     done = _check(copy)
-    assert done.returncode == 1
-    assert any(
-        "nothing unfrozen can stand in" in line
-        for line in done.stdout.splitlines()
-        if line.startswith("FAIL")
-    ), done.stdout
+    assert done.returncode == 0, done.stdout
 
 
 def test_genuine_bytecode_is_not_refused(copy: Path) -> None:

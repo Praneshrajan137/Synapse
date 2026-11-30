@@ -73,21 +73,42 @@ A second fresh-context reviewer then checked the repairs, read-only, on the cand
 2026-11-27. It reported two blockers, three fixes and twelve notes. Both blockers were shown working
 before they were repaired. They bypassed the claim that nothing unfrozen can stand in for the run's
 code, and the checker is frozen, so after the push each would have needed a deviation. That
-candidate was not pushed; this one replaced it, with new sums and a new stamp (truth log, session 6,
-F-56 and F-57).
+candidate was not pushed (truth log, session 6, F-56 and F-57). Its repair was itself reviewed, and
+replaced (below).
 
 | Finding | What could go wrong | Resolved by |
 |---|---|---|
-| Blocker 1 | `scripts` has no `__init__`, so a root-level `scripts.py` (or `.pyw`, `.pyc` or an extension) is found before it. Pointing its `__path__` at the real folder keeps every frozen module loading, and dropping its `__file__` hides it from the runner's module audit | The checker refuses a root-level module named after the run's own packages. It does the same for every third-party package the run imports, now measured rather than listed by hand; the hand list lacked `annotated_types` and `typing_inspection` |
-| Blocker 2 | A checked-hash `.pyc` carrying the frozen source's hash and other code loads in place of the source. CPython checks only the hash, whose key is public | The checker refuses all hash-based bytecode under the run's packages. It compares any timestamp bytecode that CPython would load with a fresh compile of its source and refuses a difference, since git stores no times, so a guessed one could match. A `.pyc` outside `__pycache__` in a closed tree counts as an unlisted file |
+| Blocker 1 | `scripts` has no `__init__`, so a root-level `scripts.py` (or `.pyw`, `.pyc` or an extension) is found before it. Pointing its `__path__` at the real folder keeps every frozen module loading, and dropping its `__file__` hides it from the runner's module audit | First, a list of refused root-level names in the checker. After the third review, the launcher: an attempt never searches the root (below). The checker still refuses a root-level module named after the run's own packages |
+| Blocker 2 | A checked-hash `.pyc` carrying the frozen source's hash and other code loads in place of the source. CPython checks only the hash, whose key is public | First, a bytecode comparison in the checker. After the third review, the launcher: an attempt compiles every module of the repository from its checked source and reads no bytecode cache (below). A `.pyc` outside `__pycache__` in a closed tree counts as an unlisted file |
 | Fix 1 | This document said the runner enforces CPython 3.11; it only records it | Reworded. The interpreter is now an item: the checker ticks the dry run's (3.11.18 on every part and both merges). The runner records it and does not refuse another; the workflow fixes it |
 | Fix 2 | "Each enforced in `run.py`" overstated confinement to GitHub's runners | Reworded (the B row above) |
 | Fix 3 | "The workflow cannot change a number" overstated it | Reworded: it cannot change one undetectably (below) |
 | Notes | Freeze W's and deviation 1's files were checked only after the round was read. The audit's exemption for the Python environment failed open for an environment that holds the repository. The argv clearing and that exemption were untested. The add-only gate failed open when git failed and accepted any change to a proof. "Exact" Phi overstated it. One finding had no plant. Further notes: "already used" reads `main`'s tip; shallow checkouts; stray files in closed trees | The checker re-hashes every file of the chained sums and runs the earlier checkers, so the runner checks them before the round. It refuses an environment that holds the repository. Tests now show the clearing and the exemption failing without their code. The gate fails closed, and lets a proof change only if it commits to the same digest. The rest is reworded here or carried to the confirmatory workflow |
 
-Every new check is shown failing on a plant, and the plants that stand in for code are shown to run
-under CPython first. Every new plant test fails against the stamped candidate's checker, and the
-test of genuine bytecode passes against both.
+Each repair was shown failing on a plant. The candidate built from these repairs was stamped on
+2026-11-30 and was not pushed either.
+
+**A third fresh-context reviewer** checked those repairs, read-only, and showed both its blockers
+working. They came through the opening the first two blockers had: a process started at the
+repository's root imports from the root. That includes modules the run only *tries* to import and
+modules a library loads by name. Three reviews had each found routes the previous list lacked, so
+the opening itself is closed now, by construction rather than by a list (truth log, session 6,
+F-58 and F-59).
+
+| Finding | What could go wrong | Resolved by |
+|---|---|---|
+| Blocker 1 | CPython 3.11's `copy` and `pickle` try `from org.python.core import PyStringMap`. So a root-level `org/python/core.py`, or `org.py`, ran inside `import scripts.confirm.run`, and no list measured from the modules that load names a module that is only tried | The launcher keeps the root off the import path, so nothing there is ever imported |
+| Blocker 2 | A root-level `.dist-info` whose `[pydantic]` entry point names any importable module ran inside the beacon self-test, through py_ecc and pydantic's plugin loader | The launcher: the root's distributions are not on the path, and pydantic's plugins are switched off |
+| Fix 1 | The runner checks this freeze after its own imports, so a stand-in that ran first could remove itself before the check | The launcher keeps stand-ins out before anything runs. The confirmatory workflow also runs the checker as a step of its own, before the runner starts |
+| Fix 2 | Bytecode written with debug ranges off differed from a fresh compile, so the checker refused a correct tree | The bytecode comparison is gone: an attempt never reads a cache |
+| Fix 3 | "The run's bytecode is the bytecode compared" was false for a run that reads caches from a cache prefix | Gone with the comparison |
+| Notes | Code equality skips some fields. Caches written by tools or by other interpreters failed the checker. A root name differing only in case failed it on Windows. `scripts` shares its name with an installed namespace. The add-only gate accepts any proof that keeps its digest. Micro versions differ. Some wording | The comparison and the standard library's name list are gone, and with them their false failures. Names are matched with their case. The rest is worded below, or stated as a limit |
+
+Both blockers and the launcher's every element are shown by `tests/confirm/test_launch.py`:
+- every route the three reviews found is planted at once;
+- started at the root, each plant runs;
+- started through the launcher, none runs, and every arm's orders are the same;
+- the test fails if the launcher reads bytecode caches, or finds modules by the normal search.
 
 ## What is frozen, item by item (PREREG-1 section 5)
 
@@ -99,10 +120,10 @@ test of genuine bytecode passes against both.
 | Fitted on exploratory seeds only | the six kappa records (tuning, k 0-31); `docs/truth/challengers/surge-threshold.json` (tuning and D1); the trust records (D1, k 64-191; D2, k 192-319) | No fit touched validation (k 32-63), D3, D4 or the scoping seeds. The checker reads every record's seed range and checks it against its role (see the list after the table) |
 | Evaluation counts | the kappa records, the trust records | 2,040 to 4,672 replicate-evaluations per kappa table. Each final table was re-run in reported mode and equals the record to the bit, and the counts are consistent with the search's record. Every look at D2 is published, with its per-replicate deltas and the digests of its run files: 32 on W, 28 on W-d1 |
 | `s_c` and `n_c` | `docs/truth/composition/power.json` | On the 32 validation seeds, run with the code frozen here. **`n_c` = 200 in every cell on both worlds** |
-| The analysis code | `synapse_kernel/proof/analysis.py`, and the runner's merge and its description | See "What the analysis computes" below the table. Phi and its inverse are computed in decimal arithmetic far beyond double precision and rounded once, so the analysis gives the same bits on every platform |
+| The analysis code | `synapse_kernel/proof/analysis.py`, and the runner's merge and its description | See "What the analysis computes" below the table. Phi and its inverse are computed in decimal arithmetic far beyond double precision and rounded once, so the analysis gives the same bits on every platform tested: Windows and Linux, and Phi under Pyodide |
 | The numpy version | `freeze-c.json`, `numpy`; `scripts/confirm/run.py`, `NUMPY` | 2.4.4. The runner and the merge refuse any other version, and the bootstrap stream's golden digest (`1b3cf648...`) is also checked |
-| Also: the interpreter | `freeze-c.json`, `python` | CPython 3.11. The dry run's 100 parts and both merges ran 3.11.18. The runner records the version and does not refuse another; the confirmatory workflow installs 3.11 |
-| The runner and its attempt rule | `scripts/confirm/` (a closed tree), `scripts/challengers/child.py` and `isolate.py`, `synapse_beacon/` | One attempt per pushed record and one workflow run (ADR-064). See "What the runner refuses" below |
+| Also: the interpreter | `freeze-c.json`, `python` | CPython 3.11. The dry run's 100 parts and both merges ran 3.11.18. The runner records the version and does not refuse another, so the confirmatory workflow, which session 7 writes, must install 3.11 |
+| The runner, its launcher and its attempt rule | `scripts/confirm/` (a closed tree, `launch.py` included), `scripts/challengers/child.py` and `isolate.py`, `synapse_beacon/` | One attempt per pushed record and one workflow run (ADR-064), started through `python -I scripts/confirm/launch.py`. See "What the runner refuses" and "How an attempt starts" below |
 | The dry run | `docs/truth/composition/dry-run-{W,W-d1}.json` | Every statistic of the confirmatory run, on D3 (k 448-647) standing in for the round. Its 100 parts ran in GitHub run 45956771216 and were merged on a runner in run 45963703517. Each part and merge records its run, so GitHub's public run history is the check |
 | The tests that define a defect | `tests/kernel/challengers/`, `tests/kernel/proof/`, `tests/confirm/`, `tests/kernel/__init__.py` | PREREG-1 section 5 allows a corrected run only after "a failure of a test committed before freeze C, or a crash". `freeze-c.json` names them, and records the invocation and the digests of the shared test context (`conftest.py`, `pyproject.toml`, which are not frozen) |
 
@@ -160,6 +181,7 @@ against N; and every replicate's totals.
 
 **What the runner refuses.** Before anything reads the round, it refuses any of the following:
 
+- an attempt not started through `python -I scripts/confirm/launch.py`;
 - arguments that would fail later;
 - a numpy other than 2.4.4;
 - a beacon verifier that cannot verify a known past round;
@@ -175,23 +197,43 @@ Then it runs only if all of these hold:
 - R_C has been emitted.
 
 Its merge refuses any part that is not the attempt's whole. That includes a part with another numpy,
-and children of an arm that were launched with different inputs.
+a part not started through the launcher, and children of an arm that were launched with different
+inputs.
 
-**What nothing unfrozen may do.** The checker refuses these ways for unfrozen code to stand in for
-the run's code without changing a frozen byte. They are the ways two attacks found, not a proof
-that no other exists:
+**How an attempt starts: the launcher.** `python -I scripts/confirm/launch.py <arguments>`. The
+reviews found that a process started at the repository's root runs whatever the root offers under
+a name it imports, or merely tries to import, or that a library loads by name. No list of refused
+names bounds that. So an attempt does not search the root at all:
 
+- **Isolated.** With `-I`, Python puts neither the working directory nor the launcher's folder on
+  `sys.path`, and it ignores every `PYTHON*` variable. The launcher refuses to start otherwise, or
+  if the root is on the path anyway.
+- **Frozen sources only.** A finder placed first on `sys.meta_path` serves `scripts`,
+  `synapse_kernel` and `synapse_beacon`, and every module under them, only from files that freeze C,
+  freeze W or deviation 1 lists. Each file is checked against its digest and compiled from those
+  bytes; no bytecode cache is read or written. Any other name under those three cannot be imported.
+- **No plugins.** `PYDANTIC_DISABLE_PLUGINS` is set.
+- **Every process.** Spawned workers and challenger processes re-run the launcher and inherit `-I`.
+
+`run.py` refuses an attempt that the launcher did not start. Each part and merge records:
+- `launched_frozen`, whether it started through the launcher;
+- `imports`, the digest of every module the launcher could serve.
+
+The checker recomputes that digest from these sums. Every part and merge of the dry run recorded
+it exactly, so the dry run imported exactly the code frozen here: the launcher, the runner and the
+challengers included.
+
+**The checker's own rules, for a run started at the root.** Tests and local runs use `python -m`,
+which searches the root. For those runs, the checker refuses:
 - a `scripts/__init__`;
-- a package or an extension module beside a frozen module;
-- hash-based bytecode under the run's packages (`synapse_kernel`, `scripts`, `synapse_beacon`);
-- timestamp bytecode that CPython would load in place of a frozen source and whose code is not that
-  source's own, compared under the checker's interpreter;
-- a root-level module (source, bytecode or extension, or a package) that a run started at the root
-  would import in place of one it needs. That covers the standard library, the third-party packages
-  the run imports (measured 2026-11-30) and the run's own three packages;
-- a link or an unlisted file in a closed tree, a `.pyc` included;
-- a Python environment that holds the repository, which would hide it from the runner's module
-  audit.
+- a root-level module named `scripts`, `synapse_kernel` or `synapse_beacon`;
+- a package or extension module beside a frozen module;
+- a link, or an unlisted file in a closed tree, a `.pyc` included;
+- a Python environment that holds the repository, which would hide the repository from the runner's
+  module audit.
+
+Names are matched with their case, as CPython matches them. These rules guarantee nothing beyond
+themselves, and no published number comes from a run started at the root.
 
 ## The numbers fixed here
 
@@ -326,12 +368,17 @@ They are published as found. The world and the claims were not changed to make r
   under Pyodide too.
 - **"Already used" reads `origin/main`'s tip.** A results file later deleted from `main` would not
   stop the runner. `main`'s history and the attempt records would still show it.
-- **The bytecode comparison runs under the checker's own interpreter.** Bytecode for another
-  Python version is not compared. The runner runs the checker with its own interpreter, so the
-  run's bytecode is the bytecode compared.
+- **Only an attempt is protected by the launcher.** A run started at the root (`python -m`), as
+  tests and local runs are, imports from the root. The checker's rules for such runs are listed
+  above, and no published number comes from one.
+- **The add-only gate checks a changed proof's digest, not the proof.** An upgraded
+  OpenTimestamps proof must commit to the same sums. Whether it is a valid proof is checked by
+  verifying it against Bitcoin, which session 7 does when it upgrades this one. git keeps every
+  earlier proof.
 - **The checks cover the repository, not the Python environment.** They cannot see tampering below
   the repository's code, such as a patched interpreter, a patched numpy, or a package or `.pth`
-  file planted in the environment. That is why:
+  file planted in the environment. The launcher does not change that: it decides what the
+  repository supplies, not what the environment does. That is why:
   - the challenger runs in a process of its own;
   - every outcome is replayed by a challenger-free engine;
   - every decision is re-derived by a fresh composition.
