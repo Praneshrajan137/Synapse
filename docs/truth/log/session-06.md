@@ -27,6 +27,10 @@ measurements, S6-D-nn decisions, F-nn findings (continuing `TRUTH-MAP.md`).
 - **2026-11-26, 04:30Z.** Stages A, A2, D1, B and C are merged (#110 to #113, #115). The runner
   (D2) is #116, its dry run re-run to the bit with the per-item breakdown (S6-M-31). Freeze C
   (stage E) is drafted in the session's scratch folder; it is built on `main` once #116 merges.
+- **2026-11-30, 17:10Z.** #116 merged (`e6b1b40`). A second review of freeze C's candidate found two
+  stand-ins, both proven (F-56, F-57). They are repaired, and the candidate is rebuilt and
+  re-stamped (`41a688a`, S6-M-42). A third, narrow review is running. Freeze C is not pushed; its
+  deadline is 2026-12-08T23:59Z.
 
 ## Usage of the Claude plan
 
@@ -1322,6 +1326,154 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
     S6-M-08's digests were taken with a recipe kept only in a scratch folder that is gone, so they
     could not be recomputed the same way. The heads, counts and entries above are the evidence
     instead.
+- **The re-review's report (reported; 18 of 25 calls).** The reviewer stopped at a restart and was
+  resumed from its saved transcript on 2026-11-27. It ran the four checkers with `-I -B` (all exit
+  0) and the allowed tests (124 passed, 1 skipped). It reported:
+  - two blockers, B1 and B2 (F-56 and F-57 below);
+  - three fixes:
+    - F1: "CPython 3.11 enforced" is only recorded;
+    - F2: confinement to GitHub's runners is not enforced;
+    - F3: "the workflow cannot change a number" overstates it;
+  - twelve notes:
+    - N1: freeze W and deviation 1 checked only after the round is read;
+    - N2: the module audit's environment exemption fails open for an environment that holds the
+      repository, and is untested;
+    - N3: the `sys.argv` clearing is untested;
+    - N4: the add-only gate fails open when git fails, and accepts any change to a proof;
+    - N5: the third-party list is kept by hand;
+    - N6: the dry run's "on runners" is self-reported;
+    - N7: "exact" Phi overstates it;
+    - N8: one finding has no plant;
+    - N9: "used" reads only `main`'s tip;
+    - N10 to N12: shallow checkouts, stray files in closed trees, and the artifact listing,
+      which the reviewer could not check.
+
+  Each finding was checked against the code before any repair.
+- **F-56 A root-level `scripts.py` stood in for the run's namespace package (proven by intervention,
+  2026-11-30).**
+  - **The plant.** In a `git archive` export of `65664ed`, the reviewer's file was planted with a
+    marker: it sets `__path__` to the real `scripts/` and deletes `__file__`.
+  - **What happened.** The frozen checker printed "OK freeze C holds". `import
+    scripts.confirm.outputs`, started at the root as the runner's processes are, ran the planted
+    code and still loaded the real module.
+  - **Cause.** `scripts/` has no `__init__` (the checker requires that). CPython's file finder
+    returns a module file before it falls back to a namespace folder of the same name.
+  - **Repair.** In `f93598a`, the checker refuses a root-level module named after the run's own
+    packages (every importable suffix, `.pyw` included), and after every third-party package the
+    run imports, now measured (S6-M-39). The hand-kept list lacked `annotated_types` and
+    `typing_inspection`.
+  - **Recorded** as E-TP-20.
+- **F-57 A checked-hash `.pyc` stood in for a frozen module (proven by intervention, 2026-11-30).**
+  - **The plant.** In the same export: a `.pyc` beside `scripts/confirm/outputs.py` with flags
+    0b11 and `importlib.util.source_hash` of the real source, carrying the module's code plus a
+    marker.
+  - **What happened.** The checker passed, and CPython ran the marker.
+  - **Cause.** The hash is keyed with a public key, so it shows only that the file claims this
+    source, not that its code is this source's.
+  - **Repair.** In `f93598a`, the checker refuses all hash-based bytecode under the run's
+    packages. It also compares any timestamp bytecode that CPython would load (recorded mtime and
+    size equal to the source's) with a fresh compile of the source, and refuses a difference. A
+    `.pyc` outside `__pycache__` in a closed tree now counts as an unlisted file.
+  - **Recorded** as E-TP-21.
+- **S6-M-39 The run's import closure (measured 2026-11-30, `.venv` 3.11.15, numpy 2.4.4).** Measured
+  by importing what the parent imports, running the beacon self-test, and importing a challenger's
+  modules.
+  - From the repository: `scripts`, `synapse_beacon`, `synapse_kernel`.
+  - Third-party: `annotated_types`, `cytoolz`, `eth_hash`, `eth_typing`, `eth_utils`, `numpy`,
+    `py_ecc`, `pydantic`, `pydantic_core`, `toolz`, `typing_extensions`, `typing_inspection`.
+  - Not counted: the standard library's extension modules, and the venv's startup hooks, which load
+    before the root is on the path.
+  - `simpy` is not imported. `scripts` is the only namespace package.
+- **S6-M-40 Live bytecode is the source's own (measured 2026-11-30).**
+  - In an export with caching on, importing that closure wrote 60 `.pyc` files (levels 0 and 1).
+  - All 35 level-0 caches with live stamps compared equal (`==`) to `compile()` of their source.
+  - `==` ignores the file name and catches a one-constant change.
+  - So the new comparison raises no false alarm on genuine caches.
+- **S6-D-15 (2026-11-30). The second review's findings are resolved in the checker and in the
+  wording, not in `run.py`.**
+  - **The checker is what the runner runs before the round** (`checker_passes`). There it now:
+    - re-hashes every file of the chained sums, by each sums file's own rule;
+    - runs the three earlier checkers, isolated (N1);
+    - refuses an environment that holds the repository (N2);
+    - ticks the interpreter against the dry run's record (F1).
+  - **The dry run stays a dry run of the exact runner frozen here** (`run.py` at `e6b1b40`).
+  - **F1 and F2 are not ways to cheat.** One attempt reads a public round, and the environment of
+    every part and merge is recorded. The workflow fixes both, and the results show them.
+  - **Rejected:** refusing another interpreter, or a part without a GitHub run, in `run.py`. That
+    would add refusal code just before the freeze and need a fresh dry run of the changed runner.
+- **S6-D-16 (2026-11-30). The candidate stamped 2026-11-27 is superseded; its commits stay.**
+  - The branch keeps `530104c` (sums) and `65664ed` (proof).
+  - The repair `f93598a`, the rebuilt sums `d339a31` and the new proof `41a688a` follow them.
+  - The old proof remains a valid timestamp of sums that were never pushed.
+- **S6-M-41 The repairs, each shown (2026-11-30).**
+  - **`tests/confirm/test_freeze_c.py`:** 49 passed, 1 skipped (the link plant on Windows), in
+    197.96 s.
+    - The new plants: root-level `scripts.py`, `scripts.pyw`, a `scripts` extension,
+      `synapse_kernel.py` and `typing_inspection.py`; checked-hash and live-timestamp bytecode with
+      other code; a sourceless `.pyc` in a closed tree; a freeze W file; an earlier checker
+      replaced; PREREG-1 edited; the interpreter, recorded and stated.
+    - The three stand-ins are first shown to run under CPython.
+    - Genuine bytecode passes at every level, with stale bytecode beside it.
+    - The environment rule is tested as a pure function.
+  - **Against `65664ed`'s checker,** all 19 new tests fail. The genuine-bytecode test passes under
+    both, as it must.
+  - **`tests/confirm/test_confirm.py`:** the argv clearing (N3) and the environment exemption (N2)
+    each have a test that passes, and fails with the code removed.
+  - **`tests/verify/test_sealed_add_only.py`:** 16 passed. Against `65664ed`'s gate, a proof of
+    another digest passed; it is now caught. The append rule is tested through `main()`.
+  - **The real tree:**
+    - `check_freeze_c.py` holds: 71 files, and the chained sums' 53;
+    - the three other checkers hold;
+    - the add-only gate passes;
+    - `gate_surface` (765 rows), `workflow_shape_truth` (491 steps) and `doc_truth` (20 of 20)
+      pass;
+    - ruff, the formatter and `mypy --strict` are clean.
+- **S6-M-42 The new candidate (2026-11-30).**
+  - **The commits:**
+    - `f93598a`: the repairs;
+    - `d339a31`: the sums, rebuilt by `make_freeze_c` on base `f93598a`, 71 files, sha256
+      `f2982497...`;
+    - `41a688a`: the proof, stamped 2026-11-30T17:06:28Z and accepted by
+      `a.pool.opentimestamps.org`, `b.pool.opentimestamps.org`, `a.pool.eternitywall.com` and
+      `ots.btc.catallaxy.com`; pending Bitcoin.
+  - **Six digests changed:** the checker, `FREEZE-C.md`, `freeze-c.json`, ADR-064 and the two
+    test files.
+  - **The client was reinstalled pinned** (opentimestamps 0.4.5, python-bitcoinlib 0.12.2,
+    pycryptodomex 3.24.2). Session 5's venv was deleted by a temp cleanup during this session: its
+    interpreter went first, its libraries minutes later. Session 7 reinstalls the same pins to
+    upgrade the proof.
+- **The third review, dispatched 2026-11-30 (one read-only reviewer, at most 20 calls).** Its brief,
+  as sent (also kept on this machine at `.gl_scratch/session-6/review3-brief.md`):
+  - **The question.** Do the repairs of `f93598a` close B1 and B2? It names the claims in full:
+    - root-level importables of the run's packages, the standard library's names and the measured
+      third-party list;
+    - hash-based bytecode refused;
+    - live timestamp bytecode compared with a fresh compile at levels 0, 1 and 2;
+    - sourceless bytecode in closed trees;
+    - the chained re-hash, with each sums file's own rule;
+    - the earlier checkers run with `-I -X utf8`;
+    - the environment rule;
+    - the interpreter item;
+    - the gate's fail-closed and digest-keeping rules;
+    - the rewording.
+
+    It gives the measured closure and the namespace result as the repairer's, to re-derive only
+    if doubted.
+  - **What it asks:**
+    1. Bypass variants: other names imported first; bytecode at other optimisation levels, flags
+       2, other tags, a `pycache_prefix`; anything unfrozen imported before or instead of frozen
+       code. Each one is to be shown working in a temporary copy.
+    2. False failures on a clean checkout or a developer's tree, which matter most, since the
+       checker is frozen. Named: Windows and Linux, CRLF, pytest's rewritten bytecode, two
+       Pythons, a venv inside the repository, compileall with `SOURCE_DATE_EPOCH`, case-insensitive
+       filesystems, the subprocesses' encoding and paths, marshal on odd files.
+    3. Sentences in `FREEZE-C.md`, `run_time_check` or ADR-064 that still overclaim.
+    4. Anything a repair broke.
+  - **Its rules:** read-only on the repository and on git; experiments only in a temporary copy
+    outside it, removed at the end; bytecode writing off; the `.venv` interpreter; no network; at
+    most 20 calls.
+  - **The report:** findings ranked blocker, fix, note, each with `file:line`, why it matters, and
+    what would show it false or the plant that showed it true; then what held.
 
 ## Appendix: the dry run's workflow (kept here because its branch is temporary)
 
