@@ -124,7 +124,7 @@ Both blockers and the launcher's every element are shown by `tests/confirm/test_
 | The numpy version | `freeze-c.json`, `numpy`; `scripts/confirm/run.py`, `NUMPY` | 2.4.4. The runner and the merge refuse any other version, and the bootstrap stream's golden digest (`1b3cf648...`) is also checked |
 | Also: the interpreter | `freeze-c.json`, `python` | CPython 3.11. The dry run's 100 parts and both merges ran 3.11.18. The runner records the version and does not refuse another, so the confirmatory workflow, which session 7 writes, must install 3.11 |
 | The runner, its launcher and its attempt rule | `scripts/confirm/` (a closed tree, `launch.py` included), `scripts/challengers/child.py` and `isolate.py`, `synapse_beacon/` | One attempt per pushed record and one workflow run (ADR-064), started through `python -I scripts/confirm/launch.py`. See "What the runner refuses" and "How an attempt starts" below |
-| The dry run | `docs/truth/composition/dry-run-{W,W-d1}.json` | Every statistic of the confirmatory run, on D3 (k 448-647) standing in for the round. Its 100 parts ran in GitHub run 45956771216 and were merged on a runner in run 45963703517. Each part and merge records its run, so GitHub's public run history is the check |
+| The dry run | `docs/truth/composition/dry-run-{W,W-d1}.json` | Every statistic of the confirmatory run, on D3 (k 448-647) standing in for the round. Its 100 parts ran through the launcher in GitHub run 46480488941 and were merged on a runner in the same run. Each part and merge records its run, so GitHub's public run history is the check, and records that it imported exactly the modules frozen here |
 | The tests that define a defect | `tests/kernel/challengers/`, `tests/kernel/proof/`, `tests/confirm/`, `tests/kernel/__init__.py` | PREREG-1 section 5 allows a corrected run only after "a failure of a test committed before freeze C, or a crash". `freeze-c.json` names them, and records the invocation and the digests of the shared test context (`conftest.py`, `pyproject.toml`, which are not frozen) |
 
 **Seed ranges, by role.** The checker reads each range from its record and checks it against its
@@ -275,9 +275,12 @@ incumbent, with `s_c` in parentheses.
 
 **The dry run.** D3 stands in for the round, with 200 replicates per cell. Each value is a mean
 delta with its 95% interval, except the ablations', which are 90% intervals, as PREREG-1 section 7
-defines them. Three runs on GitHub's runners agree on every replicate: every cell's SYNAPSE orders
-digest is identical across them. The final run's parts, merged on a Linux runner and on Windows by
-the code frozen here, give a byte-identical analysis.
+defines them. Four runs on GitHub's runners agree on every replicate. The first three were started
+at the root, and the fourth, kept here, was started through the launcher (run 46480488941). Every
+cell's SYNAPSE orders digest is identical across all four. The fourth's records equal the third's in
+every computed field: the analysis, the per-item breakdown, the rows, the orders digests and the
+differences in differences. Merged on a Linux runner and on Windows through the launcher, its parts
+give a byte-identical analysis.
 
 | | W | W-d1 |
 |---|---|---|
