@@ -4,6 +4,9 @@ PREREG-1 section 5 fixes how the confirmatory seeds arise and section 7 what is 
 This script does both for one attempt, in this order, refusing at the first thing that is not so:
 
 0. **Before anything reads the round.**
+   - An attempt was started through ``python -I scripts/confirm/launch.py``, which keeps the
+     repository's root off the import path and imports frozen sources only
+     (:func:`launched_frozen`).
    - The arguments make sense: an attempt runs as parts and one merge of both worlds.
    - numpy is the frozen 2.4.4, and its bootstrap stream is the pinned one.
    - No loaded module comes from an unfrozen file under the repository.
@@ -134,6 +137,8 @@ ITEM_ARMS = ("incumbent", "synapse", "lane")
 #: The totals of each arm that the analysis reads, kept per replicate in the results.
 ARM_FIELDS = ("cost", "fill", "lost", "wasted", "held", "end_on_hand")
 SHOCKS = ("S1", "S2", "S3")
+#: The launcher an attempt must start through (truth session 6, the third review of freeze C).
+LAUNCHER = "scripts/confirm/launch.py"
 #: GitHub's variables naming the workflow run and job an execution belongs to.
 GITHUB = (
     "GITHUB_REPOSITORY",
@@ -166,13 +171,36 @@ def _utc() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def launched_frozen() -> bool:
+    """Whether this process imports as ``scripts/confirm/launch.py`` arranges: isolated (``-I``),
+    with the repository's root off the import path, and this module served by the launcher's
+    frozen loader."""
+    loader = type(getattr(sys.modules[__name__].__spec__, "loader", None)).__name__
+    on_path = any(entry in ("", ".") or Path(entry).resolve() == ROOT for entry in sys.path)
+    return bool(sys.flags.isolated) and not on_path and loader == "FrozenSourceLoader"
+
+
+def launched_imports() -> str | None:
+    """The launcher's digest of every module it can serve (``launch.imports_digest``), or None if
+    this process was not started through it."""
+    for finder in sys.meta_path:
+        digest = getattr(finder, "imports_digest", None)
+        if type(finder).__name__ == "FrozenFinder" and callable(digest):
+            return str(digest())
+    return None
+
+
 def environment() -> dict[str, Any]:
-    """Where this process runs: the interpreter, numpy, the platform and, on GitHub's runners, the
-    workflow run and job, so an execution can be checked against the public run history."""
+    """Where this process runs: the interpreter, numpy, the platform, whether it was started through
+    the frozen launcher and the digest of the modules it could import there, and, on GitHub's
+    runners, the workflow run and job, so an execution can be checked against the public run
+    history."""
     return {
         "python": platform.python_version(),
         "numpy": np.__version__,
         "platform": platform.platform(),
+        "launched_frozen": launched_frozen(),
+        "imports": launched_imports(),
         "github": {name: os.environ.get(name) for name in GITHUB},
         "utc": _utc(),
     }
@@ -558,6 +586,11 @@ def check_parts(
         ran = (part.get("environment") or {}).get("numpy")
         if ran != NUMPY:
             raise RuntimeError(f"{world_label}: a part ran numpy {ran}, not {NUMPY}")
+        if (
+            head.get("round") is not None
+            and (part.get("environment") or {}).get("launched_frozen") is not True
+        ):
+            raise RuntimeError(f"{world_label}: an attempt's part not started through {LAUNCHER}")
     here = json.dumps(code_digest(), sort_keys=True)
     if {json.dumps(p["code"], sort_keys=True) for p in parts} != {here}:
         raise RuntimeError(f"{world_label}: a part ran other challenger code than this checkout's")
@@ -750,6 +783,8 @@ def main() -> None:
     parser.add_argument("--merge", type=Path, help="assemble the parts in this folder")
     args = parser.parse_args()
     index, slices = validate(args)
+    if args.attempt is not None and not launched_frozen():
+        raise SystemExit(f"an attempt runs only through python -I {LAUNCHER}")
     check_environment()
     # Spawned processes inherit sys.argv: clear it, so no child's launch inputs carry the part's
     # cells or chunk (gate item 9; the merge checks that every child of an arm got the same).

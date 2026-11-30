@@ -397,6 +397,22 @@ def test_the_environments_own_modules_are_not_the_repositorys(
         runner.audit_modules()
 
 
+def test_an_attempt_must_start_through_the_launcher(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Started any other way, as here under pytest with the root on the import path, an attempt is
+    refused before the numpy check and before anything reads the round (third review of freeze C:
+    a run started at the root imports from the root)."""
+    assert runner.launched_frozen() is False
+    monkeypatch.setattr(runner, "NUMPY", "0.0.0")  # this refusal comes first (E-TP-18)
+    monkeypatch.setattr(sys, "argv", ["run.py", "--attempt", "nonce", "--raw-out", str(tmp_path)])
+    with pytest.raises(SystemExit, match=r"only through python -I scripts/confirm/launch\.py"):
+        runner.main()
+    monkeypatch.setattr(runner, "launched_frozen", lambda: True)
+    with pytest.raises(SystemExit, match="freeze C fixes numpy 0.0.0"):
+        runner.main()
+
+
 def test_a_parts_arguments_never_reach_its_children(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -450,7 +466,7 @@ def _parts() -> list[dict[str, Any]]:
             "world": "W",
             "arms": list(ARMS),
             "code": code_digest(),
-            "environment": {"numpy": runner.NUMPY},
+            "environment": {"numpy": runner.NUMPY, "launched_frozen": True},
             "rows": {
                 cell: [_row(j, index) for j in range(N_C[cell]) if j % 2 == index] for cell in CELLS
             },
@@ -495,6 +511,14 @@ def _shake(parts: list[dict[str, Any]], part: int, cell: str, k: int, arm: str) 
         (lambda parts: parts.clear(), "no parts"),
         (lambda parts: parts[1]["environment"].update(numpy="2.4.6"), "ran numpy 2.4.6"),
         (lambda parts: parts[1].pop("environment"), "ran numpy None"),
+        (
+            lambda parts: parts[1]["environment"].update(launched_frozen=False),
+            "not started through scripts/confirm/launch.py",
+        ),
+        (
+            lambda parts: parts[0]["environment"].pop("launched_frozen"),
+            "not started through scripts/confirm/launch.py",
+        ),
         (lambda parts: _shake(parts, 1, "N", 0, "synapse").update(spec="x"), "other inputs"),
         (lambda parts: _shake(parts, 0, "S2", 1, "lane").update(argv="--cells S2"), "other inputs"),
         (
