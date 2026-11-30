@@ -198,6 +198,7 @@ def main() -> None:
         },
         "worlds": worlds,
         "numpy": {"version": "2.4.4", "stream_digest": GOLDEN_DIGEST},
+        "python": "3.11",
         "round": 34714612,
         "round_time": "2026-12-11T00:00:00Z",
         "seeds": {
@@ -217,11 +218,13 @@ def main() -> None:
         },
         "run_time_check": (
             "scripts.confirm.run refuses unless check_freeze_c.py passes, run isolated (-I), on "
-            "every machine and for every part and merge, before it asks for the round; it also "
-            "refuses a module loaded from an unfrozen file under the repository and another "
-            "numpy; "
-            "every challenger process imports synapse_kernel.release.integrity first and asserts "
-            "freeze W (and deviation 1 on W-d1)"
+            "every machine and for every part and merge of an attempt, before it asks for the "
+            "round; that checker also re-hashes every file of the chained sums and runs the "
+            "earlier seals' checkers, so freeze W's and deviation 1's files are checked before "
+            "the round too. The runner also refuses a module loaded from an unfrozen file under "
+            "the repository and another numpy; it records the interpreter and does not refuse "
+            "another. Every challenger process imports synapse_kernel.release.integrity first and "
+            "asserts freeze W (and deviation 1 on W-d1)"
         ),
         "rules": [
             "A later change to any frozen file or choice, or a file added to a closed tree, is a "

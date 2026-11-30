@@ -1,6 +1,6 @@
 # FREEZE C - SYNAPSE's composition, its trust map, the power and the analysis, fixed before the confirmatory round
 
-**Frozen by truth session 6 (prepared 2026-11-24 to 27), under PREREG-1 section 5.** This freeze
+**Frozen by truth session 6 (prepared 2026-11-24 to 30), under PREREG-1 section 5.** This freeze
 was made before the confirmatory round R_C = 34714612 of drand quicknet, emitted at
 2026-12-11T00:00:00Z.
 
@@ -19,12 +19,16 @@ stand in for a module the checker imports. The check runs in three places:
 - **CI.** On every pull request and every push to `main` (`.github/workflows/seals.yml`). The same
   job checks PREREG-1's seal, freeze W and deviation 1, all isolated, and applies the add-only rule
   for `docs/truth/sealed/`.
-- **The runner.** On every machine, for every part and every merge, before it asks for the round.
+- **The runner.** On every machine, for every part and every merge of an attempt, before it asks
+  for the round.
 - **Your copy.** Run the command above.
 
 **What the sums cover.** `SHA256SUMS-C` lists every frozen file with the sha256 of its bytes as git
 stores them. The list includes `SHA256SUMS`, `SHA256SUMS-W` and `SHA256SUMS-D1`, so freeze C is
-chained to PREREG-1's seal, to freeze W and to deviation 1.
+chained to PREREG-1's seal, to freeze W and to deviation 1. The checker re-hashes every file those
+sums list, by each one's own rule, then runs each earlier seal's checker, isolated. A run that
+checks freeze C before asking for the round therefore also checks the frozen world and the
+incumbent's tables.
 
 **How the items are checked.** `freeze-c.json` states each item below as data, and the checker
 ticks it against the frozen files. Its `base_commit` is the commit on which the files were hashed.
@@ -35,7 +39,7 @@ ticks it against the frozen files. Its `base_commit` is the commit on which the 
 - an OpenTimestamps proof of `SHA256SUMS-C`, in `SHA256SUMS-C.ots`. It sits beside the sums and is
   upgraded once Bitcoin confirms it. The checker verifies that the proof commits to these very sums.
 
-## The attack before the push
+## The attacks before the push
 
 Two reviewers attacked the first candidate with fresh context, read-only:
 
@@ -49,9 +53,9 @@ evidence (session 6, F-48 and the attack's entries).
 | Finding | What could go wrong | Resolved by |
 |---|---|---|
 | A, blocker 1 | The checkers ran without `-I`, so a file added beside them (which the add-only rule allowed) could stand in for `hashlib` and fool every checker | Every checker runs isolated, in CI, in the runner and in these instructions. The add-only rule refuses an importable addition under `docs/truth/sealed/`. The parameters' kappa tables are ticked against their records |
-| A, blocker 2 | An added `scripts/__init__.py`, or a root-level file named after a standard module, would run inside the confirmatory run without changing a frozen byte | The checker refuses anything that could stand in for the run's code (below). The runner refuses any loaded module that comes from an unfrozen file under the repository |
-| A, fixes | Bytecode loaded without its source; the add-only gate's gaps (a rewritten history, `DEVIATIONS.md` edited rather than appended to); "already used" checked only locally; numpy not enforced; numbers here that the records did not support; the scoping seeds unaccounted for; ticks that checked the JSON against itself | Each is now checked, and each check is shown failing on a planted fault (`tests/confirm/test_freeze_c.py`, `tests/verify/test_sealed_add_only.py`, `tests/confirm/test_confirm.py`) |
-| B, fixes | A failed part had no defined path; executions were neither confined to nor recorded on GitHub's runners; the attempt trusted the checkout's own freeze C; a rehearsal would overwrite frozen files; failures came only after the signature was read; the confirmatory path had never run | ADR-064's rules (below), each enforced in `run.py` and tested. The rehearsal ran on GitHub's runners and found that `drand.cloudflare.com` refuses urllib's default User-Agent; the runner now sends a generic one |
+| A, blocker 2 | An added `scripts/__init__.py`, or a root-level file named after a standard module, would run inside the confirmatory run without changing a frozen byte | The checker refuses each way for unfrozen code to stand in for the run's code that the attacks found (listed below). The runner refuses any loaded module that comes from an unfrozen file under the repository |
+| A, fixes | Bytecode loaded without its source; the add-only gate's gaps (a rewritten history, `DEVIATIONS.md` edited rather than appended to); "already used" checked only locally; numpy not enforced; numbers here that the records did not support; the scoping seeds unaccounted for; ticks that checked the JSON against itself | Each is now checked by code, and each check is shown failing on a planted fault (`tests/confirm/test_freeze_c.py`, `tests/verify/test_sealed_add_only.py`, `tests/confirm/test_confirm.py`). The exception is the numbers in this document. No code checks them; they were checked against the records by reading, at the repair and again in the second review |
+| B, fixes | A failed part had no defined path; executions were neither confined to nor recorded on GitHub's runners; the attempt trusted the checkout's own freeze C; a rehearsal would overwrite frozen files; failures came only after the signature was read; the confirmatory path had never run | ADR-064's rules (below). Each refusal is in `run.py` and tested. Confinement to GitHub's runners is the workflow's: `run.py` records each part's and merge's run and job, which GitHub's public run history can confirm. The rehearsal ran on GitHub's runners and found that `drand.cloudflare.com` refuses urllib's default User-Agent; the runner now sends a generic one |
 | Notes | Power's provenance; the surge threshold's provenance; the test context; completion of a run; partial merges; numpy per part; the difference in differences; launch parity in the run | See "The numbers fixed here" and "Rules from here" |
 
 Three more causes surfaced while the repairs were proven. Each was shown failing before its fix and
@@ -62,8 +66,28 @@ passing after (truth log F-52 to F-54):
 - **`drand.cloudflare.com` refuses urllib's default User-Agent.** The runner sends a generic client
   name, and all three relays now verify a known round on the runners.
 - **The analysis's normal distribution was not the same function on every platform.** Phi and its
-  inverse are now exact, and merges of the same parts on Windows and on a Linux runner give a
-  byte-identical analysis (decision S6-D-14).
+  inverse are now computed in decimal arithmetic and rounded once, and merges of the same parts on
+  Windows and on a Linux runner give a byte-identical analysis (decision S6-D-14).
+
+A second fresh-context reviewer then checked the repairs, read-only, on the candidate stamped
+2026-11-27. It reported two blockers, three fixes and twelve notes. Both blockers were shown working
+before they were repaired. They bypassed the claim that nothing unfrozen can stand in for the run's
+code, and the checker is frozen, so after the push each would have needed a deviation. That
+candidate was not pushed; this one replaced it, with new sums and a new stamp (truth log, session 6,
+F-56 and F-57).
+
+| Finding | What could go wrong | Resolved by |
+|---|---|---|
+| Blocker 1 | `scripts` has no `__init__`, so a root-level `scripts.py` (or `.pyw`, `.pyc` or an extension) is found before it. Pointing its `__path__` at the real folder keeps every frozen module loading, and dropping its `__file__` hides it from the runner's module audit | The checker refuses a root-level module named after the run's own packages. It does the same for every third-party package the run imports, now measured rather than listed by hand; the hand list lacked `annotated_types` and `typing_inspection` |
+| Blocker 2 | A checked-hash `.pyc` carrying the frozen source's hash and other code loads in place of the source. CPython checks only the hash, whose key is public | The checker refuses all hash-based bytecode under the run's packages. It compares any timestamp bytecode that CPython would load with a fresh compile of its source and refuses a difference, since git stores no times, so a guessed one could match. A `.pyc` outside `__pycache__` in a closed tree counts as an unlisted file |
+| Fix 1 | This document said the runner enforces CPython 3.11; it only records it | Reworded. The interpreter is now an item: the checker ticks the dry run's (3.11.18 on every part and both merges). The runner records it and does not refuse another; the workflow fixes it |
+| Fix 2 | "Each enforced in `run.py`" overstated confinement to GitHub's runners | Reworded (the B row above) |
+| Fix 3 | "The workflow cannot change a number" overstated it | Reworded: it cannot change one undetectably (below) |
+| Notes | Freeze W's and deviation 1's files were checked only after the round was read. The audit's exemption for the Python environment failed open for an environment that holds the repository. The argv clearing and that exemption were untested. The add-only gate failed open when git failed and accepted any change to a proof. "Exact" Phi overstated it. One finding had no plant. Further notes: "already used" reads `main`'s tip; shallow checkouts; stray files in closed trees | The checker re-hashes every file of the chained sums and runs the earlier checkers, so the runner checks them before the round. It refuses an environment that holds the repository. Tests now show the clearing and the exemption failing without their code. The gate fails closed, and lets a proof change only if it commits to the same digest. The rest is reworded here or carried to the confirmatory workflow |
+
+Every new check is shown failing on a plant, and the plants that stand in for code are shown to run
+under CPython first. Every new plant test fails against the stamped candidate's checker, and the
+test of genuine bytecode passes against both.
 
 ## What is frozen, item by item (PREREG-1 section 5)
 
@@ -75,10 +99,11 @@ passing after (truth log F-52 to F-54):
 | Fitted on exploratory seeds only | the six kappa records (tuning, k 0-31); `docs/truth/challengers/surge-threshold.json` (tuning and D1); the trust records (D1, k 64-191; D2, k 192-319) | No fit touched validation (k 32-63), D3, D4 or the scoping seeds. The checker reads every record's seed range and checks it against its role (see the list after the table) |
 | Evaluation counts | the kappa records, the trust records | 2,040 to 4,672 replicate-evaluations per kappa table. Each final table was re-run in reported mode and equals the record to the bit, and the counts are consistent with the search's record. Every look at D2 is published, with its per-replicate deltas and the digests of its run files: 32 on W, 28 on W-d1 |
 | `s_c` and `n_c` | `docs/truth/composition/power.json` | On the 32 validation seeds, run with the code frozen here. **`n_c` = 200 in every cell on both worlds** |
-| The analysis code | `synapse_kernel/proof/analysis.py`, and the runner's merge and its description | See "What the analysis computes" below the table. Phi and its inverse are exact and correctly rounded, so the analysis gives the same bits on every platform |
+| The analysis code | `synapse_kernel/proof/analysis.py`, and the runner's merge and its description | See "What the analysis computes" below the table. Phi and its inverse are computed in decimal arithmetic far beyond double precision and rounded once, so the analysis gives the same bits on every platform |
 | The numpy version | `freeze-c.json`, `numpy`; `scripts/confirm/run.py`, `NUMPY` | 2.4.4. The runner and the merge refuse any other version, and the bootstrap stream's golden digest (`1b3cf648...`) is also checked |
+| Also: the interpreter | `freeze-c.json`, `python` | CPython 3.11. The dry run's 100 parts and both merges ran 3.11.18. The runner records the version and does not refuse another; the confirmatory workflow installs 3.11 |
 | The runner and its attempt rule | `scripts/confirm/` (a closed tree), `scripts/challengers/child.py` and `isolate.py`, `synapse_beacon/` | One attempt per pushed record and one workflow run (ADR-064). See "What the runner refuses" below |
-| The dry run | `docs/truth/composition/dry-run-{W,W-d1}.json` | Every statistic of the confirmatory run, on D3 (k 448-647) standing in for the round. Its 100 parts ran in GitHub run 45956771216 and were merged on a runner in run 45963703517 |
+| The dry run | `docs/truth/composition/dry-run-{W,W-d1}.json` | Every statistic of the confirmatory run, on D3 (k 448-647) standing in for the round. Its 100 parts ran in GitHub run 45956771216 and were merged on a runner in run 45963703517. Each part and merge records its run, so GitHub's public run history is the check |
 | The tests that define a defect | `tests/kernel/challengers/`, `tests/kernel/proof/`, `tests/confirm/`, `tests/kernel/__init__.py` | PREREG-1 section 5 allows a corrected run only after "a failure of a test committed before freeze C, or a crash". `freeze-c.json` names them, and records the invocation and the digests of the shared test context (`conftest.py`, `pyproject.toml`, which are not frozen) |
 
 **Seed ranges, by role.** The checker reads each range from its record and checks it against its
@@ -123,9 +148,10 @@ existed on the release world. It computes:
 - the 27-point band;
 - the clipped share.
 
-Phi and its inverse are computed in decimal arithmetic to 80 digits and rounded once. Against 60-
-and 80-digit mpmath, both are correct to the bit at every point tested, and a golden digest of their
-bits is pinned in `tests/kernel/proof/test_phi.py`. The gate had fixed Phi from
+Phi and its inverse are computed in decimal arithmetic with 100 significant digits, their series
+stopped once a term falls below 10^-90, and rounded once to a double. Against 60- and 80-digit mpmath, both are correct
+to the bit at every point tested, and a golden digest of their bits is pinned in
+`tests/kernel/proof/test_phi.py`. Correct rounding is shown at those points, not proved everywhere. The gate had fixed Phi from
 `statistics.NormalDist`, whose bits follow the platform and the Python version; S6-D-14 records the
 change, and no verdict moved.
 
@@ -145,20 +171,27 @@ Then it runs only if all of these hold:
 - no results file names that record, in the checkout or on `origin/main`;
 - the record names R_C and the digest of these sums;
 - these sums are `origin/main`'s, and the checkout's commit is on `origin/main`;
-- this freeze holds;
+- this freeze holds, and so do the seals it is chained to;
 - R_C has been emitted.
 
 Its merge refuses any part that is not the attempt's whole. That includes a part with another numpy,
 and children of an arm that were launched with different inputs.
 
-**What nothing unfrozen may do.** The checker refuses anything that could stand in for the run's
-code without changing a frozen byte:
+**What nothing unfrozen may do.** The checker refuses these ways for unfrozen code to stand in for
+the run's code without changing a frozen byte. They are the ways two attacks found, not a proof
+that no other exists:
 
 - a `scripts/__init__`;
 - a package or an extension module beside a frozen module;
-- bytecode that loads without checking its source;
-- a root-level module named after the standard library or the run's third-party packages;
-- a link or an unlisted file in a closed tree.
+- hash-based bytecode under the run's packages (`synapse_kernel`, `scripts`, `synapse_beacon`);
+- timestamp bytecode that CPython would load in place of a frozen source and whose code is not that
+  source's own, compared under the checker's interpreter;
+- a root-level module (source, bytecode or extension, or a package) that a run started at the root
+  would import in place of one it needs. That covers the standard library, the third-party packages
+  the run imports (measured 2026-11-30) and the run's own three packages;
+- a link or an unlisted file in a closed tree, a `.pyc` included;
+- a Python environment that holds the repository, which would hide it from the runner's module
+  audit.
 
 ## The numbers fixed here
 
@@ -238,11 +271,14 @@ They are published as found. The world and the claims were not changed to make r
 ## What this freeze does not fix
 
 - **The workflow that runs the confirmatory attempt on GitHub's runners**, which session 7 writes
-  from the dry run's. It cannot change a number, for three reasons:
+  from the dry run's. It is not frozen. A workflow could plant a file after the checker runs, or
+  install another interpreter. Either could change a number, but not undetectably:
   - every part and every merge runs this freeze's checker, and the runner's own refusals, before
     asking for the round;
   - the merge refuses parts that are not the attempt's whole;
-  - the run is deterministic.
+  - the round is public and the run deterministic. The results publish every replicate's totals,
+    every part's digest and where each part ran, so anyone can recompute them with the code frozen
+    here.
 - **The second implementation that verifies R_C's signature.** PREREG-1 section 5 reports it beside
   the run. It is not a trigger and is not part of the runner.
 - **The contest (PREREG-1 section 8) and its protocol:** sessions 8 to 10.
@@ -284,11 +320,18 @@ They are published as found. The world and the claims were not changed to make r
   (`scripts/truth/make_freeze_c.py`), not by the checker.
 - **The trust looks' raw run files are not committed.** Their digests are. The per-replicate deltas
   that the trust rule reads are in the trust records.
-- **The run's environment is pinned, not universal.** It requires numpy 2.4.4 and CPython 3.11, as
-  the runner and the merge enforce and record. The analysis is the same bits on Windows and Linux,
-  and Phi under Pyodide too. A different numpy is refused rather than trusted.
-- **The checks inside a process cannot see tampering below Python,** such as a patched interpreter
-  or a patched numpy. That is why:
+- **The run's environment is pinned, not universal.** The runner and the merge refuse any numpy
+  but 2.4.4, which is refused rather than trusted. They record the interpreter, CPython 3.11 in the
+  dry run, but do not refuse another. The analysis is the same bits on Windows and Linux, and Phi
+  under Pyodide too.
+- **"Already used" reads `origin/main`'s tip.** A results file later deleted from `main` would not
+  stop the runner. `main`'s history and the attempt records would still show it.
+- **The bytecode comparison runs under the checker's own interpreter.** Bytecode for another
+  Python version is not compared. The runner runs the checker with its own interpreter, so the
+  run's bytecode is the bytecode compared.
+- **The checks cover the repository, not the Python environment.** They cannot see tampering below
+  the repository's code, such as a patched interpreter, a patched numpy, or a package or `.pth`
+  file planted in the environment. That is why:
   - the challenger runs in a process of its own;
   - every outcome is replayed by a challenger-free engine;
   - every decision is re-derived by a fresh composition.

@@ -15,13 +15,24 @@ This script refuses on any disagreement, in two groups.
 - Every file listed in ``SHA256SUMS-C`` exists and has the digest recorded there, read as git stores
   it (CRLF read as LF). No listed name is absolute or climbs out of the repository.
 - The list includes ``SHA256SUMS``, ``SHA256SUMS-W`` and ``SHA256SUMS-D1``, so freeze C is
-  chained to PREREG-1's seal, to freeze W and to deviation 1.
+  chained to PREREG-1's seal, to freeze W and to deviation 1. Every file those sums list is
+  re-hashed by its own sums file's rule, and then each earlier seal's own checker runs, isolated.
+  So a run that checks freeze C before asking for the round also checks the frozen world and the
+  incumbent's tables.
 - The frozen code trees hold no file and no link that the list does not name.
 - Nothing unfrozen can stand in for the run's code:
   - no ``scripts/__init__``;
   - no package or extension module beside a frozen module;
-  - no bytecode loaded without its source;
-  - no root-level module named after the standard library or the run's third-party packages.
+  - no hash-based bytecode under the run's packages. CPython loads it without reading the source,
+    or on a hash anyone can compute;
+  - no timestamp bytecode that this interpreter would load in place of a frozen source and whose
+    code differs from that source's own;
+  - no root-level module that a run started at the root would import in place of one it needs.
+    That covers the standard library, the third-party packages the run imports (measured) and
+    the run's own packages. ``scripts`` has no ``__init__``, so a ``scripts.py`` would win.
+- This interpreter's environment does not hold the repository. The runner treats a module under the
+  environment as the environment's own, so an environment that held the repository would hide the
+  repository from the runner's module audit.
 - ``SHA256SUMS-C.ots``, the OpenTimestamps proof, is a proof of these very sums.
 
 **2. Each item of PREREG-1 section 5**, ticked against the frozen files themselves:
@@ -34,6 +45,8 @@ This script refuses on any disagreement, in two groups.
 - ``s_c`` and ``n_c``, recomputed from the published deltas by section 6's rule;
 - the analysis code, with its pinned bootstrap stream;
 - the numpy version, as stated and as the runner enforces it;
+- the interpreter, CPython 3.11, as stated and as the dry run recorded it (the runner records it and
+  does not refuse another);
 - the round and its time, recomputed from the beacon's genesis and period;
 - the runner and its constants;
 - the challenger code that the dry run ran, recomputed;
@@ -47,11 +60,15 @@ Exit 0 when everything agrees, 1 otherwise. A later change to a frozen file or c
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
+import marshal
 import math
 import os
 import re
+import subprocess
 import sys
+import sysconfig
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -65,7 +82,15 @@ ROUND_TIME = "2026-12-11T00:00:00Z"
 GENESIS = 1692803367
 PERIOD = 3
 NUMPY = "2.4.4"
+PYTHON = "3.11"
 CHAIN = ("SHA256SUMS", "SHA256SUMS-W", "SHA256SUMS-D1")
+#: Each chained seal's checker, and its name. PREREG-1's seal names files beside it and hashes their
+#: bytes as they are; freeze W and deviation 1 name paths from the root and read CRLF as LF.
+EARLIER = {
+    "SHA256SUMS": ("check_prereg.py", "PREREG-1's seal"),
+    "SHA256SUMS-W": ("check_freeze_w.py", "freeze W"),
+    "SHA256SUMS-D1": ("check_deviation_1.py", "deviation 1"),
+}
 #: Code trees closed by this freeze: a file added under one is a deviation, as an edit is.
 CLOSED = (
     "synapse_kernel/challengers",
@@ -75,10 +100,16 @@ CLOSED = (
 )
 #: The challenger code a run records (``scripts.challengers.measure.code_digest``).
 CODE = ("synapse_kernel/challengers", "scripts/challengers")
-#: Where the run's own modules live, so where planted bytecode could be loaded.
+#: The run's own top-level packages, so where planted bytecode could be loaded (measured: the run
+#: imports these three from the repository and nothing else). ``scripts`` has no ``__init__``:
+#: it is a namespace package, which a root-level module of the same name would replace.
 IMPORT_ROOTS = ("synapse_kernel", "scripts", "synapse_beacon")
 TESTS = ("tests/kernel/challengers", "tests/kernel/proof", "tests/confirm")
-#: Top-level modules a run imports besides the standard library: none may sit at the root.
+#: Top-level modules a run imports besides the standard library and its own packages: none may sit
+#: at the root. Measured 2026-11-30 from the run's imports, the beacon self-test's (py_ecc) and a
+#: challenger's, under numpy 2.4.4 (``annotated_types`` and ``typing_inspection`` come with
+#: pydantic, which py_ecc's ``eth_utils`` loads); ``simpy``, ``tlz`` and the two site hooks are kept
+#: although the run does not import them.
 THIRD_PARTY = (
     "numpy",
     "simpy",
@@ -92,9 +123,14 @@ THIRD_PARTY = (
     "pydantic",
     "pydantic_core",
     "typing_extensions",
+    "annotated_types",
+    "typing_inspection",
     "sitecustomize",
     "usercustomize",
 )
+#: The suffixes CPython imports a module from, on any platform: source (``.pyw`` on Windows),
+#: bytecode, and extension modules (``.pyd`` on Windows, ``.so`` elsewhere, either with a tag).
+SUFFIXES = (".py", ".pyw", ".pyc", ".pyd", ".so")
 WORLD_FILES = {
     "W": "synapse_kernel/worlds/release_world.json",
     "W-d1": "synapse_kernel/worlds/release_world_d1.json",
@@ -136,7 +172,7 @@ def check_sums(failures: list[str]) -> dict[str, str]:
             continue
         recorded, name = line.split(maxsplit=1)
         name = name.lstrip("*").strip()
-        if name.startswith(("/", "\\")) or ":" in name or "\\" in name or ".." in name.split("/"):
+        if not _plain(name):
             failures.append(f"{name}: a frozen name must be a plain path inside the repository")
             continue
         listed[name] = recorded
@@ -146,6 +182,69 @@ def check_sums(failures: list[str]) -> dict[str, str]:
         elif canonical_sha256(path) != recorded:
             failures.append(f"{name}: sha256 {canonical_sha256(path)} is not freeze C's {recorded}")
     return listed
+
+
+def _plain(name: str) -> bool:
+    """Whether a listed name is a plain path inside the repository."""
+    return not (
+        name.startswith(("/", "\\")) or ":" in name or "\\" in name or ".." in name.split("/")
+    )
+
+
+def check_chained(failures: list[str]) -> int:
+    """Every file the chained sums list, each hashed by its own sums file's rule. The earlier seals'
+    checkers are among these files, so none of them is run before its bytes are the sealed ones."""
+    count = 0
+    for sums in CHAIN:
+        raw = sums == "SHA256SUMS"
+        for line in (HERE / sums).read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            recorded, name = line.split(maxsplit=1)
+            name = name.lstrip("*").strip()
+            if not _plain(name):
+                failures.append(f"{sums}: {name}: a sealed name must be a plain path")
+                continue
+            path = HERE / name if raw else ROOT / name
+            count += 1
+            if not path.is_file() or path.is_symlink():
+                failures.append(f"{sums}: {name}: sealed file is missing (or a link)")
+                continue
+            data = path.read_bytes()
+            actual = hashlib.sha256(data if raw else data.replace(b"\r\n", b"\n")).hexdigest()
+            if actual != recorded:
+                failures.append(f"{sums}: {name}: sha256 {actual} is not the sealed {recorded}")
+    return count
+
+
+def earlier_seals() -> list[tuple[str, bool, str]]:
+    """Each earlier seal's own checker, run isolated: the seal, whether it holds, its last line."""
+    out: list[tuple[str, bool, str]] = []
+    for checker, seal in EARLIER.values():
+        done = subprocess.run(
+            [sys.executable, "-I", "-X", "utf8", str(HERE / checker)],
+            capture_output=True,
+            check=False,
+            cwd=ROOT,
+        )
+        lines = done.stdout.decode("utf-8", "replace").strip().splitlines()
+        out.append((seal, done.returncode == 0, lines[-1] if lines else "(no output)"))
+    return out
+
+
+def holds_root(folders: set[Path], root: Path) -> list[str]:
+    """Those of ``folders`` that are ``root`` or lie above it."""
+    return sorted(str(f) for f in folders if root.resolve().is_relative_to(f.resolve()))
+
+
+def environment_holds_root() -> list[str]:
+    """This interpreter's environment folders that hold the repository: the same folders the
+    runner treats a module under as the environment's, not the repository's
+    (``run.audit_modules``). One that held the repository would hide every repository file from
+    that audit."""
+    folders = {Path(p) for p in sysconfig.get_paths().values()}
+    folders |= {Path(sys.prefix), Path(sys.base_prefix)}
+    return holds_root(folders, ROOT)
 
 
 def frozen_everywhere() -> set[str]:
@@ -159,7 +258,8 @@ def frozen_everywhere() -> set[str]:
 
 
 def walk(tree: str) -> tuple[set[str], list[str]]:
-    """Every file under ``tree`` in this copy, bytecode caches aside, and every link found."""
+    """Every file under ``tree`` in this copy, bytecode caches aside, and every link found. A
+    ``.pyc`` outside ``__pycache__`` is a file like any other: CPython imports it as a module."""
     files: set[str] = set()
     links: list[str] = []
     for current, dirs, names in os.walk(ROOT / tree, followlinks=False):
@@ -174,7 +274,7 @@ def walk(tree: str) -> tuple[set[str], list[str]]:
             rel = path.relative_to(ROOT).as_posix()
             if path.is_symlink():
                 links.append(rel)
-            elif not name.endswith(".pyc"):
+            else:
                 files.add(rel)
     return files, links
 
@@ -192,10 +292,55 @@ def code_digest() -> str:
 
 def _importable(base: Path) -> list[Path]:
     """Files that would load as the module ``base`` names: source, bytecode or an extension."""
-    found = [base.with_name(base.name + suffix) for suffix in (".py", ".pyc", ".so", ".pyd")]
+    found = [base.with_name(base.name + suffix) for suffix in SUFFIXES]
     found = [p for p in found if p.is_file()]
     found += [p for p in base.parent.glob(base.name + ".*.so") if p.is_file()]
     found += [p for p in base.parent.glob(base.name + ".*.pyd") if p.is_file()]
+    return found
+
+
+def _bytecode_flags(header: bytes) -> int | None:
+    """The flags CPython reads from a ``.pyc`` header, or None where it would reject the file (too
+    short, or flags it does not know) and compile the source instead."""
+    if len(header) < 16:
+        return None
+    flags = int.from_bytes(header[4:8], "little")
+    return None if flags & ~0b11 else flags
+
+
+def stand_in_bytecode(source: Path) -> list[str]:
+    """Timestamp bytecode that this interpreter would load in place of compiling ``source``, and
+    whose code is not the source's own.
+
+    CPython loads a timestamp ``.pyc`` when its recorded mtime and size are the source's. git does
+    not store mtimes, so one committed with a guessed checkout time could carry other code. Each
+    such file is compared (``==``, which ignores the file name) with a fresh compile of the
+    source. Hash-based bytecode is refused on its own, whatever its source (:func:`shadows`)."""
+    tag = sys.implementation.cache_tag
+    if tag is None:
+        return []
+    found: list[str] = []
+    stat = source.stat()
+    stamp = (int(stat.st_mtime) & 0xFFFFFFFF, stat.st_size & 0xFFFFFFFF)
+    for level, optimization in ((0, ""), (1, ".opt-1"), (2, ".opt-2")):
+        pyc = source.parent / "__pycache__" / f"{source.stem}.{tag}{optimization}.pyc"
+        if not pyc.is_file():
+            continue
+        data = pyc.read_bytes()
+        flags = _bytecode_flags(data[:16])
+        if data[:4] != importlib.util.MAGIC_NUMBER or flags is None or flags & 1:
+            continue  # another interpreter's, rejected by CPython, or hash-based
+        recorded = (int.from_bytes(data[8:12], "little"), int.from_bytes(data[12:16], "little"))
+        if recorded != stamp:
+            continue  # stale: CPython compiles the source instead
+        fresh = compile(source.read_bytes(), str(source), "exec", dont_inherit=True, optimize=level)
+        try:
+            same = marshal.loads(data[16:]) == fresh
+        except (ValueError, EOFError, TypeError):
+            same = False
+        if not same:
+            rel = pyc.relative_to(ROOT).as_posix()
+            found.append(f"{rel}: bytecode that would load in place of its source, with other code")
     return found
 
 
@@ -204,6 +349,7 @@ def shadows(frozen: set[str]) -> list[str]:
     found: list[str] = []
     for init in _importable(ROOT / "scripts" / "__init__"):
         found.append(f"{init.relative_to(ROOT).as_posix()}: a scripts package would run first")
+    roots = tuple(f"{top}/" for top in IMPORT_ROOTS)
     for rel in sorted(frozen):
         if not rel.endswith(".py"):
             continue
@@ -214,20 +360,27 @@ def shadows(frozen: set[str]) -> list[str]:
         for other in _importable(stem):
             if other.suffix in (".so", ".pyd"):
                 found.append(f"{other.relative_to(ROOT).as_posix()}: loads before frozen {rel}")
+        if rel.startswith(roots) and module.is_file():
+            found += stand_in_bytecode(module)
     for top in IMPORT_ROOTS:
         for cache in (ROOT / top).rglob("__pycache__"):
             for pyc in cache.glob("*.pyc"):
-                header = pyc.read_bytes()[:8]
-                flags = int.from_bytes(header[4:8], "little") if len(header) == 8 else 0
-                if flags & 1 and not flags & 2:
+                with pyc.open("rb") as handle:
+                    flags = _bytecode_flags(handle.read(16))
+                if flags is not None and flags & 1:
                     rel = pyc.relative_to(ROOT).as_posix()
-                    found.append(f"{rel}: bytecode that loads without checking its source")
-    names = set(sys.stdlib_module_names) | set(THIRD_PARTY)
-    for name in sorted(names):
+                    found.append(
+                        f"{rel}: hash-based bytecode, loaded without reading its source or on a "
+                        "hash anyone can compute"
+                    )
+    for name in sorted(set(sys.stdlib_module_names) | set(THIRD_PARTY) | set(IMPORT_ROOTS)):
         base = ROOT / name
-        package = base.is_dir() and bool(_importable(base / "__init__"))
+        # The run's own packages are regular packages or, for scripts, checked above.
+        package = (
+            name not in IMPORT_ROOTS and base.is_dir() and bool(_importable(base / "__init__"))
+        )
         if _importable(base) or package:
-            found.append(f"{name}: a root-level module that shadows {name} for a run started here")
+            found.append(f"{name}: a root-level module that a run started here imports as {name}")
     return found
 
 
@@ -267,10 +420,14 @@ def meets(span: tuple[int, int], *names: str) -> bool:
 def main() -> int:
     failures: list[str] = []
     listed = check_sums(failures)
+    chained = check_chained(failures)
     for text in failures:
         print(f"FAIL {text}")
     verdict = "OK" if not failures else "FAIL"
-    print(f"{verdict} {len(listed)} frozen files hashed against SHA256SUMS-C")
+    print(
+        f"{verdict} {len(listed)} frozen files hashed against SHA256SUMS-C, and the chained sums' "
+        f"{chained} files against theirs"
+    )
     try:
         tick_items(failures, listed)
     except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
@@ -296,6 +453,8 @@ def tick_files(failures: list[str], freeze: dict[str, Any], listed: dict[str, st
         "chained to PREREG-1's seal, freeze W and deviation 1",
         json.dumps({k: v[:16] for k, v in chain.items()}, sort_keys=True),
     )
+    for seal, holds, last in earlier_seals():
+        tick(failures, holds, f"{seal} holds, by its own checker run isolated", last)
 
     extra: list[str] = []
     links: list[str] = []
@@ -315,10 +474,19 @@ def tick_files(failures: list[str], freeze: dict[str, Any], listed: dict[str, st
         failures,
         not found,
         "nothing unfrozen can stand in for the run's code",
-        "no scripts/__init__, no package or extension beside a frozen module, no bytecode without "
-        "its source, no root-level shadow"
+        "no scripts/__init__, no package or extension beside a frozen module, no hash-based "
+        "bytecode, no live bytecode other than its source's, no root-level shadow"
         if not found
         else "; ".join(found[:5]),
+    )
+    held = environment_holds_root()
+    tick(
+        failures,
+        not held,
+        "this interpreter's environment does not hold the repository",
+        "none of its folders holds the repository's root"
+        if not held
+        else f"the repository lies under {held}",
     )
 
     stamped = ots_digest(HERE / "SHA256SUMS-C.ots")
@@ -498,6 +666,16 @@ def tick_items(failures: list[str], listed: dict[str, str]) -> None:
         and numpys == {NUMPY},
         "the numpy version",
         f"{NUMPY}: stated, refused otherwise by the runner and the merge, and the dry run's",
+    )
+    pythons = {str(dry[w]["merge_environment"]["python"]) for w in WORLDS} | {
+        str(part["environment"]["python"]) for w in WORLDS for part in dry[w]["parts"]
+    }
+    tick(
+        failures,
+        freeze["python"] == PYTHON and all(p.startswith(f"{PYTHON}.") for p in pythons),
+        "the interpreter",
+        f"CPython {PYTHON}: stated, and the dry run's parts and merges ran {sorted(pythons)}; "
+        "the runner records it and does not refuse another",
     )
     emitted = datetime.fromtimestamp(GENESIS + (ROUND - 1) * PERIOD, UTC)
     tick(

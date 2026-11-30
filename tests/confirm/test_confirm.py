@@ -372,6 +372,57 @@ def test_a_module_from_an_unfrozen_file_under_the_repository_is_refused(
         runner.audit_modules()
 
 
+def test_the_environments_own_modules_are_not_the_repositorys(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A virtual environment inside the repository holds the run's numpy: its files are the
+    environment's, not unfrozen repository files. Any other file under the repository is still
+    refused (second review of freeze C, N2: the exemption had no test)."""
+    venv = tmp_path / ".venv"
+    monkeypatch.setattr(runner, "ROOT", tmp_path)
+    monkeypatch.setattr(runner, "frozen_names", frozenset)
+    monkeypatch.setattr(
+        runner.sysconfig, "get_paths", lambda: {"purelib": str(venv / "Lib" / "site-packages")}
+    )
+    monkeypatch.setattr(runner.sys, "prefix", str(venv))
+    monkeypatch.setattr(runner.sys, "base_prefix", str(tmp_path.parent / "base-python"))
+    installed = types.ModuleType("installed_in_the_venv")
+    installed.__file__ = str(venv / "Lib" / "site-packages" / "numpy" / "__init__.py")
+    monkeypatch.setitem(sys.modules, "installed_in_the_venv", installed)
+    runner.audit_modules()
+    stray = types.ModuleType("stray_in_the_repository")
+    stray.__file__ = str(tmp_path / "stray.py")
+    monkeypatch.setitem(sys.modules, "stray_in_the_repository", stray)
+    with pytest.raises(SystemExit, match=r"came from stray\.py"):
+        runner.audit_modules()
+
+
+def test_a_parts_arguments_never_reach_its_children(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Spawned children inherit ``sys.argv``. ``main`` clears it after reading it, so by the time a
+    part launches its children (``collect``) no cell or chunk is left to tell them apart; the
+    merge checks that every child of an arm was launched with the same inputs (gate item 9;
+    second review of freeze C, N3: the clearing had no test)."""
+    seen: dict[str, list[str]] = {}
+
+    def fake_collect(
+        world_label: str, chosen: dict[str, list[tuple[int, int]]], workers: int
+    ) -> dict[str, Any]:
+        seen["argv"] = list(sys.argv)
+        return {"world": world_label}
+
+    part = ["--dry-run", "--worlds", "W", "--cells", "N", "--chunk", "0/2"]
+    monkeypatch.setattr(sys, "argv", ["run.py", *part, "--raw-out", str(tmp_path)])
+    monkeypatch.setattr(runner, "check_environment", lambda: None)
+    monkeypatch.setattr(runner, "assert_stream_pinned", lambda: None)
+    monkeypatch.setattr(runner, "freeze_c_exists", lambda: False)
+    monkeypatch.setattr(runner, "collect", fake_collect)
+    monkeypatch.setattr(runner, "write_json", lambda path, document: None)
+    runner.main()
+    assert seen["argv"] == ["run.py"]
+
+
 SIGNATURE = bytes(range(48))
 HEAD = {"attempt": "nonce", "round": runner.ROUND, "signature": SIGNATURE.hex()}
 N_C = dict.fromkeys(CELLS, 4)

@@ -124,7 +124,8 @@ world, so it could not be bent toward one.
 - **The analysis is the same bits on every platform.** The gate fixed Phi from
   `statistics.NormalDist`, but its bits follow the platform's libm and the Python version. Merges of
   the same parts on Windows and on Linux differed in a few BCa endpoints' last bits, with no verdict
-  moved. Phi and its inverse are now computed in decimal arithmetic, correctly rounded
+  moved. Phi and its inverse are now computed in decimal arithmetic (100 significant digits) and
+  rounded once to a double, correctly rounded at every point tested
   (`analysis.phi`, `analysis.phi_inverse`; truth session 6, S6-D-14). Merges of the same 100 parts
   on Windows and on a Linux runner now give a byte-identical analysis. Φ's golden digest is
   reproduced under Pyodide too, so the map can be recomputed in a browser to the bit.

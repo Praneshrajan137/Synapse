@@ -1,17 +1,25 @@
 """Freeze C holds, and its checker catches each planted fault (truth session 6, stage E).
 
-``docs/truth/sealed/check_freeze_c.py`` runs isolated (``-I``) on a copy of every file it reads. The
+``docs/truth/sealed/check_freeze_c.py`` runs isolated (``-I``) on a copy of every file it reads:
+freeze C's files and every file of the seals it is chained to, whose checkers it also runs. The
 copy must hold before anything is planted. Each plant then changes one thing in it. Most plants also
 rewrite the file's line in ``SHA256SUMS-C``, so the sums still agree and only the item check can
 catch the fault. Each plant must turn the checker red, and it must be the named item that fails,
 not some other.
+
+The plants that could stand in for the run's code are also shown to work: CPython, started at the
+copy's root as the runner is, runs them (the second review's B1 and B2). Genuine bytecode, written
+the way an import writes it, must not be refused.
 """
 
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
+import marshal
 import os
+import py_compile
 import subprocess
 import sys
 from pathlib import Path
@@ -50,9 +58,20 @@ def _listed(root: Path) -> list[str]:
     return [line.split(maxsplit=1)[1].lstrip("*") for line in lines if line.strip()]
 
 
+def _chained(root: Path) -> list[str]:
+    """Every file of the seals freeze C is chained to. PREREG-1's seal names files beside it."""
+    out: list[str] = []
+    for sums in ("SHA256SUMS", "SHA256SUMS-W", "SHA256SUMS-D1"):
+        for line in (root / SEALED / sums).read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                name = line.split(maxsplit=1)[1].lstrip("*").strip()
+                out.append(f"{SEALED}/{name}" if sums == "SHA256SUMS" else name)
+    return out
+
+
 @pytest.fixture
 def copy(tmp_path: Path) -> Path:
-    for rel in [*_listed(ROOT), *READS]:
+    for rel in dict.fromkeys([*_listed(ROOT), *_chained(ROOT), *READS]):
         target = tmp_path / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         data = (ROOT / rel).read_bytes()
@@ -126,6 +145,113 @@ def _plant_extension_beside_frozen(root: Path) -> None:
 def _plant_unchecked_bytecode(root: Path) -> None:
     header = b"\xa7\r\r\n" + (1).to_bytes(4, "little") + bytes(8)
     _write(root, "synapse_kernel/challengers/__pycache__/surge.cpython-311.pyc", header)
+
+
+MARKER = "PLANTED CODE RAN"
+#: Code that keeps the module whole and announces itself: what a stand-in would carry.
+STAND_IN = f"\nimport sys as _s\n_s.stderr.write({MARKER!r})\n".encode()
+TARGET = "scripts/confirm/outputs.py"
+
+
+def _pyc_path(root: Path, rel: str) -> Path:
+    return Path(importlib.util.cache_from_source(str(root / rel)))
+
+
+def _plant_root_scripts_module(root: Path) -> None:
+    """B1: ``scripts`` has no ``__init__``, so a root-level ``scripts.py`` is found first. It points
+    ``__path__`` at the real folder, so every frozen module still loads, and drops ``__file__``,
+    so the runner's module audit skips it."""
+    _write(
+        root,
+        "scripts.py",
+        b"import os\n"
+        b"__path__ = [os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scripts')]\n"
+        b"del __file__\n" + STAND_IN,
+    )
+
+
+def _plant_root_scripts_pyw(root: Path) -> None:
+    _write(root, "scripts.pyw", b"X = 1\n")
+
+
+def _plant_root_scripts_extension(root: Path) -> None:
+    _write(root, "scripts.cpython-311-x86_64-linux-gnu.so", b"\x7fELF")
+
+
+def _plant_root_kernel_module(root: Path) -> None:
+    _write(root, "synapse_kernel.py", b"X = 1\n")
+
+
+def _plant_root_pydantic_dependency(root: Path) -> None:
+    """py_ecc's ``eth_utils`` loads pydantic, which loads ``typing_inspection`` (measured)."""
+    _write(root, "typing_inspection.py", b"X = 1\n")
+
+
+def _plant_checked_hash_bytecode(root: Path) -> None:
+    """B2: a checked-hash ``.pyc`` (flags 0b11) carrying the frozen source's own hash and other
+    code. CPython checks only the hash, whose key is public, then runs the ``.pyc``'s code."""
+    source = (root / TARGET).read_bytes()
+    code = compile(source + STAND_IN, str(root / TARGET), "exec", dont_inherit=True)
+    header = (
+        importlib.util.MAGIC_NUMBER
+        + (0b11).to_bytes(4, "little")
+        + importlib.util.source_hash(source)
+    )
+    path = _pyc_path(root, TARGET)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(header + marshal.dumps(code))
+
+
+def _plant_live_bytecode_with_other_code(root: Path) -> None:
+    """A timestamp ``.pyc`` stamped with the source's own mtime and size, as one committed with a
+    guessed checkout time would be, carrying other code."""
+    source_path = root / TARGET
+    source = source_path.read_bytes()
+    code = compile(source + STAND_IN, str(source_path), "exec", dont_inherit=True)
+    stat = source_path.stat()
+    header = (
+        importlib.util.MAGIC_NUMBER
+        + bytes(4)
+        + (int(stat.st_mtime) & 0xFFFFFFFF).to_bytes(4, "little")
+        + (stat.st_size & 0xFFFFFFFF).to_bytes(4, "little")
+    )
+    path = _pyc_path(root, TARGET)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(header + marshal.dumps(code))
+
+
+def _plant_sourceless_bytecode_in_closed_tree(root: Path) -> None:
+    _write(root, "scripts/confirm/extra.pyc", b"\xa7\r\r\n" + bytes(12))
+
+
+def _plant_freeze_w_file(root: Path) -> None:
+    rel = "synapse_kernel/worlds/incumbent_tables.json"
+    path = root / rel
+    path.write_bytes(path.read_bytes() + b"\n")
+
+
+def _plant_earlier_checker(root: Path) -> None:
+    """A freeze W checker that always passes: caught by its digest before it is ever run."""
+    _write(root, f"{SEALED}/check_freeze_w.py", b"print('OK freeze W holds')\n")
+
+
+def _plant_prereg(root: Path) -> None:
+    path = root / SEALED / "PREREG-1.md"
+    path.write_bytes(path.read_bytes() + b"\n")
+
+
+def _plant_interpreter(root: Path) -> None:
+    def change(doc: Any) -> None:
+        doc["parts"][0]["environment"]["python"] = "3.12.12"
+
+    _edit_json(root, "docs/truth/composition/dry-run-W.json", change)
+
+
+def _plant_stated_interpreter(root: Path) -> None:
+    def change(doc: Any) -> None:
+        doc["python"] = "3.12"
+
+    _edit_json(root, f"{SEALED}/freeze-c.json", change)
 
 
 def _plant_name_escapes(root: Path) -> None:
@@ -271,6 +397,21 @@ def _plant_ots_of_other_sums(root: Path) -> None:
         (_plant_package_beside_frozen, "nothing unfrozen can stand in"),
         (_plant_extension_beside_frozen, "nothing unfrozen can stand in"),
         (_plant_unchecked_bytecode, "nothing unfrozen can stand in"),
+        (_plant_root_scripts_module, "nothing unfrozen can stand in"),
+        (_plant_root_scripts_pyw, "nothing unfrozen can stand in"),
+        (_plant_root_scripts_extension, "nothing unfrozen can stand in"),
+        (_plant_root_kernel_module, "nothing unfrozen can stand in"),
+        (_plant_root_pydantic_dependency, "nothing unfrozen can stand in"),
+        (_plant_checked_hash_bytecode, "nothing unfrozen can stand in"),
+        (_plant_live_bytecode_with_other_code, "nothing unfrozen can stand in"),
+        (_plant_sourceless_bytecode_in_closed_tree, "the frozen code trees hold nothing"),
+        (_plant_freeze_w_file, "incumbent_tables.json: sha256"),
+        (_plant_freeze_w_file, "freeze W holds"),
+        (_plant_earlier_checker, "check_freeze_w.py: sha256"),
+        (_plant_prereg, "PREREG-1.md: sha256"),
+        (_plant_prereg, "PREREG-1's seal holds"),
+        (_plant_interpreter, "the interpreter"),
+        (_plant_stated_interpreter, "the interpreter"),
         (_plant_name_escapes, "a plain path inside the repository"),
         (_plant_trust_map, "its trust map (W)"),
         (_plant_params_kappa, "the kappa table and its evaluation counts (kappa-surge_today-W"),
@@ -312,6 +453,89 @@ def test_a_link_under_a_closed_tree_is_caught(copy: Path) -> None:
     done = _check(copy)
     assert done.returncode == 1
     assert "links:" in done.stdout or "the frozen code trees" in done.stdout
+
+
+def _import_at_root(root: Path) -> subprocess.CompletedProcess[str]:
+    """Import a frozen module the way the runner's processes do: started at the root, with the
+    root first on the import path, bytecode read but not written."""
+    return subprocess.run(
+        [sys.executable, "-E", "-B", "-c", "import scripts.confirm.outputs as o; o.write_json"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize(
+    "plant",
+    [
+        _plant_root_scripts_module,
+        _plant_checked_hash_bytecode,
+        _plant_live_bytecode_with_other_code,
+    ],
+)
+def test_each_stand_in_really_runs_and_is_refused(
+    copy: Path, plant: Callable[[Path], None]
+) -> None:
+    """Without the checker these plants would work: CPython runs their code in place of the frozen
+    module's, and the frozen module still loads, so nothing else would notice."""
+    clean = _import_at_root(copy)
+    assert clean.returncode == 0 and MARKER not in clean.stderr, clean.stderr
+    plant(copy)
+    planted = _import_at_root(copy)
+    assert planted.returncode == 0 and MARKER in planted.stderr, planted.stderr
+    done = _check(copy)
+    assert done.returncode == 1
+    assert any(
+        "nothing unfrozen can stand in" in line
+        for line in done.stdout.splitlines()
+        if line.startswith("FAIL")
+    ), done.stdout
+
+
+def test_genuine_bytecode_is_not_refused(copy: Path) -> None:
+    """Bytecode written as an import writes it, at every optimisation level, is the source's own
+    code, so the checker passes with it in place, and with stale bytecode, which CPython ignores."""
+    sources = [
+        copy / rel
+        for rel in dict.fromkeys([*_listed(copy), *_chained(copy)])
+        if rel.endswith(".py")
+        and rel.startswith(("synapse_kernel/", "scripts/", "synapse_beacon/"))
+    ]
+    for source in sources:
+        for level in (0, 1, 2):
+            py_compile.compile(
+                str(source),
+                cfile=importlib.util.cache_from_source(str(source), optimization=level or ""),
+                optimize=level,
+                invalidation_mode=py_compile.PycInvalidationMode.TIMESTAMP,
+                doraise=True,
+            )
+    stale = _pyc_path(copy, TARGET)
+    data = bytearray(stale.read_bytes())
+    data[8:12] = (int.from_bytes(data[8:12], "little") ^ 1).to_bytes(4, "little")
+    stale.write_bytes(bytes(data))
+    done = _check(copy)
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def _load_checker(root: Path) -> Any:
+    spec = importlib.util.spec_from_file_location("checker", root / SEALED / "check_freeze_c.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_an_environment_that_holds_the_repository_is_refused(copy: Path) -> None:
+    """The runner's module audit treats files under the environment's folders as the
+    environment's. A venv made at the root, or above it, would therefore hide the repository."""
+    checker = _load_checker(copy)
+    assert checker.holds_root({copy / ".venv", copy.parent / "elsewhere"}, copy) == []
+    assert checker.holds_root({copy}, copy) == [str(copy)]
+    assert checker.holds_root({copy.parent}, copy) == [str(copy.parent)]
+    assert checker.environment_holds_root() == []
 
 
 def test_the_frozen_tests_are_listed() -> None:

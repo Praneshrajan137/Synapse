@@ -9,7 +9,12 @@ and ``HEAD``, a file under ``docs/truth/sealed/`` may be added, never modified, 
 deleted. There are two exceptions, files the seals expect to change:
 - ``DEVIATIONS.md``: PREREG-1 section 11 appends deviations to it, so it may only be appended to;
   its earlier text stays as it was;
-- the OpenTimestamps proofs (``*.ots``), upgraded once their Bitcoin attestation exists.
+- the OpenTimestamps proofs (``*.ots``), upgraded once their Bitcoin attestation exists. An upgrade
+  adds attestations; it never changes the file digest the proof commits to, so a changed proof
+  must still commit to the same digest.
+
+Where git cannot show what either rule compares (no merge base, a missing blob), the gate fails:
+an empty answer is never read as an unchanged file.
 
 A deviation never edits a sealed or frozen file. It adds files beside them (PREREG-1 section 5:
 "reported on both worlds").
@@ -37,6 +42,17 @@ EDITABLE: Final[re.Pattern[str]] = re.compile(r"^docs/truth/sealed/(DEVIATIONS\.
 APPEND_ONLY: Final[str] = "docs/truth/sealed/DEVIATIONS.md"
 IMPORTABLE: Final[re.Pattern[str]] = re.compile(r"\.(py|pyw|pyc|pyo|pyd|so|pth)$")
 CHECKER: Final[re.Pattern[str]] = re.compile(r"check_[a-z0-9_]+\.py")
+OTS_MAGIC: Final[bytes] = b"\x00OpenTimestamps\x00\x00Proof\x00\xbf\x89\xe2\xe8\x84\xe8\x92\x94"
+
+
+def ots_digest(data: bytes) -> str | None:
+    """The file digest an OpenTimestamps detached proof commits to (version 1, sha256), or None if
+    ``data`` is not such a proof. The seal checkers read it the same way."""
+    if not data.startswith(OTS_MAGIC) or len(data) < len(OTS_MAGIC) + 34:
+        return None
+    if data[len(OTS_MAGIC)] != 1 or data[len(OTS_MAGIC) + 1] != 0x08:
+        return None
+    return data[len(OTS_MAGIC) + 2 : len(OTS_MAGIC) + 34].hex()
 
 
 def violations(name_status: str) -> list[str]:
@@ -68,6 +84,33 @@ def _git(*args: str) -> subprocess.CompletedProcess[bytes]:
     return subprocess.run(["git", *args], capture_output=True, check=False)
 
 
+def _blob(ref: str, path: str) -> bytes | None:
+    """``path`` at ``ref``, or None if git cannot show it."""
+    done = _git("show", f"{ref}:{path}")
+    return done.stdout if done.returncode == 0 else None
+
+
+def edited(diff: str, start: str | None) -> list[str]:
+    """The modified files the rules allow, checked against ``start`` (the merge base): an append to
+    ``DEVIATIONS.md``; a proof that still commits to the same digest. Anything git cannot show
+    fails."""
+    out: list[str] = []
+    for line in diff.splitlines():
+        status, _, path = line.partition("\t")
+        if status != "M" or not EDITABLE.match(path):
+            continue
+        before = _blob(start, path) if start else None
+        after = _blob("HEAD", path)
+        if before is None or after is None:
+            out.append(f"{line}  (git cannot show both versions, so the rule cannot be checked)")
+        elif path == APPEND_ONLY:
+            if not is_appended(before, after):
+                out.append(f"{line}  (edited, not appended to)")
+        elif ots_digest(before) is None or ots_digest(before) != ots_digest(after):
+            out.append(f"{line}  (a proof's upgrade must commit to the same digest)")
+    return out
+
+
 def main(argv: list[str]) -> int:
     push = "--push" in argv
     rest = [arg for arg in argv if arg != "--push"]
@@ -85,12 +128,9 @@ def main(argv: list[str]) -> int:
         check=True,
     ).stdout
     found = violations(diff)
-    if f"M\t{APPEND_ONLY}" in diff.splitlines():
-        start = _git("merge-base", base, "HEAD").stdout.decode().strip()
-        before = _git("show", f"{start}:{APPEND_ONLY}").stdout
-        after = _git("show", f"HEAD:{APPEND_ONLY}").stdout
-        if not is_appended(before, after):
-            found.append(f"M\t{APPEND_ONLY}  (edited, not appended to)")
+    merge_base = _git("merge-base", base, "HEAD")
+    start = merge_base.stdout.decode().strip() if merge_base.returncode == 0 else None
+    found += edited(diff, start or None)
     for line in found:
         print(f"FAIL a sealed file was changed or removed, or an added one is not allowed: {line}")
     if found:
