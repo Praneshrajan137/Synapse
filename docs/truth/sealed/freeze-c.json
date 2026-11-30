@@ -1,5 +1,5 @@
 {
- "base_commit": "2876c122b4209502379d4bfe12c7823f0f29f675",
+ "base_commit": "f93598a57b11d07a71439db12ac1787ec0f17126",
  "beacon": {
   "second_implementation": "reported beside the run by session 7, not a trigger (PREREG-1 section 5)",
   "verifier": "synapse_beacon.verify (py_ecc, synapse_beacon/requirements.txt)"
@@ -16,7 +16,7 @@
   "scripts/confirm"
  ],
  "code_digest": "0b9775728d09da3fd48c7a8f4f278c571ad6ebf1a0a04a2b48321f8b91c0a39a",
- "date": "2026-11-27",
+ "date": "2026-11-30",
  "defect_tests": [
   "tests/confirm/__init__.py",
   "tests/confirm/test_confirm.py",
@@ -86,6 +86,7 @@
  },
  "power_composition_commit": "ac757ddd9e713802ce72fbaed1f6f68113b33937",
  "prereg": "PREREG-1 section 5",
+ "python": "3.11",
  "round": 34714612,
  "round_time": "2026-12-11T00:00:00Z",
  "rules": [
@@ -93,7 +94,7 @@
   "No confirmatory seed was fetched, derived or used before this freeze was pushed.",
   "An attempt is any execution that reads R_C's signature; each is logged by a pushed attempt record before it runs (scripts/confirm/attempt.py)."
  ],
- "run_time_check": "scripts.confirm.run refuses unless check_freeze_c.py passes, run isolated (-I), on every machine and for every part and merge, before it asks for the round; it also refuses a module loaded from an unfrozen file under the repository and another numpy; every challenger process imports synapse_kernel.release.integrity first and asserts freeze W (and deviation 1 on W-d1)",
+ "run_time_check": "scripts.confirm.run refuses unless check_freeze_c.py passes, run isolated (-I), on every machine and for every part and merge of an attempt, before it asks for the round; that checker also re-hashes every file of the chained sums and runs the earlier seals' checkers, so freeze W's and deviation 1's files are checked before the round too. The runner also refuses a module loaded from an unfrozen file under the repository and another numpy; it records the interpreter and does not refuse another. Every challenger process imports synapse_kernel.release.integrity first and asserts freeze W (and deviation 1 on W-d1)",
  "seeds": {
   "D1": [
    64,
