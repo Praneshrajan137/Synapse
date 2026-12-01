@@ -372,6 +372,73 @@ def test_a_module_from_an_unfrozen_file_under_the_repository_is_refused(
         runner.audit_modules()
 
 
+def test_the_environments_own_modules_are_not_the_repositorys(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A virtual environment inside the repository holds the run's numpy: its files are the
+    environment's, not unfrozen repository files. Any other file under the repository is still
+    refused (second review of freeze C, N2: the exemption had no test)."""
+    venv = tmp_path / ".venv"
+    monkeypatch.setattr(runner, "ROOT", tmp_path)
+    monkeypatch.setattr(runner, "frozen_names", frozenset)
+    monkeypatch.setattr(
+        runner.sysconfig, "get_paths", lambda: {"purelib": str(venv / "Lib" / "site-packages")}
+    )
+    monkeypatch.setattr(runner.sys, "prefix", str(venv))
+    monkeypatch.setattr(runner.sys, "base_prefix", str(tmp_path.parent / "base-python"))
+    installed = types.ModuleType("installed_in_the_venv")
+    installed.__file__ = str(venv / "Lib" / "site-packages" / "numpy" / "__init__.py")
+    monkeypatch.setitem(sys.modules, "installed_in_the_venv", installed)
+    runner.audit_modules()
+    stray = types.ModuleType("stray_in_the_repository")
+    stray.__file__ = str(tmp_path / "stray.py")
+    monkeypatch.setitem(sys.modules, "stray_in_the_repository", stray)
+    with pytest.raises(SystemExit, match=r"came from stray\.py"):
+        runner.audit_modules()
+
+
+def test_an_attempt_must_start_through_the_launcher(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Started any other way, as here under pytest with the root on the import path, an attempt is
+    refused before the numpy check and before anything reads the round (third review of freeze C:
+    a run started at the root imports from the root)."""
+    assert runner.launched_frozen() is False
+    monkeypatch.setattr(runner, "NUMPY", "0.0.0")  # this refusal comes first (E-TP-18)
+    monkeypatch.setattr(sys, "argv", ["run.py", "--attempt", "nonce", "--raw-out", str(tmp_path)])
+    with pytest.raises(SystemExit, match=r"only through python -I scripts/confirm/launch\.py"):
+        runner.main()
+    monkeypatch.setattr(runner, "launched_frozen", lambda: True)
+    with pytest.raises(SystemExit, match="freeze C fixes numpy 0.0.0"):
+        runner.main()
+
+
+def test_a_parts_arguments_never_reach_its_children(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Spawned children inherit ``sys.argv``. ``main`` clears it after reading it, so by the time a
+    part launches its children (``collect``) no cell or chunk is left to tell them apart; the
+    merge checks that every child of an arm was launched with the same inputs (gate item 9;
+    second review of freeze C, N3: the clearing had no test)."""
+    seen: dict[str, list[str]] = {}
+
+    def fake_collect(
+        world_label: str, chosen: dict[str, list[tuple[int, int]]], workers: int
+    ) -> dict[str, Any]:
+        seen["argv"] = list(sys.argv)
+        return {"world": world_label}
+
+    part = ["--dry-run", "--worlds", "W", "--cells", "N", "--chunk", "0/2"]
+    monkeypatch.setattr(sys, "argv", ["run.py", *part, "--raw-out", str(tmp_path)])
+    monkeypatch.setattr(runner, "check_environment", lambda: None)
+    monkeypatch.setattr(runner, "assert_stream_pinned", lambda: None)
+    monkeypatch.setattr(runner, "freeze_c_exists", lambda: False)
+    monkeypatch.setattr(runner, "collect", fake_collect)
+    monkeypatch.setattr(runner, "write_json", lambda path, document: None)
+    runner.main()
+    assert seen["argv"] == ["run.py"]
+
+
 SIGNATURE = bytes(range(48))
 HEAD = {"attempt": "nonce", "round": runner.ROUND, "signature": SIGNATURE.hex()}
 N_C = dict.fromkeys(CELLS, 4)
@@ -399,7 +466,7 @@ def _parts() -> list[dict[str, Any]]:
             "world": "W",
             "arms": list(ARMS),
             "code": code_digest(),
-            "environment": {"numpy": runner.NUMPY},
+            "environment": {"numpy": runner.NUMPY, "launched_frozen": True},
             "rows": {
                 cell: [_row(j, index) for j in range(N_C[cell]) if j % 2 == index] for cell in CELLS
             },
@@ -444,6 +511,14 @@ def _shake(parts: list[dict[str, Any]], part: int, cell: str, k: int, arm: str) 
         (lambda parts: parts.clear(), "no parts"),
         (lambda parts: parts[1]["environment"].update(numpy="2.4.6"), "ran numpy 2.4.6"),
         (lambda parts: parts[1].pop("environment"), "ran numpy None"),
+        (
+            lambda parts: parts[1]["environment"].update(launched_frozen=False),
+            "not started through scripts/confirm/launch.py",
+        ),
+        (
+            lambda parts: parts[0]["environment"].pop("launched_frozen"),
+            "not started through scripts/confirm/launch.py",
+        ),
         (lambda parts: _shake(parts, 1, "N", 0, "synapse").update(spec="x"), "other inputs"),
         (lambda parts: _shake(parts, 0, "S2", 1, "lane").update(argv="--cells S2"), "other inputs"),
         (

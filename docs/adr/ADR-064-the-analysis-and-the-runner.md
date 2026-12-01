@@ -124,10 +124,37 @@ world, so it could not be bent toward one.
 - **The analysis is the same bits on every platform.** The gate fixed Phi from
   `statistics.NormalDist`, but its bits follow the platform's libm and the Python version. Merges of
   the same parts on Windows and on Linux differed in a few BCa endpoints' last bits, with no verdict
-  moved. Phi and its inverse are now computed in decimal arithmetic, correctly rounded
+  moved. Phi and its inverse are now computed in decimal arithmetic (100 significant digits) and
+  rounded once to a double, correctly rounded at every point tested
   (`analysis.phi`, `analysis.phi_inverse`; truth session 6, S6-D-14). Merges of the same 100 parts
   on Windows and on a Linux runner now give a byte-identical analysis. Φ's golden digest is
   reproduced under Pyodide too, so the map can be recomputed in a browser to the bit.
+- **An attempt starts through `python -I scripts/confirm/launch.py` and imports only frozen
+  code.** Freeze C's reviews found four routes by which a process started at the repository's root
+  ran unfrozen code without changing a frozen byte:
+  - a root-level `scripts.py`;
+  - a checked-hash `.pyc`;
+  - a root-level `org/`, which `copy` and `pickle` try to import;
+  - a root-level `.dist-info` whose pydantic entry point the beacon self-test loads.
+
+  Each review found routes that the previous list of refused names lacked, so the opening is closed
+  instead of listed. The launcher:
+  - starts isolated, with the root off the import path;
+  - serves the run's three packages only from files a freeze lists, each checked against its
+    digest and compiled from those bytes, with no bytecode cache;
+  - switches pydantic's plugins off;
+  - is re-run by every spawned process.
+
+  `run.py` refuses an attempt whose process does not import as the launcher arranges. Each part
+  and merge records whether it does, and the digest of the modules the launcher's sums allow.
+  Freeze C's checker recomputes that digest from the frozen sums, so a dry run shows which
+  repository modules it could import (truth session 6, S6-D-17).
+- **The attempt's command is fixed in freeze C and checked in the run's log.** Nothing inside a
+  process can tell which script started it. An entry script that isolates itself and installs the
+  launcher's finder passes the runner's check, as freeze C's fourth review showed. So every part
+  and merge of an attempt is started with exactly `python -I -u scripts/confirm/launch.py`
+  followed by the runner's arguments. Before a number is published, each job's command is read
+  from the run's log and checked against it (S6-D-20).
 
 ## Alternatives rejected
 
@@ -136,3 +163,15 @@ world, so it could not be bent toward one.
   whose every part is replayed and merged with checks.
 - **Fetching the round before the attempt is pushed:** the output could then be seen before anything
   public says the attempt happened.
+- **Refusing more names and bytecode in freeze C's checker, instead of the launcher:** three reviews
+  each found a route the last list lacked. Some routes are not files a run loads, but names it only
+  tries, or that a library loads by name. And the bytecode rules failed falsely on correct
+  developer trees, a standing liability in a frozen file.
+- **A checkout of the frozen files only, made by the workflow:** it would protect an attempt as well,
+  but by procedure in an unfrozen file, not by frozen code that the runner checks.
+- **Freezing the confirmatory workflow itself:** it would fix the entry point in a frozen file, but
+  its attempt path cannot be run before the round. Its first real run would be the attempt, and
+  any fix after that would be a deviation. The command it must run is frozen instead, and checked
+  in the log.
+- **Checking the entry script from inside the process** (`__main__`'s file and digest, the original
+  command line): an entry script that runs first can imitate each of them.
