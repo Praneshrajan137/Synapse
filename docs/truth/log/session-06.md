@@ -1583,9 +1583,29 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
     and the workflow in `fb876af`.
   - **The run:** run 46480488941, 100 parts, merged in the same run. The merge fetches the parts
     with `gh run download`, which pages past 100 (F-55).
+- **S6-M-45 The dry run through the launcher equals the last in every number (2026-11-30).**
+  - **The run.** Run 46480488941 ran 18:05:37Z to 18:17:39Z: 101 jobs, all green. Its 100 parts
+    were merged in the same run.
+  - **The evidence it recorded.** Every part and both merges recorded `launched_frozen: true`
+    and imports `48f30fd159237dd4`.
+  - **Against the records of the run started at the root** (`def4001`'s), every computed field is
+    equal in both worlds: the analysis, the per-item breakdown, the rows, the orders digests, the
+    differences in differences, the replicates, the arms, the code digest and the launch digests.
+    Only `commit` and `freeze_c_sums_sha256` (the compute branch and its scaffolding sums), the
+    parts' environments and the wall times differ.
+  - **Merged on Windows.** The same 100 parts, merged on this Windows machine through the launcher
+    in 13 s, give a byte-identical analysis in both worlds.
+  - **The records and the build.** The records are installed as the frozen dry run (`344448d`).
+    `make_freeze_c` rebuilt the sums on it: 73 files, `543db13`. On that tree the checker's
+    launcher tick holds: 102 of 102 parts and merges started through the launcher, and 102 of 102
+    imported exactly the modules the final sums freeze. Its digest, recomputed from those sums, is
+    the one the run recorded. Only the proof is pending.
 - **The fourth review, dispatched 2026-11-30 (one read-only reviewer, at most 20 calls).** Its full
   brief was written before the dispatch to `.gl_scratch/session-6/review4-brief.md` (git-ignored).
-  It asks five things:
+  It stopped at the plan's five-hour usage limit on 2026-11-30, and was resumed from its saved
+  transcript at 2026-12-01T02:33Z, told that the dry run's records and the rebuilt sums had landed.
+  The suites' run on `543db13` was cut off at the same time, past 77% with no failure, and was
+  started again. The five things it asks:
   1. whether code the repository supplies, other than frozen files, can execute in any process of
      an attempt started through the launcher;
   2. whether the launcher or the runner's new checks can fail on a correct tree or run, on Windows
