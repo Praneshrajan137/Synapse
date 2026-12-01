@@ -34,12 +34,12 @@ the same pair.
 
 ## Summary
 
-Parsed 25 workflow file(s), 74 job(s), 490 step(s).
+Parsed 25 workflow file(s), 74 job(s), 491 step(s).
 
 | Trigger | Jobs executing | Jobs conditional | Jobs NOT EXECUTED | Steps blocking | Steps advisory | Steps conditional |
 |---|---|---|---|---|---|---|
-| push:main | 6 | 34 | 34 | 43 | 0 | 204 |
-| pull_request | 19 | 36 | 19 | 119 | 4 | 225 |
+| push:main | 6 | 34 | 34 | 44 | 0 | 204 |
+| pull_request | 19 | 36 | 19 | 120 | 4 | 225 |
 | tag:v* | 3 | 3 | 68 | 18 | 0 | 29 |
 
 ## Job selection
@@ -93,8 +93,8 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/integration.yml::integration-e2e | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/integration.yml::audit-chain-tamper | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/integration.yml::real-stack-run | NOT EXECUTED | workflow on: has no push trigger |
-| push:main | .github/workflows/kernel.yml::light | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, scripts/kernel/**, digital_twin/**, +2 more) |
-| push:main | .github/workflows/kernel.yml::parity | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, scripts/kernel/**, digital_twin/**, +2 more) |
+| push:main | .github/workflows/kernel.yml::light | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, scripts/kernel/**, scripts/challengers/**, +6 more) |
+| push:main | .github/workflows/kernel.yml::parity | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, scripts/kernel/**, scripts/challengers/**, +6 more) |
 | push:main | .github/workflows/live-truth.yml::watchdog | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/mutation.yml::mutation | NOT EXECUTED | if: false in push:main |
 | push:main | .github/workflows/mutation.yml::mutation-fast-plan | CONDITIONAL | path-filtered (paths: agents/*/training/rewards.py, orchestrator/guardrails/rules.py, orchestrator/audit/logger.py, packages/synapse_common/audit_chain.py, +1 more) |
@@ -167,8 +167,8 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/integration.yml::integration-e2e | EXECUTES | - |
 | pull_request | .github/workflows/integration.yml::audit-chain-tamper | EXECUTES | - |
 | pull_request | .github/workflows/integration.yml::real-stack-run | NOT EXECUTED | if: false in pull_request |
-| pull_request | .github/workflows/kernel.yml::light | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, scripts/kernel/**, digital_twin/**, +2 more) |
-| pull_request | .github/workflows/kernel.yml::parity | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, scripts/kernel/**, digital_twin/**, +2 more) |
+| pull_request | .github/workflows/kernel.yml::light | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, scripts/kernel/**, scripts/challengers/**, +6 more) |
+| pull_request | .github/workflows/kernel.yml::parity | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, scripts/kernel/**, scripts/challengers/**, +6 more) |
 | pull_request | .github/workflows/live-truth.yml::watchdog | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/mutation.yml::mutation | NOT EXECUTED | if: false in pull_request |
 | pull_request | .github/workflows/mutation.yml::mutation-fast-plan | CONDITIONAL | path-filtered (paths: agents/*/training/rewards.py, orchestrator/guardrails/rules.py, orchestrator/audit/logger.py, packages/synapse_common/audit_chain.py, +1 more) |
@@ -516,6 +516,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/seals.yml::seals | The seal of PREREG-1 holds | yes | blocking |
 | push:main | .github/workflows/seals.yml::seals | Freeze W holds | yes | blocking |
 | push:main | .github/workflows/seals.yml::seals | Deviation 1 holds | yes | blocking |
+| push:main | .github/workflows/seals.yml::seals | Freeze C holds | yes | blocking |
 | push:main | .github/workflows/seals.yml::seals | Sealed files are only ever added (pull requests) | yes | blocking |
 | push:main | .github/workflows/seals.yml::seals | Sealed files are only ever added (pushes to main) | yes | blocking |
 | push:main | .github/workflows/security.yml::security | - | NOT EXECUTED | workflow on: has no push trigger |
@@ -839,6 +840,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/seals.yml::seals | The seal of PREREG-1 holds | yes | blocking |
 | pull_request | .github/workflows/seals.yml::seals | Freeze W holds | yes | blocking |
 | pull_request | .github/workflows/seals.yml::seals | Deviation 1 holds | yes | blocking |
+| pull_request | .github/workflows/seals.yml::seals | Freeze C holds | yes | blocking |
 | pull_request | .github/workflows/seals.yml::seals | Sealed files are only ever added (pull requests) | yes | blocking |
 | pull_request | .github/workflows/seals.yml::seals | Sealed files are only ever added (pushes to main) | yes | blocking |
 | pull_request | .github/workflows/security.yml::security | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |

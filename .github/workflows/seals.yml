@@ -1,9 +1,11 @@
 name: Seals
 
-# The sealed pre-registration (PREREG-1, truth session 3) and freeze W (truth session 5) are
-# checked on every pull request and every push to main, so an edit to a sealed or frozen file
-# turns this red. Until truth session 5 no job ran check_prereg.py: an edit to PREREG-1 would
-# have failed nothing. The checkers use the standard library and git only; nothing is installed.
+# The sealed pre-registration (PREREG-1, truth session 3), freeze W (truth session 5), deviation 1
+# and freeze C (truth session 6) are checked on every pull request and every push to main, so an
+# edit to a sealed or frozen file turns this red. Until truth session 5 no job ran check_prereg.py:
+# an edit to PREREG-1 would have failed nothing. The checkers use the standard library and git
+# only; nothing is installed. Each runs isolated (-I), so no file beside it can stand in for a
+# module it imports (the attack on freeze C, finding B1).
 on:
   pull_request:
     branches: [main]
@@ -32,19 +34,25 @@ jobs:
         with:
           python-version: "3.11"
       - name: The seal of PREREG-1 holds
-        run: python docs/truth/sealed/check_prereg.py
+        run: python -I docs/truth/sealed/check_prereg.py
       - name: Freeze W holds
-        run: python docs/truth/sealed/check_freeze_w.py
+        run: python -I docs/truth/sealed/check_freeze_w.py
       - name: Deviation 1 holds
         # The calibration's other reading (truth session 6, S6-D-03): a second world beside
         # freeze W's, chained to it through SHA256SUMS-W's digest.
-        run: python docs/truth/sealed/check_deviation_1.py
+        run: python -I docs/truth/sealed/check_deviation_1.py
+      - name: Freeze C holds
+        # SYNAPSE's composition, trust map, power, analysis and runner (truth session 6), fixed
+        # before the confirmatory round and chained to PREREG-1's seal, freeze W and deviation 1.
+        # Its code trees are closed: a file added under one turns this red as an edit does.
+        run: python -I docs/truth/sealed/check_freeze_c.py
       - name: Sealed files are only ever added (pull requests)
         # Each checker trusts its sums file, so an edit made together with its sums line would
         # pass both. A deviation adds files beside the sealed ones; it never edits them.
         if: github.event_name == 'pull_request'
         run: python -m scripts.audit.sealed_add_only "origin/${{ github.base_ref }}"
       - name: Sealed files are only ever added (pushes to main)
-        # The same rule for a push that bypasses a pull request, against the commit it replaced.
+        # The same rule for a push that bypasses a pull request, against the commit it replaced,
+        # which must be an ancestor: a push that rewrote history could re-add other sealed files.
         if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
-        run: python -m scripts.audit.sealed_add_only "${{ github.event.before }}"
+        run: python -m scripts.audit.sealed_add_only "${{ github.event.before }}" --push

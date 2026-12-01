@@ -1,0 +1,190 @@
+{
+ "base_commit": "28f6d82aa7608c3335f13543e6f141b04c0acf82",
+ "beacon": {
+  "second_implementation": "reported beside the run by session 7, not a trigger (PREREG-1 section 5)",
+  "verifier": "synapse_beacon.verify (py_ecc, synapse_beacon/requirements.txt)"
+ },
+ "chain": {
+  "SHA256SUMS": "00a28844ee45e8537a0b5f7ebe3f53703d0bbad7a76a9b8af9a99646cb830f1f",
+  "SHA256SUMS-D1": "c7751cad90a7934c2ba79c513cf251609f87d7acee219c2d4d035b072e892d5e",
+  "SHA256SUMS-W": "089aed725e891a0bbaeb99c2f4149ba7516b4146ca12d93ba90a9314c24a5059"
+ },
+ "closed_trees": [
+  "synapse_kernel/challengers",
+  "synapse_kernel/proof",
+  "scripts/challengers",
+  "scripts/confirm"
+ ],
+ "code_digest": "0b9775728d09da3fd48c7a8f4f278c571ad6ebf1a0a04a2b48321f8b91c0a39a",
+ "date": "2026-12-01",
+ "defect_tests": [
+  "tests/confirm/__init__.py",
+  "tests/confirm/test_confirm.py",
+  "tests/confirm/test_freeze_c.py",
+  "tests/confirm/test_launch.py",
+  "tests/kernel/challengers/__init__.py",
+  "tests/kernel/challengers/test_components.py",
+  "tests/kernel/challengers/test_composition.py",
+  "tests/kernel/challengers/test_exact.py",
+  "tests/kernel/challengers/test_isolation.py",
+  "tests/kernel/challengers/test_rules.py",
+  "tests/kernel/challengers/test_sensing.py",
+  "tests/kernel/challengers/test_surge.py",
+  "tests/kernel/proof/__init__.py",
+  "tests/kernel/proof/test_analysis.py",
+  "tests/kernel/proof/test_phi.py"
+ ],
+ "files": {
+  "analysis": "synapse_kernel/proof/analysis.py",
+  "composition": "synapse_kernel/challengers/composition.py",
+  "dry_run": [
+   "docs/truth/composition/dry-run-W.json",
+   "docs/truth/composition/dry-run-W-d1.json"
+  ],
+  "instruments": "docs/truth/challengers/instruments.json",
+  "kappa": [
+   "docs/truth/composition/kappa-supply-W-d1.json",
+   "docs/truth/composition/kappa-supply-W.json",
+   "docs/truth/composition/kappa-surge_ahead-W-d1.json",
+   "docs/truth/composition/kappa-surge_ahead-W.json",
+   "docs/truth/composition/kappa-surge_today-W-d1.json",
+   "docs/truth/composition/kappa-surge_today-W.json"
+  ],
+  "measurements": [
+   "docs/truth/challengers/measure-d1-W.json",
+   "docs/truth/challengers/measure-d1-W-d1.json"
+  ],
+  "params": [
+   "docs/truth/composition/params-W.json",
+   "docs/truth/composition/params-W-d1.json"
+  ],
+  "power": "docs/truth/composition/power.json",
+  "runner": [
+   "scripts/confirm/launch.py",
+   "scripts/confirm/run.py",
+   "scripts/confirm/attempt.py",
+   "scripts/confirm/power.py",
+   "scripts/confirm/outputs.py",
+   "scripts/challengers/child.py",
+   "scripts/challengers/isolate.py",
+   "synapse_beacon/__init__.py",
+   "synapse_beacon/requirements.txt"
+  ],
+  "threshold_record": "docs/truth/challengers/surge-threshold.json",
+  "trust": [
+   "docs/truth/composition/trust-W.json",
+   "docs/truth/composition/trust-W-d1.json"
+  ]
+ },
+ "freeze": "C",
+ "hashing": "sha256 of each file's bytes as git stores them (CRLF read as LF)",
+ "incumbent_reports": {
+  "W": "docs/truth/world/incumbent-report.json",
+  "W-d1": "docs/truth/world/incumbent-report-d1.json"
+ },
+ "numpy": {
+  "stream_digest": "1b3cf648752b35a595f32aa10cd8d0c6a6a558065cc3648b4ba4ababc95185bc",
+  "version": "2.4.4"
+ },
+ "power_composition_commit": "ac757ddd9e713802ce72fbaed1f6f68113b33937",
+ "prereg": "PREREG-1 section 5",
+ "python": "3.11",
+ "round": 34714612,
+ "round_time": "2026-12-11T00:00:00Z",
+ "rules": [
+  "A later change to any frozen file or choice, or a file added to a closed tree, is a deviation: dated, with its reason and effect, in DEVIATIONS.md (PREREG-1 sections 5 and 11).",
+  "No confirmatory seed was fetched, derived or used before this freeze was pushed.",
+  "An attempt is any execution that reads R_C's signature; each is logged by a pushed attempt record before it runs (scripts/confirm/attempt.py)."
+ ],
+ "run_time_check": "Every part and merge of an attempt is started with exactly python -I -u scripts/confirm/launch.py and the runner's arguments, checked in the run's log before a number is published. The launcher keeps the repository's root off the import path and serves the run's three packages from files a freeze lists, each checked against its digest and compiled from those bytes, never from a bytecode cache; spawned processes re-run it. run.py refuses an attempt whose process does not import that way, which cannot tell which script started it; each part and merge records whether it does and the digest of the modules the sums allow. Before it asks for the round, the runner refuses unless check_freeze_c.py passes, run isolated (-I), which also re-hashes every file of the chained sums and runs the earlier seals' checkers; it refuses another numpy and records the interpreter without refusing another. Every challenger process imports synapse_kernel.release.integrity first and asserts freeze W (and deviation 1 on W-d1)",
+ "seeds": {
+  "D1": [
+   64,
+   191
+  ],
+  "D2": [
+   192,
+   319
+  ],
+  "D3": [
+   448,
+   647
+  ],
+  "D4": [
+   648,
+   775
+  ],
+  "scoping": [
+   1000,
+   1063
+  ],
+  "smoke tests": "k 2000 and above, never a protected range",
+  "tuning": [
+   0,
+   31
+  ],
+  "validation": [
+   32,
+   63
+  ]
+ },
+ "test_context": {
+  "invocation": "python -m pytest tests/kernel/challengers tests/kernel/proof tests/confirm -q -o addopts=\"--strict-markers\" -p no:cacheprovider",
+  "not frozen, recorded": {
+   "conftest.py": "b7474c9606210aa707dc6bdb24e0c88b6af68a1452b6ff525cde429300324118",
+   "pyproject.toml": "317890bef5f8ad18f67eba3351764fe9334dc526a842584c1b5c9fd0aba77fa3"
+  }
+ },
+ "worlds": {
+  "W": {
+   "n_c": {
+    "L": 200,
+    "N": 200,
+    "S1": 200,
+    "S2": 200,
+    "S3": 200
+   },
+   "named_components": [
+    "lane rule (Freshness Guardian)",
+    "surge_today"
+   ],
+   "s_c": {
+    "L": 0.0,
+    "N": 2.338329082384773,
+    "S1": 2.18322981164644,
+    "S2": 0.0,
+    "S3": 0.0
+   },
+   "surge_threshold": 4096.0,
+   "trust": {
+    "P/surge": "surge_today"
+   },
+   "trust_run_files": 32
+  },
+  "W-d1": {
+   "n_c": {
+    "L": 200,
+    "N": 200,
+    "S1": 200,
+    "S2": 200,
+    "S3": 200
+   },
+   "named_components": [
+    "lane rule (Freshness Guardian)",
+    "surge_today"
+   ],
+   "s_c": {
+    "L": 1.0008450357373325e-05,
+    "N": 2.1525685059675648,
+    "S1": 3.145525237547013,
+    "S2": 0.0,
+    "S3": 0.0
+   },
+   "surge_threshold": 8192.0,
+   "trust": {
+    "P/surge": "surge_today"
+   },
+   "trust_run_files": 28
+  }
+ }
+}
