@@ -4,9 +4,9 @@ PREREG-1 section 5 fixes how the confirmatory seeds arise and section 7 what is 
 This script does both for one attempt, in this order, refusing at the first thing that is not so:
 
 0. **Before anything reads the round.**
-   - An attempt was started through ``python -I scripts/confirm/launch.py``, which keeps the
-     repository's root off the import path and imports frozen sources only
-     (:func:`launched_frozen`).
+   - An attempt imports as ``python -I scripts/confirm/launch.py`` arranges: isolated, with the
+     repository's root off the import path, and frozen sources only (:func:`launched_frozen`).
+     The command itself is the one freeze C fixes, and is checked in the run's log.
    - The arguments make sense: an attempt runs as parts and one merge of both worlds.
    - numpy is the frozen 2.4.4, and its bootstrap stream is the pinned one.
    - No loaded module comes from an unfrozen file under the repository.
@@ -174,15 +174,17 @@ def _utc() -> str:
 def launched_frozen() -> bool:
     """Whether this process imports as ``scripts/confirm/launch.py`` arranges: isolated (``-I``),
     with the repository's root off the import path, and this module served by the launcher's
-    frozen loader."""
+    frozen loader. It is not proof that the launcher was the entry script: another script that
+    arranges the same passes too (freeze C's fourth review). The entry point is checked in the
+    run's log, against the command freeze C fixes."""
     loader = type(getattr(sys.modules[__name__].__spec__, "loader", None)).__name__
     on_path = any(entry in ("", ".") or Path(entry).resolve() == ROOT for entry in sys.path)
     return bool(sys.flags.isolated) and not on_path and loader == "FrozenSourceLoader"
 
 
 def launched_imports() -> str | None:
-    """The launcher's digest of every module it can serve (``launch.imports_digest``), or None if
-    this process was not started through it."""
+    """The launcher finder's digest of every module it may serve (``launch.imports_digest``): the
+    sums' modules, not a log of what was imported. None if no such finder is installed."""
     for finder in sys.meta_path:
         digest = getattr(finder, "imports_digest", None)
         if type(finder).__name__ == "FrozenFinder" and callable(digest):
@@ -191,10 +193,10 @@ def launched_imports() -> str | None:
 
 
 def environment() -> dict[str, Any]:
-    """Where this process runs: the interpreter, numpy, the platform, whether it was started through
-    the frozen launcher and the digest of the modules it could import there, and, on GitHub's
-    runners, the workflow run and job, so an execution can be checked against the public run
-    history."""
+    """Where this process runs: the interpreter, numpy, the platform, whether it imports as the
+    frozen launcher arranges (:func:`launched_frozen`) and the digest of the modules the launcher
+    may serve (:func:`launched_imports`), and, on GitHub's runners, the workflow run and job, so
+    an execution can be checked against the public run history."""
     return {
         "python": platform.python_version(),
         "numpy": np.__version__,
