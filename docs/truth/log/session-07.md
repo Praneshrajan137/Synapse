@@ -33,6 +33,13 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
   answers S7-D-01 to S7-D-08. #117 (freeze C) is merged as `7e2b4d5` at 2026-12-01T14:23:14Z.
   Record branch `docs/truth-session-7` (worktree `.claude/worktrees/s7-record`). Next: session 6's
   record and close (P2), then A1.
+- **2026-12-01, 15:00Z.**
+  - P is complete. #118 (session 6's record and close) merged as `d63fbf8`.
+  - A1's proof is confirmed in Bitcoin; its pull request is #119.
+  - A2's workflow is #120.
+  - #119 and #120 are synced with `main` and re-running CI. Each merges green, in turn, each synced
+    again after the other.
+  - Next: A5 (the verifiers) while CI runs, then A4 once #120 merges.
 
 ## Decisions of this session
 
@@ -58,6 +65,79 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     merges that recorded importing as it arranges: 102 of 102, and the digest".
 - **F-61 repaired (2026-12-01).** `git config --local --unset user.name` and `user.email` were run
   in the main checkout; `git config --show-origin user.name` now names the global file.
+- **S7-M-07 Session 6's record landed (2026-12-01).**
+  - **The landing.** On `docs/truth-session-6`: `main` merged in (`c6aab91`, no conflict). Session
+    6's drafted close was appended verbatim before the appendices by a script that requires each
+    replacement to match exactly once (`ad6f154`). It carries three marked changes:
+    - the merge facts fill the placeholder;
+    - "12 days before the round" becomes the measured 9 days 9 hours;
+    - a State and a Stages entry record the merge.
+
+    E-TP-21's last sentence now says the bytecode rules were removed (S6-D-18) and the launcher
+    reads no cache (S6-D-17).
+  - **Checked.** The add-only gate passed (D1's upgraded proof keeps its digest), `doc_truth` 20 of
+    20, the four checkers held with `-I`, and `git diff --check` was clean.
+  - **The merge.** Pushed as the owner; #118's checks: 19 passed, 3 skipped. Merged as **`d63fbf8`**
+    at 2026-12-01T14:55:26Z, its head containing `main`.
+- **P3.** The prompt's placeholder line is filled in the git-ignored file: "PR #117, merged as
+  7e2b4d5 at 2026-12-01T14:23:14Z (by session 7, S7-D-01)". The prompt's sha256 moved from
+  `eebccd07...` (as read at the session's start) to `4232adb0...`.
+
+### A1. Freeze C's proof, confirmed in Bitcoin (#119)
+
+- **S7-M-08 The upgrade (measured 2026-12-01, 14:29Z).**
+  - **The client.** A fresh venv `.gl_scratch/session-7/ots-venv` (uv, base CPython 3.11.15),
+    installed from PyPI at session 6's pins: opentimestamps 0.4.5, python-bitcoinlib 0.12.2,
+    pycryptodomex 3.24.2. Session 6's `ots_stamp.py`, `ots_info.py` and `btc_check.py` were copied
+    there, and a new `ots_upgrade.py` follows otsclient's upgrade on the library (E-TP-09).
+  - **What it asks.** Only the four calendars the stamp names, each for its own commitment.
+  - **The input.** The proof was checked against `SHA256SUMS-C` as git stores it (LF, from
+    `git show`): it commits to `9a56c70c...`.
+  - **The answers.** All four calendars answered with Bitcoin attestations: bob **978278**, alice
+    978280, finney 978298, catallaxy 978307. The proof grew to 5,125 bytes, sha256 `3f24aa69...`.
+    It keeps its four pending entries, as the client does.
+- **S7-M-09 Each block verified on two explorers.** `btc_check.py` ran on mempool.space and
+  blockstream.info. For every one of the four blocks:
+  - the header hashes to the block;
+  - its merkle root is the attested message;
+  - its work meets its target;
+  - both explorers name the same block.
+
+  **Freeze C's sums existed by block 978278**
+  (`000000000000000000008f1f63f59b22c5832c6130c8d5ca706fc69abe19f9f7`, block time
+  2026-12-01T04:30:19Z), 73 minutes after the stamp. The other blocks:
+  - 978280: `000000000000000000014fa5b1fbce9fdd3f775032a30cf591b7d08b21ae667c`, 05:08:23Z;
+  - 978298: `00000000000000000000472688e63796f619370d810cf214022d5be013658c61`, 07:07:54Z;
+  - 978307: `0000000000000000000130e35d9c655aa930e503580c6fae976c0f2aa4a3bbdc`, 08:52:09Z.
+
+  On the branch, freeze C's checker ticks "the OpenTimestamps proof is of these sums", and the
+  add-only gate passes. Pushed as `f0300bd`, opened as #119; its checks: 19 passed, 3 skipped.
+
+### A2. The confirmatory workflow (#120)
+
+- **S7-M-10 The pins, re-checked by the main session (2026-12-01).** Every action tag resolves to
+  the commit R1 reported, and each action's declared inputs at that commit include the ones used:
+  - checkout v7.0.1 `3d3c42e5...`;
+  - setup-python v7.1.0 `6d4fd22b...`;
+  - upload-artifact v7.0.2 `cf430e03...` (default `archive: true`, `overwrite: false`);
+  - attest v4.2.2 `1e69f48a...`.
+
+  For A5: setup-node v7.1.0 `949feb24...` and setup-go v7.1.0 `d8cbb804...`. The repository's
+  artifact retention is 90 days, the maximum allowed (`gh api .../artifact-and-log-retention`).
+- **S7-M-11 The lock.** `uv pip compile --universal --generate-hashes` (uv 0.10.9) on S7-M-04's 13
+  exact pins gives 13 packages and 440 file hashes. It installs with `--require-hashes
+  --only-binary :all:` into a fresh Windows venv, all 13 importing.
+- **The workflow and its tests** (commits `59a64b4`, `84c1bf1`): 49 tests, 23 plants each caught by
+  its rule.
+  - One plant was first caught for the wrong reason: a dropped `-I` read as "an unexpected Python
+    command". So every line that reaches the runner is now judged against the fixed command, and
+    Python hidden in a shell string is caught too.
+  - Self-attack before the push found one gap. The lock carries sdist hashes, so pip could have
+    built a package from source on a runner. The repair is `--only-binary :all:`.
+- **Gates.** `gate_surface` needed `docs/state/GATE_SURFACE.md` regenerated for the two new
+  workflows (785 rows); `verify_claims` had reported the stale record as its one FAIL. After that:
+  `workflow_shape_truth` passed (522 steps), `doc_truth` 20 of 20, the four checkers held, and
+  ruff, the formatter and `mypy --strict` were clean.
 
 ## The gate (approved 2026-12-01)
 
