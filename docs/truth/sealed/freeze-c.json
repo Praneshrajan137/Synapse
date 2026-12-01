@@ -1,5 +1,5 @@
 {
- "base_commit": "344448d173f9bd52f9845602b27888c7b2d68a43",
+ "base_commit": "28f6d82aa7608c3335f13543e6f141b04c0acf82",
  "beacon": {
   "second_implementation": "reported beside the run by session 7, not a trigger (PREREG-1 section 5)",
   "verifier": "synapse_beacon.verify (py_ecc, synapse_beacon/requirements.txt)"
@@ -16,7 +16,7 @@
   "scripts/confirm"
  ],
  "code_digest": "0b9775728d09da3fd48c7a8f4f278c571ad6ebf1a0a04a2b48321f8b91c0a39a",
- "date": "2026-11-30",
+ "date": "2026-12-01",
  "defect_tests": [
   "tests/confirm/__init__.py",
   "tests/confirm/test_confirm.py",
@@ -96,7 +96,7 @@
   "No confirmatory seed was fetched, derived or used before this freeze was pushed.",
   "An attempt is any execution that reads R_C's signature; each is logged by a pushed attempt record before it runs (scripts/confirm/attempt.py)."
  ],
- "run_time_check": "An attempt starts through python -I scripts/confirm/launch.py, and run.py refuses one started otherwise: the launcher keeps the repository's root off the import path and serves the run's three packages from files a freeze lists, each checked against its digest and compiled from those bytes, never from a bytecode cache; spawned processes re-run it. Every part and merge records that it started this way and the digest of the modules it could import. Before it asks for the round, the runner refuses unless check_freeze_c.py passes, run isolated (-I), which also re-hashes every file of the chained sums and runs the earlier seals' checkers; it refuses another numpy and records the interpreter without refusing another. Every challenger process imports synapse_kernel.release.integrity first and asserts freeze W (and deviation 1 on W-d1)",
+ "run_time_check": "Every part and merge of an attempt is started with exactly python -I -u scripts/confirm/launch.py and the runner's arguments, checked in the run's log before a number is published. The launcher keeps the repository's root off the import path and serves the run's three packages from files a freeze lists, each checked against its digest and compiled from those bytes, never from a bytecode cache; spawned processes re-run it. run.py refuses an attempt whose process does not import that way, which cannot tell which script started it; each part and merge records whether it does and the digest of the modules the sums allow. Before it asks for the round, the runner refuses unless check_freeze_c.py passes, run isolated (-I), which also re-hashes every file of the chained sums and runs the earlier seals' checkers; it refuses another numpy and records the interpreter without refusing another. Every challenger process imports synapse_kernel.release.integrity first and asserts freeze W (and deviation 1 on W-d1)",
  "seeds": {
   "D1": [
    64,
