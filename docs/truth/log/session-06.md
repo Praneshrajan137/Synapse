@@ -31,6 +31,9 @@ measurements, S6-D-nn decisions, F-nn findings (continuing `TRUTH-MAP.md`).
   stand-ins, both proven (F-56, F-57). They are repaired, and the candidate is rebuilt and
   re-stamped (`41a688a`, S6-M-42). A third, narrow review is running. Freeze C is not pushed; its
   deadline is 2026-12-08T23:59Z.
+- **2026-12-01, 14:23Z.** #117 (freeze C) merged as `7e2b4d5`, by session 7 (its S7-D-01): every
+  check green on a head that contained `main`. The close below is session 6's draft, landed by
+  session 7 with the corrections its first section lists.
 
 ## Usage of the Claude plan
 
@@ -1695,6 +1698,311 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   repository's owner (S6-D-19) and opened as #117. Its CI is running. It merges under the standing
   approval: the checker holds, every finding of the four reviews is resolved, and it is before
   2026-12-08T23:59Z.
+- **Freeze C merged (2026-12-01T14:23:14Z), by session 7.** Session 6 stopped before its checks
+  finished. Session 7 re-checked #117 (head `bed5e1b` containing `main`, mergeable, no failing
+  check) and merged it as the owner, as `7e2b4d5`. A fresh clone of GitHub's `main` then ran all
+  four checkers with `-I`, all holding, the launcher tick at 102 of 102 (session 7, S7-M-06).
+
+## How this close was landed
+
+Session 6 drafted every section below at 2026-12-01T03:21Z, in its scratch folder
+(`.gl_scratch/session-6/close_sections.md`), while #117's checks ran. It stopped there: #117 was not
+merged, and this record was not pushed. Session 7 opened the same day, found both, and took them
+over on the operator's word (session 7, S7-D-01). Session 7 changed only these, each marked where
+it stands:
+- freeze C's merge facts fill the draft's one placeholder (the final account);
+- the Release Engineer's "12 days before the round" is corrected to the measured 9 days 9 hours;
+- a State entry and a Stages entry record the merge;
+- CLAUDE.md's E-TP-21 no longer describes the bytecode comparison that S6-D-18 removed.
+
+Everything else is session 6's text, verbatim.
+
+## The panel at the close
+
+- **Domain Expert: passes, with a condition.** The comparison is fair: SYNAPSE runs under exactly
+  the incumbent's information, behind its guard, fitted only on exploratory seeds. The D3 dry run
+  says what the gate predicted (F-42 to F-46):
+  - C1 holds;
+  - the superiority claims are null;
+  - the one component with a measured effect is the lane rule (+552 in L without it);
+  - the surge response helps in S1 by about 2 a store-day. That is far below the margin of 16, and
+    far below what the information is worth: the gate's oracle, told of the onset 12 hours late, is
+    worth about 12.9 (S6-M-04).
+
+  The condition: the release must put those null results as prominently as C1.
+- **Architect: passes.** One composition with explicit lanes, regimes and a trust map; one runner;
+  one analysis. Exact arithmetic holds end to end, now including Phi. Freeze C closes the four code
+  trees, so nothing can be added beside the decision path.
+- **Adversary: passes, with notes.** Every route the four reviews found is closed. The first
+  attack's checkers run isolated. The second and third reviews' four routes into a run started at
+  the root are closed by construction: an attempt starts through a launcher that never searches the
+  root and imports only checked frozen sources, and the runner refuses an attempt started
+  otherwise. Two openings remain:
+  - the gates run from a pull request's own tree. The OpenTimestamps proof is the backstop, and a
+    ruleset that runs the seals from `main` is the operator's setting to change;
+  - the Python environment, and tampering below Python, stay out of reach of any check inside a
+    process.
+- **Verifier: passes.** Every new check was shown failing on a planted fault:
+  - the runner: its plants, the launcher refusal, the merge's two new refusals, and 2 tests that
+    fail with their code removed;
+  - freeze C's checker: 42 plant cases, each failing on its own item;
+  - the launcher: every route the reviews found, planted at once, runs from the root and not
+    through the launcher. Two mutations of the launcher (reading caches, the normal search) each
+    fail that test;
+  - the add-only gate: 7 importable additions, an edited `DEVIATIONS.md`, a rewritten history, a
+    proof of another digest;
+  - Phi's golden digest, on three platforms.
+
+  The final candidate's trial build caught a defect in the new checker itself.
+- **Operator, paged at 3 a.m.: passes.** Every refusal names its cause. The merge refused an
+  incomplete set of parts on its own (F-55). The rehearsal checks the run's outside steps on a runner
+  before the round exists.
+- **Release Engineer: passes.** Freeze C merged at 2026-12-01T14:23:14Z, before the internal
+  deadline of 2026-12-08T23:59Z and 9 days 9 hours before the round, after #115 and #116 merged in
+  order. (Corrected by session 7: the draft said "12 days", written before the merge.) Every merge was green on a head
+  synced with `main`.
+- **Maintainer: passes.** ADR-063, ADR-064, FREEZE-C.md, this record and CLAUDE.md's E-TP-10 to
+  E-TP-22 carry the reasons. Both dry-run workflows are kept in this record's appendix, the
+  launcher's as session 7's template.
+- **Performance Engineer: passes, with a note.** Through the launcher, the dry run's 100 parts and
+  their merge finished in 12 minutes on GitHub's free runners (run 46480488941). The launcher costs
+  nothing measurable: a replicate took 43 s through it and 44 s at the root, compiling the
+  repository's modules from source in every process. Merging with the exact Phi takes 13 s for both
+  worlds on the laptop. A replicate of the composition takes 3.4 s under Pyodide, about 0.26 s a
+  simulated day against session 8's budget of 3 s.
+- **Craftsman: passes, with a note.** The isolation and integrity layer is the largest new piece,
+  and each part of it traces to an attack finding. The launcher replaced two lists in the checker
+  with one mechanism, and the checker got smaller.
+- **User, Store Manager, Stranger: not yet.** Nothing a visitor sees exists until sessions 8 to 10.
+  What the Store Manager would gain today is the lane rule, the incumbent's own idea made explicit.
+
+## Scorecard (session 6 close)
+
+Rows 1 to 16, PV, P1 to P15, KB, U and W are carried from session 5's scorecard in definition.
+P16 to P24 are the rows this session's gate added. No row is dropped or merged. "At session start"
+is session 5's "At session end", unless this session measured it again.
+
+| # | Frontier property | Frontier reference and its value | At session start | At session end | Evidence and how to reproduce it | Status | Verdict |
+|---|---|---|---|---|---|---|---|
+| 1 | Cost against a tuned rule | Learned policies 0.79% to 5.68% better than base stock (EX-02, checked) | SYNAPSE not run on the release world | Dry run on D3: N +2.27 (I2-P held by construction), L -0.001, S1 -2.09, S2 and S3 exactly 0; C1 holds, no material win | `dry-run-{W,W-d1}.json`; S6-M-36 | Verified (D3, not confirmatory) | Behind |
+| 2 | Knowing where the rule loses | Long lead times, shifting or censored demand, perishability | Cells built, headroom published | A map by cell on D3, with per-item breakdowns and each shock cell's difference in differences; the confirmatory map is session 7's | the dry-run records | Verified (stand-in) | Behind |
+| 3 | Internal validity | Pre-registration, paired seeds, power, controls, negatives published | Freeze W | Freeze C, before the round: composition, trust map, power, analysis, runner and dry run, hashed, chained to W and deviation 1, stamped, checked isolated in CI and on every run machine; attacked twice | `check_freeze_c.py -I`; `seals.yml` | Verified | Level in design |
+| 4 | External validity | Simulator validated on history | Fitted; masking bar failed | Unchanged; deviation 1 adds W-d1, the calibration's other reading, reported beside every claim | `DEVIATION-1.md` | Verified | Behind |
+| 5 | Reproduction by a stranger | Results reproduced by another team (snippet) | World identical on three runtimes | Also the composition's decisions and the analysis: Windows, Linux and Pyodide give the same bits; three dry runs agree on every replicate; merges on Windows and Linux are byte-identical | S6-M-33, S6-M-37; `test_phi.py` | Verified (Pyodide under Node) | Behind (no page yet) |
+| 6 | Assortment and demand | 2,000 to 40,000+ items | 300 items | Unchanged | - | Verified | Behind |
+| 7 | Operational structure | Hub and spoke; record errors | Batches, schedules, lead times | Unchanged | - | Verified | Behind |
+| 8 | A user | Anyone who plays | None | Unchanged | - | Verified | Behind |
+| 9 | Architecture earns its complexity | Ablation evidence | The Sentinel alone equals the consensus | On D3, the lane rule has a measured effect (L +552), the surge response none by D-5's rule; same-day sensing and the supply response were not trusted; the Sentinel alone is far worse | dry run; S6-M-24, -28 | Verified (D3) | Behind |
+| 10 | Agents that act | Appropriate, recorded actions | Category errors | Components act as fair kernel policies behind the guard; each decision is recorded with lane, regime, decider, the incumbent's order, the order and whether it was clipped | `composition.py`; S6-M-28 | Verified | Level (on the release world) |
+| 11 | Path to production | Merge to a verified live system | None | Unchanged | - | Verified | Behind |
+| 12 | Reliability | 99.9% over five days (target) | Nothing | Unchanged | - | Unverified | Behind |
+| 13 | Cost | $0 floor | $0 | $0: GitHub's runners are free for this public repository; no cloud | - | Verified | Level |
+| 14 | First minute | A cold reader can say what happened | Not seen | Unchanged | - | Unverified | Behind |
+| 15 | Checks able to fail | Every load-bearing check shown failing | Verdict 18 of 18; freeze W's plants | Also: the runner's plants, its launcher and merge refusals, and 2 tests that fail without their code; freeze C's checker, 42 plant cases each failing on its own item; the launcher, every route the reviews found planted at once and two mutations each caught; the add-only gate's refusals, the isolation plants (stage B), the analysis plants (D1), Phi's golden digest on three platforms | `tests/confirm`, `tests/kernel`, `tests/verify` | Verified | Level |
+| 16 | No exposure | No default credential | Defaults published | Unchanged in the repository. The pip mistake (E-TP-16) touched the operator's machine and was reverted | - | Verified | Behind |
+| PV | Public verifiability | drand quicknet, threshold BLS | A round verified twice | Freeze W's and deviation 1's proofs confirmed in Bitcoin (block 977462 for D1); freeze C stamped; the rehearsal verified a past round on all three relays from GitHub's runners | S6-M-32, -36 | Verified | Level |
+| P1 | Time from a change to a trustworthy verdict | >99.9% of faulty changes caught at half the cost (snippet) | 25.2 s (S6-M-02) | 49.2 s under concurrent load (S6-M-38); not comparable | `make verdict` | Estimated | Level |
+| P2 | Exactness of parity between runtimes | Box2D bitwise across platforms (snippet) | World identical on three runtimes | Also the composition's 52 golden decisions, the bootstrap stream and Phi | S6-M-33; `test_phi.py` | Verified | Level |
+| P3 | Dependency weight in a browser | Pyodide plus numpy | numpy alone | Unchanged for the composition; the runner adds py_ecc, which the browser does not need | `test_closure.py` | Verified | Level |
+| P4 | Keeping the legacy green | Characterization tests | Zero legacy edits | Zero edits to sealed source sets; verdict pins unchanged; seven bench digests unchanged | S6-M-38 | Verified | Level |
+| P5 | Pre-registration strength | Timestamped registration; public randomness | Freeze W, seals in CI | Freeze C reviewed three times (two stand-ins found and closed by the second), its checkers isolated, its trees closed, its chain checked before the round, its sums stamped; deviation 1 recorded and anchored | `check_freeze_c.py`; `sealed_add_only.py` | Verified | Level |
+| P6 | Verifiable public randomness | drand verification libraries | Verified, cross-checked | Rehearsed on GitHub's runners; the runner self-tests the verifier before it asks for the round | S6-M-36 | Verified | Level |
+| KB | Readings of SYNAPSE | Each confirmed, corrected or refuted | On `main` | Unchanged | - | Verified | - |
+| P7 | Decision core in the kernel | The browser shows what was measured | Equal to the consensus | Unchanged | - | Verified | Level |
+| P8 | Truth to perishable grocery | Broekmeulen and van Donselaar; Haijema and Minner | The release world | Unchanged | - | Verified | Level, items independent |
+| P9 | Fit to real data, error stated | FreshRetailNet TimesNet WAPE 27.62% | Fitted, error reported | Unchanged; W-d1 beside it | - | Verified | Behind |
+| P10 | Stock-out-hidden demand recovered | Timing recovers 76.1% (snippet) | Estimator failing its bar | Unchanged | - | Verified | Behind |
+| P11 | Draw independence and exactness | Random123; JAX's threefry | Threefry, no libm | Unchanged; the challengers' decision path is exact too (an AST test) | `test_exact.py` | Verified | Level |
+| P12 | Legacy-mode parity | Characterization tests | Equal to the bit | Unchanged | verdict | Verified | Level |
+| P13 | Speed | 3 s per simulated day in a browser | 55 ms per replicate in Pyodide | The composition: 3.4 s per 13-day replicate in Pyodide (0.26 s a day); 100 parts in about 16 minutes on runners | S6-M-33, -36 | Verified | Level |
+| P14 | Incumbent strength | Base stock; age-aware base stock | Tuned to convergence | Unchanged; W-d1's incumbent tuned the same way | `incumbent-report-d1.json` | Verified | Level |
+| P15 | Hook layer enforcement | Every cited gate runs in CI | 13 of 14 | Unchanged | - | Verified | Level |
+| P16 | Regime inference from censored sales and receipts | CUSUM, BOCPD, mixture detection (snippets) | No detector | Pooled surge detector: no false alarm on N, S2 and S3 at the tuning and D1 seeds, by construction of its threshold; detects 120 of 128 S1 surges, median 12.3 h after onset (W), 119 and 14.5 h (W-d1); supply flags catch every S2 and S3 disruption (median 31 h and 19 h) with no false alarm | S6-M-19, -24 | Verified | Behind (the oracle 12 h late is worth about 12.9; the response gains 2) |
+| P17 | Each challenger alone, cell by cell | Learned policies 0.79-5.68% better | Not run | Every component alone on D1, both worlds: surge today S1 -2.37; sensing N -0.05, L +0.90, S1 -1.86; supply equal to the incumbent at kappa 1; the Sentinel far worse | `measure-d1-*.json`; S6-M-24 | Verified | Behind |
+| P18 | Who decides, fitted without peeking | Simplex; SPIBB; conservative bandits | argmax of confidence | Trust map by D-4(a) on D2, every look published; `{P/surge: surge_today}` on both worlds; validation and confirmatory untouched | trust records; S6-M-28 | Verified | Level |
+| P19 | The guard's bite | Definitional | I2-L around I2-P clipped 44.7% | The surge response clipped on 4.6% (W) and 6.3% (W-d1) of its S1 decisions | dry run | Verified | Level |
+| P20 | Power of the confirmatory run | Morris, White and Crowther 2019 | Not computed | `n_c` = 200 everywhere; C1 detects a breach in N above about 14.2; C2 in S1 needs an advantage above about 16.4 | `power.json` | Verified | Level |
+| P21 | Analysis correctness | BCa; an independent implementation | None | scipy cross-check to 1e-12; plants caught; Phi correctly rounded against mpmath; the same bits on three platforms | `tests/kernel/proof` | Verified | Level |
+| P22 | Freeze guarantees | Freeze W's | W on `main` | Freeze C: 73 files, chained, with the chain re-hashed and its checkers run before the round; isolated checkers, closed trees; an attempt only through the launcher (root off the import path, frozen sources checked and compiled, no cache), with every dry-run part and merge recording the frozen modules' digest, which the checker recomputes; seed roles ticked; the runner's refusals and module audit on every machine; OpenTimestamps | FREEZE-C.md | Verified | Level |
+| P23 | Cross-runtime exactness of the composition | The world's three runtimes | n/a | The composition's golden decisions equal on Windows, Linux CI and Pyodide | S6-M-33 | Verified | Level |
+| P24 | A bound in calm conditions | None found | Unknown | Day-level clairvoyance -55.0 (29%) in N; same-day -4.4 to -7.9 | S6-M-06 | Verified | Level (defined) |
+| U | Preserved behaviour | - | - | Verdict PASS, pins unchanged; seven bench digests unchanged; `frontend-gates`, the other worktrees, the stash and `.kiro/settings/` untouched; no sealed source set edited; freeze W's and deviation 1's checkers hold | S6-M-38 | Verified | - |
+| W | Made worse or less certain | - | - | See below | this record | Verified | - |
+
+### Made worse or less certain (row W), and how it was looked for
+
+Looked for by re-reading every red check this session caused, every number later corrected, every
+claim a successor could misread, and every outside effect.
+
+- **Made worse, then reverted: the operator's global Python.** My echo of a workflow's lint step
+  ran its `pip install`, which upgraded four packages and conflicted with dbt's pins. All four were
+  restored the same minute (E-TP-16).
+- **Made worse, briefly: #116 was red three times** before it merged, each repaired and each
+  recorded:
+  - a heredoc wrote a literal `\n` (E-TP-13);
+  - `mypy` needed py_ecc;
+  - CI's numpy masked the argument tests (F-52).
+- **Less certain: whether the browser can run freeze W's run-time check.** It refuses a clean kernel
+  under Python 3.14 (F-49). The confirmatory run uses 3.11.
+- **Less certain: the D-4(a) mark in L.** It fails by a hair against the cell's incumbent, which the
+  gate did not foresee, because the first decisions come before any receipt shows the shelf life.
+- **Changed after seeing D3: the gate's "Phi from statistics.NormalDist"** (S6-D-14). The change is
+  exact arithmetic for the same function, and no verdict moved. It is recorded as a decision, not
+  hidden.
+- **Numbers corrected before the freeze:** three in FREEZE-C.md's first draft (A-F5).
+- **Less certain, then repaired: two stamped candidates.** The one stamped 2026-11-27 carried two
+  ways for unfrozen code to stand in for the run's code (F-56, F-57), found by the second review.
+  The one stamped 2026-11-30 carried two more (F-58, F-59), found by the third. Neither was pushed,
+  and their proofs stay valid timestamps of superseded sums (S6-D-16).
+- **Less protected, deliberately: runs started at the root.** Tests and local runs lost the
+  checker's standard-library name rule and its bytecode comparison, which failed correct developer
+  trees (S6-D-18). An attempt does not depend on them: it starts through the launcher, which the
+  runner requires. No published number comes from a run started at the root.
+- **Overstated, then reworded:** three sentences in FREEZE-C.md: CPython 3.11 "enforced",
+  confinement to runners "enforced", and the workflow "cannot change a number". They now say what the
+  code does.
+- **A process gap: the preservation snapshot's digests** were taken with a recipe kept only in a
+  scratch folder, so the close re-checked heads, counts and entries instead.
+- **Not done: the trust looks' raw run files** are kept as workflow artifacts, which expire. Their
+  digests are frozen.
+
+## Final account
+
+**What was built and proven.** The release now has its challenger, fixed before anyone can know how
+it scores:
+
+- **Components.** SYNAPSE's components run as fair kernel policies on the frozen world, under
+  exactly the incumbent's information, each checked for information parity, isolation and exactness
+  (stage B, #113). Each was measured alone on D1, on both worlds.
+- **The composition.** It is incumbent-first, with explicit lanes, regimes and a guard (stage C,
+  #115). Its kappa tables were tuned and its trust map fitted only on exploratory seeds, with every
+  look at D2 published. The trust map is `{P/surge: surge_today}` on both worlds.
+- **The analysis.** It was written before any SYNAPSE number (stage D1, #111), and its normal
+  distribution is now exact and platform-independent.
+- **The runner and power.** Power gives `n_c` = 200 everywhere, and the runner was rehearsed on
+  GitHub's runners (stage D2, #116). A dry run on D3 computes every statistic the confirmatory run
+  will.
+- **The launcher.** An attempt starts through `python -I scripts/confirm/launch.py`, which keeps
+  the repository's root off the import path and imports only checked frozen sources. The dry run
+  went through it (run 46480488941) and equals the earlier run in every computed field. Every part
+  and merge recorded the frozen modules' digest, which the checker recomputes.
+- **Deviation 1.** W-d1, the calibration's other reading, was frozen beside W, and its proof is
+  anchored in Bitcoin.
+- **Freeze C** (#117, merged as `7e2b4d5` at 2026-12-01T14:23:14Z, by session 7 on the operator's word): 73 files, chained to PREREG-1's seal, freeze W and deviation
+  1; checked isolated in CI and on every machine of the run; stamped through OpenTimestamps.
+
+Four fresh-context reviews checked freeze C:
+
+- **The first** found two blockers and thirteen fixes, all repaired, each with a test that fails
+  without its repair.
+- **The second** found two blockers in those repairs: a root-level `scripts.py` and a checked-hash
+  `.pyc` could each stand in for the run's code. Both were proven by intervention, then closed in
+  the checker, and the candidate was rebuilt and re-stamped. Its three fixes and twelve notes were
+  resolved in code or in wording (S6-D-15).
+- **The third** found two more, through the same opening: `org/python/core.py`, which `copy` and
+  `pickle` try to import, and a pydantic plugin in a root-level `.dist-info` (F-58, F-59). Both
+  were proven by intervention. Each review had found routes the last list lacked, so the opening
+  was closed instead, by the launcher (S6-D-17). The checker's lists were cut to rules that cannot
+  fail falsely (S6-D-18).
+- **The fourth** found no route into an attempt through the launcher. Its blocker, proven by
+  intervention, was about knowledge, not code: nothing inside a process can tell which script
+  started it (F-60). The answer was to fix the command in the freeze and check each job's command
+  in the run's log, with the logs archived, because GitHub deletes a public repository's runs and
+  logs after at most 90 days (S6-D-20). Its other findings were wording, now matching the code. The
+  dry run was run again through the launcher after the docstrings changed, and it gives the same
+  numbers.
+
+**The panel.** Nine members pass, five of them with a condition or a note. Three (User, Store
+Manager, Stranger) are not yet, because nothing a visitor sees exists until sessions 8 to 10.
+
+**Where SYNAPSE stands.**
+- **Against the frontier:** level in design on internal validity, verifiability, exactness and
+  analysis correctness; behind on cost against a tuned rule, where the superiority claims are
+  expected null and the one measured component is the lane rule.
+- **On the release's ladder (PLAN 3):** rung 1's pre-registered map is now runnable by one command
+  after the round. Session 7 runs it.
+
+**What was not achieved, and why.** Two things are left for session 7, and the operator decides a
+third:
+
+- **The confirmatory map itself.** The round does not exist until 2026-12-11; session 7 runs it.
+- **Freeze C's Bitcoin attestation.** It is pending; session 7 upgrades the proof.
+- **The ruleset that would run the seals from `main`.** It is the operator's setting to change.
+
+**What remains uncertain:**
+- F-49 for the browser;
+- whether D3 predicts the confirmatory map (it should, but the round's seeds are new);
+- how the trust map's zero margin will read to a stranger.
+
+## Work for session 7, in order
+
+1. **Before the round (by 2026-12-10).**
+   - Upgrade `SHA256SUMS-C.ots` once Bitcoin confirms it, as S6-M-32 did for deviation 1. Use a
+     fresh venv with the pins of S6-M-42; this session's was swept away.
+   - Write the confirmatory workflow from the dry run's (this record's appendix):
+     - its parts install py_ecc;
+     - its merge is a job of the same run and fetches parts in a way that pages (F-55);
+     - its stage file sits outside the closed trees (E-TP-17);
+     - it checks out with fetch-depth 0;
+     - it installs CPython 3.11, which the runner records but does not refuse;
+     - it runs freeze C's checker as a step of its own, and writes nothing else into the tree
+       before the run.
+   - Rehearse on `main` with `--rehearse` on a runner. Freeze C must be on `main`, the commit on
+     `main`, and every relay must verify.
+   - Rehearse a dry run with the workflow. It writes to `docs/truth/confirm/rehearsals/`.
+   - Prepare and test a second implementation that verifies R_C, for example drand's JavaScript
+     client, on a past round.
+2. **The attempt (after 2026-12-11T00:00:00Z).**
+   - Write the attempt record, and merge its pull request with the operator's yes.
+   - Dispatch the workflow on `main`.
+   - Merge the parts on a runner.
+   - Commit the results, with the parts compressed or attached to a release.
+   - Verify R_C a second time and report it.
+3. **The map.** Every cell, every claim, both worlds, W primary, negative results as prominent as
+   positive. It must be reproducible from the committed parts by one command.
+4. **The proof page's content,** read cold by one person.
+5. **For session 8:** F-49, freeze W's run-time check under Python 3.14. It needs a deviation or a
+   sibling module that ignores attributes the interpreter fills lazily.
+
+## Return to Section 0: what this session's prompt failed to ask
+
+- **Whether the analysis's arithmetic is the same on every platform.** The prompt asked it of the
+  world and the composition, not of the analysis. The analysis's normal distribution followed the
+  platform's libm and the Python version (F-54), found only by merging the same parts on two
+  platforms. A freeze's every number should be computed by functions that give the same bits
+  everywhere, or the platform should be frozen with it.
+- **How the run executes, not only what it computes.** The runner was specified as code; its
+  environment was assumed:
+  - the relays and their User-Agent rules (F-53);
+  - the artifact service's listing limit (F-55);
+  - shallow checkouts;
+  - failing parts.
+
+  Rehearsing the outside steps on the real machinery found two faults before the round.
+- **Whether a checker can be fooled by its own folder.** "Standard library only" was taken as
+  trustworthy. Without `-I`, a file added beside a checker could stand in for one of its imports
+  (F-50), and this held for all four seal checkers.
+- **What to do after substantial repairs.** The prompt asked for one fresh-context attack. Its
+  repairs were large enough to need a second review, and the trial build found a defect in a repair
+  before that. The second review found two more stand-ins, so a third, narrow review checked those
+  repairs.
+- **Whether a universal claim holds on its premise, not only in its code.** "Nothing unfrozen can
+  stand in for the run's code" was checked as a list of ways. The second and third reviews each
+  found ways the list lacked (F-56 to F-59), some of them names the run only tries to import. A list
+  cannot close an opening; removing the opening can. The run's root on its import path was the
+  opening, and the launcher removed it. When a guarantee needs a list that keeps growing, look for
+  the opening the list is guarding.
+- **That a session's scratch folder can be swept while the session runs.** Session 5's
+  OpenTimestamps venv vanished between two commands. A tool a later step needs belongs in a durable,
+  git-ignored place, or is reinstalled from pins.
+- **That tests can pass for the wrong reason on one machine.** CI's unpinned numpy and the laptop's
+  pinned one disagreed (F-52). An environment check sat inside a logic check.
+- **How a long autonomous session resumes after its process ends.** Background watchers died at a
+  restart. The record and git were enough to resume; nothing was lost, because each step was
+  committed.
+- **How a pasted template is to be read against the operator's own words.** The operator wrote
+  "CONTINUE" and pasted a root-cause template. It was applied as the standard for the work in hand,
+  and the choice to run it as a session of its own was left to the operator.
 
 ## Appendix: the dry run's workflow (kept here because its branch is temporary)
 
