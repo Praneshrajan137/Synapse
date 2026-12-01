@@ -1,0 +1,820 @@
+# docs/truth/log/session-07 - the running record of session 7 (the confirmatory run, the map and the proof)
+
+Written so that a successor with none of this session's context can resume. Newest entries at the
+bottom of each section. Labels as in [`../LOG.md`](../LOG.md) and session 6's record: **measured** (a
+command run in this session; the command is given), **read**, **checked** (an outside page opened by
+the main session that day), **snippet** (a search result only), **reported** (a subagent's return,
+not re-checked), **recalled**, **inferred**, **hypothesis**, **unknown**. Identifiers: S7-M-nn
+measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
+
+## How to resume
+
+1. Read "State" below, then the stage you are in under "Stages", then the gate's section 8 (the
+   attempt's plan) before anything near the round.
+2. Re-check the preservation snapshot (S7-M-03) before changing anything, by the recipe recorded
+   there.
+3. Outside actions are approved as listed in the gate, section 9, with the operator's answers
+   S7-D-01 to S7-D-08. The attempt record's merge (O9) and the attempt itself (O10, at
+   2026-12-11T04:30Z) are confirmed with the operator at the time, in writing.
+4. **Never read R_C's signature outside the attempt's workflow run.** Never fetch round 34714612 or
+   later before the results are public, and never call a relay's `latest` near
+   2026-12-11T00:00Z. Know the round is emitted from the clock.
+5. Subagents: at most two or three at a time, each with a cap on calls, this file written first.
+   The plan's five-hour usage limit stopped two research subagents on 2026-12-01; each was resumed
+   from its transcript.
+6. Commits carry the operator's global identity (F-61). Before committing, `git config
+   --show-origin user.name` must name the global file, not `.git/config`.
+7. Pushes and pull-request commands run as the owner, by the owner's stored login per command
+   (S7-D-02); never print the token, never switch the CLI's account.
+
+## State
+
+- **2026-12-01, 14:23Z.** The gate is approved through plan mode (S7-D-00), with the operator's
+  answers S7-D-01 to S7-D-08. #117 (freeze C) is merged as `7e2b4d5` at 2026-12-01T14:23:14Z.
+  Record branch `docs/truth-session-7` (worktree `.claude/worktrees/s7-record`). Next: session 6's
+  record and close (P2), then A1.
+
+## Decisions of this session
+
+- **S7-D-00 (2026-12-01). The gate is approved**, through plan mode, with its outside actions as
+  listed in its section 9. The operator's answers S7-D-01 to S7-D-08, asked in plan mode before
+  approval, are recorded verbatim in the gate's section 9.
+- **One order changed at execution, before any commit:** the authorship repair (P4) ran first, so
+  no commit of this session carries the placeholder identity, and this record's branch was cut
+  after #117 merged, so it starts from a `main` that holds freeze C.
+
+## Stages
+
+### P. Session 6's close, taken over
+
+- **S7-M-06 Freeze C is on `main` (measured 2026-12-01).**
+  - **The merge.** #117 was re-checked immediately before merging: its head `bed5e1b` contained
+    `origin/main` (`e6b1b40`), mergeable CLEAN, no failing check. It was merged as the owner with
+    `--match-head-commit bed5e1b`, as **`7e2b4d5`** (`Merge PR #117: ...`) at **2026-12-01T14:23:14Z**.
+    That server-side merge time is freeze C's GitHub time witness: 9 days, 9 hours and 37 minutes
+    before R_C.
+  - **The checks.** A fresh `--depth 1` clone of GitHub's `main` (head `7e2b4d5`) ran all four
+    checkers with `-I`, and every one held. Freeze C's launcher tick reads "the dry run's parts and
+    merges that recorded importing as it arranges: 102 of 102, and the digest".
+- **F-61 repaired (2026-12-01).** `git config --local --unset user.name` and `user.email` were run
+  in the main checkout; `git config --show-origin user.name` now names the global file.
+
+## The gate (approved 2026-12-01)
+
+The full text approved, as it was approved; it was written in plan mode, whose plan file lives
+outside the repository, and copied here at approval with its headings one level down.
+
+**Where this gate lives.** The operator invoked `/plan`, so this was written in plan mode, where only this
+file can be written. At approval it becomes, verbatim, the opening of `docs/truth/log/session-07.md`,
+and `LOG.md`'s "How to resume" points there. Labels as in session 6's record: **measured** (a command
+run in this session, given), **read**, **checked** (an outside page opened that day), **snippet**,
+**reported** (a subagent's return, not re-checked), **recalled**, **inferred**, **unknown**.
+Identifiers: S7-M-nn measurements, S7-D-nn decisions, F-nn findings (F-60 was the last).
+
+### Context
+
+PREREG-1 section 5 seals the confirmatory round, drand quicknet **R_C = 34714612, emitted
+2026-12-11T00:00:00Z (05:30 IST)**, and the rule that an attempt reads its signature once, logged
+before its output is opened. Freeze C (session 6) froze the composition, power, analysis, runner and
+launcher, and fixed the attempt's command. PLAN 9.1 gives this session three deliverables, **the
+confirmatory run on the sealed seeds, the map, and the proof page's content**, accepted when
+**controls pass and one command reproduces the map**. PLAN 9.3's tripwire: if the confirmatory map
+does not exist at this session's end, the release falls to rung 0. This gate prepares and rehearses
+everything before the round (stage A), runs the attempt once with the operator present (B),
+verifies the round twice (C), builds the map (D) and writes the proof page's content (E).
+
+### 1. What changed since session 6 (measured 2026-12-01, 05:24 to 13:30Z)
+
+- **S7-M-01 Session 6 did not close (verified).** Its last message (03:21Z) said a "continue" would
+  merge #117, write freeze C's merge into its record, land the record's pull request and fill the
+  last line of this prompt. None happened:
+  - **#117 (freeze C) is open.** Head `bed5e1b`, 19 commits on `e6b1b40`, all checks green (21
+    passed, 3 skipped), mergeable CLEAN. `origin/main` is still `e6b1b40` (#116), so **`main`
+    does not hold freeze C**.
+  - **Session 6's record is only on this laptop.** Branch `docs/truth-session-6` at `af9f56b`
+    (worktree `s6-record`), never pushed. It alone holds CLAUDE.md's E-TP-10 to E-TP-22 and
+    deviation 1's upgraded proof (Bitcoin block 977462). Its close (panel, scorecard, row W, final
+    account, Work for session 7, Return to Section 0) was drafted at
+    `.gl_scratch/session-6/close_sections.md` (26 KB, 08:51 IST) with one placeholder,
+    `@@FREEZE_C_LANDING@@`.
+  - **The operator's answer (S7-D-01, 2026-12-01): session 7 takes over** session 6's close.
+- **F-61 Since 2026-11-24 every commit made on this laptop is authored by a placeholder identity
+  (measured).** `.git/config` (the repository's own, shared by every worktree) sets
+  `user.name = rehearse`, `user.email = rehearse@example.invalid`, overriding the operator's global
+  identity. The first such commit is `167b8b1` (session 5, 2026-11-24T10:51 IST, freeze W's
+  rehearsal). 59 of `main`'s last 400 commits carry it, as do all 19 of freeze C's. The science is
+  untouched (authorship is unsigned metadata, and no seal hashes it), but provenance is wrong. Freeze
+  C is not rewritten: `freeze-c.json` names its `base_commit`. Repair: S7-D-03 below.
+- **Defects in session 6's unlanded text, to repair when it lands (read).**
+  - E-TP-21's last sentence describes the checker's bytecode comparison, which S6-D-18 removed.
+  - The drafted close says freeze C merged "12 days before the round"; merged today it will be
+    about 10. The merge facts fill the placeholder; the number is corrected and the correction
+    recorded.
+- **S7-M-02 Baselines on the tree `main` will hold once #117 merges (`bed5e1b`; a `--no-local`
+  clone in the scratch folder, Python 3.11.15, numpy 2.4.4, no `TW_` variable; 2026-12-01
+  05:35 to 05:45Z; on battery 79% to 71%, Balanced plan, CPU 11% at start; i5-12450HX, 12 logical
+  CPUs).**
+  - The four seal checks, each `python -I`: `check_prereg` OK (0 s), `check_freeze_w` OK (2 s),
+    `check_deviation_1` OK (1 s), `check_freeze_c` OK (3 s). Freeze C's launcher tick holds, and so
+    does its dry-run tick: `{"W": true, "W-d1": true}`.
+  - `python -m scripts.verdict`: **PASS in 29.1 s** (orchestrator 331 passed; Sentinel and core 333;
+    E5 miniature: consensus 3.9073, tuned 2.5119, consensus worse in 12 of 12; kernel Sentinel equal
+    on 12 of 12; pins unchanged; `test_internal_only_routes.py` left out, E-TP-03).
+  - `python -m scripts.kernel.bench`: **all seven digests equal sessions 5's and 6's**:
+    `92c52f4ef9a0dd09`; I1 `b222aeca8d9fddd5`, `8408c832097e4fa1`, `edc844739e5d5789`; I2
+    `7aa87417303e8111`, `b496815faa973cf8`, `da366049425c3802`.
+  - `pytest tests/kernel tests/verdict tests/hooks tests/confirm`: **425 passed, 1 skipped, 491 s.**
+- **S7-M-03 Preservation snapshot (measured about 13:25Z).**
+  - **22 worktrees,** with these heads:
+    - the main checkout `f78914c` (49 behind `origin/main`);
+    - `ci-playwright` `c402965`, `consensus` `1c484fb`, **`frontend-gates` `9da8ceb`**,
+      `gate-defects` `860c62e`, `ledger` `d48903d`, `open-access` `b8d6a48`;
+    - session 6's `s6-b` `fb50800`, `s6-c` `c5348f8`, `s6-compute` `50924cd`, `s6-compute2`
+      `765a6f1`, `s6-confirm` `081e6d8`, `s6-d1` `8dcbd01`, `s6-d2` `eae0e2f`, `s6-dev1` `4c242c6`,
+      `s6-e` `bed5e1b`, `s6-launch` `cc512e2`, `s6-record` `af9f56b`, `s6-runs` `6f028c0`,
+      `s6-stage` `86cc25b`;
+    - `.gl_scratch/uplift-wt` `4114557` and `.gl_scratch/wt` `8fd507c`.
+  - **`frontend-gates`** has 20 status lines, as at S6-M-38.
+  - **The stash** holds one entry (`574d4eda...`).
+  - **`.kiro/settings/`** has digest `15f381d03b8eebcc`, equal to S5-M-09 and S6-M-08. The recipe,
+    kept in this record this time rather than in a scratch folder: sha256 of each file, sorted by
+    path, then sha256 of that list, first 16 hex.
+- **S7-M-04 What the runners installed for session 6's rehearsal (read from the job log of run
+  45956771216, job 140364993269, 2026-11-27).** Image `ubuntu-26.04`, version 20261122.9.1;
+  `annotated-types 0.8.0, cytoolz 1.2.0, eth-hash 0.8.0, eth-typing 6.0.0, eth-utils 6.0.0,
+  numpy 2.4.4, py_ecc 8.0.0, pydantic 2.14.4, pydantic-core 2.50.5, simpy 4.1.1, toolz 1.2.0,
+  typing-inspection 0.4.5, typing_extensions 4.16.0`. The log's step header shows the command:
+  `##[group]Run python -u -m scripts.confirm.run --rehearse | tee rehearsal.json`.
+- **S7-M-05 The dry run's evidence expires (measured).** Run 46564305741's 101 artifacts (100 parts
+  and the merge, 6.6 MB zipped) expire **2026-12-31T03:0xZ**; the run and its logs by about
+  2027-03-01. Freeze C's records keep each part's sha256, which nobody can check once the parts are
+  gone.
+- **The runner, read at `bed5e1b`.** Every part and the merge of an attempt each run
+  `check_attempt` (git fetch, the record on `origin/main` byte for byte, unused, R_C, the sums)
+  and fetch R_C (api.drand.sh, api2.drand.sh, drand.cloudflare.com; `synapse-confirm/1`); the
+  runner refuses before emission by the clock. "Used" reads results files only: **a second run of
+  the same nonce before the results reach `main` is not refused by the runner** (closed below by
+  the workflow's plan job). After the results are on `main`, the frozen merge refuses the nonce, so
+  the map must recompute from the parts itself.
+- **Already in the repository (read):** a second implementation for the beacon,
+  `scripts/beacon/noble_cross_check.mjs` (session 3, `@noble/curves` 1.9.7, one past round, no
+  seeds, no lockfile); Node 24.11.0 and npm 11.6.1 are on this laptop; Go and Rust are not.
+
+### 2. Frontier calibration for this session's properties
+
+Rows 1 to 16, PV, P1 to P24, KB, U and W of session 6's scorecard (its drafted close) carry forward
+in definition. P25 to P31 are this session's.
+
+| # | Property | Leading practice, its number (label, date) | SYNAPSE now | Target this session |
+|---|---|---|---|---|
+| P25 | Executing a pre-registered one-shot analysis | Blind analysis in particle physics: every check on simulation and sidebands, then the box opened once (Klein and Roodman 2005, recalled); trials: the statistical analysis plan final and the database locked before unblinding (ICH E9, recalled); registered reports: Stage 2 judged on adherence to Stage 1 (recalled). They give up flexibility; they fall short in that the unblinding step is rarely rehearsed on the real machinery or its log kept | Runner and launcher frozen; the dry run ran through a temporary workflow; no confirmatory workflow; no written abort rules | One hand-dispatched workflow whose three modes share every step; `rehearse` and `dry-run` pass on `main`; the plan with abort rules in the record before the round; one dispatch |
+| P26 | Provenance that outlives the platform | SLSA build provenance through GitHub artifact attestations, signed via Sigstore and logged in Rekor (prompt, checked 2026-12-01; R1 below); Bitcoin timestamps; Software Heritage (R2 below). GitHub keeps a public repository's runs, logs and artifacts at most 90 days (prompt, checked 2026-10-01 changelog) | Freezes W and D1 anchored in Bitcoin, C pending; every run's evidence only on GitHub | Every part and result attested; the run's metadata, every job's log, the workflow at its commit, the attestation bundles and the parts committed to git; freeze C anchored |
+| P27 | A beacon-seeded experiment verified twice | drand's own verifiers (Go reference; the JS client on `@noble/curves`; Rust `drand-verify`) (prompt, snippet; R2) | One verifier in the runner (py_ecc); one scratch cross-check of one round, no seeds | Two more implementations, drand's Go reference and noble, each pinned and run in CI and on this laptop. They verify past rounds, reject corruptions, re-derive all 200 replicate seeds and the bootstrap seed, and agree with the runner; after the run, both verify the recorded signature and every row's seed |
+| P28 | Results-blind reporting | Registered reports: the introduction and methods accepted before results (recalled); words for each outcome written beforehand: no standard found (unknown) | The dry run's expected verdicts stated in FREEZE-C.md, not the words | Every sentence that reports a claim, for every outcome it can have, committed before the round and chosen mechanically by the computed verdict |
+| P29 | Reporting deviations, including none | A deviations table even when there are none (Willroth and Atherton, AMPPS 2024, snippet) | `DEVIATIONS.md` (deviation 1) | The map and the proof page carry the table: PREREG-1's deviations and the attempt's own, "none" stated |
+| P30 | Reproduction by one command, byte for byte, elsewhere | Reproducible builds: independent rebuilds compared bit for bit (recalled) | The analysis byte-identical on Windows and Linux (S6-M-37) | The map: one command, byte-identical on Linux CI and on this laptop, from the committed parts |
+| P31 | A map by cell, read right by a stranger in a minute | Forest plots with every interval (Cochrane, recalled); null results are most registered reports' findings, 55 to 66 percent in a 2024 count (prompt, snippet) | No map: JSON records | The map (W primary, W-d1 beside) with every interval, negatives and nulls as prominent as positives; one cold reader answers three questions in a minute |
+
+### 3. Questions, ranked by leverage
+
+1. **Will the attempt complete in one workflow run?** Everything else rests on it. Answered by one
+   workflow whose modes share every step, rehearsed on `main`, a preflight inside the attempt's own
+   run, and a failure table written now (section 8).
+2. **Can anything read R_C outside the run?** That includes our own tools, a double dispatch, a
+   browser tab and a "latest round" call at the wrong second. The attempt's plan job decides from
+   the clock alone, refuses a nonce any other run has carried, and runs under one concurrency group.
+   The second verifier reads the signature from the published results, never from a relay, until
+   those results are public.
+3. **What survives GitHub's deletion, and can a stranger check the run without GitHub?** The
+   parts, results, logs, workflow, attestation bundles and run metadata are committed, and the
+   attestations sit in Rekor. The freezes are anchored in Bitcoin.
+4. **Uncomfortable: the attempt mode's own path never ran on a runner.** `check_attempt` against a
+   real record, the signature-derived seeds and the merge's head checks run for the first time in
+   the attempt. It is unit-tested with a stand-in git and relay (tests/confirm). The rest is shared
+   with the rehearsed modes, and a failure before a part is written is re-runnable within the run.
+   A "shadow attempt" with patched constants was rejected: it would test the patches.
+5. **Is the map a pure function of the committed parts, byte-identical on another machine?** It
+   recomputes each world through the frozen merge's own `analyse_world`, checks the result against
+   the committed results, and renders with the standard library only.
+6. **Will a stranger read a null as "SYNAPSE does nothing" or as a hidden failure?** The words for
+   every outcome are fixed before the round ("not shown better by the margin", never "no effect"),
+   every interval is shown, and a cold reader tests it.
+7. **Are the second verifiers independent and correct?** Each uses its own language and library:
+   Go on drand's kyber, and JavaScript on noble. Each is tested on past rounds, on corruptions and
+   on the wrong DST, and each agrees with the runner's seed derivation on a past round, by one
+   fixture, in three languages.
+8. **Uncomfortable: the workflow is not frozen.** Could it change a number undetectably? No. The
+   checker runs as a step of its own, the launcher runs in every process, and the run checker reads
+   every job's command from the log and every part's digest and launch record. The run is
+   deterministic, so anyone can recompute it.
+9. **Uncomfortable: what did session 6's unclosed state hide?** E-TP-10 to E-TP-22 and D1's
+   upgraded proof were never on GitHub, the placeholder author identity went unnoticed (F-61), and
+   two sentences of the close were stale. All are landed and repaired first.
+10. **What if our three relays fail while another relay serves R_C?** R_C is still not replaced
+    (PREREG-1 section 5), and the frozen runner cannot add a relay. The path is to wait, then a
+    deviation; it is written down now.
+
+### 4. Assumptions
+
+- **Verified:** sections 1 and the notes: the state of `main`, #117 and the record; the runner's
+  behaviour as read; the baselines; the runners' image and wheels on 2026-11-27.
+- **Inferred:** the dry run through the confirmatory workflow will equal the frozen records in every
+  computed field (five earlier runs agree to the bit); the attempt's runtime is about the dry run's
+  (12 to 16 minutes); freeze C's stamp is confirmable within a day of 03:17Z.
+- **Assumed, and stated as a limit:** the beacon's unpredictability rests on the League of
+  Entropy's threshold group not holding its key in one hand. drand's v2.0 key-recovery bug was fixed
+  2025-02-19 and reported unexploited (R2). No check of ours can test this.
+- **Unknown:** the relays' and GitHub's state at the chosen hour; whether `ubuntu-26.04` and
+  CPython 3.11.18 stay as pinned until then (R1); whether D3 predicts the confirmatory map; who the
+  cold reader is.
+
+### 5. What must be preserved, and the proof
+
+| What | Proof |
+|---|---|
+| Freeze C's 73 files and the chained seals | The four checkers with `-I` before and after every merge; `seals.yml` with the add-only rule on every pull request; `git diff --name-status origin/main...` shows nothing under the closed trees or `docs/truth/sealed/` but the upgraded `.ots` |
+| Sealed source sets (`uplift/*.py`, `uplift/metric_contract.yaml`, `digital_twin/simulation/*`, `digital_twin/config.py`, `comparator-tuning.yaml`, `uplift/baselines/*`) | Untouched in every diff |
+| Legacy and kernel behaviour | Verdict PASS with pins unchanged; the seven bench digests (S7-M-02) at the close |
+| Worktrees (above all `frontend-gates`, #89's work), the stash, `.kiro/settings/` | S7-M-03's heads, counts and digest re-taken at the close by the recipe recorded there |
+| No execution reads R_C outside the attempt's run | The plan job's clock rule and nonce rule; the run checker lists every run of the workflow; no code path but the runner's attempt mode asks a relay for a round at or above R_C (a test greps for it); the operator's browser rule in the attempt plan |
+
+### 6. The stages
+
+**Order: P (session 6's close), then A1 to A7 before 2026-12-11, then B to E.**
+
+| When | What |
+|---|---|
+| Dec 1 | P0 to P4; A1 if Bitcoin has confirmed |
+| Dec 2 to 3 | A2 merged, A4's rehearsals dispatched; A5 in parallel |
+| Dec 3 to 5 | A3 on A4's run; A4's evidence; A6 |
+| Dec 6 to 8 | A fresh-context attack on A2, A3, A6 and the plan, and the repairs; ADR-065; the record's pull request with the plan |
+| Dec 9 to 10 | `SHA256SUMS-BLIND` stamped; the attempt record merged; the first Software Heritage save |
+| Dec 11, 04:30Z | B |
+| Dec 11 to 16 | C, D, E, the second save, the close and session 8's prompt |
+
+Each step is complete, verified and committed before the next, on its own branch off `main`, one
+pull request each. Under each pull request's acceptance: CI green on a head synced with `main`, the four
+checkers with `-I`, ruff, format and `mypy --strict` on new Python, `gate_surface`,
+`workflow_shape_truth` and `doc_truth`.
+
+#### P0. First, at approval
+
+- This gate is written verbatim as the opening of `docs/truth/log/session-07.md`, on a fresh branch
+  `docs/truth-session-7` off `main`.
+- The session memory records S7-D-01 to S7-D-08, the operator's standing grant for downloads and
+  installs with its rule (document each permanently), and F-61.
+
+#### P. Session 6's close, taken over (S7-D-01)
+
+- **P1. Merge #117** as the owner, by the per-command token (S6-D-19, renewed at this gate). Its
+  server-side merge time is freeze C's time witness; recorded.
+- **P2. Land session 6's record** on `docs/truth-session-6`: merge `main` in; append the drafted
+  close verbatim with the placeholder filled by P1's facts; correct "12 days"; fix E-TP-21's last
+  sentence; one note at the head of the close says what session 7 changed and why. Push, open,
+  merge on green.
+- **P3. Fill this prompt's placeholder line** in the git-ignored file (`#117`, the merge commit and
+  time).
+- **P4. Authorship (F-61).** Remove the repository-local `user.*` override, so this session's
+  commits carry the operator's global identity (S7-D-03, the operator's choice at this gate).
+
+*Accepted when* `main` holds freeze C, the checker passes on a fresh clone of GitHub's `main`, the
+launcher tick reports 102 of 102 parts and merges, and session 6's record with its close is on
+`main`.
+
+#### A. Before the round (by 2026-12-10)
+
+**A1. Freeze C's proof** (`docs/freeze-c-proof`). A fresh venv in `.gl_scratch/session-7/ots-venv`
+(durable, git-ignored) with opentimestamps 0.4.5, python-bitcoinlib 0.12.2 and pycryptodomex 3.24.2;
+session 6's stamp, info and block-check scripts, plus an upgrade script written there (the library,
+never the CLI, E-TP-09); only the four whitelisted calendars asked. Each attested block checked on
+mempool.space and blockstream.info (header hash, merkle root equals the attested message, work meets
+target, both agree). *Accepted when* the proof carries a Bitcoin attestation, still commits to
+`9a56c70c...`, and `check_freeze_c.py` and the add-only gate pass. If Bitcoin has not confirmed,
+retry later; nothing waits on it.
+
+**A2. The confirmatory workflow** (`ci/confirm-workflow`): `.github/workflows/confirm.yml`, from
+the launcher dry run's workflow (session 6's appendix), plus a hash-locked environment and a test of
+the workflow's own shape.
+- **Trigger:** `workflow_dispatch` only, inputs `mode` (choice: `rehearse`, `dry-run`, `attempt`)
+  and `nonce`; `run-name: confirm <mode> <nonce>`, so the API names each run.
+- **Pins:** `runs-on: ubuntu-26.04`; CPython `3.11.18` by `actions/setup-python`; every action by
+  full commit SHA (R1); `pip install --require-hashes -r .github/confirm/requirements.txt`, exactly
+  S7-M-04's thirteen versions with every wheel's sha256 from PyPI.
+- **Permissions:** `contents: read`, `actions: read`, `id-token: write`, `attestations: write`;
+  checkout with `fetch-depth: 0` and `persist-credentials: false`.
+- **One concurrency group** for every mode, `cancel-in-progress: false`.
+- **Jobs, shared by every mode:**
+  - `plan`. It validates the inputs: the ref is `refs/heads/main`; the nonce is 32 lowercase hex
+    characters in attempt mode and empty otherwise. In attempt mode it also requires: the record
+    exists at this commit; no other run of this workflow names the nonce, read through the API; and
+    the clock is past 2026-12-11T00:05:00Z, from the clock alone. Another run with the same nonce
+    blocks it only if that run's parts started, so a run refused before the round blocks nothing.
+    Then it installs, runs `python -I docs/truth/sealed/check_freeze_c.py` as a step of its own, and
+    runs the preflight `python -I -u scripts/confirm/launch.py --rehearse` on the known past round.
+    - In `rehearse` mode, all three relays must verify (A4's acceptance).
+    - As a preflight, two of three must verify, or the parts do not start. The runner needs one, and
+      one relay's outage should delay nothing.
+  - `part`, 100 jobs (world x cell x slice of 10), skipped in `rehearse`. Steps: checkout, Python,
+    hash-locked install, the checker step, then
+    `python -I -u scripts/confirm/launch.py <mode> --worlds W --cells N --chunk i/10 --workers 4
+    --raw-out <runner.temp>/parts` (`<mode>` is `--dry-run` or `--attempt <nonce>`), then **attest
+    before upload** (`actions/attest`, pinned by SHA, on the part's literal path, checked to
+    exist first; R1), then upload. A failure
+    anywhere before the upload leaves the part unwritten, so the job can be re-run within the run.
+  - `merge`. Checkout, Python, install, the checker step; `gh run download` of this run's parts,
+    which pages past 100 (F-55), with a count of 100; `python -I -u scripts/confirm/launch.py
+    <mode> --merge <runner.temp>/parts`; attest both results files; upload. Artifacts are kept 90
+    days.
+- Nothing is written into the tree but what the runner itself writes (`docs/truth/confirm/...`,
+  outside the closed trees). Stage files live in `runner.temp` (E-TP-17).
+- **Tests** (`tests/confirm_workflow/`, outside the frozen test folders):
+  - every part and merge step runs exactly the fixed command;
+  - attempt and dry-run differ only in the mode argument;
+  - every action is pinned by SHA;
+  - the permissions are exactly the four;
+  - the lock pins every package with hashes;
+  - the plan job's validation, as a script function, refuses a bad ref, a malformed nonce, an early
+    clock and a used nonce.
+
+  Each test is shown failing on a plant.
+- *Accepted when* it is merged with those tests green, and `workflow_shape_truth` and
+  `gate_surface` pass.
+
+**A3. The run checker** (`feat/run-check`): `scripts/check_run.py` (not frozen; standard library
+plus `gh`). It reads a finished run through GitHub's API and checks:
+- the run: path `.github/workflows/confirm.yml`, event `workflow_dispatch`, branch `main`, head
+  commit on `main`; the workflow file at that commit equals the rehearsed one, by digest; freeze C's
+  sums at that commit equal the Bitcoin-anchored digest;
+- every job, every attempt included: conclusion; its launcher command, read from its log, equal to
+  the fixed command with the arguments its matrix entry implies; a re-run allowed only where the
+  earlier attempt failed before its upload step;
+- every artifact: each part's sha256 (LF) is in the results, and the counts are 100 and 2;
+- every attestation: `gh attestation verify <file> -R <owner>/<repo> --signer-workflow
+  <owner>/<repo>/.github/workflows/confirm.yml`, with the source ref and digest pinned where `gh`
+  allows (R1);
+- every part's and merge's `launched_frozen` is true and `imports` equals the launcher's digest
+  recomputed from the sums at that commit; numpy 2.4.4; Python 3.11.18; the run id and commit match;
+- no other run of the workflow carries the nonce.
+
+It writes an archive under `docs/truth/confirm/archive/<run id>/`: the run's and jobs' metadata,
+every job's log (gzip), the workflow file at the commit, the artifacts' list with digests, the
+attestation bundles and its own report. Tests use fixtures recorded from A4's real run, with
+planted mismatches of each kind: a command, the workflow or commit, an artifact digest, an
+attestation, a launch record, a re-run, a second run of the nonce. Each must fail with its named
+reason.
+
+*Accepted when* every plant fails, and the checker passes on A4's real dry-run run.
+
+**A4. Rehearsals on `main`, through that workflow** (after A2 merges): dispatch `rehearse`, then
+`dry-run`.
+- `rehearse`: every relay verifies round 34052212, and the git reads pass.
+- `dry-run`: every computed field of `docs/truth/confirm/rehearsals/dry-run-{W,W-d1}.json` equals
+  the frozen `docs/truth/composition/dry-run-{W,W-d1}.json`, compared field by field (everything but
+  the commit, the sums digest, the parts' environments, digests and times, and the merge's
+  environment); the run checker passes on it.
+- Its parts, records and archive are committed (`docs/confirm-rehearsal`), which also exercises the
+  whole path of stage B.
+- Before 2026-12-31, the frozen dry run's run (46564305741) is archived the same way, in
+  archive-only mode: its parts, logs and workflow at `cc512e2`. That keeps the evidence freeze C
+  cites.
+
+**A5. Two independent verifiers** (`feat/second-verifier`; S7-D-04). The operator granted any
+download or install the work needs and asked for the wisest frontier. So R_C is verified, and every
+seed re-derived, by two implementations independent of py_ecc and of each other, each with a purpose
+the other cannot serve:
+- **drand's Go reference implementation, for authority.** It is the network's own definition of a
+  valid beacon:
+  - `scripts/beacon/go/` is a small program on `github.com/drand/drand/v2` v2.1.8 (released
+    2026-10-07). It verifies through `crypto.SchemeFromName("bls-unchained-g1-rfc9380")` and
+    `VerifyBeacon`, then derives every seed with `crypto/sha256`.
+  - `go.mod` and `go.sum` pin every module. Their hashes are checked against Go's public checksum
+    database, a transparency log.
+  - The toolchain is pinned to Go 1.27.4: `actions/setup-go` by SHA in CI, and on this laptop the
+    official zip from go.dev (79,077,744 bytes, sha256 `178ab989...1e7e`, verified before use),
+    unpacked outside the repository in `%USERPROFILE%\tools\go1.27.4`.
+- **`@noble/curves`, for the visitor.** It is audited, and drand's own JS client verifies on it.
+  The same code can run in a visitor's browser on session 9's page, so a stranger can check the
+  round and every seed with nothing installed.
+- **Not Rust `drand-verify`:** it has been dormant since 2024 (R2).
+
+Every install is documented permanently: its source, version, size and sha256 go in this record,
+and the verifiers' README in the repository gives the steps to repeat it.
+
+The JavaScript verifier consists of:
+- `scripts/beacon/verify_confirm.mjs` with `package.json` and `package-lock.json`. The packages are
+  `@noble/curves` 2.3.0 and `@noble/hashes` 2.3.0 (the audited release, R2), at exact versions with
+  integrity hashes. Its constants are taken from PREREG-1's text, and the DST is passed explicitly;
+- the scratch cross-check `noble_cross_check.mjs` stays as session 3's record;
+- given a round and a signature, or a results file, it verifies the signature against quicknet's
+  key. Then it re-derives every replicate seed,
+  `SHA-256("synapse/prereg-1/confirm/" || sig || j) >> 1`, and the bootstrap seed, and compares them
+  with every row of both worlds and with the analysis's seed;
+- it never asks a relay for a round at or above R_C before the results are public.
+
+Its tests (`node --test`):
+- it verifies rounds 34052212 and 34,000,000 (R2's vector), both from committed fixtures;
+- it rejects a flipped bit, the wrong round, the wrong key and the wrong DST;
+- its seeds for 34052212 equal a fixture that `scripts.confirm.run.confirm_seed` and
+  `bootstrap_seed` produce, checked by a Python test too.
+
+The Go program has the same tests (`go test`): the same two past rounds, the same four corruptions,
+and the same seed fixture. Two `beacon.yml` jobs (`noble`, `go-reference`) run both on Linux.
+
+*Accepted when* past rounds verify in both, every corruption is rejected in both, and the seeds of
+Python, JavaScript and Go agree, on Linux CI and on this laptop.
+
+**A6. The map and the proof page, written blind** (`feat/proof-map`). `python -m scripts.proof_map`
+is the one command; it reads `docs/truth/proof/map-inputs.json`.
+- **What it does.**
+  - It recomputes each world from the committed parts through the frozen merge's own
+    `scripts.confirm.run.analyse_world`, with the seeds and signature the inputs name.
+  - It refuses unless the recomputation equals the committed results in every computed field.
+  - It renders with the standard library only: Markdown tables, hand-written SVG and a canonical
+    JSON. Decimal formatting is fixed, sorting is fixed, LF and UTF-8 throughout, and there is no
+    date or path in any output.
+  - It writes `docs/truth/proof/map/` and a sums file of its outputs.
+  - `--check` rebuilds the outputs and compares them byte for byte.
+- **Why not matplotlib.** Its SVG bytes depend on its version and need salt and date settings. A
+  dependency not added is a class of drift removed.
+- **What the map covers.**
+  - Every cell and every claim: C1, and C2 and C3 under Holm with each step's bounds.
+  - The D-4(a) marks against both comparators.
+  - The ablations (90%), the 27-point band and the clipped shares.
+  - The per-item breakdown: the whole table as CSV, the largest deltas in the text.
+  - The shock cells' differences in differences.
+  - W primary and W-d1 beside it. A forest plot per world shows every interval against its
+    margins.
+  - Beside it, labelled as description: the dry run against the confirmatory run, and the
+    deviations table. That table lists PREREG-1's (deviation 1) and the attempt's own, with "none"
+    stated.
+- **The words.** `docs/truth/proof/sentences.json` holds a sentence for every claim and every
+  outcome it can have: holds or fails, which part fails, identical to the incumbent in every
+  replicate, lower or higher cost, inside or outside the margin, and same or different on W-d1.
+  They are chosen by the computed verdict alone.
+  - A test enumerates every outcome and finds words for each.
+  - A lint refuses "no effect", "proves", "significant" and claims without an interval.
+  - "Not shown better by the margin" is the phrase for a failed superiority claim.
+- **The proof page's text and figures** (`docs/truth/proof/PROOF.md`), session 9's source:
+  - what was claimed, what was found and how to check it, each in a sentence first;
+  - then the map;
+  - then "check it yourself": the beacon round, the two verifiers, the freezes and their Bitcoin
+    blocks, the attestations and the one command;
+  - then the limits of the world.
+- **The stand-in.** Generated now from A4's committed dry-run parts, committed, so git and GitHub
+  time it. A CI job (`kernel.yml`'s light job or its own) runs `--check` on Linux.
+- **A probe beyond the acceptance, not a gate.** The same `--check` on a free `macos-latest` runner
+  (arm64). Byte-identity there would extend S6-M-37 from two operating systems to three and from
+  one architecture to two, which session 8's browser claim needs. A difference is reported as a
+  finding, not hidden.
+- After the round, only `map-inputs.json` changes, to point at the attempt. Any other change is
+  reported as a change.
+
+*Accepted when* the stand-in map exists, `--check` is byte-identical on Linux CI and on this
+laptop, every outcome has words, and the lint holds.
+
+**A7. The attempt's plan and its record.**
+- The plan (section 8), with times, enters this record and lands on `main` in the record's pull
+  request before the round.
+- A fresh-context reviewer attacks A2, A3 and the plan before the record is written.
+- Then `python -m scripts.confirm.attempt` writes the record (`confirm/attempt-record`).
+- Beside it: `docs/truth/proof/SHA256SUMS-BLIND`, listing the blind artifacts and the record, with
+  its OpenTimestamps stamp, so the words for every outcome are anchored in Bitcoin before the round.
+  It is not a freeze and has no checker in `docs/truth/sealed/`; any later change to a listed file
+  shows against it.
+- It is merged on the operator's yes by 2026-12-10, and is the last merge to `main` before the
+  attempt.
+
+*Stage A accepted when* both rehearsals pass on `main`'s code through the workflow; the run checker
+passes on the dry run and fails on every plant; the second verifier agrees on past rounds and seeds;
+the blind map reproduces on Linux CI; the plan is in the record; and the attempt record is on `main`.
+
+#### B. The attempt (after 2026-12-11T00:05Z, the operator present)
+
+Run section 8's sequence:
+- the emission is known from the clock;
+- the plan is confirmed in writing with the operator just before;
+- the workflow is dispatched once in attempt mode;
+- nothing it produces is read until every part and the merge are done;
+- then the run checker runs, and one pull request holds the results of both worlds, the parts
+  compressed (`.json.gz`, binary in `.gitattributes`), the archive and the attestation bundles.
+
+*Accepted when* results exist for both worlds, every part's sha256 matches the committed parts, the
+run checker passes in full, no execution read the signature outside the run, and the archive is
+committed.
+
+#### C. The round, verified twice
+
+- Both verifiers (Go reference, then noble) verify the signature recorded in the results against
+  PREREG-1's sealed key, and re-derive every replicate's seed and the bootstrap seed, matching every
+  row of both worlds. They read the committed results only; no relay is asked.
+- Only then is R_C asked of the relays, `api3.drand.sh` first (the runner never used it), then the
+  other three. Their raw JSON and `/info` are committed beside the results, because relays can stop
+  serving a chain (R2).
+
+*Accepted when* both verifications and the seed check are recorded with each implementation's name,
+version and source.
+
+#### D. The map
+
+- `map-inputs.json` is pointed at the attempt, and the one command runs.
+- The map is committed, and `--check` is byte-identical on Linux CI and on this laptop.
+
+#### E. The proof page's content
+
+- `PROOF.md` is finalised from the blind words.
+- A fresh-context reader is a proxy first, labelled as one.
+- *Accepted when* one person who did not see the work reads it cold and, within a minute, says what
+  was claimed, what was found and how to check it. The operator names that person; until then it is
+  recorded as unverified.
+
+### 7. Alternatives rejected
+
+- **Freezing the confirmatory workflow:** its attempt path cannot run before the round (S6-D-20).
+- **A shadow attempt on a past round with patched constants:** it tests the patches.
+- **Dispatching attempt mode before the round as a dry fire:** it would spend a record by the
+  freeze's rule and muddy the record. The plan job's refusals are tested as functions instead.
+- **matplotlib for the figures:** see A6.
+- **The map from the results files alone:** it would not be a function of the parts.
+- **A GitHub release as the durable store:** it is still GitHub. Git history is the store, and
+  Software Heritage holds a copy (S7-D-07).
+- **Rust `drand-verify` as a verifier:** dormant since 2024 (R2).
+- **One verifier only:** authority (Go reference) and zero-install for the visitor (noble) are
+  different needs, and each verifier serves one (S7-D-04).
+
+### 8. The attempt's plan, and the pre-mortem
+
+**The sequence.** T = **2026-12-11T04:30Z (10:00 IST)**, the operator's choice (S7-D-05), four and a
+half hours after emission.
+- **By 2026-12-10, T minus a day.**
+  - The attempt record is merged; nothing merges into `main` after it until the results.
+  - Every stage A acceptance holds.
+  - The first Software Heritage save is recorded.
+- **T minus 60 minutes (03:30Z, 09:00 IST).**
+  - I re-read this record and run the checks:
+    - `gh auth status`, with the owner by per-command token;
+    - githubstatus.com;
+    - `main`'s head is the record's merge commit;
+    - no run of the workflow is queued or running;
+    - the clock is past 00:05Z.
+  - The operator avoids drand pages that show the latest round until the results are in.
+- **T minus 10 minutes (04:20Z, 09:50 IST).** I state the dispatch in writing ("`confirm.yml` on
+  `main`, mode `attempt`, nonce `<n>`, once"); the operator says yes.
+- **T (04:30Z, 10:00 IST).** `gh workflow run confirm.yml --ref main -f mode=attempt -f nonce=<n>`,
+  with the owner's token; the run id is recorded at once.
+- **What is watched.** Jobs' status and duration only. A failed job's log is read only to diagnose;
+  it holds no result.
+- **T plus about 20 to 40 minutes.** The run completes. The run checker runs, then the archive and
+  the results' pull request.
+
+**Abort and repair rules, decided now.**
+- **Before the read.** The plan job or preflight refuses: no part starts and nothing reads R_C. It
+  is not an attempt (PREREG-1: an attempt reads the signature); the reason is recorded and fixed. A
+  changed workflow means a new run, so a new record is pushed, and the refused run is reported.
+- **After the read.**
+  - Never cancel.
+  - A part failing before its upload is re-run within the run.
+  - A failed merge is re-run on the same parts.
+  - A defect needs a new record and a corrected run with the same seeds, reported as a deviation
+    beside the first complete run, which stays primary.
+
+**Pre-mortem: the attempt failed. Why, what prevents it, and what is done.**
+
+| Failure | Prevention | If it happens anyway |
+|---|---|---|
+| A relay down or slow at the hour. Relays have been out for 5.5 hours (`api.drand.sh`, 2025-12) and 47 hours (Cloudflare, 2023) (R2) | Three relays from two operators, 30 s each; the preflight requires two of the three to verify the past round, minutes before | The part fails before writing: re-run failed jobs later. If no public relay serves R_C by 2026-12-12T00:00Z, PREREG-1 replaces it, and the runner's constant needs a deviation. If only `api3` serves it, wait, then a deviation |
+| GitHub outage or hours of queue | Check githubstatus first; R_C does not expire | Wait. Failed or cancelled parts are re-run within the run; uploaded parts stand |
+| A part fails | 200 D3 replicates a cell ran through the same steps | Before its upload: re-run. A reproducible crash is a defect: a corrected run as a deviation |
+| The merge fails | The same merge job ran on the dry run | Re-run the merge job on the same parts. A workflow bug that a re-run cannot fix means a merge in a new run on the same parts, reported as a deviation |
+| A workflow bug found after the read | Attempt and dry-run share every step (tested); the runner checks the arguments before the read | As the rows above; never edit the run |
+| The image or a wheel changes | Wheels pinned by hash, Python 3.11.18, image recorded | The run checker reports any image change. The numbers are deterministic across hosts (S6-M-36) |
+| R_C fetched early, by us or a tool | Plan job clock-only; the second verifier reads only published results; a grep test; the operator's browser rule | Recorded as found. The run is deterministic, so an early read cannot select a result; it is reported |
+| Two dispatches | One concurrency group; the plan job refuses a nonce another run carried | The second run refuses before any read |
+| Operator unavailable | The round does not expire | Move T |
+| The active GitHub account changes | `gh auth status` at T minus 60, owner token per command | A dispatch without rights fails harmlessly |
+| A log or artifact deleted before it is archived | Artifacts kept 90 days; the run checker runs within the hour | None expected; the attestations stay in Rekor |
+| Sigstore down at the hour | Attest before upload makes the failure re-runnable | Re-run failed jobs when it recovers |
+| A reader takes the null for "does nothing", or for a hidden failure | Blind words, every interval, the cold read | Correct the words only through a recorded change, never silently |
+
+### 9. Outside actions for the operator's yes
+
+**The operator's answers at this gate (asked in plan mode before approval, 2026-12-01).**
+- **S7-D-01.** Session 7 takes over session 6's close: #117's merge, the record's close and its pull
+  request, and the prompt's last line.
+- **S7-D-02.** Pushes and pull-request commands run as the owner, by the owner's stored login per
+  command (S6-D-19 renewed). Standing approval to merge this session's pull requests, #117 and
+  session 6's record included, each once green on a head synced with `main`. The attempt record's
+  merge and the attempt itself are asked separately.
+- **S7-D-03.** Restore the operator's identity: the repository-local `user.*` override is removed
+  (F-61). Freeze C's commits stay as they are.
+- **S7-D-04.** The operator's words: "if not installed, you have and I give all the access to
+  download, whatever you want to install, document this permanently, and need to achieve the
+  highest wise frontier, WISDOM." Read as:
+  - every download and install the work needs is granted;
+  - each is documented permanently, in this record, in the repository's README for the tool and in
+    the session memory;
+  - the second verification uses two independent implementations, drand's Go reference and noble
+    (A5).
+- **S7-D-05.** The attempt's hour: **2026-12-11, 10:00 IST (04:30Z)**, with the operator present.
+- **S7-D-06.** Standing approval to dispatch `rehearse` and `dry-run` on `main`, attestations
+  included, and again after a repaired failure.
+- **S7-D-07.** Software Heritage: both saves, the IDs recorded.
+- **S7-D-08.** Session 6's temporary branches: archive tags pushed now, branches deleted at this
+  session's close.
+
+| # | Action | Ask |
+|---|---|---|
+| O1 | Merge #117 (freeze C) now: green, synced, CLEAN | granted (S7-D-02) |
+| O2 | Push `docs/truth-session-6` with the landed close; open its pull request; merge on green | granted (S7-D-02) |
+| O3 | Push this session's branches and open their pull requests. Before the round: `docs/freeze-c-proof`, `ci/confirm-workflow`, `feat/second-verifier`, `feat/run-check`, `docs/confirm-rehearsal`, `feat/proof-map`, `docs/truth-session-7`, `confirm/attempt-record`. After it: the results, the map, the proof page and the record's close | yes |
+| O4 | Merge each once green on a head synced with `main` | granted (S7-D-02) |
+| O5 | Dispatch `confirm.yml` on `main`: `rehearse` and `dry-run`, and again after a repaired failure | granted (S7-D-06) |
+| O6 | Attestations in every mode (public Sigstore and Rekor entries) | granted for rehearsals (S7-D-06); the attempt's with O10 |
+| O7 | OpenTimestamps: install the pinned client from PyPI into a fresh venv; upgrade freeze C's proof; stamp `SHA256SUMS-BLIND` (A7) and upgrade it later; ask only the four calendars; read two block explorers | yes |
+| O8 | Downloads and installs (granted wholesale by the operator, S7-D-04; each one recorded with source, version, size and sha256): PyPI hashes for the lock; `@noble/curves` 2.3.0 and `@noble/hashes` 2.3.0 from npm; Go 1.27.4 from go.dev and drand v2.1.8's modules through proxy.golang.org; the rehearsal runs' and the frozen dry run's artifacts and logs; the attempt's (stage B) | granted |
+| O9 | Merge the attempt record by 2026-12-10 | separate yes, at the time |
+| O10 | The attempt at T = 2026-12-11T04:30Z (10:00 IST), with the operator present; the dispatch confirmed in writing just before | hour chosen (S7-D-05); confirm at T |
+| O11 | A Software Heritage "Save code now" of the public repository, anonymous, twice: once the attempt record is on `main` (a third time witness of the blind words and the record), and once the results are; SWHIDs recorded | granted (S7-D-07) |
+| O12 | Push `archive/<branch>-<sha>` tags for session 6's temporary branches (`compute/s6-measure`, `s6-tune`, `s6-runs`, `s6-confirm`, `s6-launch`) now; delete the branches at the close | granted (S7-D-08) |
+| - | Not requested: Docker, Colab, Google Cloud, any account or payment; the ruleset that would run the seals from `main` (the operator's setting); #114; #89; the root-cause template | - |
+
+### 10. Verification, end to end
+
+- **Per pull request:** its tests, each shown failing on a plant; the four checkers with `-I`;
+  `seals.yml` and the add-only gate; ruff, format, `mypy --strict`; `gate_surface`,
+  `workflow_shape_truth` and `doc_truth`; CI green on a synced head.
+- **Before the round:**
+  - the rehearse run's report shows three verified relays;
+  - the dry-run comparison holds;
+  - the run checker passes on the dry run and fails on every plant;
+  - `node --test` and `go test` pass, and Python, JavaScript and Go agree on the seeds, in CI and on
+    this laptop;
+  - `python -m scripts.proof_map --check` gives the same bytes in CI and on this laptop (macOS
+    probed).
+- **After it:**
+  - the run checker passes on the attempt;
+  - both verifiers pass on the results;
+  - the map's `--check` passes in CI and on this laptop.
+- **At the close:**
+  - `main` re-measured (verdict, the four checkers, the bench, the suites) and preservation
+    re-checked by S7-M-03's recipe;
+  - the panel, the scorecard and the final account;
+  - session 8's prompt saved locally (git-ignored) and given to the operator.
+
+### 10b. Return to Section 0, at the gate: what the prompt failed to ask, and what this gate does
+
+- **Whether the session before actually closed.** The prompt was written before its author's close,
+  and two of its premises never happened: freeze C's merge, and the close itself. The gate's first
+  steps are now taking that close over (S7-M-01).
+- **Whether the attempt rule holds before the results land.** The runner's "used" check reads only
+  results files, so a second dispatch of the same nonce would read the round again. The workflow's
+  plan job closes this.
+- **Whose name is on the commits (F-61).**
+- **Whether the frozen evidence itself expires.** The dry run that freeze C cites loses its parts on
+  2026-12-31, so it is archived in A4.
+- **Whether a stranger can read GitHub's logs at all.** They cannot without signing in, so the
+  committed archive is a stranger's only path.
+- **Whether a pinned action is the action it names.** attest-build-provenance v4.2.2 runs attest
+  v4.2.1, so A2 pins the action that runs.
+- **Whether the words, not only the code, can be anchored in time.** They can: `SHA256SUMS-BLIND`,
+  OpenTimestamps and Software Heritage.
+- **Whether verification depends on the beacon's operators staying up.** drand once stopped serving
+  a whole chain. So the signature is committed, verification needs only PREREG-1's key, and the
+  beacon's own trust (its threshold group) is stated as a limit.
+
+### 11. The panel at the gate
+
+- **Domain Expert: passes, with a condition.** The run is the one the world was promised. The
+  condition is that the map says plainly where SYNAPSE is identical to the incumbent: in S2 and S3,
+  where no challenger is trusted, the difference is exactly 0. It must also say that the null on
+  superiority is the expected answer (F-43, F-44), as prominent as C1. Everything runs on free
+  runners and public logs.
+- **Architect: passes.**
+  - One workflow, whose three modes share every step.
+  - One run checker.
+  - A map that calls the frozen merge's own code instead of re-implementing it.
+  - A second verifier apart from the runner.
+  - No new frozen code, and no dependency added to the kernel.
+- **Adversary: passes, with notes.** The workflow is unfrozen, but every job's command, digest and
+  launch record is checked against its log and the frozen sums. The plan job closes the repeat that
+  the runner leaves open, and the run checker ties the attempt's commit to the Bitcoin-anchored sums,
+  which closes the "seals run from the pull request's tree" gap for this run. Below Python and
+  GitHub itself stay out of reach. They are bounded by Rekor, the run's determinism and two
+  independent verifiers.
+- **Verifier: passes if** every new check is shown failing on its plant: the workflow's shape tests,
+  the run checker's seven plants, the sentence coverage and lint, the verifier's corruptions, and the
+  map's `--check`.
+- **Operator at 3 a.m.: passes, with a condition.** Every failure in section 8 has a response
+  written before the round, and every refusal names its cause. The condition is that the archive is
+  committed within the hour.
+- **Release Engineer: passes, with a condition.** Eight pull requests before the round, in order,
+  each synced. The attempt record merges last, and nothing merges after it until the results.
+- **Maintainer: passes.** One ADR (ADR-065: the workflow, the run checker, the archive, the verifier
+  and the map), landed with the record before the round, and this record.
+- **Performance Engineer: passes, with a note.** The dry run's 100 parts took 12 to 16 minutes on
+  runners (S6-M-36, S6-M-45); the attempt is the same work. Merging both worlds took 13 s on this
+  laptop.
+- **Craftsman: passes, with a note.** Four new pieces, each traced to an invariant of section 4 of
+  the prompt. matplotlib was declined. The workflow test replaces review by eye.
+- **User, Store Manager, Stranger: not yet.** The proof page's content is this session's; the cold
+  reader is its test.
+- **The skeptic who expects to be lied to: passes if the record shows four things.**
+  - The attempt record was on `main` before the round, witnessed by GitHub's merge time and by a
+    Bitcoin stamp.
+  - Exactly one run carried its nonce: the plan job enforces it, the run checker lists every run,
+    and the runner is deterministic.
+  - Nothing could peek at the seeds. They derive from a signature that did not exist before
+    2026-12-11, through code anchored in Bitcoin.
+  - Every outcome's words were committed and stamped before the round.
+
+  Hence the addition to A7: before the attempt record, a sums file of the blind artifacts (the
+  sentences, the generator, its inputs, the proof page's skeleton, the workflow and its lock, the
+  run checker, the second verifier and the attempt record) is committed and stamped through
+  OpenTimestamps.
+
+### Research returned (R1, R2)
+
+**R1, GitHub Actions (reported 2026-12-01 by one read-only subagent, 25 calls; every SHA is re-checked
+with `gh api repos/<r>/commits/<tag>` before A2 uses it).**
+- **Pins (tags point straight at commits):**
+  - checkout v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1`;
+  - setup-python v7.1.0 `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0`;
+  - upload-artifact v7.0.2 `cf430e030ddbb5b0abf93d22962f4752f3646cd9`;
+  - download-artifact v8.0.2 `9000827ccba6bdab643e8b6fd33ac0654aef8333`;
+  - attest v4.2.2 `1e69f48acb82d1966a394da916b4c1698aa569d6`.
+
+  **attest-build-provenance v4.2.2 (`4d101475...`) runs attest v4.2.1**, and its README sends new
+  users to `actions/attest`. A2 pins `actions/attest` itself. Its `subject-path` takes globs (up to
+  1,024 subjects), and a literal path must match a file. An empty subject input falls back to the
+  runner's artifact list, so A2 attests a literal, checked path. Its outputs include `bundle-path`.
+  Permissions: `id-token: write` and `attestations: write`.
+- **The runner:**
+  - `ubuntu-26.04` is GA, and `ubuntu-latest` is 26.04 (rollout 2026-10-19 to 11-19).
+  - Images roll weekly (newest `ubuntu26/20261129.15`), and no label pins a build, so each job's
+    image version is read from its log.
+  - CPython 3.11.18 is the newest 3.11, preinstalled on the 26.04 image and in setup-python's
+    manifest for 26.04 x64.
+- **Retention.** The 2026-10-01 changelog is confirmed: checks, runs, statuses, artifacts and logs
+  are kept at most 90 days in a public repository, and deleted data is not restored. Attestations'
+  own retention is undocumented. Public repositories sign through Sigstore's public-good instance,
+  with an immutable public log.
+- **Offline verification works.** `gh attestation download` and `gh attestation trusted-root`
+  while online, then `gh attestation verify --bundle ... --custom-trusted-root ...`. Offline, `-R`
+  matches names only, so the run checker also compares the certificate's repository ID. Local `gh`
+  is v2.82.0 (2025-10-15), whose flags match today's manual.
+- **Logs.**
+  - A `run:` step's log prints `##[group]Run ...` and then the script after `${{ }}` substitution,
+    so the command is checkable from the log.
+  - It also prints the step's effective `env:`.
+  - The log header names the image and its version.
+  - Logs need a token even for a public repository, so a stranger without an account cannot read
+    them: the archive matters.
+- **Concurrency.** With `cancel-in-progress: false`, a third queued run cancels the pending second;
+  the plan job's nonce rule is what stops a repeat.
+- **Limits.** A matrix holds up to 256 jobs, a job runs up to 6 hours and a run up to 35 days.
+  About 20 hosted jobs run at once on the free plan.
+
+**R2, drand, verifiers and practice (reported 2026-12-01, one read-only subagent; it read only
+`/info` endpoints and round 34,000,000; marked unchecked where its fetches failed).**
+- **Quicknet.**
+  - It is running. `api.drand.sh`, `api2.drand.sh`, `api3.drand.sh` and `drand.cloudflare.com`
+    serve identical `/info` (the sealed key, period 3, genesis 1692803367; group hash
+    `f477d5c8...5d3e`).
+  - `api.drand.secureweb3.com:6875` is unreachable and is not on drand's current relay pages.
+  - No sunset of quicknet has been announced.
+  - Round 34,000,000 gives a fresh test vector, served identically by two relays, with fields in a
+    different order.
+- **Relays fail, and chains end.**
+  - Outages: Cloudflare's relays were down about 47 hours (2023-11); `api.drand.sh` returned 502s
+    for 5.5 hours (2025-12-17); error rates were raised on 2026-04-22.
+  - The fastnet precedent: drand stopped serving every round of a chain (2024-10-21) and deleted
+    its keys.
+  - drand v2.0 had a key-recovery bug (fixed 2025-02-19, reported unexploited). The beacon's
+    unpredictability rests on the League's threshold; this record states that as a limit.
+  - Consequence: verification must never need a relay later. The signature is committed with the
+    results and verified against PREREG-1's sealed key.
+- **The verifiers.**
+  - `@noble/curves`: MIT, maintained, latest 2.4.0. **2.3.0** (with `@noble/hashes` 2.3.0, measured
+    on npm today) is the release Trail of Bits audited in full scope in August 2026, and Cure53
+    audited its BLS and hash-to-curve at 1.6.0 (2024). drand's official JS client verifies on it.
+  - The 2.x API is `shortSignatures.hash(msg, DST)` then `shortSignatures.verify`. The DST is passed
+    explicitly, because drand-client's helper falls back to fastnet's DST.
+  - Rust `drand-verify`: Apache-2.0, 0.6.2 (2023-12), **dormant since 2024-05**.
+  - Go reference: `crypto.SchemeFromName("bls-unchained-g1-rfc9380")` then `VerifyBeacon`;
+    drand/drand is Apache-2.0 or MIT, and drand/kyber is MPL-2.0.
+- **Software Heritage "Save code now".**
+  - No account is needed (inferred).
+  - Ingestion usually takes minutes.
+  - It keeps everything committed, history and dates included, but no CI logs or release files.
+  - So commit everything first, then save before and after the draw and record the SWHIDs. This
+    gives a third time witness, beside GitHub and Bitcoin.
+- **Practice (citations).**
+  - COMPare (Goldacre et al., Trials 20, 2019, doi:10.1186/s13063-019-3173-2): 58 trials
+    misreported against their own registrations. The practice it supports: report every
+    pre-specified outcome, and label any other outcome as not pre-specified.
+  - Klein and Roodman (Annu. Rev. Nucl. Part. Sci. 55:141, 2005): blind analysis.
+  - Willroth and Atherton (preprint doi:10.31234/osf.io/dwx69): structured deviation tables.
+  - Scheel, Schijen and Lakens 2021: about 96% positive results in standard reports against 44% in
+    registered reports (recalled).
+  - The 1969 US draft lottery (Fienberg, Science 171, 1971): poorly mixed capsules.
+  - Platforms that deleted records: Google Code, Bitbucket's Mercurial repositories (2020), whose
+    rescue came from Software Heritage, and travis-ci.org (recalled).
