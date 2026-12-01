@@ -30,7 +30,9 @@ PYTHON = "3.11.18"
 PERMISSIONS = {"contents": "read", "actions": "read", "id-token": "write", "attestations": "write"}
 CONCURRENCY = {"group": "confirmatory-run", "cancel-in-progress": False}
 MODES = ["rehearse", "dry-run", "attempt"]
-INSTALL = "python -m pip install --require-hashes -r .github/confirm/requirements.txt"
+INSTALL = (
+    "python -m pip install --require-hashes --only-binary :all: -r .github/confirm/requirements.txt"
+)
 CHECKER = "python -I docs/truth/sealed/check_freeze_c.py"
 LAUNCH = "python -I -u scripts/confirm/launch.py"
 COMMANDS = {
