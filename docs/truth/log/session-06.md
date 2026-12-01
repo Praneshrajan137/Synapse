@@ -1614,6 +1614,88 @@ and 14). User, Store Manager, Stranger: not yet (nothing a visitor sees exists; 
   4. whether the documents say only what the code does;
   5. whether cutting the checker's rules lost anything an attempt needs.
 
+- **S6-M-46 The suites on `543db13` (2026-12-01).** 276 passed and 1 skipped (the link plant), in
+  555.9 s.
+- **The fourth review's report (reported; 16 of 20 calls, on `543db13`).** It found no route into
+  an attempt through the launcher's import system.
+  - **One blocker,** F-60 below.
+  - **Two fixes:**
+    - the `imports` digest was described as the code a run imported; it is a digest of the sums'
+      modules, and it does not cover the entry script;
+    - "no published number comes from a run started at the root" is false: the frozen records
+      under `docs/truth/challengers/` were computed by `python -m scripts.challengers.*`.
+  - **Notes:**
+    - the runner's `git fetch` runs hooks configured in the checkout's own `.git`;
+    - on Windows a virtual environment inside the checkout is on the import path, as environment;
+    - the local venv has an inert editable finder for `synapse_common`.
+  - **What held.**
+    - Under `-I`, the root is off the path and the finder is first, in the parent and in spawned
+      children.
+    - The launcher's test passes on Windows, in 68 s, and a real one-replicate part through the
+      launcher completes there, in 37 s.
+    - The earlier checkers import nothing from the repository.
+    - pydantic's plugins stay off.
+    - Removing the checker's name and bytecode rules lost nothing an attempt needs.
+- **F-60 Nothing inside a process can tell which script started it (proven by intervention,
+  2026-12-01).**
+  - **The plant.** In an export of `543db13`, a root-level `start.py` runs the launcher's top level
+    with `runpy.run_path(..., run_name="__mp_main__")`. That isolates the process and installs the
+    finder. The script then writes a marker, points `__main__.__file__` at the launcher, and calls
+    `run.main()`.
+  - **What happened.** Started as `python -I start.py --dry-run ...`, the marker was written. The
+    part recorded `launched_frozen: true` and the frozen imports digest.
+  - **The reviewer's variant.** Without the `__file__` rewrite, the impostor ran in all 10
+    processes.
+  - **Cause.** `launched_frozen()` checks what the launcher arranges, and any script that runs
+    first can arrange the same, or imitate any other check made inside the process.
+- **S6-D-20 (2026-12-01). The attempt's command is fixed in freeze C and checked in the run's log;
+  the claims say what is checked.**
+  - **The rule** (FREEZE-C.md "Rules from here", ADR-064):
+    - every part and merge of an attempt is started with exactly
+      `python -I -u scripts/confirm/launch.py` and the runner's arguments;
+    - before a number is published, each job's command is read from the run's log and the
+      workflow file is read at the run's commit.
+
+    A run started otherwise is not an attempt of this freeze. Its record is spent and it is
+    reported as a deviation.
+  - **The wording.** The launcher's and runner's docstrings, the checker's docstring and tick
+    label, FREEZE-C.md and ADR-064 now say what `launched_frozen` and `imports` check, and what
+    they cannot. The fits' provenance is stated.
+  - **The re-run.** The docstrings are in the frozen modules, so the imports digest changed, by
+    design, and the dry run is run again through the launcher. The code is unchanged: compared as
+    ASTs without docstrings.
+  - **Rejected:**
+    - freezing the confirmatory workflow, whose attempt path cannot run before the round, so its
+      first run would be the attempt and any fix a deviation;
+    - checking the entry script from inside the process, which an impostor imitates.
+- **The second dry run through the launcher (dispatched 2026-12-01T02:52:10Z).** Run 46564305741,
+  on `compute/s6-launch` at `cc512e2`, which carries the final docstrings and scaffolding sums.
+- **S6-M-47 The final candidate (2026-12-01).**
+  - **Run 46564305741** ran 02:52:10Z to 03:04:18Z: 101 jobs, all green. Every computed field equals
+    the frozen records' in both worlds. Every part and both merges recorded `launched_frozen: true`
+    and imports `7b03ab1ed5a47379`. Its records replaced the first launcher run's.
+  - **FREEZE-C.md and ADR-064** say what is checked:
+    - the command rule;
+    - the `imports` digest as the sums' modules;
+    - the fits' provenance;
+    - git hooks and a venv in the checkout, as limits;
+    - GitHub's 90-day retention, checked against GitHub's changelog of 2026-10-01: public
+      repositories' runs, checks, logs and artifacts are deleted after at most 90 days. The rule
+      archives an attempt's logs and records.
+  - **The checker's launcher tick** is renamed to what it checks, and its detail no longer says
+    "importing exactly the frozen modules".
+  - **The build.** The sums were rebuilt on `28f6d82` (`787931e`, 73 files). The suites gave 276
+    passed and 1 skipped, in 620.45 s.
+  - **The stamp.** OpenTimestamps at 2026-12-01T03:17:36Z, accepted by all four aggregators, for
+    sums sha256 `9a56c70c3f739cab...` (`bed5e1b`).
+  - **The checks on `bed5e1b`.** All four checkers hold. The add-only gate, `gate_surface`,
+    `workflow_shape_truth` and `doc_truth` (20/20) pass, and ruff, the formatter and
+    `mypy --strict` are clean as CI runs them.
+- **Freeze C pushed (2026-12-01).** `docs/freeze-c` (19 commits on `e6b1b40`) was pushed as the
+  repository's owner (S6-D-19) and opened as #117. Its CI is running. It merges under the standing
+  approval: the checker holds, every finding of the four reviews is resolved, and it is before
+  2026-12-08T23:59Z.
+
 ## Appendix: the dry run's workflow (kept here because its branch is temporary)
 
 `compute/s6-confirm` ran it from `.github/workflows/session6-confirm.yml`. The branch was never
