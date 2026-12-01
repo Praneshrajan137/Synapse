@@ -1,0 +1,374 @@
+"""The confirmatory workflow and its helpers (truth session 7, A2), each rule failing on a plant.
+
+The workflow is not frozen (freeze C fixes the command it runs, not the file), so its invariants
+are code: ``.github/confirm/shape.py``. These tests show that the real workflow and lock hold every
+invariant, and that each planted violation is caught by the rule that names it. The plan job's rules
+(``plan.py``) and the preflight's (``relays.py``) are tested as functions, without the network.
+"""
+
+from __future__ import annotations
+
+import copy
+import datetime as dt
+import hashlib
+import importlib.util
+import sys
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+import pytest
+import yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from types import ModuleType
+
+ROOT = Path(__file__).resolve().parents[2]
+CONFIRM = ROOT / ".github" / "confirm"
+WORKFLOW = ROOT / ".github" / "workflows" / "confirm.yml"
+LOCK = CONFIRM / "requirements.txt"
+
+
+def _load(name: str) -> ModuleType:
+    spec = importlib.util.spec_from_file_location(f"confirm_{name}", CONFIRM / f"{name}.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+shape = _load("shape")
+plan = _load("plan")
+relays = _load("relays")
+
+
+def _workflow() -> dict[Any, Any]:
+    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+
+
+def _lock() -> str:
+    return LOCK.read_text(encoding="utf-8")
+
+
+def _step(job: dict[str, Any], needle: str) -> dict[str, Any]:
+    for step in job["steps"]:
+        if needle in str(step.get("run", "")) or needle in str(step.get("uses", "")):
+            return step
+    raise AssertionError(f"no step with {needle!r}")
+
+
+def test_the_workflow_and_lock_hold_every_invariant() -> None:
+    assert shape.problems(_workflow(), _lock()) == []
+
+
+def _push_trigger(w: dict[Any, Any]) -> None:
+    w[True]["push"] = {"branches": ["main"]}
+
+
+def _write_permission(w: dict[Any, Any]) -> None:
+    w["permissions"]["contents"] = "write"
+
+
+def _cancelling(w: dict[Any, Any]) -> None:
+    w["concurrency"]["cancel-in-progress"] = True
+
+
+def _no_bash(w: dict[Any, Any]) -> None:
+    del w["defaults"]
+
+
+def _latest_image(w: dict[Any, Any]) -> None:
+    w["jobs"]["part"]["runs-on"] = "ubuntu-latest"
+
+
+def _tag_pin(w: dict[Any, Any]) -> None:
+    _step(w["jobs"]["merge"], "actions/checkout")["uses"] = "actions/checkout@v7"
+
+
+def _loose_python(w: dict[Any, Any]) -> None:
+    _step(w["jobs"]["part"], "actions/setup-python")["with"]["python-version"] = "3.11"
+
+
+def _shallow(w: dict[Any, Any]) -> None:
+    _step(w["jobs"]["plan"], "actions/checkout")["with"]["fetch-depth"] = 1
+
+
+def _not_isolated(w: dict[Any, Any]) -> None:
+    step = _step(w["jobs"]["part"], "scripts/confirm/launch.py")
+    step["run"] = step["run"].replace("python -I -u", "python -u")
+
+
+def _started_at_root(w: dict[Any, Any]) -> None:
+    step = _step(w["jobs"]["merge"], "scripts/confirm/launch.py")
+    step["run"] = step["run"].replace(
+        "python -I -u scripts/confirm/launch.py", "python -m scripts.confirm.run"
+    )
+
+
+def _checker_after(w: dict[Any, Any]) -> None:
+    steps = w["jobs"]["merge"]["steps"]
+    checker = _step(w["jobs"]["merge"], "check_freeze_c.py")
+    steps.remove(checker)
+    steps.append(checker)
+
+
+def _upload_first(w: dict[Any, Any]) -> None:
+    steps = w["jobs"]["part"]["steps"]
+    attest = _step(w["jobs"]["part"], "actions/attest")
+    steps.remove(attest)
+    steps.append(attest)
+
+
+def _mode_condition(w: dict[Any, Any]) -> None:
+    _step(w["jobs"]["part"], "check_freeze_c.py")["if"] = "inputs.mode == 'attempt'"
+
+
+def _short_matrix(w: dict[Any, Any]) -> None:
+    w["jobs"]["part"]["strategy"]["matrix"]["cell"] = ["N", "L", "S1", "S2"]
+
+
+def _unhashed_install(w: dict[Any, Any]) -> None:
+    _step(w["jobs"]["part"], "pip install")["run"] = "python -m pip install numpy==2.4.4"
+
+
+def _continue(w: dict[Any, Any]) -> None:
+    _step(w["jobs"]["merge"], "gh run download")["continue-on-error"] = True
+
+
+def _job_permissions(w: dict[Any, Any]) -> None:
+    w["jobs"]["merge"]["permissions"] = {"contents": "write"}
+
+
+def _stray_python(w: dict[Any, Any]) -> None:
+    w["jobs"]["part"]["steps"].insert(3, {"name": "stray", "run": "python stand_in.py"})
+
+
+def _hidden_python(w: dict[Any, Any]) -> None:
+    w["jobs"]["merge"]["steps"].insert(3, {"name": "hidden", "run": 'sh -c "python3 stand_in.py"'})
+
+
+def _prefixed_launch(w: dict[Any, Any]) -> None:
+    step = _step(w["jobs"]["part"], "scripts/confirm/launch.py")
+    step["run"] = "exec " + step["run"]
+
+
+def _modes(w: dict[Any, Any]) -> None:
+    w[True]["workflow_dispatch"]["inputs"]["mode"]["options"].append("attempt-again")
+
+
+def _other_paths(w: dict[Any, Any]) -> None:
+    _step(w["jobs"]["merge"], "actions/attest")["with"]["subject-path"] = (
+        "docs/truth/confirm/results/*.json"
+    )
+
+
+PLANTS: list[tuple[str, Callable[[dict[Any, Any]], None], str]] = [
+    ("a push trigger", _push_trigger, "trigger"),
+    ("a write permission", _write_permission, "permissions"),
+    ("a cancelling concurrency group", _cancelling, "concurrency"),
+    ("no bash pipefail", _no_bash, "defaults"),
+    ("ubuntu-latest", _latest_image, "runs-on"),
+    ("an action pinned by tag", _tag_pin, "not pinned"),
+    ("Python 3.11 unpinned", _loose_python, "Python '3.11'"),
+    ("a shallow checkout", _shallow, "shallow"),
+    ("the launcher without -I", _not_isolated, "fixed command"),
+    ("the runner started at the root", _started_at_root, "fixed command"),
+    ("the launcher behind a prefix", _prefixed_launch, "fixed command"),
+    ("Python hidden inside a shell string", _hidden_python, "unexpected Python command"),
+    ("the checker after the launcher", _checker_after, "checker does not run before"),
+    ("the upload before the attestation", _upload_first, "upload precedes"),
+    ("a step only one mode runs", _mode_condition, "share every step"),
+    ("a cell missing from the matrix", _short_matrix, "matrix"),
+    ("an install without hashes", _unhashed_install, "hash-locked install is missing"),
+    ("a step that continues on error", _continue, "continues on error"),
+    ("a job's own permissions", _job_permissions, "sets permissions"),
+    ("another Python command", _stray_python, "unexpected Python command"),
+    ("a fourth mode", _modes, "inputs"),
+    ("the attestation and upload naming other paths", _other_paths, "other paths"),
+]
+
+
+@pytest.mark.parametrize(("plant", "mutate", "named"), PLANTS, ids=[p[0] for p in PLANTS])
+def test_each_planted_violation_is_caught_by_its_rule(
+    plant: str, mutate: Callable[[dict[Any, Any]], None], named: str
+) -> None:
+    workflow = copy.deepcopy(_workflow())
+    mutate(workflow)
+    found = shape.problems(workflow, _lock())
+    assert any(named in problem for problem in found), (plant, found)
+
+
+@pytest.mark.parametrize(
+    ("edit", "named"),
+    [
+        (lambda t: t.replace("numpy==2.4.4", "numpy==2.4.6"), "lock: pins"),
+        (lambda t: t.replace("simpy==4.1.1", "simpy==4.1.2"), "lock: pins"),
+        (lambda t: t + "\nrequests==2.32.0\n", "lock: pins"),
+    ],
+)
+def test_the_lock_pins_exactly_the_run_packages(edit: Callable[[str], str], named: str) -> None:
+    assert any(named in p for p in shape.check_lock(edit(_lock())))
+
+
+def test_a_lock_entry_without_a_hash_is_caught() -> None:
+    kept, current = [], ""
+    for line in _lock().splitlines():
+        found = shape.REQUIREMENT.match(line.strip())
+        if found:
+            current = shape._norm(found.group(1))
+        elif current == "toolz" and "--hash=" in line:
+            continue
+        kept.append(line)
+    assert any("toolz has no sha256 hash" in p for p in shape.check_lock("\n".join(kept)))
+
+
+# The plan job's rules.
+
+NONCE = "0123456789abcdef0123456789abcdef"
+
+
+def test_each_mode_plans_its_arguments_and_results() -> None:
+    assert plan.plan_for("rehearse", "", plan.MAIN) == plan.Plan("--rehearse", ())
+    dry = plan.plan_for("dry-run", "", plan.MAIN)
+    assert dry.mode_args == "--dry-run"
+    assert dry.results == (
+        "docs/truth/confirm/rehearsals/dry-run-W.json",
+        "docs/truth/confirm/rehearsals/dry-run-W-d1.json",
+    )
+    attempt = plan.plan_for("attempt", NONCE, plan.MAIN)
+    assert attempt.mode_args == f"--attempt {NONCE}"
+    assert attempt.results == (
+        f"docs/truth/confirm/results/{NONCE}-W.json",
+        f"docs/truth/confirm/results/{NONCE}-W-d1.json",
+    )
+    assert attempt.lines()[1:] == [
+        f"results<<{plan.DELIMITER}",
+        *attempt.results,
+        plan.DELIMITER,
+    ]
+
+
+@pytest.mark.parametrize(
+    ("mode", "nonce", "ref", "named"),
+    [
+        ("attempt", NONCE, "refs/heads/feature", "runs on refs/heads/main only"),
+        ("dry-run", "", "refs/tags/v1", "runs on refs/heads/main only"),
+        ("attempt", NONCE.upper(), plan.MAIN, "32 lowercase hex"),
+        ("attempt", NONCE[:-1], plan.MAIN, "32 lowercase hex"),
+        ("attempt", NONCE + " --merge x", plan.MAIN, "32 lowercase hex"),
+        ("dry-run", NONCE, plan.MAIN, "takes no nonce"),
+        ("rehearse", NONCE, plan.MAIN, "takes no nonce"),
+        ("attempt-again", "", plan.MAIN, "expected one of"),
+    ],
+)
+def test_the_plan_refuses_what_may_not_run(mode: str, nonce: str, ref: str, named: str) -> None:
+    with pytest.raises(plan.RefusedError, match=named):
+        plan.plan_for(mode, nonce, ref)
+
+
+def test_r_c_is_emitted_when_prereg_1_says_and_the_beacon_agrees() -> None:
+    emitted = dt.datetime.fromtimestamp(plan.EMITTED, dt.UTC)
+    assert emitted == dt.datetime(2026, 12, 11, tzinfo=dt.UTC)
+    import synapse_beacon
+
+    assert synapse_beacon.emitted_at(plan.ROUND) == plan.EMITTED
+    assert plan.EARLIEST - plan.EMITTED == 300
+
+
+def test_an_attempt_waits_for_the_clock() -> None:
+    with pytest.raises(plan.RefusedError, match="starts at"):
+        plan.check_clock(plan.EARLIEST - 1)
+    with pytest.raises(plan.RefusedError, match="starts at"):
+        plan.check_clock(plan.EMITTED)
+    plan.check_clock(plan.EARLIEST)
+
+
+def test_an_attempt_needs_its_record_naming_r_c(tmp_path: Path) -> None:
+    with pytest.raises(plan.RefusedError, match="no attempt record"):
+        plan.check_record(NONCE, tmp_path)
+    folder = tmp_path / plan.ATTEMPTS
+    folder.mkdir(parents=True)
+    record = folder / f"{NONCE}.json"
+    record.write_text(f'{{"nonce": "{NONCE}", "round": 34714611}}', encoding="utf-8")
+    with pytest.raises(plan.RefusedError, match="another round"):
+        plan.check_record(NONCE, tmp_path)
+    record.write_text(f'{{"nonce": "{"f" * 32}", "round": 34714612}}', encoding="utf-8")
+    with pytest.raises(plan.RefusedError, match="another nonce"):
+        plan.check_record(NONCE, tmp_path)
+    record.write_text("{not json", encoding="utf-8")
+    with pytest.raises(plan.RefusedError, match="does not parse"):
+        plan.check_record(NONCE, tmp_path)
+    record.write_text(f'{{"nonce": "{NONCE}", "round": 34714612}}', encoding="utf-8")
+    plan.check_record(NONCE, tmp_path)
+
+
+def test_a_nonce_another_run_started_parts_with_is_refused() -> None:
+    job = plan.Job
+    ran = [job("plan - x", "completed", "success"), job("part W N 0/10", "completed", "failure")]
+    refused_early = [
+        job("plan - x", "completed", "failure"),
+        job("part W N 0/10", "completed", "skipped"),
+    ]
+    running = [job("part W L 3/10", "in_progress", None)]
+    plan.check_unique(NONCE, 7, {})
+    plan.check_unique(NONCE, 7, {7: running})  # itself
+    plan.check_unique(NONCE, 7, {5: refused_early})  # refused before the round: blocks nothing
+    for jobs in (ran, running):
+        with pytest.raises(plan.RefusedError, match="needs a new record"):
+            plan.check_unique(NONCE, 7, {5: jobs})
+
+
+# The preflight's rules.
+
+
+def _report(**changes: Any) -> dict[str, Any]:
+    report: dict[str, Any] = {
+        "round": relays.KNOWN_ROUND,
+        "relays": {relay: "verified" for relay in relays.RELAYS},
+        "git": {"fetch": "ok", "freeze_c_on_main": relays.FREEZE_C_SUMS, "head_on_main": True},
+        "environment": {"launched_frozen": True, "numpy": "2.4.4"},
+    }
+    for key, value in changes.items():
+        section, _, field = key.partition("__")
+        if field:
+            report[section][field] = value
+        else:
+            report[section] = value
+    return report
+
+
+def test_the_anchored_digest_is_freeze_c_s_sums() -> None:
+    sums = (
+        (ROOT / "docs" / "truth" / "sealed" / "SHA256SUMS-C").read_bytes().replace(b"\r\n", b"\n")
+    )
+    assert hashlib.sha256(sums).hexdigest() == relays.FREEZE_C_SUMS
+
+
+def test_a_good_report_passes_in_every_mode() -> None:
+    for mode in plan.MODES:
+        assert relays.judge(_report(), mode) == []
+
+
+def test_rehearse_needs_every_relay_a_preflight_two() -> None:
+    one_down = {**_report()["relays"], relays.RELAYS[2]: "failed: timed out"}
+    assert relays.judge(_report(relays=one_down), "dry-run") == []
+    assert relays.judge(_report(relays=one_down), "attempt") == []
+    assert any("3 needed" in p for p in relays.judge(_report(relays=one_down), "rehearse"))
+    two_down = {**one_down, relays.RELAYS[1]: "refused: does not verify"}
+    assert any("2 needed" in p for p in relays.judge(_report(relays=two_down), "attempt"))
+
+
+@pytest.mark.parametrize(
+    ("change", "named"),
+    [
+        ({"round": 1}, "round"),
+        ({"git__fetch": "failed (128): no network"}, "git fetch"),
+        ({"git__freeze_c_on_main": "0" * 64}, "anchored"),
+        ({"git__head_on_main": False}, "not on origin/main"),
+        ({"environment__launched_frozen": False}, "frozen launcher"),
+        ({"environment__numpy": "2.4.6"}, "numpy"),
+    ],
+)
+def test_the_preflight_refuses_each_broken_read(change: dict[str, Any], named: str) -> None:
+    assert any(named in problem for problem in relays.judge(_report(**change), "attempt"))

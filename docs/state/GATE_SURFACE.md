@@ -34,13 +34,13 @@ the same pair.
 
 ## Summary
 
-Parsed 25 workflow file(s), 74 job(s), 491 step(s).
+Parsed 27 workflow file(s), 78 job(s), 522 step(s).
 
 | Trigger | Jobs executing | Jobs conditional | Jobs NOT EXECUTED | Steps blocking | Steps advisory | Steps conditional |
 |---|---|---|---|---|---|---|
-| push:main | 6 | 34 | 34 | 44 | 0 | 204 |
-| pull_request | 19 | 36 | 19 | 120 | 4 | 225 |
-| tag:v* | 3 | 3 | 68 | 18 | 0 | 29 |
+| push:main | 6 | 35 | 37 | 44 | 0 | 209 |
+| pull_request | 19 | 37 | 22 | 120 | 4 | 230 |
+| tag:v* | 3 | 3 | 72 | 18 | 0 | 29 |
 
 ## Job selection
 
@@ -70,6 +70,9 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/ci.yml::chromatic-color-gates | CONDITIONAL | path-filtered (paths-ignore: **.md, docs/**, plans/**, notebooks/**) |
 | push:main | .github/workflows/ci.yml::training-smoke | CONDITIONAL | path-filtered (paths-ignore: **.md, docs/**, plans/**, notebooks/**); needs 'quality-gates', which is conditional |
 | push:main | .github/workflows/ci.yml::e4-published-artifact | CONDITIONAL | path-filtered (paths-ignore: **.md, docs/**, plans/**, notebooks/**) |
+| push:main | .github/workflows/confirm.yml::plan | NOT EXECUTED | workflow on: has no push trigger |
+| push:main | .github/workflows/confirm.yml::part | NOT EXECUTED | workflow on: has no push trigger |
+| push:main | .github/workflows/confirm.yml::merge | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/eval-llm-judge.yml::llm-judge | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/frontend-lockfile-regen.yml::regen-lockfile | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/frontend.yml::quality | CONDITIONAL | path-filtered (paths: frontend/**, proto/domain/**, .github/workflows/frontend.yml) |
@@ -105,6 +108,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/policy.yml::audit-immutability | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more) |
 | push:main | .github/workflows/policy.yml::license-policy | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more) |
 | push:main | .github/workflows/policy.yml::policy-summary | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more); needs 'twin-oracle', which is conditional; needs 'dpdpa', which is conditional; needs 'audit-immutability', which is conditional; needs 'license-policy', which is conditional |
+| push:main | .github/workflows/proof.yml::workflow | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**) |
 | push:main | .github/workflows/publish-audit-anchor.yml::anchor | NOT EXECUTED | if: false in push:main |
 | push:main | .github/workflows/publish-audit-anchor.yml::publish | CONDITIONAL | path-filtered (paths: infrastructure/audit_anchors/**) |
 | push:main | .github/workflows/regenerate-truth-docs.yml::regenerate | NOT EXECUTED | workflow on: has no push trigger |
@@ -144,6 +148,9 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/ci.yml::chromatic-color-gates | EXECUTES | - |
 | pull_request | .github/workflows/ci.yml::training-smoke | NOT EXECUTED | if: false in pull_request |
 | pull_request | .github/workflows/ci.yml::e4-published-artifact | EXECUTES | - |
+| pull_request | .github/workflows/confirm.yml::plan | NOT EXECUTED | workflow on: has no pull_request trigger |
+| pull_request | .github/workflows/confirm.yml::part | NOT EXECUTED | workflow on: has no pull_request trigger |
+| pull_request | .github/workflows/confirm.yml::merge | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/eval-llm-judge.yml::llm-judge | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/frontend-lockfile-regen.yml::regen-lockfile | CONDITIONAL | if: undecidable from trigger (github.event.label.name) |
 | pull_request | .github/workflows/frontend.yml::quality | CONDITIONAL | path-filtered (paths: frontend/**, proto/domain/**, .github/workflows/frontend.yml) |
@@ -179,6 +186,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/policy.yml::audit-immutability | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more) |
 | pull_request | .github/workflows/policy.yml::license-policy | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more) |
 | pull_request | .github/workflows/policy.yml::policy-summary | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more); needs 'twin-oracle', which is conditional; needs 'dpdpa', which is conditional; needs 'audit-immutability', which is conditional; needs 'license-policy', which is conditional |
+| pull_request | .github/workflows/proof.yml::workflow | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**) |
 | pull_request | .github/workflows/publish-audit-anchor.yml::anchor | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/publish-audit-anchor.yml::publish | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/regenerate-truth-docs.yml::regenerate | CONDITIONAL | unparsable if: (unparsable at offset 126: "*.name, 'regenerate-") |
@@ -218,6 +226,9 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | tag:v* | .github/workflows/ci.yml::chromatic-color-gates | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/ci.yml::training-smoke | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/ci.yml::e4-published-artifact | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/confirm.yml::plan | NOT EXECUTED | workflow on: has no push trigger |
+| tag:v* | .github/workflows/confirm.yml::part | NOT EXECUTED | workflow on: has no push trigger |
+| tag:v* | .github/workflows/confirm.yml::merge | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/eval-llm-judge.yml::llm-judge | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/frontend-lockfile-regen.yml::regen-lockfile | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/frontend.yml::quality | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
@@ -253,6 +264,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | tag:v* | .github/workflows/policy.yml::audit-immutability | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/policy.yml::license-policy | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/policy.yml::policy-summary | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/proof.yml::workflow | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/publish-audit-anchor.yml::anchor | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/publish-audit-anchor.yml::publish | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/regenerate-truth-docs.yml::regenerate | NOT EXECUTED | workflow on: has no push trigger |
@@ -397,6 +409,9 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/ci.yml::e4-published-artifact | Calibration-truth gate against the materialised artifact (C40) | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/ci.yml::e4-published-artifact | Runtime-substance gate against the materialised artifact (C45) | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/ci.yml::e4-published-artifact | A SKIP is not a flip - the three gates read a materialised artifact (R9.15) | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/confirm.yml::plan | - | NOT EXECUTED | workflow on: has no push trigger |
+| push:main | .github/workflows/confirm.yml::part | - | NOT EXECUTED | workflow on: has no push trigger |
+| push:main | .github/workflows/confirm.yml::merge | - | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/eval-llm-judge.yml::llm-judge | - | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/frontend-lockfile-regen.yml::regen-lockfile | - | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/frontend.yml::quality | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
@@ -503,6 +518,11 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/policy.yml::license-policy | Install project + constraints | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/policy.yml::license-policy | Verify forbidden packages absent | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/policy.yml::policy-summary | Gate outcome | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/proof.yml::workflow | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/proof.yml::workflow | uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/proof.yml::workflow | The test runner, YAML, and the linters the kernel job uses | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/proof.yml::workflow | Every invariant holds, and each planted violation is caught by its rule | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/proof.yml::workflow | Lint and strict typing of the workflow's helpers | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/publish-audit-anchor.yml::anchor | - | NOT EXECUTED | if: false in push:main |
 | push:main | .github/workflows/publish-audit-anchor.yml::publish | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/publish-audit-anchor.yml::publish | Identify new anchor files | CONDITIONAL | conditional - blocking |
@@ -643,6 +663,9 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/ci.yml::e4-published-artifact | Calibration-truth gate against the materialised artifact (C40) | yes | blocking |
 | pull_request | .github/workflows/ci.yml::e4-published-artifact | Runtime-substance gate against the materialised artifact (C45) | yes | blocking |
 | pull_request | .github/workflows/ci.yml::e4-published-artifact | A SKIP is not a flip - the three gates read a materialised artifact (R9.15) | yes | blocking |
+| pull_request | .github/workflows/confirm.yml::plan | - | NOT EXECUTED | workflow on: has no pull_request trigger |
+| pull_request | .github/workflows/confirm.yml::part | - | NOT EXECUTED | workflow on: has no pull_request trigger |
+| pull_request | .github/workflows/confirm.yml::merge | - | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/eval-llm-judge.yml::llm-judge | - | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/frontend-lockfile-regen.yml::regen-lockfile | Check out the PR head (not the synthetic merge commit) | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/frontend-lockfile-regen.yml::regen-lockfile | Setup pnpm | CONDITIONAL | conditional - blocking |
@@ -824,6 +847,11 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/policy.yml::license-policy | Install project + constraints | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/policy.yml::license-policy | Verify forbidden packages absent | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/policy.yml::policy-summary | Gate outcome | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/proof.yml::workflow | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/proof.yml::workflow | uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/proof.yml::workflow | The test runner, YAML, and the linters the kernel job uses | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/proof.yml::workflow | Every invariant holds, and each planted violation is caught by its rule | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/proof.yml::workflow | Lint and strict typing of the workflow's helpers | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/publish-audit-anchor.yml::anchor | - | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/publish-audit-anchor.yml::publish | - | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/regenerate-truth-docs.yml::regenerate | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
@@ -988,6 +1016,9 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | tag:v* | .github/workflows/ci.yml::chromatic-color-gates | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/ci.yml::training-smoke | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/ci.yml::e4-published-artifact | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/confirm.yml::plan | - | NOT EXECUTED | workflow on: has no push trigger |
+| tag:v* | .github/workflows/confirm.yml::part | - | NOT EXECUTED | workflow on: has no push trigger |
+| tag:v* | .github/workflows/confirm.yml::merge | - | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/eval-llm-judge.yml::llm-judge | - | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/frontend-lockfile-regen.yml::regen-lockfile | - | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/frontend.yml::quality | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
@@ -1023,6 +1054,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | tag:v* | .github/workflows/policy.yml::audit-immutability | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/policy.yml::license-policy | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/policy.yml::policy-summary | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/proof.yml::workflow | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/publish-audit-anchor.yml::anchor | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/publish-audit-anchor.yml::publish | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/regenerate-truth-docs.yml::regenerate | - | NOT EXECUTED | workflow on: has no push trigger |
