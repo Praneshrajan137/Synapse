@@ -145,9 +145,16 @@ world, so it could not be bent toward one.
   - switches pydantic's plugins off;
   - is re-run by every spawned process.
 
-  `run.py` refuses an attempt it did not start, and each part and merge records that it started
-  there and the digest of every module it could import. Freeze C's checker recomputes that digest
-  from the frozen sums, so a dry run proves which code it ran (truth session 6, S6-D-17).
+  `run.py` refuses an attempt whose process does not import as the launcher arranges. Each part
+  and merge records whether it does, and the digest of the modules the launcher's sums allow.
+  Freeze C's checker recomputes that digest from the frozen sums, so a dry run shows which
+  repository modules it could import (truth session 6, S6-D-17).
+- **The attempt's command is fixed in freeze C and checked in the run's log.** Nothing inside a
+  process can tell which script started it. An entry script that isolates itself and installs the
+  launcher's finder passes the runner's check, as freeze C's fourth review showed. So every part
+  and merge of an attempt is started with exactly `python -I -u scripts/confirm/launch.py`
+  followed by the runner's arguments. Before a number is published, each job's command is read
+  from the run's log and checked against it (S6-D-20).
 
 ## Alternatives rejected
 
@@ -162,3 +169,9 @@ world, so it could not be bent toward one.
   developer trees, a standing liability in a frozen file.
 - **A checkout of the frozen files only, made by the workflow:** it would protect an attempt as well,
   but by procedure in an unfrozen file, not by frozen code that the runner checks.
+- **Freezing the confirmatory workflow itself:** it would fix the entry point in a frozen file, but
+  its attempt path cannot be run before the round. Its first real run would be the attempt, and
+  any fix after that would be a deviation. The command it must run is frozen instead, and checked
+  in the log.
+- **Checking the entry script from inside the process** (`__main__`'s file and digest, the original
+  command line): an entry script that runs first can imitate each of them.

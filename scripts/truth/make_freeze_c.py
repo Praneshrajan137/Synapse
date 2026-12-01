@@ -218,12 +218,15 @@ def main() -> None:
             "(PREREG-1 section 5)",
         },
         "run_time_check": (
-            "An attempt starts through python -I scripts/confirm/launch.py, and run.py refuses "
-            "one started otherwise: the launcher keeps the repository's root off the import path "
-            "and serves the run's three packages from files a freeze lists, each checked against "
-            "its digest and compiled from those bytes, never from a bytecode cache; spawned "
-            "processes re-run it. Every part and merge records that it started this way and the "
-            "digest of the modules it could import. Before it asks for the round, the runner "
+            "Every part and merge of an attempt is started with exactly python -I -u "
+            "scripts/confirm/launch.py and the runner's arguments, checked in the run's log "
+            "before a number is published. The launcher keeps the repository's root off the "
+            "import path and serves the run's three packages from files a freeze lists, each "
+            "checked against its digest and compiled from those bytes, never from a bytecode "
+            "cache; spawned processes re-run it. run.py refuses an attempt whose process does not "
+            "import that way, which cannot tell which script started it; each part and merge "
+            "records whether it does and the digest of the modules the sums allow. Before it "
+            "asks for the round, the runner "
             "refuses unless check_freeze_c.py passes, run isolated (-I), which also re-hashes "
             "every file of the chained sums and runs the earlier seals' checkers; it refuses "
             "another numpy and records the interpreter without refusing another. Every "

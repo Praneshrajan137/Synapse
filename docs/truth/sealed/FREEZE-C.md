@@ -55,7 +55,7 @@ evidence (session 6, F-48 and the attack's entries).
 | A, blocker 1 | The checkers ran without `-I`, so a file added beside them (which the add-only rule allowed) could stand in for `hashlib` and fool every checker | Every checker runs isolated, in CI, in the runner and in these instructions. The add-only rule refuses an importable addition under `docs/truth/sealed/`. The parameters' kappa tables are ticked against their records |
 | A, blocker 2 | An added `scripts/__init__.py`, or a root-level file named after a standard module, would run inside the confirmatory run without changing a frozen byte | The checker refuses each way for unfrozen code to stand in for the run's code that the attacks found (listed below). The runner refuses any loaded module that comes from an unfrozen file under the repository |
 | A, fixes | Bytecode loaded without its source; the add-only gate's gaps (a rewritten history, `DEVIATIONS.md` edited rather than appended to); "already used" checked only locally; numpy not enforced; numbers here that the records did not support; the scoping seeds unaccounted for; ticks that checked the JSON against itself | Each is now checked by code, and each check is shown failing on a planted fault (`tests/confirm/test_freeze_c.py`, `tests/verify/test_sealed_add_only.py`, `tests/confirm/test_confirm.py`). The exception is the numbers in this document. No code checks them; they were checked against the records by reading, at the repair and again in the second review |
-| B, fixes | A failed part had no defined path; executions were neither confined to nor recorded on GitHub's runners; the attempt trusted the checkout's own freeze C; a rehearsal would overwrite frozen files; failures came only after the signature was read; the confirmatory path had never run | ADR-064's rules (below). Each refusal is in `run.py` and tested. Confinement to GitHub's runners is the workflow's: `run.py` records each part's and merge's run and job, which GitHub's public run history can confirm. The rehearsal ran on GitHub's runners and found that `drand.cloudflare.com` refuses urllib's default User-Agent; the runner now sends a generic one |
+| B, fixes | A failed part had no defined path; executions were neither confined to nor recorded on GitHub's runners; the attempt trusted the checkout's own freeze C; a rehearsal would overwrite frozen files; failures came only after the signature was read; the confirmatory path had never run | ADR-064's rules (below). Each refusal is in `run.py` and tested. Confinement to GitHub's runners is the workflow's: `run.py` records each part's and merge's run and job, which GitHub's public run history can confirm while GitHub keeps it (at most 90 days). The rehearsal ran on GitHub's runners and found that `drand.cloudflare.com` refuses urllib's default User-Agent; the runner now sends a generic one |
 | Notes | Power's provenance; the surge threshold's provenance; the test context; completion of a run; partial merges; numpy per part; the difference in differences; launch parity in the run | See "The numbers fixed here" and "Rules from here" |
 
 Three more causes surfaced while the repairs were proven. Each was shown failing before its fix and
@@ -110,6 +110,19 @@ Both blockers and the launcher's every element are shown by `tests/confirm/test_
 - started through the launcher, none runs, and every arm's orders are the same;
 - the test fails if the launcher reads bytecode caches, or finds modules by the normal search.
 
+**A fourth fresh-context reviewer** checked the launcher. It found no route into a process through
+the launcher's import system. Its blocker is about what the runner can know, and it was proven by
+intervention (truth log, session 6, F-60). The launcher's and the runner's code did not change;
+their docstrings did, so the dry run was run again through the launcher, and it gives the same
+numbers.
+
+| Finding | What could go wrong | Resolved by |
+|---|---|---|
+| Blocker | Another entry script, one that isolates itself and installs the launcher's finder before running its own code, passes the runner's check and records `launched_frozen` and the frozen digest, as the launcher does. Nothing inside a process can tell which script started it | The command is fixed in this freeze. Every job's command is checked in the run's log before a number is published (rules, below). The claims now say what the runner checks and what it cannot |
+| Fix 1 | `imports` was called the code a run imported. It is the digest of the modules the sums allow, and it does not cover the entry script | Reworded here, in the launcher and in the runner |
+| Fix 2 | "No published number comes from a run started at the root" was false: the fits', measurements' and thresholds' records were computed that way | Narrowed to the dry run and the attempt, with the records' provenance stated |
+| Notes | git runs hooks configured in the checkout. A virtual environment inside the checkout is on the import path on Windows | Stated as limits, below |
+
 ## What is frozen, item by item (PREREG-1 section 5)
 
 | Item | Where | What it holds |
@@ -124,7 +137,7 @@ Both blockers and the launcher's every element are shown by `tests/confirm/test_
 | The numpy version | `freeze-c.json`, `numpy`; `scripts/confirm/run.py`, `NUMPY` | 2.4.4. The runner and the merge refuse any other version, and the bootstrap stream's golden digest (`1b3cf648...`) is also checked |
 | Also: the interpreter | `freeze-c.json`, `python` | CPython 3.11. The dry run's 100 parts and both merges ran 3.11.18. The runner records the version and does not refuse another, so the confirmatory workflow, which session 7 writes, must install 3.11 |
 | The runner, its launcher and its attempt rule | `scripts/confirm/` (a closed tree, `launch.py` included), `scripts/challengers/child.py` and `isolate.py`, `synapse_beacon/` | One attempt per pushed record and one workflow run (ADR-064), started through `python -I scripts/confirm/launch.py`. See "What the runner refuses" and "How an attempt starts" below |
-| The dry run | `docs/truth/composition/dry-run-{W,W-d1}.json` | Every statistic of the confirmatory run, on D3 (k 448-647) standing in for the round. Its 100 parts ran through the launcher in GitHub run 46480488941 and were merged on a runner in the same run. Each part and merge records its run, so GitHub's public run history is the check, and records that it imported exactly the modules frozen here |
+| The dry run | `docs/truth/composition/dry-run-{W,W-d1}.json` | Every statistic of the confirmatory run, on D3 (k 448-647) standing in for the round. Its 100 parts ran through the launcher in GitHub run 46564305741 and were merged on a runner in the same run. Each part and merge records its run, which GitHub's public history shows until GitHub deletes it (see the known limits), and the digest of the modules the frozen sums allow. The records keep each part's digest and every replicate's totals |
 | The tests that define a defect | `tests/kernel/challengers/`, `tests/kernel/proof/`, `tests/confirm/`, `tests/kernel/__init__.py` | PREREG-1 section 5 allows a corrected run only after "a failure of a test committed before freeze C, or a crash". `freeze-c.json` names them, and records the invocation and the digests of the shared test context (`conftest.py`, `pyproject.toml`, which are not frozen) |
 
 **Seed ranges, by role.** The checker reads each range from its record and checks it against its
@@ -181,7 +194,7 @@ against N; and every replicate's totals.
 
 **What the runner refuses.** Before anything reads the round, it refuses any of the following:
 
-- an attempt not started through `python -I scripts/confirm/launch.py`;
+- an attempt whose process does not import as `python -I scripts/confirm/launch.py` arranges;
 - arguments that would fail later;
 - a numpy other than 2.4.4;
 - a beacon verifier that cannot verify a known past round;
@@ -197,7 +210,7 @@ Then it runs only if all of these hold:
 - R_C has been emitted.
 
 Its merge refuses any part that is not the attempt's whole. That includes a part with another numpy,
-a part not started through the launcher, and children of an arm that were launched with different
+a part that did not record importing as the launcher arranges, and children of an arm that were launched with different
 inputs.
 
 **How an attempt starts: the launcher.** `python -I scripts/confirm/launch.py <arguments>`. The
@@ -215,13 +228,28 @@ names bounds that. So an attempt does not search the root at all:
 - **No plugins.** `PYDANTIC_DISABLE_PLUGINS` is set.
 - **Every process.** Spawned workers and challenger processes re-run the launcher and inherit `-I`.
 
-`run.py` refuses an attempt that the launcher did not start. Each part and merge records:
-- `launched_frozen`, whether it started through the launcher;
-- `imports`, the digest of every module the launcher could serve.
+**What the runner checks, and what it cannot.** `run.py` refuses an attempt whose process does not
+import as the launcher arranges: isolated, with the root off the import path, and the runner served
+by the launcher's frozen loader. That refuses a run started at the root, or by an edited launcher.
+Each part and merge records:
+- `launched_frozen`, whether it imports that way;
+- `imports`, the digest of every module the launcher's sums allow. This is not a log of what was
+  imported.
 
-The checker recomputes that digest from these sums. Every part and merge of the dry run recorded
-it exactly, so the dry run imported exactly the code frozen here: the launcher, the runner and the
-challengers included.
+The checker recomputes that digest from these sums, and every part and merge of the dry run
+recorded it. So the dry run could import, from the repository, only the modules frozen here.
+
+Nothing inside a process can tell which script started it. The fourth review showed this, and it
+was proven by intervention. Another entry script can isolate itself, install the launcher's
+finder, and run its own code before the runner. It then passes the runner's check and records
+`launched_frozen` and the frozen digest just as the launcher does.
+
+**The command is therefore part of this freeze.** Every part and merge of an attempt is started
+with exactly `python -I -u scripts/confirm/launch.py`, followed by the runner's own arguments. The
+entry point is decided where that command is written: in the confirmatory workflow, which is
+public in the repository before the round, and in each job's log, which GitHub keeps for at most
+90 days. Before a number is published, every job's command in the run's log is checked against
+this one, and the logs are archived beside the results (rules, below).
 
 **The checker's own rules, for a run started at the root.** Tests and local runs use `python -m`,
 which searches the root. For those runs, the checker refuses:
@@ -233,7 +261,10 @@ which searches the root. For those runs, the checker refuses:
   module audit.
 
 Names are matched with their case, as CPython matches them. These rules guarantee nothing beyond
-themselves, and no published number comes from a run started at the root.
+themselves. No dry-run or attempt number comes from a run started at the root. The fits,
+measurements and thresholds were computed at the root (`python -m scripts.challengers.*`), before
+those routes were known. Their records are frozen by digest, and each can be recomputed with the
+code frozen here.
 
 ## The numbers fixed here
 
@@ -275,12 +306,14 @@ incumbent, with `s_c` in parentheses.
 
 **The dry run.** D3 stands in for the round, with 200 replicates per cell. Each value is a mean
 delta with its 95% interval, except the ablations', which are 90% intervals, as PREREG-1 section 7
-defines them. Four runs on GitHub's runners agree on every replicate. The first three were started
-at the root, and the fourth, kept here, was started through the launcher (run 46480488941). Every
-cell's SYNAPSE orders digest is identical across all four. The fourth's records equal the third's in
-every computed field: the analysis, the per-item breakdown, the rows, the orders digests and the
-differences in differences. Merged on a Linux runner and on Windows through the launcher, its parts
-give a byte-identical analysis.
+defines them. Five runs on GitHub's runners agree on every replicate. The first three were started
+at the root. The fourth and the fifth were started through the launcher (runs 46480488941 and
+46564305741); the fifth came after the launcher's and the runner's docstrings were corrected, and
+it is the one kept here. Every cell's SYNAPSE orders digest is identical across all five. The
+fifth's records equal the third's in every computed field: the analysis, the per-item breakdown,
+the rows, the orders digests and the differences in differences. The fourth's parts, merged on a
+Linux runner and on Windows through the launcher, gave a byte-identical analysis, and the fifth's
+analysis equals the fourth's.
 
 | | W | W-d1 |
 |---|---|---|
@@ -316,8 +349,10 @@ They are published as found. The world and the claims were not changed to make r
 ## What this freeze does not fix
 
 - **The workflow that runs the confirmatory attempt on GitHub's runners**, which session 7 writes
-  from the dry run's. It is not frozen. A workflow could plant a file after the checker runs, or
-  install another interpreter. Either could change a number, but not undetectably:
+  from the dry run's. It is not frozen, though the command it must run is (above). A workflow
+  could plant a file after the checker runs, install another interpreter, add git hooks to the
+  checkout, or start the runner through another entry script. Any of these could change a number,
+  but not undetectably:
   - every part and every merge runs this freeze's checker, and the runner's own refusals, before
     asking for the round;
   - the merge refuses parts that are not the attempt's whole;
@@ -344,6 +379,16 @@ They are published as found. The world and the claims were not changed to make r
     repeated on the same parts.
   - A new workflow run, or a re-run after the results exist, needs a new record.
   - The runner refuses a record whose results exist, here or on `origin/main`.
+- **An attempt's command is fixed.** Every part and merge is started with exactly
+  `python -I -u scripts/confirm/launch.py`, followed by the runner's arguments. Before any number
+  of an attempt is published:
+  - each job's command is read from the run's log and checked against this one;
+  - the run's workflow file is read at the run's commit;
+  - the run's logs and records are archived beside its results, since GitHub deletes them after
+    at most 90 days.
+
+  A run started any other way is not an attempt of this freeze. Its record is still spent, and it
+  is reported beside the first complete run as a deviation.
 - **R_C is fixed.** It is replaced only if no public drand relay serves it by
   2026-12-12T00:00:00Z. A failure to fetch or verify on our side never replaces it.
 - **The first complete run is primary.** A run corrected for a defect uses the same seeds and is
@@ -373,15 +418,27 @@ They are published as found. The world and the claims were not changed to make r
   stop the runner. `main`'s history and the attempt records would still show it.
 - **Only an attempt is protected by the launcher.** A run started at the root (`python -m`), as
   tests and local runs are, imports from the root. The checker's rules for such runs are listed
-  above, and no published number comes from one.
+  above. No dry-run or attempt number comes from one. The fits, measurements and thresholds were
+  computed that way, before the routes were known, and can be recomputed with the code frozen here.
+- **GitHub forgets.** Since 2026-10-01, GitHub deletes a public repository's workflow runs,
+  checks, logs and artifacts after at most 90 days. The dry run's runs cited here will be gone
+  from GitHub by about 2027-03-01; its records keep each part's digest, every replicate's totals
+  and each part's environment. An attempt's logs and records are archived beside its results.
+- **Which script started a process cannot be checked from inside it.** An entry script that
+  isolates itself and installs the launcher's finder passes the runner's check (fourth review). The
+  command is fixed in this freeze and checked in the run's log instead.
+- **The runner calls git**, to read `origin/main` for the attempt rule. git runs any hooks or
+  commands configured in the checkout's own `.git`, which no sums file covers. A fresh checkout on
+  GitHub's runners has none, and the workflow that could add them is public.
 - **The add-only gate checks a changed proof's digest, not the proof.** An upgraded
   OpenTimestamps proof must commit to the same sums. Whether it is a valid proof is checked by
   verifying it against Bitcoin, which session 7 does when it upgrades this one. git keeps every
   earlier proof.
 - **The checks cover the repository, not the Python environment.** They cannot see tampering below
   the repository's code, such as a patched interpreter, a patched numpy, or a package or `.pth`
-  file planted in the environment. The launcher does not change that: it decides what the
-  repository supplies, not what the environment does. That is why:
+  file planted in the environment. A virtual environment inside the checkout is the environment's
+  too, and its folder is on the import path on Windows. The launcher does not change that: it
+  decides what the repository supplies, not what the environment does. That is why:
   - the challenger runs in a process of its own;
   - every outcome is replayed by a challenger-free engine;
   - every decision is re-derived by a fresh composition.

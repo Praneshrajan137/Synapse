@@ -7,11 +7,13 @@ rewrite the file's line in ``SHA256SUMS-C``, so the sums still agree and only th
 catch the fault. Each plant must turn the checker red, and it must be the named item that fails,
 not some other.
 
-An attempt imports only frozen code because it starts through ``scripts/confirm/launch.py``.
+An attempt is started by the command freeze C fixes, ``python -I scripts/confirm/launch.py``.
 ``test_launch.py`` plants every stand-in the three reviews found and shows the launcher keeps each
 out. Here the checker's own rules are planted, each failing on its own:
-- the launcher, and the runner's refusal of an attempt started otherwise, as frozen;
-- the dry run started through the launcher, importing exactly the frozen modules;
+- the launcher, and the runner's refusal of an attempt that does not import as it arranges, as
+  frozen;
+- every part and merge of the dry run recorded as importing that way, with the digest of the
+  modules the frozen sums allow;
 - for a run started at the root, no stand-in for the run's own packages.
 
 What the checker must not refuse is shown too: genuine bytecode, a root-level name that differs
@@ -433,12 +435,12 @@ def _plant_ots_of_other_sums(root: Path) -> None:
         (_plant_root_scripts_extension, "the root holds no stand-in"),
         (_plant_root_kernel_module, "the root holds no stand-in"),
         (_plant_sourceless_bytecode_in_closed_tree, "the frozen code trees hold nothing"),
-        (_plant_attempt_without_launcher, "an attempt imports only frozen code"),
-        (_plant_launcher_serves_the_root, "an attempt imports only frozen code"),
-        (_plant_launcher_reads_caches, "an attempt imports only frozen code"),
-        (_plant_module_changed_after_the_dry_run, "an attempt imports only frozen code"),
-        (_plant_dry_run_not_launched, "an attempt imports only frozen code"),
-        (_plant_dry_run_other_imports, "an attempt imports only frozen code"),
+        (_plant_attempt_without_launcher, "the launcher, the runner's refusal"),
+        (_plant_launcher_serves_the_root, "the launcher, the runner's refusal"),
+        (_plant_launcher_reads_caches, "the launcher, the runner's refusal"),
+        (_plant_module_changed_after_the_dry_run, "the launcher, the runner's refusal"),
+        (_plant_dry_run_not_launched, "the launcher, the runner's refusal"),
+        (_plant_dry_run_other_imports, "the launcher, the runner's refusal"),
         (_plant_freeze_w_file, "incumbent_tables.json: sha256"),
         (_plant_freeze_w_file, "freeze W holds"),
         (_plant_earlier_checker, "check_freeze_w.py: sha256"),

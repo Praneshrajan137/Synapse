@@ -21,12 +21,20 @@ This script refuses on any disagreement, in two groups.
   incumbent's tables.
 - The frozen code trees hold no file and no link that the list does not name. A ``.pyc`` outside
   ``__pycache__`` counts as a file.
-- An attempt imports only frozen code. It starts through ``scripts/confirm/launch.py``: isolated,
-  with the repository's root off the import path, serving the run's three packages from frozen
-  files only, compiled from checked source with no bytecode cache. ``run.py`` refuses an attempt
-  started any other way, and a merge refuses an attempt's part that was. This is ticked against
-  the frozen launcher and runner, and against the dry run, whose every part and merge recorded that
-  it started through the launcher.
+- The launcher, the runner's refusal and the dry run's evidence. An attempt is started by the
+  command freeze C fixes, ``python -I scripts/confirm/launch.py``. That launcher keeps the
+  repository's root off the import path and serves the run's three packages from frozen files
+  only, compiled from checked source with no bytecode cache. Ticked here:
+  - the launcher is frozen;
+  - its definition and the runner's refusals are the lines tested. ``run.py`` refuses an attempt
+    whose process does not import as the launcher arranges, and a merge refuses an attempt's part
+    that recorded otherwise;
+  - every part and merge of the dry run recorded that it imported this way, with the digest of the
+    modules these sums allow.
+
+  Nothing inside a process can tell which script started it, so this is not proof of an attempt's
+  entry point (fourth review). The entry point is checked in the run's log, against the command
+  above.
 - For a run started at the root instead (``python -m``, as tests and local runs are), the root
   holds no stand-in for the run's own packages:
   - no ``scripts/__init__`` (``scripts`` is a namespace package);
@@ -34,7 +42,10 @@ This script refuses on any disagreement, in two groups.
   - no package or extension module beside a frozen module.
 
   Names are matched with their case, as CPython matches them. Such a run is not protected against
-  every other route: three reviews found routes no list bounds. Nothing published comes from one.
+  every other route: three reviews found routes no list bounds. No dry-run or attempt number comes
+  from one. The fits, measurements and thresholds were computed at the root, before those routes
+  were known; their records are frozen by digest, and each can be recomputed with the code frozen
+  here.
 - This interpreter's environment does not hold the repository. The runner treats a module under the
   environment as the environment's own, so an environment that held the repository would hide the
   repository from the runner's module audit.
@@ -689,7 +700,7 @@ def tick_items(failures: list[str], listed: dict[str, str]) -> None:
         and bool(launched)
         and started == len(launched)
         and same == len(imported),
-        "an attempt imports only frozen code, through the launcher",
+        "the launcher, the runner's refusal and the dry run's evidence",
         f"{LAUNCHER} {'is frozen' if LAUNCHER in listed else 'is not frozen'}; the runner's "
         f"refusals and the launcher's definition {'hold' if lines else 'differ'}; the dry run's "
         f"parts and merges started through it: {started} of {len(launched)}, importing exactly "
