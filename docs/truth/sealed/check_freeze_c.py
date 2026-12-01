@@ -703,8 +703,9 @@ def tick_items(failures: list[str], listed: dict[str, str]) -> None:
         "the launcher, the runner's refusal and the dry run's evidence",
         f"{LAUNCHER} {'is frozen' if LAUNCHER in listed else 'is not frozen'}; the runner's "
         f"refusals and the launcher's definition {'hold' if lines else 'differ'}; the dry run's "
-        f"parts and merges started through it: {started} of {len(launched)}, importing exactly "
-        f"the frozen modules ({frozen_imports[:16]}): {same} of {len(imported)}",
+        f"parts and merges that recorded importing as it arranges: {started} of {len(launched)}, "
+        f"and the digest of the modules these sums allow ({frozen_imports[:16]}): {same} of "
+        f"{len(imported)}",
     )
     digest = code_digest()
     tick(
