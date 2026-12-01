@@ -31,11 +31,18 @@ No list of refused names bounds that set. So this launcher removes the opening i
 `__mp_main__`, and passes `-I` on, so every worker and challenger process isolates itself before it
 imports anything of the run's.
 
-**What it does not cover.** The Python environment itself: the interpreter, site-packages and
-`.pth` files. Nor a workflow that changes the checkout after freeze C's checker has run, or that
-starts the run some other way. The runner refuses an attempt that this launcher did not start
-(:func:`scripts.confirm.run.launched_frozen`), and each part and merge records whether it was
-started this way.
+**What it does not cover.**
+
+- **The Python environment itself:** the interpreter, site-packages and `.pth` files, a virtual
+  environment inside the checkout included.
+- **Which script started the process.** The runner refuses an attempt whose process does not import
+  as this launcher arranges (:func:`scripts.confirm.run.launched_frozen`): isolated, with the root
+  off the import path and the runner served by the frozen loader. That refuses a run started at the
+  root, or by an edited launcher. It cannot refuse another entry script that arranges the same and
+  then runs its own code, because nothing inside a process can tell which script started it
+  (freeze C's fourth review). So the entry point is fixed where it is decided: freeze C states the
+  exact command, and each job's command is checked in the run's public log.
+- **A workflow that changes the checkout** after freeze C's checker has run.
 """
 
 from __future__ import annotations
@@ -76,10 +83,11 @@ def frozen_digests(sealed: Path = SEALED) -> dict[str, str]:
 
 
 def imports_digest(digests: dict[str, str]) -> str:
-    """The sha256 of every module the launcher can serve: each ``.py`` file under the three
-    packages, as its path, a space and its digest, one per line, in path order. Two runs import
-    byte-identical code exactly when theirs are equal, so freeze C's checker can tell from this
-    value alone that its dry run imported the code frozen."""
+    """The sha256 of every module the launcher may serve: each ``.py`` file under the three
+    packages in the sums, as its path, a space and its digest, one per line, in path order. It is
+    a digest of the sums' modules, not a log of what was imported. Two runs with equal values could
+    import, from the repository, only the same modules' bytes. It says nothing of the entry script,
+    which runs from disk, or of the environment."""
     lines = sorted(
         f"{rel} {digest}"
         for rel, digest in digests.items()
