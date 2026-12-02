@@ -46,6 +46,16 @@ const MOTION_SAMPLE_MS = 800;
 const MIN_TEXT_PX = 12;
 /** The tallest capture: room for every surface's content, bounded for artifact size. */
 const MAX_CAPTURE_HEIGHT = 8_000;
+/**
+ * The instant every cell's page reads from Date.now() (Playwright's clock; timers still
+ * run). Countdowns, relative times and staleness then render the same on every run: one
+ * procedure-3 cell measured 7 looping animations where two earlier runs of the same code
+ * measured 8, because a row's state changed as wall-clock time passed during the cell
+ * (run 46840348141). The fixtures are stamped in 2024, so this is after all of them.
+ */
+const FROZEN_TIME_MS = Date.UTC(2025, 0, 1, 12, 0, 0);
+/** Give up waiting for bounded motion to end after this long, and record that it did not. */
+const FINITE_MOTION_DEADLINE_MS = 10_000;
 /** The DOM must hold still this long before a cell is measured. */
 const DOM_QUIET_MS = 600;
 /** Give up waiting for a still DOM after this long, and record that it never settled. */
@@ -75,6 +85,31 @@ async function waitForStableDom(page: Page): Promise<number> {
     } else if (Date.now() - quietSince >= DOM_QUIET_MS) {
       return Date.now() - started;
     }
+  }
+  return -1;
+}
+
+/**
+ * Wait until every finite animation has finished, so the motion sample sees only what
+ * moves at rest. A bounded entrance or the 4.5 s attention pulse is motion with a cause
+ * (ADR-065 3.5); counting it as idle made the count depend on how long the cell took to
+ * settle. Returns the milliseconds waited, or -1 when one was still playing at the
+ * deadline, which the record then shows.
+ */
+async function waitForFiniteMotion(page: Page): Promise<number> {
+  const started = Date.now();
+  while (Date.now() - started < FINITE_MOTION_DEADLINE_MS) {
+    const playing = await page.evaluate(
+      () =>
+        document.getAnimations().filter((animation) => {
+          const end = animation.effect?.getComputedTiming().endTime;
+          return (
+            animation.playState === "running" && typeof end === "number" && Number.isFinite(end)
+          );
+        }).length,
+    );
+    if (playing === 0) return Date.now() - started;
+    await page.waitForTimeout(100);
   }
   return -1;
 }
@@ -187,6 +222,7 @@ async function runCell(page: Page, cell: GridCell): Promise<void> {
     { key: THEME_STORE_KEY, version: THEME_STORE_VERSION, theme: cell.theme, session: seedSession },
   );
 
+  await page.clock.setFixedTime(FROZEN_TIME_MS);
   const navStarted = Date.now();
   await page.goto(cell.path);
   await expect(page.locator("main").first(), `${cell.id}: no <main> rendered`).toBeVisible();
@@ -238,7 +274,9 @@ async function runCell(page: Page, cell: GridCell): Promise<void> {
   await page.waitForTimeout(SETTLE_MS);
   details.domSettledMs = await waitForStableDom(page);
 
-  // Motion first, in a fixed idle window, before anything else touches the page.
+  // Motion first, in a fixed idle window, before anything else touches the page, and
+  // only once the bounded motion has ended.
+  details.finiteMotionMs = await waitForFiniteMotion(page);
   if (cell.checks.includes("motion")) {
     await startMotionSample(page);
     await page.waitForTimeout(MOTION_SAMPLE_MS);

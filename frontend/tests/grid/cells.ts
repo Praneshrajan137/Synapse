@@ -376,5 +376,7 @@ export const REFLOW_MAX_WIDTH = 360;
  * 3: after the motion sample, every running animation is cancelled, so axe, text, targets
  *    and reflow read resting styles (two procedure-2 runs of one commit differed by 7 axe
  *    nodes, all on animating elements).
+ * 4: the page's clock is fixed at one instant, and the motion sample waits for every finite
+ *    animation to end, so neither wall-clock time nor settling time changes a count.
  */
-export const GRID_PROCEDURE_VERSION = 3;
+export const GRID_PROCEDURE_VERSION = 4;
