@@ -56,6 +56,15 @@ def listed(names: list[str]) -> str:
 
 
 def c1_cell(cell: dict[str, Any]) -> str:
+    """C1 in one cell. C1 is a non-inferiority test, so failing it means SYNAPSE was not shown to
+    stay within the margin; only an interval lying wholly beyond the margin shows it materially
+    worse (``worse_*``)."""
+    cost_worse = cell["delta"]["low95"] >= cell["margin"]
+    fill_worse = cell["fill_difference"]["high95"] <= FILL_FLOOR
+    if cost_worse and fill_worse:
+        return "worse_both"
+    if cost_worse or fill_worse:
+        return "worse_cost" if cost_worse else "worse_fill"
     cost_ok = bool(cell["c1"]["cost_upper_below_margin"])
     fill_ok = bool(cell["c1"]["fill_lower_above_floor"])
     if cost_ok and fill_ok:
@@ -89,6 +98,15 @@ def last_bounds(analysis: dict[str, Any]) -> dict[str, float]:
     return dict(steps[-1]["bounds"]) if steps else {}
 
 
+def deciding_bounds(analysis: dict[str, Any], hypothesis: str) -> dict[str, float]:
+    """The bounds of the Holm step that rejected ``hypothesis``, which decided it; for one never
+    rejected, the last step's, where it was last tested."""
+    for step in analysis["holm"]["steps"]:
+        if hypothesis in step.get("rejected", []):
+            return dict(step["bounds"])
+    return last_bounds(analysis)
+
+
 def c3(analysis: dict[str, Any]) -> str:
     if analysis["holm"]["C3"]:
         return "holds"
@@ -101,16 +119,25 @@ def c3(analysis: dict[str, Any]) -> str:
 
 
 def ablation(analysis: dict[str, Any], component: str) -> tuple[str, str]:
-    """The outcome for a component, and the cell whose numbers the sentence shows: for a measured
-    effect, the cell outside the margin with the largest change; otherwise the largest change."""
-    key = (
-        "no_measured_effect" if analysis["ablations"][component]["no_measured_effect"] else "effect"
-    )
-    candidates = [
-        c
-        for c in CELLS
-        if key == "no_measured_effect" or not analysis["cells"][c]["ablations"][component]["inside"]
-    ]
+    """The outcome for a component, and the cell whose numbers the sentence shows (the largest
+    change among the cells that decide it). PREREG-1 defines one verdict, no measured effect
+    (every cell's 90% interval inside the margin), and not its opposite: a measured effect is
+    said only where an interval lies wholly outside the margin; otherwise an interval crosses
+    the margin, and the words say so."""
+    cells = analysis["cells"]
+
+    def outside(c: str) -> bool:
+        numbers, margin = cells[c]["ablations"][component], cells[c]["margin"]
+        return bool(numbers["low90"] >= margin or numbers["high90"] <= -margin)
+
+    if analysis["ablations"][component]["no_measured_effect"]:
+        key, candidates = "no_measured_effect", list(CELLS)
+    elif any(outside(c) for c in CELLS):
+        key, candidates = "effect", [c for c in CELLS if outside(c)]
+    else:
+        key = "crosses_margin"
+        candidates = [c for c in CELLS if not cells[c]["ablations"][component]["inside"]]
+        candidates = candidates or list(CELLS)
     cell = max(
         candidates,
         key=lambda c: (abs(analysis["cells"][c]["ablations"][component]["mean"]), -CELLS.index(c)),
@@ -128,7 +155,7 @@ def headline_key(analysis: dict[str, Any]) -> str:
 def cell_numbers(analysis: dict[str, Any], name: str, words: dict[str, Any]) -> dict[str, str]:
     cell = analysis["cells"][name]
     delta, fill = cell["delta"], cell["fill_difference"]
-    bound = last_bounds(analysis).get(f"C2-{name}")
+    bound = deciding_bounds(analysis, f"C2-{name}").get(f"C2-{name}")
     return {
         "cell_name": words["cells"][name],
         "mean": money(delta["mean"]),
@@ -176,7 +203,7 @@ def claim_sentences(analysis: dict[str, Any], world: str, words: dict[str, Any])
     c2 = words["c2"]["supported" if passed else "not_supported"].format(
         world=world, cells=listed(passed)
     )
-    bounds = last_bounds(analysis)
+    bounds = deciding_bounds(analysis, "C3")
     fill_l = analysis["cells"]["L"]["fill_difference"]["mean"]
     c3_text = words["c3"][c3(analysis)].format(
         world=world,
@@ -215,10 +242,13 @@ def headline(
 ) -> dict[str, str]:
     """The three sentences a stranger reads first: claimed, found, how to check."""
     failing = [words["cells"][c] for c in CELLS if c1_cell(primary["cells"][c]) != "passes"]
+    worse = [words["cells"][c] for c in CELLS if c1_cell(primary["cells"][c]).startswith("worse")]
     passed = [words["cells"][c] for c in SHOCKS if primary["holm"]["C2_cells"][c]]
     found = words["headline"]["found"][headline_key(primary)].format(
         c1_cells=listed(failing), c2_cells=listed(passed)
     )
+    if worse:
+        found += " " + words["headline"]["c1_worse"].format(cells=listed(worse))
     return {
         "run_kind": words["run_kind"][kind].format(round=round_number),
         "claimed": words["headline"]["claimed"],
@@ -236,11 +266,12 @@ def short_claims(analysis: dict[str, Any], words: dict[str, Any]) -> dict[str, s
         out[f"C2 {name}"] = short["c2_cell"][c2_cell(analysis, name)].format_map(
             cell_numbers(analysis, name, words)
         )
-    bounds = last_bounds(analysis)
+    bounds = deciding_bounds(analysis, "C3")
     out["C3"] = short["c3"][c3(analysis)].format(
         waste=money(analysis["holm"]["hypotheses"]["C3"]["waste_difference_mean"]),
         waste_bound=money(bounds.get("C3-waste-upper", 0.0)),
         margin=plain(analysis["cells"]["L"]["margin"]),
+        fill_bound=points(bounds.get("C3-fill-lower", 0.0)),
     )
     return out
 

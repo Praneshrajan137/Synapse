@@ -7,29 +7,33 @@
   "headline": {
     "claimed": "Before any result existed, three claims were sealed: SYNAPSE is never materially worse than a strong ordering rule (C1); it is materially better where shocks arrive unannounced (C2); and it wastes less at equal fill where shelf lives are short (C3).",
     "found": {
-      "C1-holds_C2-none_C3-fails": "SYNAPSE was never materially worse than the rule (C1 holds), and it was not shown better by the margin anywhere: neither in the three shock cells (C2) nor in waste (C3).",
-      "C1-holds_C2-some_C3-fails": "SYNAPSE was never materially worse than the rule (C1 holds) and was materially better in {c2_cells} (C2), but it was not shown to waste materially less (C3).",
+      "C1-holds_C2-none_C3-fails": "SYNAPSE was never materially worse than the rule (C1 holds), and it was not shown better by the margin anywhere: neither in the three shock cells (C2) nor in waste at equal fill (C3).",
+      "C1-holds_C2-some_C3-fails": "SYNAPSE was never materially worse than the rule (C1 holds) and was materially better in {c2_cells} (C2), but it was not shown to waste materially less at equal fill (C3).",
       "C1-holds_C2-none_C3-holds": "SYNAPSE was never materially worse than the rule (C1 holds) and wasted materially less where shelf lives are short (C3), but it was not shown better by the margin in any shock cell (C2).",
       "C1-holds_C2-some_C3-holds": "SYNAPSE was never materially worse than the rule (C1 holds), was materially better in {c2_cells} (C2), and wasted materially less where shelf lives are short (C3).",
-      "C1-fails_C2-none_C3-fails": "SYNAPSE was materially worse than the rule in {c1_cells} (C1 fails), and it was not shown better by the margin anywhere: neither in the shock cells (C2) nor in waste (C3).",
-      "C1-fails_C2-some_C3-fails": "SYNAPSE was materially worse than the rule in {c1_cells} (C1 fails), though materially better in {c2_cells} (C2); it was not shown to waste materially less (C3).",
-      "C1-fails_C2-none_C3-holds": "SYNAPSE was materially worse than the rule in {c1_cells} (C1 fails) and not shown better in any shock cell (C2), though it wasted materially less where shelf lives are short (C3).",
-      "C1-fails_C2-some_C3-holds": "SYNAPSE was materially worse than the rule in {c1_cells} (C1 fails), yet materially better in {c2_cells} (C2) and wasted materially less where shelf lives are short (C3)."
+      "C1-fails_C2-none_C3-fails": "SYNAPSE was not shown to stay within the margin of the rule in {c1_cells} (C1 fails), and it was not shown better by the margin anywhere: neither in the shock cells (C2) nor in waste at equal fill (C3).",
+      "C1-fails_C2-some_C3-fails": "SYNAPSE was not shown to stay within the margin of the rule in {c1_cells} (C1 fails), though it was materially better in {c2_cells} (C2); it was not shown to waste materially less at equal fill (C3).",
+      "C1-fails_C2-none_C3-holds": "SYNAPSE was not shown to stay within the margin of the rule in {c1_cells} (C1 fails) and was not shown better in any shock cell (C2), though it wasted materially less where shelf lives are short (C3).",
+      "C1-fails_C2-some_C3-holds": "SYNAPSE was not shown to stay within the margin of the rule in {c1_cells} (C1 fails), yet it was materially better in {c2_cells} (C2) and wasted materially less where shelf lives are short (C3)."
     },
+    "c1_worse": "In {cells}, the whole interval lies beyond the margin: there SYNAPSE was materially worse than the rule.",
     "check": {
       "dry-run": "In the confirmatory run anyone can check it: its seeds come from drand round 34714612, a public random number nobody could know in advance; the code, the analysis and these words were frozen and anchored in Bitcoin before that round; and one command recomputes every number from the run's raw parts.",
       "attempt": "Anyone can check it: the seeds came from drand round {round}, a public random number nobody could know in advance; the code, the analysis and these words were frozen and anchored in Bitcoin before that round; and one command recomputes every number here from the run's raw parts."
     }
   },
   "c1": {
-    "holds": "C1 holds on {world}: in every one of the five cells, SYNAPSE was not materially worse than the incumbent. Its cost's upper 95% bound stayed below each cell's margin, and its fill rate fell by less than one point.",
-    "fails": "C1 fails on {world}: in {cells}, SYNAPSE was materially worse than the incumbent, in cost or by more than one point of fill. C1 needed every cell to pass."
+    "holds": "C1 holds on {world}: in every one of the five cells, SYNAPSE was not materially worse than the incumbent. Its cost's upper 95% bound stayed below each cell's margin, and the lower 95% bound of its fill-rate difference stayed above minus one point.",
+    "fails": "C1 fails on {world}: in {cells}, SYNAPSE was not shown to stay within the margin, in cost or in fill. C1 needed every cell to pass. Not being shown within the margin is not the same as being shown worse; the cell sentences below say which it was."
   },
   "c1_cell": {
     "passes": "{cell_name}: cost {mean} a store-day [{lo}, {hi}] against a margin of {margin}; fill {fill} points [{fill_lo}, {fill_hi}]. Not materially worse.",
-    "fails_cost": "{cell_name}: cost {mean} a store-day [{lo}, {hi}]; the upper bound reaches the margin of {margin}. Materially worse in cost.",
-    "fails_fill": "{cell_name}: fill {fill} points [{fill_lo}, {fill_hi}]; the lower bound is below minus one point. Materially worse in fill.",
-    "fails_both": "{cell_name}: cost {mean} a store-day [{lo}, {hi}] reaches the margin of {margin}, and fill {fill} points [{fill_lo}, {fill_hi}] falls below minus one point. Materially worse in both."
+    "fails_cost": "{cell_name}: cost {mean} a store-day [{lo}, {hi}]; the upper bound reaches the margin of {margin}, so SYNAPSE was not shown to stay within it in cost.",
+    "fails_fill": "{cell_name}: fill {fill} points [{fill_lo}, {fill_hi}]; the lower bound reaches minus one point, so SYNAPSE was not shown to stay within a point of the incumbent's fill.",
+    "fails_both": "{cell_name}: cost {mean} a store-day [{lo}, {hi}] reaches the margin of {margin}, and fill {fill} points [{fill_lo}, {fill_hi}] reaches minus one point: SYNAPSE was not shown to stay within either.",
+    "worse_cost": "{cell_name}: cost {mean} a store-day [{lo}, {hi}], the whole interval at or above the margin of {margin}: materially worse in cost. Fill {fill} points [{fill_lo}, {fill_hi}].",
+    "worse_fill": "{cell_name}: fill {fill} points [{fill_lo}, {fill_hi}], the whole interval at or below minus one point: materially worse in fill. Cost {mean} a store-day [{lo}, {hi}] against a margin of {margin}.",
+    "worse_both": "{cell_name}: cost {mean} a store-day [{lo}, {hi}] wholly at or above the margin of {margin}, and fill {fill} points [{fill_lo}, {fill_hi}] wholly at or below minus one point: materially worse in both."
   },
   "c2_cell": {
     "passed": "{cell_name}: SYNAPSE was shown materially better. It lowered cost by {gain} a store-day [{gain_lo}, {gain_hi}], and the one-sided bound of the gain, {bound}, exceeds the margin of {margin}.",
@@ -43,10 +47,10 @@
     "not_supported": "C2 is not supported on {world}: in no shock cell was SYNAPSE shown materially better than the incumbent by the margin, under Holm's correction over the four superiority hypotheses."
   },
   "c3": {
-    "holds": "C3 holds on {world}: with short shelf lives, SYNAPSE wasted materially less at equal fill. The cost of its waste changed by {waste} a store-day, with an upper bound of {waste_bound}, below -{margin} as the claim required; its fill changed by {fill} points.",
+    "holds": "C3 holds on {world}: with short shelf lives, SYNAPSE wasted materially less at equal fill. The cost of its waste changed by {waste} a store-day, with an upper bound of {waste_bound}, below -{margin} as the claim required; its fill changed by {fill} points, with a lower bound of {fill_bound}, above minus one point.",
     "fails_waste": "C3 is not supported on {world}: with short shelf lives, the cost of SYNAPSE's waste changed by {waste} a store-day, with an upper bound of {waste_bound}; the claim needed that bound below -{margin}.",
-    "fails_fill": "C3 is not supported on {world}: the cost of SYNAPSE's waste fell by the margin, but its fill fell by more than a point (lower bound {fill_bound} points).",
-    "fails_both": "C3 is not supported on {world}: the cost of SYNAPSE's waste changed by {waste} a store-day (upper bound {waste_bound}; the claim needed it below -{margin}), and its fill fell by more than a point (lower bound {fill_bound} points)."
+    "fails_fill": "C3 is not supported on {world}: the cost of SYNAPSE's waste fell by the margin, but its fill was not shown to fall by less than a point (lower bound {fill_bound} points).",
+    "fails_both": "C3 is not supported on {world}: the cost of SYNAPSE's waste changed by {waste} a store-day (upper bound {waste_bound}; the claim needed it below -{margin}), and its fill was not shown to fall by less than a point (lower bound {fill_bound} points)."
   },
   "autonomy": {
     "about": "D-4(a), the operator's autonomy mark, asks more than C1: a zero margin. A challenger may act only where its executed actions do not raise cost at the upper end of a 95% interval and do not lower fill by more than a point. It is reported beside C1 against two comparators: the cell's selected incumbent, as PREREG-1 section 7 reads, and the lane incumbent SYNAPSE holds, which its trust map uses. Against the cell's incumbent it fails in N by construction, as declared before any result: SYNAPSE holds the incumbent version that loses least across the cells it cannot tell apart (I2-P), which costs about 2.2 a store-day more than N's own (ADR-063).",
@@ -54,8 +58,9 @@
     "not_met": "not met"
   },
   "ablation": {
-    "effect": "{component} has a measured effect: removing it {direction} cost by {ab_size} a store-day in {cell_name} [90%: {ab_lo}, {ab_hi}], outside the margin of {margin} either way.",
-    "no_measured_effect": "{component} has no measured effect by PREREG-1's rule: in every cell, the 90% interval of what removing it changes lies inside the margin either way; in {cell_name} it is {ab_mean} [90%: {ab_lo}, {ab_hi}]."
+    "effect": "{component} has a measured effect: removing it {direction} cost by {ab_size} a store-day in {cell_name} [90%: {ab_lo}, {ab_hi}], an interval wholly outside the margin of {margin}.",
+    "no_measured_effect": "{component} has no measured effect by PREREG-1's rule: in every cell, the 90% interval of what removing it changes lies inside the margin either way; in {cell_name} it is {ab_mean} [90%: {ab_lo}, {ab_hi}].",
+    "crosses_margin": "{component} is not classed by PREREG-1's rule: in {cell_name}, the 90% interval of what removing it changes, [{ab_lo}, {ab_hi}], crosses the margin of {margin}, so it lies neither inside nor wholly outside it."
   },
   "direction": {
     "raises": "raises",
@@ -91,8 +96,8 @@
     "c3": {
       "holds": "holds: waste cost {waste}, upper bound {waste_bound}, below -{margin}",
       "fails_waste": "not supported: waste cost {waste}, upper bound {waste_bound}; needed below -{margin}",
-      "fails_fill": "not supported: fill fell by more than a point",
-      "fails_both": "not supported: waste cost {waste}, upper bound {waste_bound}, needed below -{margin}; and fill fell by more than a point"
+      "fails_fill": "not supported: fill not shown within a point (lower bound {fill_bound})",
+      "fails_both": "not supported: waste cost {waste}, upper bound {waste_bound}, needed below -{margin}; and fill not shown within a point (lower bound {fill_bound})"
     }
   },
   "seed_check": {
@@ -100,7 +105,14 @@
     "attempt": "They came from drand quicknet round {round}, emitted at 2026-12-11T00:00:00Z, whose signature begins {signature_head}; it is recorded with the results, so checking it needs no relay."
   },
   "deviations": {
-    "none": "The confirmatory run itself departed from nothing sealed: one pushed record, one workflow run, every part and the merge started with the fixed command.",
-    "dry-run": "This dry run is a rehearsal and spends no record; the confirmatory run's own deviations, if any, will be listed here."
+    "none": "The confirmatory run itself departed from nothing sealed: one pushed record and one workflow run, every part and the merge started with the fixed command, and the run checker passed it in full.",
+    "dry-run": "This dry run is a rehearsal and spends no record; the confirmatory run's own deviations, if any, will be listed here.",
+    "listed": "The confirmatory run's own deviations are the rows after deviation 1 above; each is recorded with its reason, and the run checker's report is archived with the run.",
+    "unchecked": "The run checker did not pass this run in full: its report, archived with the run, names each check that failed. The numbers here are the run's as it was."
+  },
+  "run_itself": {
+    "dry-run": "The confirmatory run is one pushed record and one workflow run of `.github/workflows/confirm.yml`.",
+    "none": "One pushed record and one workflow run of `.github/workflows/confirm.yml`.",
+    "listed": "The pushed records and workflow runs are those the deviations above list, on `.github/workflows/confirm.yml`."
   }
 }

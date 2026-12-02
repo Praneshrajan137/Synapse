@@ -8,7 +8,7 @@ These numbers come from the dry run: development seeds D3 stand in for the confi
 
 **What was claimed.** Before any result existed, three claims were sealed: SYNAPSE is never materially worse than a strong ordering rule (C1); it is materially better where shocks arrive unannounced (C2); and it wastes less at equal fill where shelf lives are short (C3).
 
-**What was found.** SYNAPSE was never materially worse than the rule (C1 holds), and it was not shown better by the margin anywhere: neither in the three shock cells (C2) nor in waste (C3).
+**What was found.** SYNAPSE was never materially worse than the rule (C1 holds), and it was not shown better by the margin anywhere: neither in the three shock cells (C2) nor in waste at equal fill (C3).
 
 **How to check it.** In the confirmatory run anyone can check it: its seeds come from drand round 34714612, a public random number nobody could know in advance; the code, the analysis and these words were frozen and anchored in Bitcoin before that round; and one command recomputes every number from the run's raw parts.
 
@@ -34,7 +34,7 @@ Lakens, 2021). This is that kind of result.
 
 ## What each part of SYNAPSE did
 
-- The lane rule (Freshness Guardian) has a measured effect: removing it raises cost by 552.12 a store-day in L (shelf lives halved) [90%: +544.71, +559.17], outside the margin of 14.53 either way.
+- The lane rule (Freshness Guardian) has a measured effect: removing it raises cost by 552.12 a store-day in L (shelf lives halved) [90%: +544.71, +559.17], an interval wholly outside the margin of 14.53.
 - The surge response (Disruption Shield) has no measured effect by PREREG-1's rule: in every cell, the 90% interval of what removing it changes lies inside the margin either way; in S1 (a demand surge) it is +2.09 [90%: +1.78, +2.47].
 - On W-d1, the calibration's other reading, the verdict is the same.
 
@@ -54,8 +54,8 @@ Lakens, 2021). This is that kind of result.
 
    The words on this page and the map's (`docs/truth/proof/SHA256SUMS-BLIND`) were stamped before the
    round too.
-3. **The run itself.** One pushed record and one workflow run of `.github/workflows/confirm.yml`. Every
-   part and both results files are attested to that workflow; check one with
+3. **The run itself.** The confirmatory run is one pushed record and one workflow run of `.github/workflows/confirm.yml`. Every part and both results files are attested to that
+   workflow; check one with
    `gh attestation verify <file> -R <repository> --signer-workflow <repository>/.github/workflows/confirm.yml`.
    The run's logs, its metadata and the attestation bundles are kept in the repository
    (`docs/truth/confirm/archive/`), because GitHub deletes them after 90 days. With no network, add

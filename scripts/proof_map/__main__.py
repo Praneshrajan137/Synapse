@@ -35,10 +35,12 @@ def build() -> dict[str, bytes]:
     words = w.load()
     template = (ROOT / "docs" / "truth" / "proof" / "PROOF.template.md").read_text(encoding="utf-8")
     files = {
-        "MAP.md": render.map_markdown(results, frozen, inputs.kind, ROUND, words).encode("utf-8"),
-        "PROOF.md": render.proof_markdown(results, inputs.kind, ROUND, words, template).encode(
-            "utf-8"
-        ),
+        "MAP.md": render.map_markdown(
+            results, frozen, inputs.kind, ROUND, words, inputs.deviations, inputs.checked()
+        ).encode("utf-8"),
+        "PROOF.md": render.proof_markdown(
+            results, inputs.kind, ROUND, words, template, inputs.deviations
+        ).encode("utf-8"),
         "map.json": render.map_json(results, inputs.kind, inputs.label, ROUND, words),
     }
     for world in recompute.WORLDS:

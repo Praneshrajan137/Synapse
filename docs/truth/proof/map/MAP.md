@@ -8,7 +8,7 @@ These numbers come from the dry run: development seeds D3 stand in for the confi
 
 Before any result existed, three claims were sealed: SYNAPSE is never materially worse than a strong ordering rule (C1); it is materially better where shocks arrive unannounced (C2); and it wastes less at equal fill where shelf lives are short (C3).
 
-SYNAPSE was never materially worse than the rule (C1 holds), and it was not shown better by the margin anywhere: neither in the three shock cells (C2) nor in waste (C3).
+SYNAPSE was never materially worse than the rule (C1 holds), and it was not shown better by the margin anywhere: neither in the three shock cells (C2) nor in waste at equal fill (C3).
 
 In the confirmatory run anyone can check it: its seeds come from drand round 34714612, a public random number nobody could know in advance; the code, the analysis and these words were frozen and anchored in Bitcoin before that round; and one command recomputes every number from the run's raw parts.
 
@@ -18,7 +18,7 @@ In the confirmatory run anyone can check it: its seeds come from drand round 347
 
 ### C1: never materially worse
 
-C1 holds on W: in every one of the five cells, SYNAPSE was not materially worse than the incumbent. Its cost's upper 95% bound stayed below each cell's margin, and its fill rate fell by less than one point.
+C1 holds on W: in every one of the five cells, SYNAPSE was not materially worse than the incumbent. Its cost's upper 95% bound stayed below each cell's margin, and the lower 95% bound of its fill-rate difference stayed above minus one point.
 
 | Cell | Cost, SYNAPSE minus incumbent, a store-day [95%] | Margin | Fill, points [95%] | C1 | D-4(a) against the cell's incumbent | D-4(a) against the lane incumbent | Challenger decisions clipped |
 |---|---|---|---|---|---|---|---|
@@ -56,7 +56,7 @@ Margins: C2-S1 16.02, C2-S2 14.53, C2-S3 14.53, C3 14.53. A gain bound must exce
 
 ### What each named component did (ablations, 90% intervals)
 
-- The lane rule (Freshness Guardian) has a measured effect: removing it raises cost by 552.12 a store-day in L (shelf lives halved) [90%: +544.71, +559.17], outside the margin of 14.53 either way.
+- The lane rule (Freshness Guardian) has a measured effect: removing it raises cost by 552.12 a store-day in L (shelf lives halved) [90%: +544.71, +559.17], an interval wholly outside the margin of 14.53.
 - The surge response (Disruption Shield) has no measured effect by PREREG-1's rule: in every cell, the 90% interval of what removing it changes lies inside the margin either way; in S1 (a demand surge) it is +2.09 [90%: +1.78, +2.47].
 
 | Component | N (no shock) | L (shelf lives halved) | S1 (a demand surge) | S2 (a supplier's delay) | S3 (a supplier's outage) | Verdict |
@@ -74,7 +74,7 @@ On W-d1, the calibration's other reading, the verdict is the same.
 
 ### C1: never materially worse
 
-C1 holds on W-d1: in every one of the five cells, SYNAPSE was not materially worse than the incumbent. Its cost's upper 95% bound stayed below each cell's margin, and its fill rate fell by less than one point.
+C1 holds on W-d1: in every one of the five cells, SYNAPSE was not materially worse than the incumbent. Its cost's upper 95% bound stayed below each cell's margin, and the lower 95% bound of its fill-rate difference stayed above minus one point.
 
 | Cell | Cost, SYNAPSE minus incumbent, a store-day [95%] | Margin | Fill, points [95%] | C1 | D-4(a) against the cell's incumbent | D-4(a) against the lane incumbent | Challenger decisions clipped |
 |---|---|---|---|---|---|---|---|
@@ -112,7 +112,7 @@ Margins: C2-S1 16.06, C2-S2 14.53, C2-S3 14.53, C3 14.53. A gain bound must exce
 
 ### What each named component did (ablations, 90% intervals)
 
-- The lane rule (Freshness Guardian) has a measured effect: removing it raises cost by 446.91 a store-day in L (shelf lives halved) [90%: +441.30, +452.53], outside the margin of 14.53 either way.
+- The lane rule (Freshness Guardian) has a measured effect: removing it raises cost by 446.91 a store-day in L (shelf lives halved) [90%: +441.30, +452.53], an interval wholly outside the margin of 14.53.
 - The surge response (Disruption Shield) has no measured effect by PREREG-1's rule: in every cell, the 90% interval of what removing it changes lies inside the margin either way; in S1 (a demand surge) it is +2.48 [90%: +2.06, +2.98].
 
 | Component | N (no shock) | L (shelf lives halved) | S1 (a demand surge) | S2 (a supplier's delay) | S3 (a supplier's outage) | Verdict |

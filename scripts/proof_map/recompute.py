@@ -45,6 +45,16 @@ class Inputs:
     nonce: str
     parts: Path
     results: Path
+    #: The run's own deviations, each with its number, date, what departs and its effect.
+    deviations: tuple[dict[str, str], ...] = ()
+    #: The run checker's archived report of the run; an attempt must name it.
+    report: Path | None = None
+
+    def checked(self) -> bool:
+        """Whether the run checker passed the run in full, as its archived report says."""
+        if self.report is None:
+            return True
+        return bool(json.loads(self.report.read_text(encoding="utf-8")).get("ok"))
 
     @property
     def results_label(self) -> str:
@@ -59,13 +69,37 @@ def load_inputs(path: Path) -> Inputs:
     nonce = str(document.get("nonce") or "")
     if (kind == "attempt") != bool(nonce):
         raise SystemExit("map inputs: an attempt names its nonce, and only an attempt does")
+    deviations = document.get("deviations", [])
+    fields = {"number", "dated", "what", "effect"}
+    if not isinstance(deviations, list) or any(
+        not isinstance(d, dict)
+        or set(d) != fields
+        or not all(isinstance(v, str) for v in d.values())
+        for d in deviations
+    ):
+        raise SystemExit(f"map inputs: each deviation has exactly {sorted(fields)}, as text")
+    report = document.get("report")
+    if kind == "attempt" and not report:
+        raise SystemExit("map inputs: an attempt names the run checker's archived report")
     return Inputs(
         label=str(document["label"]),
         kind=kind,
         nonce=nonce,
         parts=ROOT / str(document["parts"]),
         results=ROOT / str(document["results"]),
+        deviations=tuple(dict(d) for d in deviations),
+        report=ROOT / str(report) if report else None,
     )
+
+
+def check_signature(round_number: int, signature_hex: str) -> None:
+    """Refuse a signature that is not drand quicknet's of ``round_number``, by PREREG-1's sealed
+    key: the parts and results of an attempt are consistent with any signature, so the map
+    verifies the one it says the seeds came from."""
+    import synapse_beacon
+
+    if not synapse_beacon.verify(round_number, signature_hex):
+        raise SystemExit(f"the signature is not drand's of round {round_number}")
 
 
 def part_bytes(path: Path) -> bytes:
@@ -133,6 +167,8 @@ def recompute(inputs: Inputs) -> dict[str, dict[str, Any]]:
         name = f"{inputs.results_label}-{world}.json"
         committed: dict[str, Any] = json.loads((inputs.results / name).read_text(encoding="utf-8"))
         signature = runner.DRY_SIGNATURE if dry else bytes.fromhex(str(committed["signature"]))
+        if not dry:
+            check_signature(runner.ROUND, signature.hex())
         head = {
             "attempt": inputs.results_label,
             "round": None if dry else runner.ROUND,

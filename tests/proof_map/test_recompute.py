@@ -108,3 +108,32 @@ def test_a_part_reads_the_same_compressed_or_not(tmp_path: Path) -> None:
     (tmp_path / "part-b.json.gz").write_bytes(gzip.compress(data, mtime=0))
     first, second = rc.load_parts(tmp_path)
     assert first["_sha256"] == second["_sha256"]
+
+
+def test_an_attempt_s_signature_must_be_drand_s_of_its_round() -> None:
+    fixture = json.loads(
+        (ROOT / "tests" / "beacon" / "fixtures" / "quicknet-round-34000000.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    rc.check_signature(34000000, fixture["signature"])
+    flipped = fixture["signature"][:-1] + ("0" if fixture["signature"][-1] != "0" else "1")
+    for round_number, signature in ((34714612, fixture["signature"]), (34000000, flipped)):
+        with pytest.raises(SystemExit, match="not drand's"):
+            rc.check_signature(round_number, signature)
+
+
+@pytest.mark.parametrize(
+    ("change", "named"),
+    [
+        ({"kind": "attempt", "nonce": "0" * 32}, "archived report"),
+        ({"deviations": [{"number": "2"}]}, "each deviation"),
+        ({"deviations": "none"}, "each deviation"),
+    ],
+)
+def test_inputs_name_the_report_and_well_formed_deviations(
+    change: dict[str, Any], named: str, tmp_path: Path
+) -> None:
+    document = {"label": "x", "kind": "dry-run", "parts": "p", "results": "r", **change}
+    with pytest.raises(SystemExit, match=named):
+        rc.load_inputs(_inputs(tmp_path, document))

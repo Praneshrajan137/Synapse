@@ -48,8 +48,8 @@ Lakens, 2021). This is that kind of result.
 
    The words on this page and the map's (`docs/truth/proof/SHA256SUMS-BLIND`) were stamped before the
    round too.
-3. **The run itself.** One pushed record and one workflow run of `.github/workflows/confirm.yml`. Every
-   part and both results files are attested to that workflow; check one with
+3. **The run itself.** {{run_itself}} Every part and both results files are attested to that
+   workflow; check one with
    `gh attestation verify <file> -R <repository> --signer-workflow <repository>/.github/workflows/confirm.yml`.
    The run's logs, its metadata and the attestation bundles are kept in the repository
    (`docs/truth/confirm/archive/`), because GitHub deletes them after 90 days. With no network, add

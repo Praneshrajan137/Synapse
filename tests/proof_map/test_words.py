@@ -247,3 +247,146 @@ def test_the_same_results_render_the_same_bytes_whatever_their_key_order() -> No
         svg = render.forest_svg(world, FROZEN[world]["analysis"], WORDS)
         assert svg == render.forest_svg(world, _shuffled(FROZEN)[world]["analysis"], WORDS)
         assert svg.startswith("<svg") and svg.rstrip().endswith("</svg>")
+
+
+# The A7 review's repairs (truth session 7).
+
+NOT_WORSE = ("fails_cost", "fails_fill", "fails_both")
+
+
+def test_a_failed_c1_is_not_called_worse_unless_the_whole_interval_is_beyond() -> None:
+    for key in NOT_WORSE:
+        assert "materially worse" not in WORDS["c1_cell"][key], key
+    for key in ("worse_cost", "worse_fill", "worse_both"):
+        assert "materially worse" in WORDS["c1_cell"][key], key
+    for key, text in WORDS["headline"]["found"].items():
+        if key.startswith("C1-fails"):
+            assert "materially worse" not in text and "not shown to stay within" in text, key
+
+
+def _cell_c1(
+    a: dict[str, Any], cell: str, delta: tuple[float, float, float], fill_hi: float
+) -> None:
+    mean, low, high = delta
+    data = a["cells"][cell]
+    data["delta"] = _numbers(mean, low, high)
+    data["fill_difference"] = _numbers(fill_hi - 0.002, fill_hi - 0.004, fill_hi)
+    cost_ok, fill_ok = high < data["margin"], fill_hi - 0.004 > w.FILL_FLOOR
+    data["c1"] = {
+        "cost_upper_below_margin": cost_ok,
+        "fill_lower_above_floor": fill_ok,
+        "passes": cost_ok and fill_ok,
+    }
+    a["C1"] = all(c["c1"]["passes"] for c in a["cells"].values())
+
+
+@pytest.mark.parametrize(
+    ("delta", "fill_hi", "outcome"),
+    [
+        ((3.0, -1.0, 15.0), 0.004, "fails_cost"),  # the interval includes zero: not shown within
+        ((20.0, 16.0, 24.0), 0.004, "worse_cost"),  # the whole interval beyond the margin of 14.5
+        ((1.0, 0.0, 2.0), -0.012, "worse_fill"),  # the whole fill interval below minus one point
+        ((20.0, 16.0, 24.0), -0.012, "worse_both"),
+    ],
+)
+def test_c1_s_outcome_follows_the_interval(
+    delta: tuple[float, float, float], fill_hi: float, outcome: str
+) -> None:
+    a = analysis()
+    _cell_c1(a, "N", delta, fill_hi)
+    assert w.c1_cell(a["cells"]["N"]) == outcome
+    found = w.headline(a, "attempt", WORDS, 34714612)["found"]
+    assert "N (no shock)" in found
+    assert ("materially worse" in found) == outcome.startswith("worse")
+    sentence = w.claim_sentences(a, "W", WORDS)["C1 cells"]["N"]
+    assert BRACES.search(sentence) is None
+
+
+def test_c3_s_fill_failure_names_the_bound_not_a_fall() -> None:
+    for key in ("fails_fill", "fails_both"):
+        assert (
+            "{fill_bound}" in WORDS["c3"][key] and "not shown to fall by less" in WORDS["c3"][key]
+        )
+        assert "{fill_bound}" in WORDS["short"]["c3"][key]
+    for key, text in WORDS["headline"]["found"].items():
+        if key.endswith("C3-fails"):
+            assert "at equal fill" in text, key
+
+
+def _ablate(a: dict[str, Any], low: float, high: float) -> None:
+    for cell in w.CELLS:
+        for component in COMPONENTS:
+            numbers = a["cells"][cell]["ablations"][component]
+            numbers.update(mean=(low + high) / 2, low90=low, high90=high, inside=False)
+
+
+@pytest.mark.parametrize(
+    ("low", "high", "outcome", "phrase"),
+    [
+        (16.0, 20.0, "effect", "wholly outside the margin"),
+        (10.0, 20.0, "crosses_margin", "crosses the margin"),
+        (-20.0, -10.0, "crosses_margin", "crosses the margin"),
+    ],
+)
+def test_an_effect_is_said_only_for_an_interval_wholly_outside_the_margin(
+    low: float, high: float, outcome: str, phrase: str
+) -> None:
+    a = analysis(ablations={c: False for c in COMPONENTS})
+    _ablate(a, low, high)
+    assert w.ablation(a, "freshness_guardian")[0] == outcome
+    text = w.claim_sentences(a, "W", WORDS)["components"]["freshness_guardian"]
+    assert phrase in text and BRACES.search(text) is None
+
+
+def test_a_passed_cell_shows_the_bound_of_the_step_that_rejected_it() -> None:
+    a = analysis(c2={"S1": "passed"})
+    first = {
+        "C2-S1": 17.0,
+        "C2-S2": 0.0,
+        "C2-S3": -1.0,
+        "C3-waste-upper": 0.5,
+        "C3-fill-lower": 0.0,
+    }
+    a["holm"]["steps"] = [
+        {"bounds": first, "gamma": 0.00625, "h": 4, "rejected": ["C2-S1"]},
+        {"bounds": {**first, "C2-S1": 19.5}, "gamma": 0.00833, "h": 3, "rejected": []},
+    ]
+    text = w.claim_sentences(a, "W", WORDS)["C2 cells"]["S1"]
+    assert "+17.00" in text and "+19.50" not in text
+
+
+def test_the_deviations_say_none_only_for_a_checked_run_without_any() -> None:
+    def said(deviations: tuple[dict[str, str], ...], checked: bool) -> str:
+        return "\n".join(render.deviations_lines("attempt", WORDS, deviations, checked))
+
+    one = ({"number": "2", "dated": "2026-12-11", "what": "a corrected run", "effect": "beside"},)
+    assert WORDS["deviations"]["none"] in said((), True)
+    for deviations, checked in ((one, True), ((), False), (one, False)):
+        text = said(deviations, checked)
+        assert WORDS["deviations"]["none"] not in text
+        assert (WORDS["deviations"]["unchecked"] in text) == (not checked)
+        assert ("a corrected run" in text) == bool(deviations)
+    page = render.proof_markdown(FROZEN, "attempt", 34714612, WORDS, TEMPLATE, one)
+    assert WORDS["run_itself"]["listed"] in page and WORDS["run_itself"]["none"] not in page
+
+
+def test_the_forest_plot_fits_any_outcome() -> None:
+    a = analysis()
+    a["cells"]["N"]["delta"] = _numbers(400.0, 350.0, 450.0)
+    a["cells"]["S1"]["delta"] = _numbers(-123.45, -140.0, -110.0)
+    svg = render.forest_svg("W", a, WORDS)
+    width = float(re.search(r'<svg [^>]*width="(\d+)"', svg).group(1))  # type: ignore[union-attr]
+    marks = [float(x) for x in re.findall(r'<circle cx="([-\d.]+)"', svg)]
+    marks += [
+        float(x)
+        for line in re.findall(r"<line ([^>]*stroke-width=\"3\"[^>]*)/>", svg)
+        for x in re.findall(r'x[12]="([-\d.]+)"', line)
+    ]
+    assert marks and all(render.LEFT <= x <= render.RIGHT for x in marks), marks
+    for label in re.findall(r'<text x="(?:\d+)" y="\d+">([^<]*\[[^<]*)</text>', svg):
+        assert render.RIGHT + 14 + render.CHAR * len(label) <= width, label
+    centred = re.findall(r'<text x="([-\d.]+)" y="(\d+)" text-anchor', svg)
+    row = min(int(y) for _, y in centred)  # the tick labels; the caption sits below them
+    ticks = sorted(float(x) for x, y in centred if int(y) == row)
+    assert len(ticks) >= 3
+    assert all(b - a >= render.TICK_GAP for a, b in zip(ticks, ticks[1:], strict=False))

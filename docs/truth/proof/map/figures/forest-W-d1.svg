@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="324" viewBox="0 0 760 324" role="img" font-family="sans-serif" font-size="13">
+<svg xmlns="http://www.w3.org/2000/svg" width="830" height="324" viewBox="0 0 830 324" role="img" font-family="sans-serif" font-size="13">
 <title>Cost difference, SYNAPSE minus the incumbent, by cell, on W-d1</title>
-<desc>Each row is a cell: the dot is the mean cost difference in money per store-day, the line its two-sided 95% interval. The dashed marks are the cell's margin: right of the right mark is materially worse (C1); left of the left mark is materially better (C2).</desc>
+<desc>Each row is a cell: the dot is the mean cost difference, SYNAPSE minus the incumbent, in money per store-day, and the line its two-sided 95% interval. The dashed marks are the cell's margin either way: an interval reaching the right mark fails C1; in the shock cells S1 to S3, C2 asks for a gain beyond the left mark.</desc>
 <text x="190" y="24" font-weight="bold">Cost difference, SYNAPSE minus the incumbent, by cell, on W-d1</text>
 <line x1="400.00" y1="42" x2="400.00" y2="272" stroke="currentColor" stroke-width="1"/>
 <text x="10" y="66">N (no shock)</text>

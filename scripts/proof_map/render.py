@@ -46,6 +46,10 @@ def _rule(columns: int) -> str:
 # The forest plot ---------------------------------------------------------------------------------
 
 WIDTH, LEFT, RIGHT, TOP, ROW = 760, 190, 610, 54, 46
+#: A generous width of one character of 13px sans-serif, to lay out labels without measuring.
+CHAR = 8.5
+#: The least distance between two axis labels' centres, in pixels.
+TICK_GAP = 48
 DASHED = 'stroke="currentColor" stroke-dasharray="3 3"'
 
 
@@ -59,24 +63,31 @@ def _vertical(x: str, y1: float, y2: float, style: str) -> str:
 
 def forest_svg(world: str, analysis: dict[str, Any], words: dict[str, Any]) -> str:
     """The cost difference of every cell with its 95% interval, against zero and each cell's
-    margins: C1's (materially worse) on the right, C2's (materially better) on the left."""
-    span = max(analysis["cells"][c]["margin"] for c in CELLS) * 1.25
+    margins either way. The axis spans every interval as well as the margins, so no outcome is
+    drawn off the figure or over its labels, and the figure widens to fit the longest interval
+    label."""
+    cells = analysis["cells"]
+    widest = max(cells[c]["margin"] for c in CELLS)
+    reach = max(abs(cells[c]["delta"][k]) for c in CELLS for k in ("low95", "mean", "high95"))
+    span = max(widest * 1.25, reach * 1.05)
+    labels = {c: interval(cells[c]["delta"]) for c in CELLS}
+    width = max(WIDTH, round(RIGHT + 14 + CHAR * max(len(t) for t in labels.values()) + 10))
     height = TOP + ROW * len(CELLS) + 40
     bottom = TOP + ROW * len(CELLS) - 12
     title = f"Cost difference, SYNAPSE minus the incumbent, by cell, on {world}"
     lines = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" '
-        f'viewBox="0 0 {WIDTH} {height}" role="img" font-family="sans-serif" font-size="13">',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}" role="img" font-family="sans-serif" font-size="13">',
         f"<title>{title}</title>",
-        "<desc>Each row is a cell: the dot is the mean cost difference in money per store-day, "
-        "the line its two-sided 95% interval. The dashed marks are the cell's margin: right of "
-        "the right mark is materially worse (C1); left of the left mark is materially better "
-        "(C2).</desc>",
+        "<desc>Each row is a cell: the dot is the mean cost difference, SYNAPSE minus the "
+        "incumbent, in money per store-day, and the line its two-sided 95% interval. The dashed "
+        "marks are the cell's margin either way: an interval reaching the right mark fails C1; "
+        "in the shock cells S1 to S3, C2 asks for a gain beyond the left mark.</desc>",
         f'<text x="{LEFT}" y="24" font-weight="bold">{title}</text>',
         _vertical(_x(0, span), TOP - 12, bottom, 'stroke="currentColor" stroke-width="1"'),
     ]
     for row, cell in enumerate(CELLS):
-        data = analysis["cells"][cell]
+        data = cells[cell]
         delta, margin = data["delta"], data["margin"]
         y = TOP + ROW * row + 8
         low, high = _x(delta["low95"], span), _x(delta["high95"], span)
@@ -87,10 +98,17 @@ def forest_svg(world: str, analysis: dict[str, Any], words: dict[str, Any]) -> s
             f'<line x1="{low}" y1="{y}" x2="{high}" y2="{y}" '
             'stroke="currentColor" stroke-width="3"/>',
             f'<circle cx="{_x(delta["mean"], span)}" cy="{y}" r="4" fill="currentColor"/>',
-            f'<text x="{RIGHT + 14}" y="{y + 4}">{interval(delta)}</text>',
+            f'<text x="{RIGHT + 14}" y="{y + 4}">{labels[cell]}</text>',
         ]
     axis_y = TOP + ROW * len(CELLS) + 6
-    for tick in (-span / 1.25, 0.0, span / 1.25):
+    # Zero, the widest margin either way unless it would crowd zero's label, and the axis's
+    # ends when it spans well beyond the margins.
+    ticks = [0.0]
+    if float(_x(widest, span)) - float(_x(0.0, span)) >= TICK_GAP:
+        ticks += [-widest, widest]
+    if span > widest * 1.6:
+        ticks += [-span, span]
+    for tick in sorted(ticks):
         x = _x(tick, span)
         lines.append(f'<text x="{x}" y="{axis_y}" text-anchor="middle">{w.money(tick)}</text>')
     lines.append(
@@ -265,8 +283,25 @@ def dry_run_lines(
     return rows
 
 
-def deviations_lines(kind: str, words: dict[str, Any]) -> list[str]:
+def deviations_lines(
+    kind: str,
+    words: dict[str, Any],
+    deviations: tuple[dict[str, str], ...] = (),
+    checked: bool = True,
+) -> list[str]:
+    """PREREG-1's deviations, then the run's own, from the map's inputs; and the sentence that
+    says which: none only for a run with no deviation listed that the run checker passed in
+    full."""
     header = ["Deviation", "Dated", "What departs from PREREG-1", "Effect on this map"]
+    said = words["deviations"]
+    if kind == "dry-run":
+        sentences = [said["dry-run"]]
+    else:
+        sentences = [said["listed"]] if deviations else []
+        sentences += [said["unchecked"]] if not checked else []
+        sentences = sentences or [said["none"]]
+    own = [_row([d["number"], d["dated"], d["what"], d["effect"]]) for d in deviations]
+    paragraphs = [line for sentence in sentences for line in ("", str(sentence))]
     return [
         _row(header),
         _rule(len(header)),
@@ -279,8 +314,8 @@ def deviations_lines(kind: str, words: dict[str, Any]) -> list[str]:
                 "Every claim is judged on W, as sealed, and reported on W-d1 beside it",
             ]
         ),
-        "",
-        str(words["deviations"]["dry-run" if kind == "dry-run" else "none"]),
+        *own,
+        *paragraphs,
     ]
 
 
@@ -328,6 +363,8 @@ def map_markdown(
     kind: str,
     round_number: int,
     words: dict[str, Any],
+    deviations: tuple[dict[str, str], ...] = (),
+    checked: bool = True,
 ) -> str:
     primary = results["W"]["analysis"]
     head = w.headline(primary, kind, words, round_number)
@@ -371,7 +408,7 @@ def map_markdown(
         "",
         "## Deviations",
         "",
-        *deviations_lines(kind, words),
+        *deviations_lines(kind, words, deviations, checked),
         "",
         *HOW_TO_CHECK,
     ]
@@ -422,6 +459,7 @@ def proof_markdown(
     round_number: int,
     words: dict[str, Any],
     template: str,
+    deviations: tuple[dict[str, str], ...] = (),
 ) -> str:
     """The proof page's content: the template, written before the round, filled with the chosen
     words and the numbers."""
@@ -444,6 +482,9 @@ def proof_markdown(
         "components": "\n".join(components),
         "seed_source_sentence": w.seed_check(kind, signature, words, round_number),
         "c2_margin": w.plain(primary["cells"]["S1"]["margin"]),
+        "run_itself": words["run_itself"][
+            "dry-run" if kind == "dry-run" else ("listed" if deviations else "none")
+        ],
     }
     text = template
     for key, value in fills.items():
