@@ -12,6 +12,7 @@ import copy
 import datetime as dt
 import hashlib
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -451,3 +452,28 @@ def test_rehearse_needs_every_relay_a_preflight_two() -> None:
 )
 def test_the_preflight_refuses_each_broken_read(change: dict[str, Any], named: str) -> None:
     assert any(named in problem for problem in relays.judge(_report(**change), "attempt"))
+
+
+# No code but the frozen runner can read R_C (A7 review, finding 14).
+
+RELAY = re.compile(r"api[23]?\.drand\.sh|drand\.cloudflare\.com|drand\.love|api\.drand")
+CODE = (".py", ".mjs", ".js", ".ts", ".go", ".yml", ".yaml", ".sh", ".toml")
+
+
+def test_only_the_frozen_runner_names_a_relay_and_the_judge_opens_no_connection() -> None:
+    """Every tracked code file that names a drand relay: the frozen runner, which alone fetches a
+    round, and the preflight's judge, which names them only to read the runner's report. A new
+    file naming a relay is a new way to read a round, and fails here until it is argued for."""
+    listed = subprocess.run(
+        ["git", "ls-files", "-z"], capture_output=True, check=True, cwd=ROOT
+    ).stdout.decode("utf-8")
+    naming = sorted(
+        path
+        for path in listed.split("\0")
+        if path.endswith(CODE)
+        and RELAY.search((ROOT / path).read_text(encoding="utf-8", errors="replace"))
+    )
+    assert naming == [".github/confirm/relays.py", "scripts/confirm/run.py"]
+    judge = (ROOT / ".github" / "confirm" / "relays.py").read_text(encoding="utf-8")
+    network = r"^\s*(import|from)\s+(urllib|http|socket|ssl|requests|httpx|aiohttp)\b"
+    assert re.search(network, judge, re.MULTILINE) is None
