@@ -1,0 +1,539 @@
+"""The run checker (truth session 7, gate A3), each check failing on a planted mismatch of its kind.
+
+A fake source builds a complete, correct run of the confirmatory workflow:
+- the real workflow, lock and freeze C sums;
+- 100 parts and both results files, cross-referenced by sha256;
+- every job's log in GitHub's own format;
+- every artifact's digest, and an attestation for every subject.
+
+That run must pass. Then each test plants one mismatch, of the kinds the gate names (a command, the
+workflow or commit, an artifact's digest, an attestation, a launch record) and the rest the checker
+covers. Each plant must fail the check that names it, and only through that check's verdict.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import io
+import json
+import zipfile
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from scripts.check_run import archive, checks
+
+ROOT = Path(__file__).resolve().parents[2]
+SHA = "a" * 40
+RUN = 4242
+REPO = "owner/name"
+REPO_ID = 42
+NONCE = "0123456789abcdef0123456789abcdef"
+SIGNATURE = "ab" * 48
+UPLOAD = "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+
+
+def _zip(files: dict[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive_file:
+        for name, data in files.items():
+            archive_file.writestr(name, data)
+    return buffer.getvalue()
+
+
+def _log(commands: list[str], image: str = "ubuntu-26.04") -> str:
+    stamp = "2026-12-11T04:31:00.0000000Z "
+    lines = [
+        "﻿" + stamp + "Current runner version: '2.338.2'",
+        "##[group]Runner Image",
+        f"Image: {image}",
+        "Version: 20261129.15.1",
+        "##[endgroup]",
+    ]
+    for command in commands:
+        lines += [
+            f"##[group]Run {command}",
+            f"\x1b[36;1m{command}\x1b[0m",
+            "shell: /usr/bin/bash",
+            "##[endgroup]",
+        ]
+    return "\n".join(stamp + line if not line.startswith("﻿") else line for line in lines) + "\n"
+
+
+def _sums() -> dict[str, bytes]:
+    return {
+        name: (ROOT / "docs" / "truth" / "sealed" / name).read_bytes().replace(b"\r\n", b"\n")
+        for name in checks.SUMS
+    }
+
+
+class FakeRun:
+    """A complete, correct run, every piece of which a test may plant a fault in."""
+
+    def __init__(self, mode: str = "dry-run", nonce: str = "") -> None:
+        self.repo = REPO
+        self.expect = checks.Expect(mode, nonce)
+        self.on_main_value = True
+        self.unattested: set[str] = set()
+        self.forged: set[str] = set()
+        self.split: set[str] = set()
+        self.root = ROOT_BYTES
+        self.repo_ids: dict[str, str] = {}
+        self.other_runs: list[dict[str, Any]] = []
+        self.other_jobs: dict[int, list[dict[str, Any]]] = {}
+        self.files: dict[str, bytes] = {
+            checks.WORKFLOW: (ROOT / checks.WORKFLOW).read_bytes().replace(b"\r\n", b"\n"),
+            checks.LOCK: (ROOT / checks.LOCK).read_bytes().replace(b"\r\n", b"\n"),
+            **{f"docs/truth/sealed/{name}": data for name, data in _sums().items()},
+        }
+        imports = checks.expected_imports(_sums())
+        attempt = mode == "attempt"
+        head = {
+            "attempt": self.expect.label,
+            "round": checks.ROUND if attempt else None,
+            "signature": SIGNATURE if attempt else None,
+        }
+
+        def env(job: str) -> dict[str, Any]:
+            return {
+                "launched_frozen": True,
+                "imports": imports,
+                "numpy": checks.NUMPY,
+                "python": checks.PYTHON,
+                "github": {
+                    "GITHUB_RUN_ID": str(RUN),
+                    "GITHUB_SHA": SHA,
+                    "GITHUB_REPOSITORY": REPO,
+                    "GITHUB_JOB": job,
+                    "RUNNER_OS": "Linux",
+                },
+            }
+
+        self.run_meta: dict[str, Any] = {
+            "id": RUN,
+            "path": checks.WORKFLOW,
+            "event": "workflow_dispatch",
+            "head_branch": "main",
+            "head_sha": SHA,
+            "status": "completed",
+            "conclusion": "success",
+            "display_title": self.expect.title + " ",
+            "repository": {"id": REPO_ID, "full_name": REPO, "owner": {"login": "o", "id": 5}},
+            "actor": {"login": "o", "id": 5},
+            "triggering_actor": {"login": "someone-else", "id": 6},
+        }
+        self.jobs_list: list[dict[str, Any]] = []
+        self.logs: dict[int, str] = {}
+        self.parts: dict[str, bytes] = {}
+        next_id = 100
+
+        def add_job(name: str, commands: list[str]) -> None:
+            nonlocal next_id
+            next_id += 1
+            steps = [{"name": UPLOAD, "conclusion": "success"}]
+            self.jobs_list.append(
+                {
+                    "id": next_id,
+                    "name": name,
+                    "run_attempt": 1,
+                    "status": "completed",
+                    "conclusion": "success",
+                    "steps": steps,
+                }
+            )
+            self.logs[next_id] = _log(commands)
+
+        install = checks.shape.INSTALL
+        add_job(
+            "plan - the inputs, the clock, freeze C and the outside steps",
+            [
+                'python -I .github/confirm/plan.py >> "$GITHUB_OUTPUT"',
+                install,
+                checks.shape.CHECKER,
+                checks.shape.COMMANDS["plan"],
+                'python -I .github/confirm/relays.py "$RUNNER_TEMP/rehearsal.json" "x"',
+            ],
+        )
+        self.artifacts_list: list[dict[str, Any]] = []
+        self.zips: dict[int, bytes] = {}
+
+        def add_artifact(name: str, files: dict[str, bytes]) -> None:
+            data = _zip(files)
+            artifact_id = 9000 + len(self.artifacts_list)
+            self.zips[artifact_id] = data
+            self.artifacts_list.append(
+                {
+                    "id": artifact_id,
+                    "name": name,
+                    "digest": "sha256:" + hashlib.sha256(data).hexdigest(),
+                }
+            )
+
+        add_artifact("rehearsal", {"rehearsal.json": b'{"round":34052212}\n'})
+        if mode == "rehearse":
+            # As GitHub lists a rehearsal's skipped jobs: the part matrix once, unexpanded.
+            for job_id, skipped in (
+                (98, "part ${{ matrix.world }} ${{ matrix.cell }} ${{ matrix.slice }}/10"),
+                (99, "merge - both worlds, through the launcher"),
+            ):
+                self.jobs_list.append(
+                    {
+                        "id": job_id,
+                        "name": skipped,
+                        "run_attempt": 1,
+                        "status": "completed",
+                        "conclusion": "skipped",
+                        "steps": [],
+                    }
+                )
+            return
+        digests: dict[str, list[str]] = {w: [] for w in checks.WORLDS}
+        for world in checks.WORLDS:
+            for cell in checks.CELLS:
+                for index in range(checks.SLICES):
+                    name = f"part-{world}-{cell}-{index}of10.json"
+                    part = {
+                        **head,
+                        "world": world,
+                        "rows": {cell: [{"j": index, "seed": 1}]},
+                        "environment": env("part"),
+                    }
+                    data = (json.dumps(part, sort_keys=True, separators=(",", ":")) + "\n").encode()
+                    self.parts[name] = data
+                    digests[world].append(hashlib.sha256(data).hexdigest())
+                    command = (
+                        f"{checks.shape.LAUNCH} {self.expect.mode_args} --worlds {world} "
+                        f"--cells {cell} --chunk {index}/10 --workers 4 "
+                        "--raw-out /home/runner/work/_temp/parts"
+                    )
+                    add_job(
+                        f"part {world} {cell} {index}/10", [install, checks.shape.CHECKER, command]
+                    )
+                    add_artifact(f"part-{world}-{cell}-{index}", {name: data})
+        results = {}
+        for world in checks.WORLDS:
+            document = {
+                **head,
+                "world": world,
+                "commit": SHA,
+                "freeze_c_sums_sha256": checks.ANCHORED_SUMS,
+                "parts": [{"sha256": d} for d in sorted(digests[world])],
+                "merge_environment": env("merge"),
+            }
+            results[f"{self.expect.label}-{world}.json"] = (
+                json.dumps(document, sort_keys=True) + "\n"
+            ).encode()
+        add_job(
+            "merge - both worlds, through the launcher",
+            [
+                install,
+                checks.shape.CHECKER,
+                f"{checks.shape.LAUNCH} {self.expect.mode_args} "
+                "--merge /home/runner/work/_temp/parts",
+            ],
+        )
+        add_artifact("results", results)
+
+    # The Source interface.
+    def run(self, run_id: int) -> dict[str, Any]:
+        return self.run_meta
+
+    def jobs(self, run_id: int) -> list[dict[str, Any]]:
+        return self.jobs_list if run_id == RUN else self.other_jobs.get(run_id, [])
+
+    def log(self, job_id: int) -> str:
+        return self.logs[job_id]
+
+    def artifacts(self, run_id: int) -> list[dict[str, Any]]:
+        return self.artifacts_list
+
+    def artifact_zip(self, artifact_id: int) -> bytes:
+        return self.zips[artifact_id]
+
+    def workflow_runs(self, workflow: str) -> list[dict[str, Any]]:
+        return [{"id": RUN, "display_title": self.run_meta["display_title"]}, *self.other_runs]
+
+    def file_at(self, sha: str, path: str) -> bytes | None:
+        return self.files.get(path)
+
+    def on_main(self, sha: str) -> bool:
+        return self.on_main_value
+
+    def verify_attestation(
+        self, path: Path, workflow: str, sha: str, bundle: Path, trusted_root: Path
+    ) -> dict[str, Any] | None:
+        # A bundle verifies only as its own subject's, and only under the root it was signed in.
+        own = bundle.read_bytes() == _bundle(path.name)
+        if not own or trusted_root.read_bytes() != ROOT_BYTES:
+            return None
+        rid = self.repo_ids.get(path.name, str(REPO_ID))
+        return {
+            "verificationResult": {
+                "signature": {"certificate": {"sourceRepositoryIdentifier": rid}}
+            }
+        }
+
+    def download_attestations(self, path: Path, into: Path) -> list[Path]:
+        if path.name in self.unattested:
+            raise RuntimeError("no attestations found")
+        into.mkdir(parents=True, exist_ok=True)
+        bundle = into / "bundle.jsonl"
+        bundle.write_bytes(b"forged\n" if path.name in self.forged else _bundle(path.name))
+        if path.name in self.split:
+            (into / "second.jsonl").write_bytes(_bundle(path.name))
+            return [bundle, into / "second.jsonl"]
+        return [bundle]
+
+    def trusted_root(self) -> bytes:
+        return self.root
+
+
+ROOT_BYTES = b'{"trusted":"root"}\n'
+
+
+def _bundle(name: str) -> bytes:
+    return ('{"bundle":"' + name + '"}\n').encode()
+
+
+def _check(fake: FakeRun, tmp_path: Path) -> checks.Report:
+    return checks.check_run(fake, RUN, fake.expect, tmp_path)
+
+
+def _failed(report: checks.Report) -> list[str]:
+    return [c.name for c in report.checks if not c.ok]
+
+
+@pytest.mark.parametrize(("mode", "nonce"), [("dry-run", ""), ("attempt", NONCE), ("rehearse", "")])
+def test_a_correct_run_passes_every_check(mode: str, nonce: str, tmp_path: Path) -> None:
+    report = _check(FakeRun(mode, nonce), tmp_path)
+    assert report.ok, [(c.name, c.detail) for c in report.checks if not c.ok]
+
+
+def _part_job(fake: FakeRun, name: str = "part W N 3/10") -> dict[str, Any]:
+    return next(j for j in fake.jobs_list if j["name"] == name)
+
+
+def _replace_in_log(fake: FakeRun, job: dict[str, Any], old: str, new: str) -> None:
+    assert old in fake.logs[job["id"]]
+    fake.logs[job["id"]] = fake.logs[job["id"]].replace(old, new)
+
+
+def _artifact_of(fake: FakeRun, name: str) -> dict[str, Any]:
+    base = name.removesuffix("of10.json")
+    return next(a for a in fake.artifacts_list if a["name"] == base)
+
+
+COMMAND = checks.COMMANDS
+JOBS = checks.JOBS
+IDENTITY = checks.IDENTITY
+WORKFLOW = checks.WORKFLOW_CHECK
+ARTIFACTS = checks.ARTIFACTS
+PARTS = checks.PARTS
+ATTEST = checks.ATTESTATIONS
+NONCE_CHECK = checks.NONCE
+
+
+def test_a_command_without_isolation_fails(tmp_path: Path) -> None:
+    fake = FakeRun()
+    _replace_in_log(
+        fake, _part_job(fake), "python -I -u scripts/confirm", "python -u scripts/confirm"
+    )
+    assert _failed(_check(fake, tmp_path)) == [COMMAND]
+
+
+def test_another_entry_script_fails(tmp_path: Path) -> None:
+    fake = FakeRun("attempt", NONCE)
+    _replace_in_log(
+        fake, _part_job(fake, "part W-d1 S1 7/10"), "scripts/confirm/launch.py", "start.py"
+    )
+    assert _failed(_check(fake, tmp_path)) == [COMMAND]
+
+
+def test_the_launcher_before_freeze_c_s_checker_fails(tmp_path: Path) -> None:
+    fake = FakeRun()
+    job = next(j for j in fake.jobs_list if j["name"].startswith("merge"))
+    merge = f"{checks.shape.LAUNCH} --dry-run --merge /home/runner/work/_temp/parts"
+    fake.logs[job["id"]] = _log([checks.shape.INSTALL, merge, checks.shape.CHECKER])
+    assert _failed(_check(fake, tmp_path)) == [COMMAND]
+
+
+def test_another_runner_image_fails(tmp_path: Path) -> None:
+    fake = FakeRun()
+    _replace_in_log(fake, _part_job(fake), "Image: ubuntu-26.04", "Image: ubuntu-24.04")
+    assert _failed(_check(fake, tmp_path)) == [COMMAND]
+
+
+def test_another_workflow_or_a_commit_off_main_fails(tmp_path: Path) -> None:
+    fake = FakeRun()
+    fake.run_meta["path"] = ".github/workflows/other.yml"
+    assert _failed(_check(fake, tmp_path)) == [IDENTITY]
+    fake = FakeRun()
+    fake.on_main_value = False
+    assert _failed(_check(fake, tmp_path)) == [IDENTITY]
+    fake = FakeRun()
+    fake.run_meta["display_title"] = "confirm attempt " + NONCE
+    assert _failed(_check(fake, tmp_path)) == [IDENTITY]
+
+
+def test_a_workflow_other_than_the_rehearsed_one_fails(tmp_path: Path) -> None:
+    fake = FakeRun()
+    report = checks.check_run(
+        fake, RUN, checks.Expect("dry-run", workflow_sha256="0" * 64), tmp_path
+    )
+    assert _failed(report) == [WORKFLOW]
+    fake = FakeRun()
+    fake.files[checks.WORKFLOW] = fake.files[checks.WORKFLOW].replace(
+        b"ubuntu-26.04", b"ubuntu-latest", 1
+    )
+    assert _failed(_check(fake, tmp_path)) == [WORKFLOW]
+
+
+def test_freeze_c_sums_other_than_the_anchored_ones_fail(tmp_path: Path) -> None:
+    fake = FakeRun()
+    fake.files["docs/truth/sealed/SHA256SUMS-C"] += b"0" * 64 + b"  extra.py\n"
+    assert WORKFLOW in _failed(_check(fake, tmp_path))
+
+
+def test_a_part_whose_bytes_are_not_in_the_results_fails(tmp_path: Path) -> None:
+    fake = FakeRun()
+    name = "part-W-L-4of10.json"
+    artifact = _artifact_of(fake, name)
+    altered = fake.parts[name].replace(b'"seed":1', b'"seed":2')
+    fake.zips[artifact["id"]] = _zip({name: altered})
+    artifact["digest"] = "sha256:" + hashlib.sha256(fake.zips[artifact["id"]]).hexdigest()
+    assert _failed(_check(fake, tmp_path)) == [PARTS]
+
+
+def test_a_zip_other_than_github_s_record_fails(tmp_path: Path) -> None:
+    fake = FakeRun()
+    artifact = _artifact_of(fake, "part-W-d1-S3-9of10.json")
+    artifact["digest"] = "sha256:" + "0" * 64
+    failed = _failed(_check(fake, tmp_path))
+    assert ARTIFACTS in failed
+
+
+def test_a_part_without_a_verifying_attestation_fails(tmp_path: Path) -> None:
+    fake = FakeRun()
+    fake.unattested.add("part-W-S2-0of10.json")
+    assert _failed(_check(fake, tmp_path)) == [ATTEST]
+
+
+@pytest.mark.parametrize("plant", ["forged", "split"])
+def test_a_bundle_that_is_not_the_subject_s_own_one_fails(plant: str, tmp_path: Path) -> None:
+    fake = FakeRun()
+    getattr(fake, plant).add("part-W-d1-L-5of10.json")
+    report = _check(fake, tmp_path)
+    assert _failed(report) == [ATTEST]
+    assert "part-W-d1-L-5of10.json" in next(c.detail for c in report.checks if not c.ok)
+
+
+def test_a_trusted_root_other_than_the_signing_one_fails_every_subject(tmp_path: Path) -> None:
+    fake = FakeRun()
+    fake.root = b'{"trusted":"elsewhere"}\n'
+    report = _check(fake, tmp_path)
+    assert _failed(report) == [ATTEST]
+    assert all(result is None for result in report.attestations.values())
+
+
+def test_an_attestation_naming_another_repository_fails(tmp_path: Path) -> None:
+    fake = FakeRun("attempt", NONCE)
+    fake.repo_ids[f"{NONCE}-W.json"] = "999"
+    assert _failed(_check(fake, tmp_path)) == [ATTEST]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"environment.launched_frozen": False},
+        {"environment.imports": "0" * 64},
+        {"environment.numpy": "2.4.6"},
+        {"environment.python": "3.11.17"},
+        {"environment.github.GITHUB_RUN_ID": "1"},
+    ],
+)
+def test_a_part_with_another_launch_record_fails(change: dict[str, Any], tmp_path: Path) -> None:
+    fake = FakeRun()
+    name = "part-W-S1-2of10.json"
+    part = json.loads(fake.parts[name])
+    for key, value in change.items():
+        target = part
+        *path, last = key.split(".")
+        for step in path:
+            target = target[step]
+        target[last] = value
+    data = (json.dumps(part, sort_keys=True, separators=(",", ":")) + "\n").encode()
+    artifact = _artifact_of(fake, name)
+    fake.zips[artifact["id"]] = _zip({name: data})
+    artifact["digest"] = "sha256:" + hashlib.sha256(fake.zips[artifact["id"]]).hexdigest()
+    # Its digest is no longer the results' either; the launch record must be named on its own.
+    report = _check(fake, tmp_path)
+    detail = next(c.detail for c in report.checks if c.name == PARTS)
+    assert PARTS in _failed(report)
+    assert next(iter(change)).rsplit(".", 1)[-1].replace("GITHUB_RUN_ID", "run") in detail
+
+
+def test_a_re_run_after_an_upload_fails_and_one_before_it_passes(tmp_path: Path) -> None:
+    fake = FakeRun()
+    job = _part_job(fake)
+    earlier = copy.deepcopy(job) | {"id": 7, "run_attempt": 1, "conclusion": "failure"}
+    fake.logs[7] = fake.logs[job["id"]]
+    job["run_attempt"] = 2
+    fake.jobs_list.append(earlier)
+    assert _failed(_check(fake, tmp_path)) == [JOBS]  # its upload step had succeeded
+    earlier["steps"] = [{"name": UPLOAD, "conclusion": "skipped"}]
+    assert _check(fake, tmp_path).ok
+
+
+def test_a_second_run_of_the_nonce_that_started_parts_fails(tmp_path: Path) -> None:
+    fake = FakeRun("attempt", NONCE)
+    fake.other_runs.append({"id": 77, "display_title": f"confirm attempt {NONCE}"})
+    fake.other_jobs[77] = [
+        {"name": "part W N 0/10", "status": "completed", "conclusion": "skipped"}
+    ]
+    assert _check(fake, tmp_path).ok  # refused before the round: it blocks nothing
+    fake.other_jobs[77] = [
+        {"name": "part W N 0/10", "status": "completed", "conclusion": "failure"}
+    ]
+    assert _failed(_check(fake, tmp_path)) == [NONCE_CHECK]
+
+
+def test_the_archive_keeps_what_github_deletes(tmp_path: Path) -> None:
+    fake = FakeRun("attempt", NONCE)
+    report = _check(fake, tmp_path / "scratch")
+    folder = tmp_path / "archive"
+    written = {p.relative_to(folder).as_posix() for p in archive.write(report, folder)}
+    assert {
+        "report.json",
+        "run.json",
+        "jobs.json",
+        "artifacts.json",
+        "workflow.yml",
+        "trusted_root.jsonl",
+        "attestations.json",
+    } <= written
+    assert sum(1 for p in written if p.startswith("logs/")) == len(fake.jobs_list)
+    assert sum(1 for p in written if p.startswith("parts/")) == 100
+    assert (
+        sum(1 for p in written if p.startswith("attestations/")) == 103
+    )  # 100 parts, 2 results, the rehearsal
+    # Who dispatched is kept as a fact about rights; no account's login is written as a person.
+    run = json.loads((folder / "run.json").read_bytes())
+    assert (run["actor_is_owner"], run["triggering_actor_is_owner"]) == (True, False)
+    assert not {"actor", "triggering_actor"} & set(run)
+    assert b"someone-else" not in b"".join((folder / rel).read_bytes() for rel in written)
+    # The archive keeps the very bundles and root the checks verified, and nothing else.
+    for name, data in report.bundles.items():
+        assert (folder / "attestations" / f"{name}.jsonl").read_bytes() == data == _bundle(name)
+    assert (folder / "trusted_root.jsonl").read_bytes() == ROOT_BYTES
+    again = tmp_path / "again"
+    archive.write(report, again)
+    for rel in written:
+        assert (folder / rel).read_bytes() == (again / rel).read_bytes(), rel
+
+
+def test_a_skipped_part_outside_a_rehearsal_fails(tmp_path: Path) -> None:
+    fake = FakeRun()
+    _part_job(fake)["conclusion"] = "skipped"
+    assert JOBS in _failed(_check(fake, tmp_path))
