@@ -40,6 +40,15 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
   - #119 and #120 are synced with `main` and re-running CI. Each merges green, in turn, each synced
     again after the other.
   - Next: A5 (the verifiers) while CI runs, then A4 once #120 merges.
+- **2026-12-02, 06:50Z.**
+  - #120 (A2) merged as `761b61b` on 2026-12-01; A4's two dispatches ran on it and passed.
+  - #119 (A1) merged as `b1cd2ac`, and #121 (A5, the two verifiers) as `163296f`.
+  - A3, the run checker, is #124. It passes in full on the real dry run, whose results equal
+    freeze C's frozen records in every computed field.
+  - Next:
+    - #124 merges;
+    - A4's archives (the two rehearsals and session 6's frozen dry run) go in one pull request;
+    - A6's stand-in map is built from those archived parts.
 
 ## Decisions of this session
 
@@ -138,6 +147,114 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
   workflows (785 rows); `verify_claims` had reported the stale record as its one FAIL. After that:
   `workflow_shape_truth` passed (522 steps), `doc_truth` 20 of 20, the four checkers held, and
   ruff, the formatter and `mypy --strict` were clean.
+- **Merged.** #120 merged as the owner, as **`761b61b`** at 2026-12-01T15:19:34Z (head `6fc6d86`).
+  The workflow's sha256 at that commit, `3a41a4ea19a592572aa225b3780858b4ab045f57958741925bdeb56151ada9a8`,
+  is the rehearsed one the run checker requires. #119 (A1) merged after it, as **`b1cd2ac`** at
+  2026-12-02T05:50:02Z (head `88a21e5`).
+
+### A4. The rehearsals on `main`, through the confirmatory workflow
+
+- **S7-M-12 The two dispatches, both on `761b61b` (S7-D-06; read from the runs and the rehearse
+  run's report).**
+  - **rehearse**, run 46677810878, dispatched 2026-12-01T15:20:02Z, complete 15:21:26Z. Only the
+    plan job ran, as designed. Its preflight report:
+    - round 34052212 verified by all three relays (`api.drand.sh`, `api2.drand.sh`,
+      `drand.cloudflare.com`);
+    - freeze C's sums on `main` were `9a56c70c...`, the head was on `main`, and no results were on
+      `main`;
+    - numpy 2.4.4, Python 3.11.18, launched frozen, import digest `7b03ab1e...`.
+  - **dry-run**, run 46677876666, dispatched 15:20:21Z, complete 15:46:36Z, 26 minutes from
+    dispatch with the queue. It ran 102 jobs (the plan, 100 parts, the merge), every one on image
+    `ubuntu-26.04` 20261122.9.1, and produced 102 artifacts.
+- **S7-M-15 The dry run equals freeze C's frozen records (measured 2026-12-02).** For W and for
+  W-d1, `python -m scripts.check_run.compare <results>/dry-run-<world>.json
+  docs/truth/composition/dry-run-<world>.json` reports "equal in every computed field (analysis,
+  arms, attempt, code, launches, orders_digest_by_cell, per_item, replicates, round, rows,
+  shock_did, signature, world; parts' cells and replicates)". It is the sixth run to agree to the
+  bit (five in S6-M-45) and the first through the confirmatory workflow.
+
+### A5. Two independent verifiers (#121)
+
+- **F-62 (2026-12-01). drand's own Go module would have brought a GPL-3.0 dependency.**
+  `github.com/drand/drand/v2/crypto` builds a BN254 scheme whose kyber package links
+  `go.dedis.ch/fixbuf` (GPL-3.0), which this repository forbids.
+  - The repair: the verifier builds the scheme from drand's two crypto libraries,
+    `github.com/drand/kyber` v1.3.3 (MPL-2.0) and `github.com/drand/kyber-bls12381` v0.3.5 (MIT),
+    exactly as drand v2.1.8 assembles `bls-unchained-g1-rfc9380`.
+  - So the plan's "drand's Go reference implementation" is drand's own crypto, assembled as drand
+    does, not its module.
+  - CI's licence gate checks the compiled module set, and refuses any module whose licence title
+    is a GNU licence.
+- **Installs (S7-D-04), documented permanently in `scripts/beacon/README.md`:**
+  - Go 1.27.4 for Windows x64 from go.dev, 79,077,744 bytes, sha256 `178ab989...1e7e`, equal to
+    go.dev's published checksum, unpacked in `%USERPROFILE%\tools\go1.27.4`;
+  - `@noble/curves` 2.3.0 and `@noble/hashes` 2.3.0 from npm, pinned with their integrity hashes in
+    `package-lock.json`.
+- **S7-M-13 Three implementations agree (measured 2026-12-02 on this laptop; CI on #121).**
+  - For round 34052212, Python's frozen runner, JavaScript on noble and Go on kyber give the same
+    200 replicate seeds and the same bootstrap seed: seed 0 is 331397168051209365, seed 199 is
+    7076702250348176731, and the bootstrap seed is 602249894193166223.
+  - Each verifier also checks the sealed constants, verifies past rounds, rejects a flipped bit,
+    another round, another key and another DST, and fails each planted fault in a results
+    document.
+  - On this laptop: `node --test` 8 of 8 (0.66 s), `go test ./...` ok (2.0 s, go1.27.4
+    windows/amd64), `pytest tests/confirm_seeds` 2 passed.
+  - On #121's Linux CI the seeds, noble, Go and beacon jobs passed (25 checks passed, 3 skipped).
+- **Merged.** #121's head `8288d4f` contained `main` (`b1cd2ac`), the four checkers held with
+  `-I`, and nothing under the closed trees changed. Merged as the owner, as **`163296f`** at
+  2026-12-02T06:21:55Z.
+
+### A3. The run checker (#124)
+
+- **What it is.** `python -m scripts.check_run` reads a finished run of `confirm.yml` through
+  GitHub's API, checks it, and with `--archive` writes what GitHub deletes after 90 days. That is
+  the run and job metadata, every log, the workflow at the commit, the parts, the results, and the
+  attestation bundles with their trusted root. `--archive-only` gathers another workflow's run.
+  Its 37 tests fail each check on a planted mismatch of its kind.
+- **S7-M-14 A network cut exposed a defect before landing (measured 2026-12-02).**
+  - The first version verified each attestation online.
+  - During its run on the real dry run, the laptop's DNS failed (about 06:18 to 06:20Z: "lookup
+    api.github.com: no such host", then an i/o timeout). The subjects it could not reach were then
+    reported as "no attestation verifies", a network failure dressed as a verification failure.
+  - The repair: each subject's bundle is downloaded once, and a failed download is reported with
+    its reason. Each bundle is verified offline (`--bundle`, `--custom-trusted-root`) against one
+    trusted root fetched once, and the archive keeps exactly the bundles and root that were
+    verified.
+  - Measured: a download takes 2.4 s and an offline verification 0.15 s, and a second download
+    returns the same bytes.
+  - With the network blocked (a dead proxy makes `gh api` fail), the archived rehearsal bundle
+    re-verifies, and a copy of its subject with one byte added is refused.
+- **The real runs.** The rehearse run passes every check (24 s). The dry run passes every check
+  (818 s on a slow network):
+  - 102 jobs, each running the fixed command on the same image;
+  - 102 artifacts, each GitHub's recorded zip;
+  - 100 parts and 2 results files, every part launched frozen and exactly the results' record of
+    it;
+  - all 103 attestations verified.
+- **No account named as a person (2026-12-02).** The archive is committed to a public repository.
+  The first archive's `run.json` held the dispatcher's login twice. It now records only whether the
+  dispatcher was the repository's owner, by numeric id (`d510581`). A test plants another
+  triggering actor and requires its login nowhere in the archive.
+  - In the regenerated archives, the owner's name appears only inside the repository's own path,
+    which GitHub writes into every log and certificate (as it already appears in freeze C's frozen
+    records), and as the certificate's owner URI.
+  - The operator's second account appears nowhere.
+
+### A6. The map and the proof page, written blind (in progress)
+
+- **S7-M-16 A citation checked (2026-12-02).** Scheel, Schijen and Lakens (2021), AMPPS 4(2), read
+  through Crossref, OpenAlex and Semantic Scholar, which agree. The publisher's page refused an
+  automated fetch (403). The paper compared 71 registered reports (as of November 2018) with 152
+  standard reports in psychology, and found 96% positive results in the standard reports against
+  44% in the registered ones, "analyzing the first hypothesis of each article". The template said
+  "56% of their hypotheses found no support, against 4%". Those are the right complements, but the
+  count covered only each paper's first hypothesis. It now gives the paper's own numbers and that
+  restriction, and no longer gives the authors' suggested cause as the reason.
+- **A gap closed in the recomputation.** The map renders from the committed results file. The
+  first `recompute` compared only the fields it recomputes, so a planted extra field would have
+  passed and could have reached the page. `differences` now refuses any field the parts do not
+  determine, other than the head, the commit and freeze C's sums. It requires the sums to be the
+  sealed ones and the commit to be a full hash. Each refusal is a test.
 
 ## The gate (approved 2026-12-01)
 
