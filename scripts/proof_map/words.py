@@ -87,7 +87,9 @@ def c2_cell(analysis: dict[str, Any], name: str) -> str:
     ):
         return "identical"
     if delta["high95"] < 0:
-        return "better_not_by_margin"
+        # A gain shown above zero: below the margin when its whole interval is, else it
+        # reaches the margin without its one-sided bound clearing it.
+        return "below_margin" if -delta["low95"] < cell["margin"] else "better_not_by_margin"
     if delta["low95"] > 0:
         return "worse"
     return "no_difference_shown"
@@ -249,10 +251,19 @@ def headline(
     )
     if worse:
         found += " " + words["headline"]["c1_worse"].format(cells=listed(worse))
+    said = words["expected"]
+    expected = " ".join(
+        [
+            said["C2"]["some" if passed else "none"].format(c2_cells=listed(passed)),
+            said["C3"]["holds" if primary["holm"]["C3"] else "fails"],
+            said["source"],
+        ]
+    )
     return {
         "run_kind": words["run_kind"][kind].format(round=round_number),
         "claimed": words["headline"]["claimed"],
         "found": found,
+        "expected": expected,
         "check": words["headline"]["check"][kind].format(round=round_number),
     }
 
@@ -261,7 +272,16 @@ def short_claims(analysis: dict[str, Any], words: dict[str, Any]) -> dict[str, s
     """The proof page's table: one short verdict per claim and shock cell, with its numbers."""
     short = words["short"]
     failing = [words["cells"][c] for c in CELLS if c1_cell(analysis["cells"][c]) != "passes"]
-    out = {"C1": short["c1"]["holds" if analysis["C1"] else "fails"].format(cells=listed(failing))}
+    cells = analysis["cells"]
+    closest = min(CELLS, key=lambda c: (cells[c]["margin"] - cells[c]["delta"]["high95"], c))
+    out = {
+        "C1": short["c1"]["holds" if analysis["C1"] else "fails"].format(
+            cells=listed(failing),
+            closest=words["cells"][closest],
+            closest_hi=money(cells[closest]["delta"]["high95"]),
+            closest_margin=plain(cells[closest]["margin"]),
+        )
+    }
     for name in SHOCKS:
         out[f"C2 {name}"] = short["c2_cell"][c2_cell(analysis, name)].format_map(
             cell_numbers(analysis, name, words)

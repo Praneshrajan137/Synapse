@@ -4,13 +4,15 @@
 
 These numbers come from the dry run: development seeds D3 stand in for the confirmatory round, which did not exist when they were computed. They are a rehearsal, not results.
 
-## In three sentences
+## In four sentences
 
 Before any result existed, three claims were sealed: SYNAPSE is never materially worse than a strong ordering rule (C1); it is materially better where shocks arrive unannounced (C2); and it wastes less at equal fill where shelf lives are short (C3).
 
-SYNAPSE was never materially worse than the rule (C1 holds), and it was not shown better by the margin anywhere: neither in the three shock cells (C2) nor in waste at equal fill (C3).
+No. SYNAPSE was never materially worse than the rule (C1 holds), but it was not shown better by the margin anywhere: not in the three shock cells (C2), and not in waste at equal fill (C3).
 
-In the confirmatory run anyone can check it: its seeds come from drand round 34714612, a public random number nobody could know in advance; the code, the analysis and these words were frozen and anchored in Bitcoin before that round; and one command recomputes every number from the run's raw parts.
+That C2 would not be shown was expected (ADR-063, F-43). On development seeds, SYNAPSE's surge response, the one challenger it trusts, gained about 2 a store-day in S1, where C2's test needed a mean gain of about 16.4; even an instrument told of a surge the moment it begins gains only about 23. In S2 and S3 no challenger is trusted for a supplier's delay or outage, and on development seeds SYNAPSE placed exactly the incumbent's orders there. That C3 would not be shown was expected too (F-44): even perfect knowledge of each day's demand level, added to the incumbent's own rule for short shelf lives, cuts the cost of waste in L by about 6 a store-day, against a margin of 14.5. These expectations were recorded after the claims were sealed and before the round, all on development seeds: in ADR-063, in `docs/truth/composition/power.json`, and as findings F-43 and F-44 in `docs/truth/log/session-06.md`.
+
+In the confirmatory run anyone can check it: its seeds come from drand round 34714612, a public random number nobody could know in advance, whose number PREREG-1 fixed before it was emitted; the code, the analysis and this page's wording for every possible outcome were frozen and anchored in Bitcoin before that round, so the run's numbers only choose which words appear; and one Python command recomputes every number from the run's raw parts.
 
 ## On W, the sealed world (primary)
 
@@ -38,13 +40,13 @@ C1 holds on W: in every one of the five cells, SYNAPSE was not materially worse 
 
 C2 is not supported on W: in no shock cell was SYNAPSE shown materially better than the incumbent by the margin, under Holm's correction over the four superiority hypotheses.
 
-- S1 (a demand surge): SYNAPSE lowered cost by 2.09 a store-day [1.73, 2.55], but was not shown better by the margin of 16.02: the one-sided bound of the gain is +1.64.
-- S2 (a supplier's delay): no trusted challenger acted in any replicate, so SYNAPSE made the incumbent's decisions throughout; the difference is 0.00 [0.00, 0.00], and it was not shown better.
-- S3 (a supplier's outage): no trusted challenger acted in any replicate, so SYNAPSE made the incumbent's decisions throughout; the difference is 0.00 [0.00, 0.00], and it was not shown better.
+- S1 (a demand surge): SYNAPSE lowered cost by 2.09 a store-day [1.73, 2.55]: a gain whose whole 95% interval lies above zero and below the margin of 16.02, so a gain as large as the margin is outside it.
+- S2 (a supplier's delay): no challenger acted in any replicate, so SYNAPSE placed exactly the incumbent's orders throughout; the difference is 0.00 [0.00, 0.00], and it was not shown better.
+- S3 (a supplier's outage): no challenger acted in any replicate, so SYNAPSE placed exactly the incumbent's orders throughout; the difference is 0.00 [0.00, 0.00], and it was not shown better.
 
 ### C3: less waste at equal fill where shelf lives are short
 
-C3 is not supported on W: with short shelf lives, the cost of SYNAPSE's waste changed by -0.001 a store-day, with an upper bound of +0.001; the claim needed that bound below -14.53.
+C3 is not shown on W: with short shelf lives, the cost of SYNAPSE's waste changed by -0.001 a store-day, with an upper bound of +0.001; the claim needed that bound below -14.53.
 
 ### Holm's procedure over C2's three cells and C3
 
@@ -56,8 +58,8 @@ Margins: C2-S1 16.02, C2-S2 14.53, C2-S3 14.53, C3 14.53. A gain bound must exce
 
 ### What each named component did (ablations, 90% intervals)
 
-- The lane rule (Freshness Guardian) has a measured effect: removing it raises cost by 552.12 a store-day in L (shelf lives halved) [90%: +544.71, +559.17], an interval wholly outside the margin of 14.53.
-- The surge response (Disruption Shield) has no measured effect by PREREG-1's rule: in every cell, the 90% interval of what removing it changes lies inside the margin either way; in S1 (a demand surge) it is +2.09 [90%: +1.78, +2.47].
+- The lane rule (Freshness Guardian) has a measured effect: removing it raises SYNAPSE's own cost by 552.12 a store-day in L (shelf lives halved) [90%: +544.71, +559.17], an interval wholly outside the margin of 14.53.
+- The surge response (Disruption Shield) has an effect too small to count by PREREG-1's rule ("no measured effect"): in every cell, the 90% interval of what removing it changes lies within the margin either side of zero; in S1 (a demand surge) it is +2.09 [90%: +1.78, +2.47].
 
 | Component | N (no shock) | L (shelf lives halved) | S1 (a demand surge) | S2 (a supplier's delay) | S3 (a supplier's outage) | Verdict |
 |---|---|---|---|---|---|---|
@@ -70,7 +72,7 @@ D-4(a), the operator's autonomy mark, asks more than C1: a zero margin. A challe
 
 ![W-d1](figures/forest-W-d1.svg)
 
-On W-d1, the calibration's other reading, the verdict is the same.
+On W-d1, the world recalibrated under deviation 1, every verdict is the same.
 
 ### C1: never materially worse
 
@@ -94,13 +96,13 @@ C1 holds on W-d1: in every one of the five cells, SYNAPSE was not materially wor
 
 C2 is not supported on W-d1: in no shock cell was SYNAPSE shown materially better than the incumbent by the margin, under Holm's correction over the four superiority hypotheses.
 
-- S1 (a demand surge): SYNAPSE lowered cost by 2.48 a store-day [1.98, 3.08], but was not shown better by the margin of 16.06: the one-sided bound of the gain is +1.84.
-- S2 (a supplier's delay): no trusted challenger acted in any replicate, so SYNAPSE made the incumbent's decisions throughout; the difference is 0.00 [0.00, 0.00], and it was not shown better.
-- S3 (a supplier's outage): no trusted challenger acted in any replicate, so SYNAPSE made the incumbent's decisions throughout; the difference is 0.00 [0.00, 0.00], and it was not shown better.
+- S1 (a demand surge): SYNAPSE lowered cost by 2.48 a store-day [1.98, 3.08]: a gain whose whole 95% interval lies above zero and below the margin of 16.06, so a gain as large as the margin is outside it.
+- S2 (a supplier's delay): no challenger acted in any replicate, so SYNAPSE placed exactly the incumbent's orders throughout; the difference is 0.00 [0.00, 0.00], and it was not shown better.
+- S3 (a supplier's outage): no challenger acted in any replicate, so SYNAPSE placed exactly the incumbent's orders throughout; the difference is 0.00 [0.00, 0.00], and it was not shown better.
 
 ### C3: less waste at equal fill where shelf lives are short
 
-C3 is not supported on W-d1: with short shelf lives, the cost of SYNAPSE's waste changed by -0.003 a store-day, with an upper bound of +0.001; the claim needed that bound below -14.53.
+C3 is not shown on W-d1: with short shelf lives, the cost of SYNAPSE's waste changed by -0.003 a store-day, with an upper bound of +0.001; the claim needed that bound below -14.53.
 
 ### Holm's procedure over C2's three cells and C3
 
@@ -112,8 +114,8 @@ Margins: C2-S1 16.06, C2-S2 14.53, C2-S3 14.53, C3 14.53. A gain bound must exce
 
 ### What each named component did (ablations, 90% intervals)
 
-- The lane rule (Freshness Guardian) has a measured effect: removing it raises cost by 446.91 a store-day in L (shelf lives halved) [90%: +441.30, +452.53], an interval wholly outside the margin of 14.53.
-- The surge response (Disruption Shield) has no measured effect by PREREG-1's rule: in every cell, the 90% interval of what removing it changes lies inside the margin either way; in S1 (a demand surge) it is +2.48 [90%: +2.06, +2.98].
+- The lane rule (Freshness Guardian) has a measured effect: removing it raises SYNAPSE's own cost by 446.91 a store-day in L (shelf lives halved) [90%: +441.30, +452.53], an interval wholly outside the margin of 14.53.
+- The surge response (Disruption Shield) has an effect too small to count by PREREG-1's rule ("no measured effect"): in every cell, the 90% interval of what removing it changes lies within the margin either side of zero; in S1 (a demand surge) it is +2.48 [90%: +2.06, +2.98].
 
 | Component | N (no shock) | L (shelf lives halved) | S1 (a demand surge) | S2 (a supplier's delay) | S3 (a supplier's outage) | Verdict |
 |---|---|---|---|---|---|---|

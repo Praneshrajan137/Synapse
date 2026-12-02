@@ -51,7 +51,8 @@ def analysis(
     deltas = {
         "passed": (-20.0, -22.0, -18.0),
         "identical": (0.0, 0.0, 0.0),
-        "better_not_by_margin": (-2.0, -2.5, -1.5),
+        "below_margin": (-2.0, -2.5, -1.5),
+        "better_not_by_margin": (-15.0, -18.0, -12.0),
         "no_difference_shown": (0.5, -0.5, 1.5),
         "worse": (3.0, 2.0, 4.0),
     }
@@ -134,7 +135,14 @@ def _render_everything(a: dict[str, Any], b: dict[str, Any]) -> list[str]:
 
 
 C1_OUTCOMES = ("passes", "fails_cost", "fails_fill", "fails_both")
-C2_OUTCOMES = ("passed", "identical", "better_not_by_margin", "no_difference_shown", "worse")
+C2_OUTCOMES = (
+    "passed",
+    "identical",
+    "below_margin",
+    "better_not_by_margin",
+    "no_difference_shown",
+    "worse",
+)
 C3_OUTCOMES = ("holds", "fails_waste", "fails_fill", "fails_both")
 
 
@@ -207,7 +215,7 @@ def test_a_measured_effect_says_which_way_removing_it_moves_cost(mean: float, ve
             numbers = a["cells"][cell]["ablations"][component]
             numbers.update(mean=mean, low90=mean - 5.0, high90=mean + 5.0)
     text = w.claim_sentences(a, "W", WORDS)["components"]["freshness_guardian"]
-    assert f"removing it {verb} cost by 552.00 a store-day" in text
+    assert f"removing it {verb} SYNAPSE's own cost by 552.00 a store-day" in text
     assert ("[90%: +547.00, +557.00]" if mean > 0 else "[90%: -557.00, -547.00]") in text
 
 
