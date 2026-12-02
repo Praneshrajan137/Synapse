@@ -1,0 +1,240 @@
+# Tasks: the console's perceptual language (ADR-065)
+
+The design lives in `docs/adr/ADR-065-the-perceptual-language.md`. This file is the ledger: each task's body, its acceptance check, and its state.
+
+**Rules**
+- A task is discharged (`[x]`) only when the CI check it names has passed on a pushed commit. Authored but not discharged is `[~]`; `[~]` counts zero.
+- Exactly one agent executes: the main session. Authoring agents write files and run nothing.
+- Every number here is measured in CI or read in code, never typed in as a target result. A ratchet baseline comes from a CI artifact.
+- Each stage is one PR from a fresh branch. Edits to the FE-INV registry and tests ride with the code they cover (G2).
+
+## Stage 1: Eyes (branch `feat/perceptual-language`, PR 1)
+
+- [ ] 1.1 **Grid runner.** Write `frontend/playwright.grid.config.ts` and `frontend/tests/grid/**`: the cell list, the spec, the per-cell checks, the per-cell JSON, and the comparator.
+  - The per-cell checks are axe (wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa), smallest rendered text, interactive targets under 24 px, two-way scroll at narrow widths, and running infinite animations.
+  - Demo: the job log prints the planned and collected cell counts, and the job fails if they differ.
+- [ ] 1.2 **Seeds.** Add harness scenarios so that every primary surface renders populated, and Overview and Review render these states: not receiving, degraded, review pending, failed read.
+- [ ] 1.3 **CI job.** Add the `perceptual-grid` job and a `workflow_dispatch` trigger to `.github/workflows/frontend.yml`. Declare its blocking steps where the repository requires it, and regenerate `docs/state/GATE_SURFACE.md`.
+- [ ] 1.4 **The check can fail.** A self-test cell renders planted low-contrast text, and the run fails unless axe reports it.
+- [ ] 1.5 **Baseline.** `frontend/spec/grid/baseline.json` is committed from the comparator's CI candidate, never typed. A later run that raises any total fails.
+- [ ] 1.6 **Eyes used.** The main session downloads the artifact and reads the screenshots. It records the start column of the ADR's calibration table from the measured totals.
+
+## Stage 2: Foundation (branch `feat/perceptual-foundation`, stacked on stage 1, PR 2)
+
+### 2.0 The contract every stage-2 author follows
+
+**Theme ids** are `light`, `dark`, `light-hc` and `dark-hc`, set as `<html data-theme>`. The persisted choice is one of `system`, `light`, `dark`, `light-hc` and `dark-hc`, with `system` as the default. `system` resolves from `prefers-color-scheme` and `prefers-contrast`. A persisted old value `hc` migrates to `dark-hc`.
+
+The theme menu labels are:
+
+| Choice | Label |
+|---|---|
+| `system` | "Match system" |
+| `light` | "Light" |
+| `dark` | "Dark" |
+| `light-hc` | "Light, high contrast" |
+| `dark-hc` | "Dark, high contrast" |
+
+**CSS variables** come only from the generated `frontend/src/styles/tokens.generated.css`.
+- A colour role `color.a.b` becomes `--color-a-b`, holding sRGB channels `R G B`. Use it as `rgb(var(--color-a-b))` or `rgb(var(--color-a-b) / 0.4)`.
+- The roles are:
+  - `surface-canvas`, `surface-panel`, `surface-raised`, `surface-sunken`
+  - `text-primary`, `text-secondary`, `text-tertiary`, `text-inverse`
+  - `border-subtle`, `border-strong`
+  - `tier-1` to `tier-4`
+  - `interactive-base`, `interactive-subtle`
+  - `focus-ring`
+  - `attention-fg`, `attention-base`, `attention-subtle`
+  - `fault-fg`, `fault-base`, `fault-subtle`
+  - `verified-fg`, `verified-base`, `verified-subtle`
+  - `degraded-fg`, `degraded-base`, `degraded-subtle`
+  - `agent-<kebab name>` for each of the eight agents, and `agent-rest`
+- Scalars:
+  - `--motion-feedback` 80ms, `--motion-enter` 160ms, `--motion-exit` 120ms, `--motion-change` 900ms, `--motion-attention` 1500ms, `--motion-attention-iterations` 3
+  - `--ease-standard`, `--ease-enter`, `--ease-exit`, `--ease-attention`
+  - `--radius-sm` 4px, `--radius-md` 6px, `--radius-lg` 8px
+  - `--elevation-overlay`
+  - `--interaction-hover-alpha`
+  - `--focus-ring-width`, 2px, or 3px in the high-contrast themes
+
+No `--syn-*` variable exists after this stage.
+
+**Tailwind colour classes** (`bg-`, `text-`, `border-`, `ring-`, `fill-`, `stroke-`, `from-` and so on):
+
+| Class | Role |
+|---|---|
+| `canvas` | surface.canvas |
+| `surface` | surface.panel |
+| `surface-raised` | surface.raised, for overlays only |
+| `surface-sunken` | surface.sunken |
+| `ink` | text.primary |
+| `ink-muted` | text.secondary |
+| `ink-subtle` | text.tertiary |
+| `ink-inverse` | text.inverse |
+| `border` | border.subtle |
+| `border-strong` | border.strong |
+| `tier-1` to `tier-4` | tier |
+| `interactive`, `interactive-subtle` | interactive |
+| `focus` | focus.ring |
+| `attention`, `attention-fg`, `attention-subtle` | attention |
+| `fault`, `fault-fg`, `fault-subtle` | fault |
+| `verified`, `verified-fg`, `verified-subtle` | verified |
+| `degraded`, `degraded-fg`, `degraded-subtle` | degraded |
+| `agent-<kebab name>`, `agent-rest` | agent identity |
+
+The plain name (`attention`, `fault` and so on) is the `.base` role, for fills, dots and borders. Use `-fg` for text on canvas, panel or sunken surfaces, and `-subtle` for tinted backgrounds.
+
+**Retired classes, and what replaces them.** Decide each use by its meaning. The second column is the default.
+
+| Retired | Replace with |
+|---|---|
+| `surface-overlay` | `surface-raised` when the element is an overlay (dialog, popover, menu, palette, toast); otherwise `surface` |
+| `surface-raised` used for hover, a selected row or a nested card | hover: the `syn-hover` class; selected: `bg-interactive-subtle`; nested card: `syn-card` |
+| `signal-danger` | `fault` (`text-fault-fg`, `bg-fault-subtle`, `bg-fault` for dots, `border-fault`) |
+| `signal-warning` | `attention` (same pattern). Use `degraded` when the meaning is "running on reduced information" |
+| `signal-success` | `verified`, but only when the state was checked against evidence: chain verified, outcome confirmed, audit row recorded. Otherwise neutral (`text-ink-muted`, no colour). "Live", "connected", "up" and "healthy" are neutral |
+| `signal-info` | neutral (`text-ink-muted`). Use `interactive` for a link, selection or action |
+| `confidence-ok` | neutral |
+| `confidence-warn`, `confidence-risk` | `attention` when it marks confidence below a gate. Otherwise by meaning: `fault` for a failure, `degraded` for reduced information |
+| `state-degraded` | `degraded` |
+| `state-synthetic` | neutral text plus a dashed form: `border border-dashed border-border-strong text-ink-muted` |
+| `accent`, `brand` | `interactive` for a link, focus, selection or the active-nav marker; otherwise neutral. The logo is drawn in `ink` |
+| `bg-gradient-confidence` | removed. Show confidence with the confidence track |
+
+**Inline styles that use old variables:**
+
+| Old | New |
+|---|---|
+| `--syn-canvas` | `--color-surface-canvas` |
+| `--syn-surface` | `--color-surface-panel` |
+| `--syn-surface-raised`, `--syn-overlay` | `--color-surface-raised` |
+| `--syn-surface-sunken` | `--color-surface-sunken` |
+| `--syn-ink` | `--color-text-primary` |
+| `--syn-ink-muted` | `--color-text-secondary` |
+| `--syn-ink-subtle` | `--color-text-tertiary` |
+| `--syn-ink-inverse` | `--color-text-inverse` |
+| `--syn-border` | `--color-border-subtle` |
+| `--syn-border-strong` | `--color-border-strong` |
+| `--syn-tier-N` | `--color-tier-N` |
+| `--syn-brand`, `--syn-accent` | `--color-interactive-base` |
+| `--syn-signal-*`, `--syn-confidence-*` | the role from the class table |
+| `var(--syn-agent-x)` | `rgb(var(--color-agent-x))` |
+| `var(--syn-neutral-mix)` | `rgb(var(--color-agent-rest))` |
+| `var(--syn-state-degraded)` | `rgb(var(--color-degraded-base))` |
+| `var(--syn-state-synthetic)` | removed |
+
+**Removed from `lib/chromatics.ts`:** `confidenceColor`, the confidence stops, `vsupChromaFactor`, `degradedStateColor` and `syntheticStateColor`.
+
+**Added:** `confidenceRole(value)`, which returns:
+- `"attention"` below `CONFIDENCE_GATE.high`, 0.80;
+- `"neutral"` at or above it;
+- `"unknown"` when the value is not finite.
+
+`CONFIDENCE_GATE` and `confidenceZone` stay. Every confidence cut-off anywhere in `src` comes from `CONFIDENCE_GATE`.
+
+**Type:**
+
+| Old | New |
+|---|---|
+| `text-2xs`, and arbitrary sizes under 12 px (`text-[0.6rem]`, `text-[8px]`, `text-[10px]`, SVG `fontSize` under 12) | `text-xs` (12 px) |
+| `text-lg` | `text-xl` for a heading; `text-base` otherwise |
+| `text-5xl` | `text-4xl` |
+| `text-display-sm` | `text-xl` |
+| `text-display-md` | `text-2xl` |
+| `text-display-lg` | `text-3xl` |
+| `text-display-xl`, `text-display-2xl` | `text-4xl` |
+| `font-display` | removed (the sans face). Headings keep `font-semibold` |
+| `font-medium`, `font-bold` | `font-semibold` |
+| `uppercase` together with letter-spacing (`tracking-wide`, `tracking-wider`, `tracking-[…]`) on labels | remove both. Write the source text in sentence case |
+| `font-mono` | keep, for ids, hashes and code only. Numbers use the sans face with `tabular-nums` |
+
+The resulting scale is `xs` 12/16, `sm` 14/20, `base` 16/24, `xl` 20/28, `2xl` 24/32, `3xl` 30/36 and `4xl` 40/44.
+
+**Depth, radius and focus:**
+- Remove `shadow-e0` to `shadow-e4`. Overlay components (Radix dialog, popover, dropdown and tooltip content, the command palette, the toaster) use `shadow-overlay`.
+- `syn-card-raised` and `syn-hero` become `syn-card`.
+- `rounded-xs` becomes `rounded-sm`, and `rounded-xl` becomes `rounded-lg`.
+- Delete `shadow-focus`, `focus-visible:shadow-focus` and `focus-visible:outline-none`. `global.css` draws one focus outline for every element.
+
+**Motion:**
+- Remove these, and replace them with the static channel they decorated:
+  - `animate-pulse-confidence`, `animate-breathe`, `animate-demo-pulse`
+  - `animate-urgent-pulse`, `animate-shimmer`, `animate-pulse`
+  - `animate-fade-in`
+  - every framer-motion `repeat: Infinity`
+- `animate-arrive` becomes `animate-enter`, which plays once.
+- A pending-review indicator (the queue's pending dot, and the attention dot for an escalation) gets `animate-attention`, which runs three iterations.
+- Durations:
+
+  | Old | New |
+  |---|---|
+  | `duration-instant` | `duration-0` |
+  | `duration-fast` | `duration-feedback` |
+  | `duration-medium`, `duration-slow`, `duration-arrive` | `duration-enter` |
+  | `duration-urgent` | removed |
+
+- Easings:
+
+  | Old | New |
+  |---|---|
+  | `ease-emphasized` | `ease-exit` |
+  | `ease-entrance` | `ease-enter` |
+
+- `transition-all` becomes `transition-colors` or `transition-opacity`.
+- Width and height transitions on bars and meters are removed, because values never tween.
+
+**Honesty marks:**
+- `SyntheticBadge`: neutral, a dashed border, the glyph ◌ and the text "Demo traffic". It never moves.
+- `InitiatorBadge`:
+  - autonomous: neutral, a solid border, ⟳, "Self-initiated";
+  - synthetic: as `SyntheticBadge`;
+  - operator: no badge.
+- `ConfidenceChip`:
+  - always the two-decimal number;
+  - `data-zone` is set to `low`, `escalation` or `autonomous`;
+  - below 0.80: `text-attention-fg bg-attention-subtle`;
+  - otherwise: `text-ink-muted bg-surface-sunken`;
+  - a non-finite value renders "—" with the accessible name "Confidence unknown".
+- The confidence gauge draws a 0 to 1 track with ticks at 0.70 and 0.80 and a marker, instead of an angle.
+
+**Badge tones** become `neutral | attention | fault | verified | degraded | interactive`.
+
+### 2.1 to 2.8
+
+- [ ] 2.1 **Colour system v3** (`design-system/color/**` and the chromatic job in `ci.yml`). Includes:
+  - roles and values from ADR-065 section 3.2;
+  - four resolved themes;
+  - the generated console file;
+  - invariants changed as the ADR's table says;
+  - `lint-hex` extended;
+  - version 3.0.0;
+  - the CI artifact of generated files.
+
+  Demo: the chromatic job runs every listed invariant over four themes.
+- [ ] 2.2 **Generated files committed** from the chromatic job's artifact, after which `git diff --exit-code` passes on `dist/` and on `frontend/src/styles/tokens.generated.css`.
+- [ ] 2.3 **Frontend foundation.** Covers:
+  - `tailwind.config.ts` and `src/styles/**`;
+  - the theme store and the theme menu;
+  - `providers.tsx` and `index.html`;
+  - `lib/chromatics.ts`, `lib/confidence.ts`, `lib/agent-identity.ts` and the new `lib/css-tokens.ts`;
+  - the WebGL and MapLibre palettes, read from CSS variables at runtime;
+  - `lib/supply-graph.ts`.
+- [ ] 2.4 **Design-system components migrated.** Covers `src/design-system/**` and `src/visualization/**`, their tests and stories, and the FE-INV registry entries 004, 007, 034, 036, 040, 050 and 072, plus the `tokens.css` path.
+- [ ] 2.5 **Screens migrated.** Covers `src/surfaces/**`, `src/app/**`, `src/hooks/**`, `src/state/**` and the rest of `src/lib/**`, the e2e specs, and the effectiveness scenarios that copy colours.
+- [ ] 2.6 **Grammar tests that can fail.**
+  - No loops: zero infinite animations in `src` and `tailwind.config.ts`.
+  - No retired token or class anywhere in `src`.
+  - A copy ratchet whose count comes from CI.
+- [ ] 2.7 **Typeface.**
+  - Self-host Atkinson Hyperlegible Next and Mono.
+  - Ship their licence with them.
+  - Check in CI that tabular figures are present and that first-render font bytes are 120 KB or less.
+  - If either check fails, keep Inter and record why in the ADR.
+- [ ] 2.8 **Close the stage.**
+  - The three visual baselines are regenerated through the bot path and inspected.
+  - CLAUDE.md's Chromatic System Rules are reworded under decision 1.
+  - No grid total rises against the stage 1 baseline.
+
+## Stages 3 to 6
+
+Their scope and acceptance checks are in ADR-065 section 8. Each stage's task bodies are written here when the stage opens.
