@@ -733,14 +733,14 @@
       "smallText": 98
     },
     "surface--mission-control--dark--1280": {
-      "axeNodes": 14,
+      "axeNodes": 12,
       "idleMovers": 5,
       "infiniteAnimations": 5,
       "smallTargets": 4,
       "smallText": 127
     },
     "surface--mission-control--dark--320": {
-      "axeNodes": 14,
+      "axeNodes": 12,
       "idleMovers": 5,
       "infiniteAnimations": 5,
       "reflowRegions": 1,
@@ -770,7 +770,7 @@
       "smallText": 126
     },
     "surface--mission-control--hc--768": {
-      "axeNodes": 10,
+      "axeNodes": 8,
       "idleMovers": 5,
       "infiniteAnimations": 5,
       "smallTargets": 3,
@@ -1063,14 +1063,14 @@
       "smallText": 30
     },
     "surface--twin-lab--dark--1280": {
-      "axeNodes": 4,
+      "axeNodes": 3,
       "idleMovers": 4,
       "infiniteAnimations": 4,
       "smallTargets": 6,
       "smallText": 69
     },
     "surface--twin-lab--dark--320": {
-      "axeNodes": 4,
+      "axeNodes": 3,
       "idleMovers": 4,
       "infiniteAnimations": 4,
       "reflowRegions": 1,
@@ -1078,14 +1078,14 @@
       "smallText": 68
     },
     "surface--twin-lab--dark--768": {
-      "axeNodes": 4,
+      "axeNodes": 3,
       "idleMovers": 4,
       "infiniteAnimations": 4,
       "smallTargets": 5,
       "smallText": 69
     },
     "surface--twin-lab--hc--1280": {
-      "axeNodes": 4,
+      "axeNodes": 3,
       "idleMovers": 4,
       "infiniteAnimations": 4,
       "smallTargets": 6,
@@ -1100,7 +1100,7 @@
       "smallText": 68
     },
     "surface--twin-lab--hc--768": {
-      "axeNodes": 4,
+      "axeNodes": 3,
       "idleMovers": 4,
       "infiniteAnimations": 4,
       "smallTargets": 5,
@@ -1134,14 +1134,14 @@
     }
   },
   "planned": 168,
-  "procedure": 2,
+  "procedure": 4,
   "source": {
     "ref": "refs/pull/122/merge",
-    "run_id": "46831296457",
-    "sha": "ad8dd3507e9682276d216e7b389b15a2d5334c0a"
+    "run_id": "46842823739",
+    "sha": "6e09d5fff5f8f2d0d04198759284be888beacfca"
   },
   "totals": {
-    "axeNodes": 1380,
+    "axeNodes": 1369,
     "idleMovers": 397,
     "infiniteAnimations": 397,
     "reflowRegions": 45,
