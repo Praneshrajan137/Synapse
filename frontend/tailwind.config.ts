@@ -1,69 +1,169 @@
 import type { Config } from "tailwindcss";
 
-// SYNAPSE design tokens — colors track decision tiers and confidence ramps
-// defined in tier_router.py and I-5. CSS variables (in src/styles/tokens.css)
-// are the canonical values; Tailwind references them so dark/light/HC themes
-// only need to swap a single token layer.
+// Tailwind bound to the console's perceptual language (ADR-065; the class table is
+// section 2.0 of .kiro/specs/perceptual-language/tasks.md).
+//
+// Every colour, radius, shadow, duration and easing below is a variable that
+// src/styles/tokens.generated.css declares; the colour build writes that file with
+// one block per theme (`[data-theme="light"]`, `"dark"`, `"light-hc"`, `"dark-hc"`).
+// A colour variable holds sRGB channels, so `<alpha-value>` works with every role.
+//
+// The scales are REPLACED, not extended: a class outside the language generates no
+// CSS. The grammar tests in src/lib/__tests__ fail on the retired names, because
+// Tailwind ignores an unknown class silently.
 
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx,mdx}"],
-  darkMode: ["class", '[data-theme="dark"]'],
+  // `dark:` applies under both dark themes.
+  darkMode: [
+    "variant",
+    '&:where([data-theme="dark"], [data-theme="dark"] *, [data-theme="dark-hc"], [data-theme="dark-hc"] *)',
+  ],
   theme: {
+    colors: {
+      transparent: "transparent",
+      current: "currentColor",
+      inherit: "inherit",
+      canvas: "rgb(var(--color-surface-canvas) / <alpha-value>)",
+      surface: {
+        DEFAULT: "rgb(var(--color-surface-panel) / <alpha-value>)",
+        // Overlays only: dialogs, popovers, menus, the palette, toasts.
+        raised: "rgb(var(--color-surface-raised) / <alpha-value>)",
+        sunken: "rgb(var(--color-surface-sunken) / <alpha-value>)",
+      },
+      ink: {
+        DEFAULT: "rgb(var(--color-text-primary) / <alpha-value>)",
+        muted: "rgb(var(--color-text-secondary) / <alpha-value>)",
+        subtle: "rgb(var(--color-text-tertiary) / <alpha-value>)",
+        inverse: "rgb(var(--color-text-inverse) / <alpha-value>)",
+      },
+      border: {
+        DEFAULT: "rgb(var(--color-border-subtle) / <alpha-value>)",
+        strong: "rgb(var(--color-border-strong) / <alpha-value>)",
+      },
+      // Ordinal lightness, one neutral ramp (I-8; tier_router.py: 1 fast, 4 Monte Carlo).
+      tier: {
+        1: "rgb(var(--color-tier-1) / <alpha-value>)",
+        2: "rgb(var(--color-tier-2) / <alpha-value>)",
+        3: "rgb(var(--color-tier-3) / <alpha-value>)",
+        4: "rgb(var(--color-tier-4) / <alpha-value>)",
+      },
+      // What the reader can act on: links, the primary action, selection.
+      interactive: {
+        DEFAULT: "rgb(var(--color-interactive-base) / <alpha-value>)",
+        subtle: "rgb(var(--color-interactive-subtle) / <alpha-value>)",
+      },
+      focus: "rgb(var(--color-focus-ring) / <alpha-value>)",
+      // The four meanings that earn colour. The plain name is the `.base` role, for
+      // fills, dots and borders; `-fg` is text on canvas, panel or sunken surfaces;
+      // `-subtle` is a tinted background.
+      attention: {
+        DEFAULT: "rgb(var(--color-attention-base) / <alpha-value>)",
+        fg: "rgb(var(--color-attention-fg) / <alpha-value>)",
+        subtle: "rgb(var(--color-attention-subtle) / <alpha-value>)",
+      },
+      fault: {
+        DEFAULT: "rgb(var(--color-fault-base) / <alpha-value>)",
+        fg: "rgb(var(--color-fault-fg) / <alpha-value>)",
+        subtle: "rgb(var(--color-fault-subtle) / <alpha-value>)",
+      },
+      verified: {
+        DEFAULT: "rgb(var(--color-verified-base) / <alpha-value>)",
+        fg: "rgb(var(--color-verified-fg) / <alpha-value>)",
+        subtle: "rgb(var(--color-verified-subtle) / <alpha-value>)",
+      },
+      degraded: {
+        DEFAULT: "rgb(var(--color-degraded-base) / <alpha-value>)",
+        fg: "rgb(var(--color-degraded-fg) / <alpha-value>)",
+        subtle: "rgb(var(--color-degraded-subtle) / <alpha-value>)",
+      },
+      // Agent identity, rationed (INV-CLR-012: the hues are frozen).
+      agent: {
+        "demand-prophet": "rgb(var(--color-agent-demand-prophet) / <alpha-value>)",
+        "routing-navigator": "rgb(var(--color-agent-routing-navigator) / <alpha-value>)",
+        "inventory-sentinel": "rgb(var(--color-agent-inventory-sentinel) / <alpha-value>)",
+        "freshness-guardian": "rgb(var(--color-agent-freshness-guardian) / <alpha-value>)",
+        "pricing-oracle": "rgb(var(--color-agent-pricing-oracle) / <alpha-value>)",
+        "disruption-shield": "rgb(var(--color-agent-disruption-shield) / <alpha-value>)",
+        "supplier-trust": "rgb(var(--color-agent-supplier-trust) / <alpha-value>)",
+        "sustainability-agent": "rgb(var(--color-agent-sustainability-agent) / <alpha-value>)",
+        rest: "rgb(var(--color-agent-rest) / <alpha-value>)",
+      },
+    },
+    // ADR-065 3.4: 12, 14, 16, 20, 24, 30 and 40 px. Nothing is smaller than 12 px.
+    fontSize: {
+      xs: ["0.75rem", { lineHeight: "1rem" }],
+      sm: ["0.875rem", { lineHeight: "1.25rem" }],
+      base: ["1rem", { lineHeight: "1.5rem" }],
+      xl: ["1.25rem", { lineHeight: "1.75rem" }],
+      "2xl": ["1.5rem", { lineHeight: "2rem" }],
+      "3xl": ["1.875rem", { lineHeight: "2.25rem" }],
+      "4xl": ["2.5rem", { lineHeight: "2.75rem" }],
+    },
+    // ADR-065 3.2: 4 px for controls, 6 px for panels, 8 px for overlays. `full`
+    // draws dots and pills.
+    borderRadius: {
+      DEFAULT: "var(--radius-sm)",
+      sm: "var(--radius-sm)",
+      md: "var(--radius-md)",
+      lg: "var(--radius-lg)",
+      full: "9999px",
+    },
+    // Only overlays have depth; the high-contrast themes set this to none.
+    boxShadow: {
+      overlay: "var(--elevation-overlay)",
+    },
+    // No gradients (ADR-065 3.11): the gradient utilities are removed with the tokens.
+    backgroundImage: {
+      none: "none",
+    },
+    // ADR-065 3.5. Every transition defaults to the feedback motion.
+    transitionDuration: {
+      DEFAULT: "var(--motion-feedback)",
+      0: "0ms",
+      feedback: "var(--motion-feedback)",
+      enter: "var(--motion-enter)",
+      exit: "var(--motion-exit)",
+      change: "var(--motion-change)",
+    },
+    transitionTimingFunction: {
+      DEFAULT: "var(--ease-standard)",
+      standard: "var(--ease-standard)",
+      enter: "var(--ease-enter)",
+      exit: "var(--ease-exit)",
+      attention: "var(--ease-attention)",
+    },
+    // Two animations, and neither loops. `enter` plays once when a row or an
+    // overlay arrives. `attention` pulses a pending review item for the number of
+    // iterations the tokens set (3, which is 4.5 s at 0.67 Hz).
+    keyframes: {
+      enter: {
+        from: { opacity: "0", transform: "translateY(-4px)" },
+        to: { opacity: "1", transform: "translateY(0)" },
+      },
+      attention: {
+        "0%, 100%": { opacity: "1" },
+        "50%": { opacity: "0.45" },
+      },
+    },
+    animation: {
+      enter: "enter var(--motion-enter) var(--ease-enter) 1",
+      attention:
+        "attention var(--motion-attention) var(--ease-attention) var(--motion-attention-iterations)",
+    },
     extend: {
-      colors: {
-        canvas: "rgb(var(--syn-canvas) / <alpha-value>)",
-        surface: {
-          DEFAULT: "rgb(var(--syn-surface) / <alpha-value>)",
-          raised: "rgb(var(--syn-surface-raised) / <alpha-value>)",
-          sunken: "rgb(var(--syn-surface-sunken) / <alpha-value>)",
-          overlay: "rgb(var(--syn-overlay) / <alpha-value>)",
-        },
-        ink: {
-          DEFAULT: "rgb(var(--syn-ink) / <alpha-value>)",
-          muted: "rgb(var(--syn-ink-muted) / <alpha-value>)",
-          subtle: "rgb(var(--syn-ink-subtle) / <alpha-value>)",
-          inverse: "rgb(var(--syn-ink-inverse) / <alpha-value>)",
-        },
-        border: {
-          DEFAULT: "rgb(var(--syn-border) / <alpha-value>)",
-          strong: "rgb(var(--syn-border-strong) / <alpha-value>)",
-        },
-        // Per-tier palette (matches tier_router.py: 1=fast, 4=monte-carlo).
-        tier: {
-          1: "rgb(var(--syn-tier-1) / <alpha-value>)",
-          2: "rgb(var(--syn-tier-2) / <alpha-value>)",
-          3: "rgb(var(--syn-tier-3) / <alpha-value>)",
-          4: "rgb(var(--syn-tier-4) / <alpha-value>)",
-        },
-        // Confidence ramp (I-5): >=0.9 ok, 0.7-0.9 warn, <0.7 risk.
-        confidence: {
-          ok: "rgb(var(--syn-confidence-ok) / <alpha-value>)",
-          warn: "rgb(var(--syn-confidence-warn) / <alpha-value>)",
-          risk: "rgb(var(--syn-confidence-risk) / <alpha-value>)",
-        },
-        // Semantic signal palette.
-        signal: {
-          info: "rgb(var(--syn-signal-info) / <alpha-value>)",
-          success: "rgb(var(--syn-signal-success) / <alpha-value>)",
-          warning: "rgb(var(--syn-signal-warning) / <alpha-value>)",
-          danger: "rgb(var(--syn-signal-danger) / <alpha-value>)",
-        },
-        // Honesty states (Chromatic v1.1.0, ADR-044). Full oklch() vars —
-        // no <alpha-value> support; tint via color-mix() in component CSS.
-        state: {
-          degraded: "var(--syn-state-degraded)",
-          synthetic: "var(--syn-state-synthetic)",
-        },
-        accent: "rgb(var(--syn-accent) / <alpha-value>)",
-        brand: "rgb(var(--syn-brand) / <alpha-value>)",
+      // Preflight draws every border in this colour when no border class names one.
+      borderColor: {
+        DEFAULT: "rgb(var(--color-border-subtle) / <alpha-value>)",
+      },
+      ringColor: {
+        DEFAULT: "rgb(var(--color-border-strong) / <alpha-value>)",
       },
       fontFamily: {
-        // Self-hosted faces (ADR-045; see public/fonts/FONTS.md). Family
-        // names must match the @font-face declarations in styles/fonts.css.
-        display: ['"Space Grotesk"', '"Inter Variable"', "ui-sans-serif", "system-ui", "sans-serif"],
-        // "Inter Variable Fallback" is a metric-matched local face (styles/fonts.css) that
-        // holds Inter's line boxes while InterVariable.woff2 downloads, which it now does
-        // after first paint: index.html no longer preloads it.
+        // Self-hosted faces (ADR-045; see public/fonts/FONTS.md). Family names must
+        // match the @font-face declarations in styles/fonts.css. "Inter Variable
+        // Fallback" is a metric-matched local face that holds Inter's line boxes while
+        // InterVariable.woff2 downloads. Task 2.7 decides the typeface swap.
         sans: [
           '"Inter Variable"',
           '"Inter Variable Fallback"',
@@ -73,103 +173,6 @@ export default {
           "sans-serif",
         ],
         mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
-      },
-      fontSize: {
-        "2xs": ["0.6875rem", { lineHeight: "1rem" }],
-        xs: ["0.75rem", { lineHeight: "1.125rem" }],
-        sm: ["0.875rem", { lineHeight: "1.25rem" }],
-        base: ["1rem", { lineHeight: "1.5rem" }],
-        lg: ["1.125rem", { lineHeight: "1.625rem" }],
-        xl: ["1.25rem", { lineHeight: "1.75rem" }],
-        "2xl": ["1.5rem", { lineHeight: "2rem" }],
-        "3xl": ["1.875rem", { lineHeight: "2.25rem" }],
-        "4xl": ["2.25rem", { lineHeight: "2.5rem" }],
-        "5xl": ["3rem", { lineHeight: "1.05" }],
-        // Display scale (ADR-045) — Space Grotesk territory: page titles,
-        // hero numerals. Tight leading + negative tracking per size.
-        "display-sm": ["1.375rem", { lineHeight: "1.25", letterSpacing: "-0.01em" }],
-        "display-md": ["1.75rem", { lineHeight: "1.15", letterSpacing: "-0.015em" }],
-        "display-lg": ["2.25rem", { lineHeight: "1.05", letterSpacing: "-0.02em" }],
-        "display-xl": ["3rem", { lineHeight: "1.02", letterSpacing: "-0.022em" }],
-        "display-2xl": ["3.75rem", { lineHeight: "1", letterSpacing: "-0.025em" }],
-      },
-      borderRadius: {
-        xs: "var(--syn-radius-xs)",
-        sm: "var(--syn-radius-sm)",
-        md: "var(--syn-radius-md)",
-        lg: "var(--syn-radius-lg)",
-        xl: "var(--syn-radius-xl)",
-      },
-      boxShadow: {
-        e0: "var(--syn-elev-0)",
-        e1: "var(--syn-elev-1)",
-        e2: "var(--syn-elev-2)",
-        e3: "var(--syn-elev-3)",
-        e4: "var(--syn-elev-4)",
-        focus: "var(--syn-focus-ring)",
-      },
-      transitionDuration: {
-        instant: "var(--syn-motion-instant)",
-        fast: "var(--syn-motion-fast)",
-        medium: "var(--syn-motion-medium)",
-        slow: "var(--syn-motion-slow)",
-        arrive: "var(--syn-motion-arrive)",
-        urgent: "var(--syn-motion-urgent)",
-      },
-      transitionTimingFunction: {
-        standard: "var(--syn-ease-standard)",
-        emphasized: "var(--syn-ease-emphasized)",
-        entrance: "var(--syn-ease-entrance)",
-      },
-      keyframes: {
-        "pulse-confidence": {
-          "0%, 100%": { opacity: "1" },
-          "50%": { opacity: "0.6" },
-        },
-        "shimmer": {
-          "0%": { backgroundPosition: "-200% 0" },
-          "100%": { backgroundPosition: "200% 0" },
-        },
-        "fade-in": {
-          "0%": { opacity: "0", transform: "translateY(4px)" },
-          "100%": { opacity: "1", transform: "translateY(0)" },
-        },
-        // The Cortex Pulse: a calm systolic breath. Drives the ambient ring;
-        // duration is bound to the live decision cadence at runtime, falling
-        // back to --syn-motion-breath. Honoured only when motion is allowed.
-        "breathe": {
-          "0%, 100%": { transform: "scale(1)", opacity: "0.85" },
-          "50%": { transform: "scale(1.05)", opacity: "1" },
-        },
-        // Motion-as-cognition (ADR-044 Phase 5). arrive: a new fact enters
-        // the stage with a hard-decelerate settle — causality, not flourish.
-        "arrive": {
-          "0%": { opacity: "0", transform: "translateY(-4px)" },
-          "100%": { opacity: "1", transform: "translateY(0)" },
-        },
-        // demo-pulse: the synthetic ring breathes at the ambient cadence so
-        // traffic-generator rows read as "alive but staged".
-        "demo-pulse": {
-          "0%, 100%": { opacity: "1" },
-          "50%": { opacity: "0.55" },
-        },
-      },
-      animation: {
-        // Ambient acting/thinking pulse. Beats at the ambient breath cadence
-        // so the urgent beacon (below) is exactly half its period — urgency is
-        // FREQUENCY (Req 6.4). Token-governed so reduced motion zeroes it.
-        "pulse-confidence": "pulse-confidence var(--syn-motion-breath) var(--syn-ease-pulse) infinite",
-        "shimmer": "shimmer var(--syn-motion-shimmer) var(--syn-ease-linear) infinite",
-        "fade-in": "fade-in var(--syn-motion-fast) var(--syn-ease-standard)",
-        "breathe": "breathe var(--syn-motion-breath) var(--syn-ease-pulse) infinite",
-        "arrive": "arrive var(--syn-motion-arrive) var(--syn-ease-entrance)",
-        "demo-pulse": "demo-pulse var(--syn-motion-breath) var(--syn-ease-pulse) infinite",
-        // urgency = frequency: the escalation pulse beats at exactly half
-        // the ambient breath (1200ms vs 2400ms) — never a new colour.
-        "urgent-pulse": "pulse-confidence var(--syn-motion-urgent) var(--syn-ease-pulse) infinite",
-      },
-      backgroundImage: {
-        "gradient-confidence": "var(--gradient-confidence)",
       },
     },
   },

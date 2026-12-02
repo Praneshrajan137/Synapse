@@ -1,44 +1,84 @@
-// Deck.gl colour palette — the one place the map's WebGL layers get colour.
+// Deck.gl colour palette: the one place the map's WebGL layers get colour.
 //
-// deck.gl accessors must return numeric `[r,g,b,a]` tuples, so these cannot be
-// CSS-token strings. They MIRROR the chromatic tokens (src/styles/tokens.css —
-// --syn-ink-subtle, --syn-confidence-*, --syn-signal-*) and exist here so the
-// map honours the same "quiet by default" rationing as the rest of SENSORIUM:
-// at rest a dark store is a neutral slate; saturated signal colour appears ONLY
-// when a store is congested, a route violates freshness, etc. (ISA-101 HP-HMI;
-// PR-CLR-002 "every hue is earned").
+// deck.gl accessors take numeric `[r, g, b, a]` tuples, which CSS variables cannot
+// be, so the palette is READ from the generated colour roles at call time through
+// `@lib/css-tokens` and holds no colour of its own. A missing role throws
+// `TokenUnavailableError` instead of falling back to an invented colour (I-7).
+// Read it again after `onThemeChange` fires.
 //
-// If/when the frontend consumes design-system/color/dist directly, swap these
-// for `tierRgb()` / `confidenceColor()` rgb255 helpers — the call sites here are
-// the only ones to change.
+// Marks are neutral; attention and fault colour only values outside their limits
+// (ADR-065 3.7). A store at rest is quiet, never a cheerful green.
+
+import { type ColorRole, readRoleRgb } from "@lib/css-tokens";
 
 export type RGBA = [number, number, number, number];
 
-// v2.0.0 cool blue-graphite (ADR-048): every tuple below is a dist rgb255
-// mirror, pinned against dist by lib/__tests__/chromatics.test.ts.
+/** Each mark the map draws, in the colour of its role. */
+export interface DeckPalette {
+  /** A store at or below the warn threshold. */
+  readonly rest: RGBA;
+  /** The source end of a route leg with nothing wrong. */
+  readonly restLine: RGBA;
+  /**
+   * The far end of a route leg with nothing wrong: one neutral step stronger, so
+   * the direction of travel reads without a hue.
+   */
+  readonly restLineEnd: RGBA;
+  /** A rider. */
+  readonly rider: RGBA;
+  /** A store whose saturation is above SATURATION_WARN: a person may be needed. */
+  readonly attention: RGBA;
+  /** A store above SATURATION_RISK, or a route leg that violates freshness. */
+  readonly fault: RGBA;
+  /** The far end of a route leg that violates freshness. */
+  readonly faultLineEnd: RGBA;
+}
 
-/** Quiet base — a dark store / idle node at rest. The state-neutral grey. */
-export const DECK_NEUTRAL: RGBA = [143, 146, 150, 150]; // ← color.state.neutral dark
-/** Muted connector line at rest (routes with nothing wrong). */
-export const DECK_MUTED_LINE: RGBA = [143, 146, 150, 120];
+/** A mark's colour role, and its opacity from 0 to 255. */
+export interface DeckMark {
+  readonly role: ColorRole;
+  readonly alpha: number;
+}
 
-// Signal palette — reserved for abnormality. Mirrors color.state/confidence.
-export const DECK_INFO: RGBA = [102, 180, 252, 170]; // ← color.state.info dark
-export const DECK_WARN: RGBA = [245, 116, 0, 220]; // ← color.state.warning dark (orange) — saturation > 0.7
-export const DECK_RISK: RGBA = [235, 68, 65, 230]; // ← color.state.danger dark — saturation > 0.9
-export const DECK_RISK_SOFT: RGBA = [233, 80, 72, 210]; // ← color.confidence.low dark — risk arc target
+export const DECK_MARKS: Readonly<Record<keyof DeckPalette, DeckMark>> = {
+  rest: { role: "text-tertiary", alpha: 150 },
+  restLine: { role: "text-tertiary", alpha: 120 },
+  restLineEnd: { role: "text-secondary", alpha: 170 },
+  rider: { role: "text-tertiary", alpha: 220 },
+  attention: { role: "attention-base", alpha: 220 },
+  fault: { role: "fault-base", alpha: 230 },
+  faultLineEnd: { role: "fault-fg", alpha: 210 },
+};
+
+function markColor(key: keyof DeckPalette): RGBA {
+  const { role, alpha } = DECK_MARKS[key];
+  const [r, g, b] = readRoleRgb(role);
+  return [r, g, b, alpha];
+}
+
+/** The palette under the current `<html data-theme>`. Throws if any role is unreadable. */
+export function readDeckPalette(): DeckPalette {
+  return {
+    rest: markColor("rest"),
+    restLine: markColor("restLine"),
+    restLineEnd: markColor("restLineEnd"),
+    rider: markColor("rider"),
+    attention: markColor("attention"),
+    fault: markColor("fault"),
+    faultLineEnd: markColor("faultLineEnd"),
+  };
+}
 
 export const SATURATION_WARN = 0.7;
 export const SATURATION_RISK = 0.9;
 
 /**
- * Dark-store fill colour by congestion/saturation in [0,1]. Quiet by default:
- * a healthy store is neutral, NOT a cheerful green. Colour fires only when the
- * store needs attention.
+ * Dark-store fill by congestion (saturation in [0, 1]): quiet at rest, attention
+ * above SATURATION_WARN, fault above SATURATION_RISK.
  */
-export function storeFillColor(saturation: number | undefined): RGBA {
+export function storeFillColor(saturation: number | undefined, palette: DeckPalette): RGBA {
   const sat = saturation ?? 0;
-  if (sat > SATURATION_RISK) return DECK_RISK;
-  if (sat > SATURATION_WARN) return DECK_WARN;
-  return DECK_NEUTRAL;
+  if (sat > SATURATION_RISK) return palette.fault;
+  if (sat > SATURATION_WARN) return palette.attention;
+  return palette.rest;
 }

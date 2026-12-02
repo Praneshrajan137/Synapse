@@ -18,13 +18,13 @@
 
 import { PRIMARY_SURFACES } from "../../src/app/primary-surfaces";
 
-/** Theme ids as `<html data-theme>` carries them today (`src/state/theme.store.ts`). */
-export const THEMES = ["dark", "light", "hc"] as const;
+/** Theme ids as `<html data-theme>` carries them (`src/state/theme.store.ts`, ADR-065 decision 3). */
+export const THEMES = ["dark", "light", "light-hc", "dark-hc"] as const;
 export type GridTheme = (typeof THEMES)[number];
 
-/** The persisted theme store the app reads on boot (zustand `persist`). */
+/** The persisted theme store the app reads on boot (zustand `persist`, version 1 since ADR-065). */
 export const THEME_STORE_KEY = "synapse.theme";
-export const THEME_STORE_VERSION = 0;
+export const THEME_STORE_VERSION = 1;
 
 /** Viewport widths: WCAG 1.4.10's 320 px reflow width, a tablet, and a laptop. */
 export const WIDTHS = [320, 768, 1280] as const;

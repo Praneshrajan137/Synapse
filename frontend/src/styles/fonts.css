@@ -1,10 +1,10 @@
 /* Self-hosted faces (ADR-045; sources + OFL licensing in public/fonts/FONTS.md).
    font-display: swap — a fallback paints first, the real face swaps in.
-   Only Space Grotesk is preloaded from index.html (22 KB; the Shell wordmark and Mission
-   Control's hero title use it above the fold). Inter is NOT preloaded: its 344 KB file
-   competed with the entry JS on the 3G mobile profile, and with swap the first paint never
-   waits for it — "Inter Variable Fallback" below stands in at Inter's metrics until it
-   lands. The mono weights swap late by design (data surfaces, below the fold). */
+   No face is preloaded from index.html. Inter's 344 KB file competed with the entry JS on
+   the 3G mobile profile, and with swap the first paint never waits for it: "Inter Variable
+   Fallback" below stands in at Inter's metrics until it lands. The mono weights swap late
+   by design (data surfaces, below the fold). ADR-065 retired the display face; task 2.7
+   decides the typeface that replaces these. */
 
 @font-face {
   font-family: "Inter Variable";
@@ -47,15 +47,6 @@
   ascent-override: 90.44%;
   descent-override: 22.52%;
   line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: "Space Grotesk";
-  src: url("/fonts/SpaceGrotesk[wght].woff2") format("woff2-variations"),
-    url("/fonts/SpaceGrotesk[wght].woff2") format("woff2");
-  font-weight: 300 700;
-  font-style: normal;
-  font-display: swap;
 }
 
 @font-face {
