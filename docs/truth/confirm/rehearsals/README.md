@@ -34,8 +34,8 @@ The dry run through the confirmatory workflow (46677876666) is also the stand-in
 
 - **A part against the results.** Decompress a part and take its sha256; it is in its world's
   results file, in `parts[].sha256`.
-- **An attestation, with no network.** For a results file, or a part decompressed under its own
-  name:
+- **An attestation, with no network.** From the run's folder, for a results file, or a part
+  decompressed under its own name:
 
   ```
   gh attestation verify <file> -R <owner>/<repository> \
@@ -45,9 +45,12 @@ The dry run through the confirmatory workflow (46677876666) is also the stand-in
     --deny-self-hosted-runners
   ```
 
-- **The dry run against freeze C's records.**
-  `python -m scripts.check_run.compare archive/46677876666/results/dry-run-W.json
-  ../../composition/dry-run-W.json` reports equality in every computed field, and likewise for W-d1.
-- **The whole run again, while GitHub still keeps it** (until about 2027-03-01):
+- **The dry run against freeze C's records.** From the repository's root,
+  `python -m scripts.check_run.compare
+  docs/truth/confirm/rehearsals/archive/46677876666/results/dry-run-W.json
+  docs/truth/composition/dry-run-W.json` reports equality in every computed field, and likewise for
+  W-d1.
+- **The whole run again, while GitHub still keeps it** (until about 2027-03-01), from the
+  repository's root:
   `python -m scripts.check_run --run 46677876666 --mode dry-run --workflow-sha256
   3a41a4ea19a592572aa225b3780858b4ab045f57958741925bdeb56151ada9a8`.
