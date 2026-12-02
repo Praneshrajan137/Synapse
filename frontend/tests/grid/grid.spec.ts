@@ -44,6 +44,30 @@ const SETTLE_MS = 1_200;
 const MOTION_SAMPLE_MS = 800;
 /** WCAG has no minimum text size; ADR-065 3.4 sets 12 px as the floor. */
 const MIN_TEXT_PX = 12;
+/** The tallest capture: room for every surface's content, bounded for artifact size. */
+const MAX_CAPTURE_HEIGHT = 8_000;
+
+/**
+ * Screenshot the whole surface. The Shell scrolls inside `<main>`, not the document, so
+ * `fullPage` alone captures only the viewport (measured: every run-46807953676 shot was
+ * exactly the viewport). After every measurement has run, grow the viewport to the
+ * content's height, so the capture shows the surface as a tall window would. Returns the
+ * capture height.
+ */
+async function captureFullHeight(page: Page, cell: GridCell): Promise<number> {
+  const contentHeight = await page.evaluate(() => {
+    const main = document.querySelector("main");
+    const hidden = main === null ? 0 : Math.max(0, main.scrollHeight - main.clientHeight);
+    return Math.ceil(document.documentElement.clientHeight + hidden);
+  });
+  const height = Math.min(MAX_CAPTURE_HEIGHT, Math.max(cell.height, contentHeight));
+  if (height !== cell.height) {
+    await page.setViewportSize({ width: cell.width, height });
+    await page.waitForTimeout(200);
+  }
+  await page.screenshot({ path: shotPath(cell.id), fullPage: true, animations: "disabled" });
+  return height;
+}
 
 test.describe.configure({ mode: "parallel" });
 
@@ -185,8 +209,7 @@ async function runCell(page: Page, cell: GridCell): Promise<void> {
   const states = await observedStates(page);
   const dataTheme = await page.locator("html").getAttribute("data-theme");
   const diagnostics = await harnessDiagnostics(page);
-
-  await page.screenshot({ path: shotPath(cell.id), fullPage: true, animations: "disabled" });
+  details.captureHeight = await captureFullHeight(page, cell);
 
   writeRecord({
     id: cell.id,
