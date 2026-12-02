@@ -3,7 +3,8 @@ name: Proof tooling
 # The tools around the confirmatory run (truth session 7), checked on every pull request and push
 # to main that touches them. The confirmatory workflow itself (confirm.yml) is dispatched by hand
 # only; its invariants, its plan job's rules and its preflight's are code (.github/confirm/), and
-# each is shown failing on a plant here.
+# each is shown failing on a plant here. So is the run checker (scripts/check_run), which reads a
+# finished run through GitHub's API and archives it.
 on:
   pull_request:
     branches: [main]
@@ -12,6 +13,8 @@ on:
       - ".github/workflows/proof.yml"
       - ".github/confirm/**"
       - "tests/confirm_workflow/**"
+      - "scripts/check_run/**"
+      - "tests/check_run/**"
   push:
     branches: [main]
     paths:
@@ -19,6 +22,8 @@ on:
       - ".github/workflows/proof.yml"
       - ".github/confirm/**"
       - "tests/confirm_workflow/**"
+      - "scripts/check_run/**"
+      - "tests/check_run/**"
   workflow_dispatch:
 
 permissions:
@@ -47,3 +52,22 @@ jobs:
           ruff check .github/confirm/ tests/confirm_workflow/
           ruff format --check .github/confirm/ tests/confirm_workflow/
           mypy --strict .github/confirm/plan.py .github/confirm/relays.py .github/confirm/shape.py
+
+  run-checker:
+    name: The run checker - each check failing on a planted mismatch of its kind
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11.18"
+      - name: The test runner, YAML, and the linters the kernel job uses
+        run: pip install "pytest>=8.2,<9.0" "pyyaml>=6.0,<7.0" "ruff==0.14.14" "mypy==1.20.0" "types-PyYAML>=6.0,<7.0"
+      - name: A correct run passes, and every planted mismatch fails the check that names it
+        run: python -m pytest tests/check_run -q -o addopts="--strict-markers" -p no:cacheprovider
+      - name: Lint and strict typing of the run checker
+        run: |
+          ruff check scripts/check_run/ tests/check_run/
+          ruff format --check scripts/check_run/ tests/check_run/
+          mypy --strict --explicit-package-bases scripts/check_run/
