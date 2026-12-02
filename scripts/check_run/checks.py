@@ -16,6 +16,7 @@ import re
 import shutil
 import sys
 import zipfile
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -199,13 +200,37 @@ def job_kind(name: str) -> tuple[str, str, str, str]:
     return "other", "", "", ""
 
 
+def started(job: dict[str, Any]) -> bool:
+    """Whether a job attempt ran anything. GitHub lists a skipped job, and one cancelled while
+    still queued, with no steps; neither has a log or a command."""
+    return job.get("conclusion") != "skipped" and bool(job.get("steps"))
+
+
 def ran(report: Report) -> list[dict[str, Any]]:
-    """The job attempts that ran. A rehearsal skips its part and merge jobs by design: GitHub
-    then lists the part matrix once, under its unexpanded name. In any other mode a skipped job
-    is kept, and fails the checks."""
-    if report.expect.mode != "rehearse":
-        return list(report.jobs)
-    return [job for job in report.jobs if job.get("conclusion") != "skipped"]
+    """The job attempts that ran. A job that never started (:func:`started`) ran nothing. GitHub
+    lists such jobs in two faithful cases, and both are dropped here:
+
+    - a rehearsal skips its part and merge jobs by design, listing the part matrix once, under
+      its unexpanded name;
+    - a later attempt of the run superseded it. Re-running failed parts lists the earlier
+      attempt's skipped merge, and re-running a failed plan job lists the part matrix it
+      skipped, unexpanded; a cancelled run lists its queued jobs cancelled, with no steps.
+
+    Outside a rehearsal, a job that never started in the run's last attempt is kept: the run is
+    incomplete, and the checks fail."""
+    last = int(report.run.get("run_attempt") or 1)
+    return [
+        job
+        for job in report.jobs
+        if started(job)
+        or (report.expect.mode != "rehearse" and int(job.get("run_attempt") or 1) >= last)
+    ]
+
+
+def guard_line(kind: str, world: str, cell: str, index: str) -> str:
+    """The guard a part or the merge runs before its launcher, as its log shows it."""
+    name = "results" if kind == "merge" else f"part-{world}-{cell}-{index}"
+    return f"python -I .github/confirm/plan.py unuploaded {name}"
 
 
 def check_commands(report: Report) -> None:
@@ -215,17 +240,22 @@ def check_commands(report: Report) -> None:
     launched = 0
     jobs = ran(report)
     for job in jobs:
+        if not started(job):
+            continue  # it ran nothing; check_jobs names one left in the last attempt
         kind, world, cell, index = job_kind(str(job.get("name")))
         log = logs.parse(report.logs.get(int(job["id"]), ""))
         image = f"{log.image or '?'} {log.image_version or '?'}"
         report.images[image] = report.images.get(image, 0) + 1
         if log.image != IMAGE:
             problems.append(f"{job['name']} (attempt {job.get('run_attempt')}): image {log.image}")
-        checker_at, launches = -1, []
+        checker_at, guard_at, launches = -1, -1, []
+        guard = guard_line(kind, world, cell, index)
         for at, step in enumerate(log.steps):
             for line in _python_lines(step):
                 if line == shape.CHECKER:
                     checker_at = at if checker_at < 0 else checker_at
+                elif kind in ("part", "merge") and line == guard:
+                    guard_at = at if guard_at < 0 else guard_at
                 elif "scripts/confirm" in line or "scripts.confirm" in line:
                     launches.append((at, line))
                 elif line != shape.INSTALL and not line.startswith(shape.HELPERS):
@@ -246,6 +276,12 @@ def check_commands(report: Report) -> None:
             if checker_at < 0 or checker_at > at:
                 problems.append(
                     f"{job['name']}: freeze C's checker did not run before the launcher"
+                )
+            # The plan job's launcher reads only the past round of the preflight: no guard.
+            if kind in ("part", "merge") and (guard_at < 0 or guard_at > at):
+                problems.append(
+                    f"{job['name']}: the guard against a second read did not run before "
+                    "the launcher"
                 )
     report.add(
         COMMANDS,
@@ -354,6 +390,11 @@ def check_artifacts(report: Report, source: Source) -> None:
         }
     found = {str(a["name"]): a for a in report.artifacts}
     problems = []
+    doubled = sorted(
+        name for name, n in Counter(str(a["name"]) for a in report.artifacts).items() if n > 1
+    )
+    if doubled:
+        problems.append(f"artifacts named more than once: {doubled[:4]}")
     if set(found) != names:
         missing, extra = sorted(names - set(found)), sorted(set(found) - names)
         problems.append(f"artifacts missing {missing[:4]} extra {extra[:4]}")
@@ -612,7 +653,7 @@ def check_run(source: Source, run_id: int, expect: Expect, scratch: Path) -> Rep
     report.run = source.run(run_id)
     report.jobs = source.jobs(run_id)
     for job in report.jobs:
-        if job.get("conclusion") != "skipped":  # a skipped job has no log
+        if started(job):  # a job that never started has no log
             report.logs[int(job["id"])] = source.log(int(job["id"]))
     report.artifacts = source.artifacts(run_id)
     check_identity(report, source)

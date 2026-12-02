@@ -11,10 +11,17 @@ before any part starts, when the run may not proceed. Its rules (truth session 7
   runner checks it byte for byte against ``origin/main``);
 - an attempt starts only once the clock is past R_C's emission plus five minutes, known from the
   clock alone, never by asking a relay (PREREG-1 section 5; the round is not read here);
-- no other run of this workflow carrying the nonce started a part. The frozen runner refuses a nonce
-  only once its results exist, so before the results reach ``main`` a second dispatch would read the
-  round again; this rule closes that. A run refused here before the round started no part and blocks
-  nothing.
+- no run of this workflow carrying the nonce started a part, this run included. The frozen runner
+  refuses a nonce only once its results exist, so before the results reach ``main`` a second
+  dispatch would read the round again; this rule closes that. A part needs this job, so at plan time
+  a started part of this run is an earlier attempt's: re-running the whole run would read the round
+  again, and is refused. A run refused here before the round started no part and blocks nothing;
+- a nonce holds no whitespace, so the run's title names it exactly as the record does.
+
+``python -I .github/confirm/plan.py unuploaded <artifact>`` runs in every part and the merge before
+the launcher. It refuses when this run already holds the job's artifact. Freeze C lets a part be
+re-run only if it failed before its upload, so re-running a job that had uploaded is refused before
+it can read the round a second time.
 
 The run's own mode arguments, results paths and artifact names come from here, so every part and the
 merge run the same steps in every mode, with only these values differing.
@@ -42,6 +49,10 @@ EMITTED = GENESIS + (ROUND - 1) * PERIOD  # 1796947200 = 2026-12-11T00:00:00Z
 MARGIN = 300
 EARLIEST = EMITTED + MARGIN  # 2026-12-11T00:05:00Z
 WORKFLOW = "confirm.yml"
+#: A part job's name once its matrix is expanded; GitHub lists a matrix whose jobs never started
+#: under its unexpanded name, which this does not match.
+PART_JOB = re.compile(r"part (W|W-d1) (N|L|S1|S2|S3) \d/10")
+ARTIFACT = re.compile(r"part-(W|W-d1)-(N|L|S1|S2|S3)-\d|results")
 ATTEMPTS = Path("docs/truth/confirm/attempts")
 
 
@@ -119,7 +130,7 @@ class Job:
 def part_started(jobs: list[Job]) -> bool:
     """Whether any part job of a run ran: in progress, or completed and not skipped."""
     for job in jobs:
-        if not job.name.startswith("part "):
+        if PART_JOB.fullmatch(job.name) is None:
             continue
         if job.status == "in_progress":
             return True
@@ -129,9 +140,16 @@ def part_started(jobs: list[Job]) -> bool:
 
 
 def check_unique(nonce: str, this_run: int, runs: dict[int, list[Job]]) -> None:
-    """Refuse if another run carrying this nonce started a part. ``runs`` maps each other run of
-    the workflow whose title names the nonce to its jobs."""
-    started = sorted(run for run, jobs in runs.items() if run != this_run and part_started(jobs))
+    """Refuse if any run carrying this nonce started a part, this one included. ``runs`` maps each
+    run of the workflow whose title names the nonce to its jobs, every attempt. A part needs the
+    plan job, so a started part of ``this_run`` is an earlier attempt's: the whole run is being
+    re-run, which would read the round again."""
+    started = sorted(run for run, jobs in runs.items() if part_started(jobs))
+    if this_run in started:
+        raise RefusedError(
+            f"run {this_run} already started parts of attempt {nonce} in an earlier attempt: "
+            "re-run only its failed jobs (gh run rerun <id> --failed), never the whole run"
+        )
     if started:
         raise RefusedError(
             f"attempt {nonce} started parts in run(s) {started}: it needs a new record"
@@ -155,7 +173,7 @@ def runs_with_nonce(repo: str, nonce: str) -> dict[int, list[Job]]:
     out: dict[int, list[Job]] = {}
     for line in listed.splitlines():
         run_id, _, shown = line.partition("\t")
-        if shown.strip() != title:
+        if " ".join(shown.split()) != title:
             continue
         jobs_text = _gh(
             "--paginate",
@@ -171,9 +189,47 @@ def runs_with_nonce(repo: str, nonce: str) -> dict[int, list[Job]]:
     return out
 
 
+def check_unuploaded(name: str, held: int) -> None:
+    """Refuse when this run already holds ``held`` artifacts named ``name``."""
+    if ARTIFACT.fullmatch(name) is None:
+        raise RefusedError(f"{name!r} is not a part's or the results' artifact")
+    if held:
+        raise RefusedError(
+            f"this run already holds the artifact {name}: the job uploaded before, so a re-run "
+            "would read the round a second time"
+        )
+
+
+def artifacts_named(repo: str, run_id: str, name: str) -> int:
+    """How many artifacts of this run carry ``name``, every attempt's."""
+    path = f"repos/{repo}/actions/runs/{run_id}/artifacts?name={name}"
+    return int(_gh(path, "--jq", ".total_count").strip())
+
+
+def unuploaded(name: str) -> int:
+    """The guard before the launcher in a part and the merge; 0 when not yet held."""
+    try:
+        repo, run_id = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_RUN_ID"]
+        check_unuploaded(name, artifacts_named(repo, run_id, name))
+    except RefusedError as refusal:
+        print(f"refused: {refusal}", file=sys.stderr)
+        return 1
+    except (subprocess.CalledProcessError, KeyError, ValueError) as error:
+        print(f"refused: this run's artifacts could not be read ({error!r})", file=sys.stderr)
+        return 1
+    print(f"{name}: not yet uploaded in this run", file=sys.stderr)
+    return 0
+
+
 def main() -> int:
+    if sys.argv[1:2] == ["unuploaded"]:
+        if len(sys.argv) != 3:
+            print("usage: plan.py unuploaded <artifact>", file=sys.stderr)
+            return 2
+        return unuploaded(sys.argv[2])
     mode = os.environ.get("MODE", "")
-    nonce = os.environ.get("NONCE", "").strip()
+    # Not stripped: whitespace in a nonce is refused, so the run's title names it exactly.
+    nonce = os.environ.get("NONCE", "")
     try:
         plan = plan_for(mode, nonce, os.environ.get("GITHUB_REF", ""))
         if mode == "attempt":

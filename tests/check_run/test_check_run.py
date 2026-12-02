@@ -17,6 +17,7 @@ import copy
 import hashlib
 import io
 import json
+import sys
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -208,8 +209,10 @@ class FakeRun:
                         f"--cells {cell} --chunk {index}/10 --workers 4 "
                         "--raw-out /home/runner/work/_temp/parts"
                     )
+                    guard = checks.guard_line("part", world, cell, str(index))
                     add_job(
-                        f"part {world} {cell} {index}/10", [install, checks.shape.CHECKER, command]
+                        f"part {world} {cell} {index}/10",
+                        [install, checks.shape.CHECKER, guard, command],
                     )
                     add_artifact(f"part-{world}-{cell}-{index}", {name: data})
         results = {}
@@ -230,6 +233,7 @@ class FakeRun:
             [
                 install,
                 checks.shape.CHECKER,
+                checks.guard_line("merge", "", "", ""),
                 f"{checks.shape.LAUNCH} {self.expect.mode_args} "
                 "--merge /home/runner/work/_temp/parts",
             ],
@@ -480,10 +484,126 @@ def test_a_re_run_after_an_upload_fails_and_one_before_it_passes(tmp_path: Path)
     earlier = copy.deepcopy(job) | {"id": 7, "run_attempt": 1, "conclusion": "failure"}
     fake.logs[7] = fake.logs[job["id"]]
     job["run_attempt"] = 2
+    fake.run_meta["run_attempt"] = 2
     fake.jobs_list.append(earlier)
     assert _failed(_check(fake, tmp_path)) == [JOBS]  # its upload step had succeeded
     earlier["steps"] = [{"name": UPLOAD, "conclusion": "skipped"}]
     assert _check(fake, tmp_path).ok
+
+
+def _skipped(job_id: int, name: str, attempt: int) -> dict[str, Any]:
+    return {
+        "id": job_id,
+        "name": name,
+        "run_attempt": attempt,
+        "status": "completed",
+        "conclusion": "skipped",
+        "steps": [],
+    }
+
+
+MERGE = "merge - both worlds, through the launcher"
+UNEXPANDED = "part ${{ matrix.world }} ${{ matrix.cell }} ${{ matrix.slice }}/10"
+
+
+def _later(fake: FakeRun, job: dict[str, Any]) -> None:
+    job["run_attempt"] = 2
+    fake.run_meta["run_attempt"] = 2
+
+
+def test_a_faithful_re_run_of_a_failed_part_passes(tmp_path: Path) -> None:
+    # Attempt 1: one part failed before its upload, so the merge was skipped. Attempt 2 re-ran
+    # the failed jobs (gh run rerun <id> --failed): the part and the merge.
+    fake = FakeRun("attempt", NONCE)
+    part = _part_job(fake)
+    failed = copy.deepcopy(part) | {"id": 7, "run_attempt": 1, "conclusion": "failure"}
+    failed["steps"] = [{"name": UPLOAD, "conclusion": "skipped"}]
+    fake.logs[7] = fake.logs[part["id"]]
+    fake.jobs_list += [failed, _skipped(8, MERGE, 1)]
+    _later(fake, part)
+    _later(fake, next(j for j in fake.jobs_list if j["name"] == MERGE and j["steps"]))
+    report = _check(fake, tmp_path)
+    assert report.ok, _failed(report)
+
+
+def test_a_faithful_re_run_of_a_failed_plan_job_passes(tmp_path: Path) -> None:
+    # Attempt 1: the plan job failed before the round (a relay was down), so the part matrix,
+    # never expanded, and the merge were skipped. Attempt 2 re-ran the failed jobs.
+    fake = FakeRun("attempt", NONCE)
+    plan_job = fake.jobs_list[0]
+    failed = copy.deepcopy(plan_job) | {"id": 7, "run_attempt": 1, "conclusion": "failure"}
+    failed["steps"] = [
+        {"name": "Run python -I -u scripts/confirm/launch.py", "conclusion": "failure"}
+    ]
+    fake.logs[7] = fake.logs[plan_job["id"]]
+    fake.jobs_list += [failed, _skipped(8, UNEXPANDED, 1), _skipped(9, MERGE, 1)]
+    for job in fake.jobs_list:
+        if job["id"] not in (7, 8, 9):
+            _later(fake, job)
+    report = _check(fake, tmp_path)
+    assert report.ok, _failed(report)
+
+
+def test_a_cancelled_run_re_run_passes_and_a_queued_job_left_cancelled_fails(
+    tmp_path: Path,
+) -> None:
+    # Attempt 1 was cancelled: one part was killed mid-run (before its upload), another was
+    # still queued, and so was the merge. Attempt 2 re-ran the failed jobs.
+    fake = FakeRun("attempt", NONCE)
+    killed, queued = _part_job(fake), _part_job(fake, "part W-d1 N 1/10")
+    first = copy.deepcopy(killed) | {"id": 7, "run_attempt": 1, "conclusion": "cancelled"}
+    first["steps"] = [{"name": UPLOAD, "conclusion": "skipped"}]
+    fake.logs[7] = fake.logs[killed["id"]]
+    never = {**_skipped(8, queued["name"], 1), "conclusion": "cancelled"}
+    fake.jobs_list += [first, never, {**_skipped(9, MERGE, 1), "conclusion": "cancelled"}]
+    for job in (killed, queued, next(j for j in fake.jobs_list if j["name"] == MERGE)):
+        _later(fake, job)
+    report = _check(fake, tmp_path)
+    assert report.ok, _failed(report)
+    # The same queued part never re-run: the run is incomplete.
+    fake.jobs_list.remove(queued)
+    never["run_attempt"] = 2
+    assert JOBS in _failed(_check(fake, tmp_path))
+
+
+def test_a_job_skipped_in_the_run_s_last_attempt_fails(tmp_path: Path) -> None:
+    fake = FakeRun("attempt", NONCE)
+    merge = next(j for j in fake.jobs_list if j["name"] == MERGE)
+    merge.update(conclusion="skipped", steps=[])
+    assert JOBS in _failed(_check(fake, tmp_path))
+
+
+@pytest.mark.parametrize("job_name", ["part W-d1 S2 6/10", MERGE])
+def test_a_launch_without_its_guard_before_it_fails(job_name: str, tmp_path: Path) -> None:
+    fake = FakeRun("attempt", NONCE)
+    job = next(j for j in fake.jobs_list if j["name"] == job_name)
+    _replace_in_log(fake, job, "plan.py unuploaded", "plan.py unuploaded-not")
+    report = _check(fake, tmp_path)
+    assert COMMAND in _failed(report)
+    assert "guard against a second read" in next(c.detail for c in report.checks if not c.ok)
+
+
+def test_an_artifact_listed_twice_fails(tmp_path: Path) -> None:
+    fake = FakeRun()
+    fake.artifacts_list.append(dict(_artifact_of(fake, "part-W-L-4of10.json")))
+    report = _check(fake, tmp_path)
+    assert ARTIFACTS in _failed(report)
+    assert "more than once" in next(c.detail for c in report.checks if c.name == ARTIFACTS)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [[], ["--workflow-sha256", "0" * 64], ["--archive", "somewhere"]],
+)
+def test_an_attempt_is_checked_only_against_the_rehearsed_workflow_and_archived(
+    extra: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from scripts.check_run import __main__ as cli
+
+    argv = ["check_run", "--run", "1", "--mode", "attempt", "--nonce", NONCE, "--repo", "o/r"]
+    monkeypatch.setattr(sys, "argv", argv + extra)
+    with pytest.raises(SystemExit, match="rehearsed workflow"):
+        cli.main()
 
 
 def test_a_second_run_of_the_nonce_that_started_parts_fails(tmp_path: Path) -> None:
