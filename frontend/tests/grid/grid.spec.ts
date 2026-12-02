@@ -80,6 +80,22 @@ async function waitForStableDom(page: Page): Promise<number> {
 }
 
 /**
+ * Cancel every running animation, so the checks after the motion sample read each
+ * element's resting style, as the screenshot (`animations: "disabled"`) already does.
+ * Contrast on an element whose opacity is animating depends on the frame axe samples:
+ * two runs of one commit measured 1380 and 1387 axe nodes, and every extra node sat on
+ * an `.animate-demo-pulse` element (runs 46831296457 and 46834620545). Motion is
+ * measured first, so a loop is still counted. Returns how many animations it cancelled.
+ */
+async function restAnimations(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const running = document.getAnimations();
+    for (const animation of running) animation.cancel();
+    return running.length;
+  });
+}
+
+/**
  * Screenshot the whole surface. The Shell scrolls inside `<main>`, not the document, so
  * `fullPage` alone captures only the viewport (measured: every run-46807953676 shot was
  * exactly the viewport). After every measurement has run, grow the viewport to the
@@ -231,6 +247,7 @@ async function runCell(page: Page, cell: GridCell): Promise<void> {
     metrics.idleMovers = motion.idleMovers;
     details.motion = motion;
   }
+  details.animationsRested = await restAnimations(page);
   if (cell.checks.includes("axe")) {
     const axe = await measureAxe(page);
     metrics.axeNodes = axe.nodes;

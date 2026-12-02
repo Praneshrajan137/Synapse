@@ -373,5 +373,8 @@ export const REFLOW_MAX_WIDTH = 360;
  *
  * 1: run 46807953676 (the first baseline).
  * 2: login measured without a session (cell id "sign-in"); every cell waits for a still DOM.
+ * 3: after the motion sample, every running animation is cancelled, so axe, text, targets
+ *    and reflow read resting styles (two procedure-2 runs of one commit differed by 7 axe
+ *    nodes, all on animating elements).
  */
-export const GRID_PROCEDURE_VERSION = 2;
+export const GRID_PROCEDURE_VERSION = 3;
