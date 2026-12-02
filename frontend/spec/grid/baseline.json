@@ -1,0 +1,1151 @@
+{
+  "cells": {
+    "emulation--mission-control--achromatopsia--dark": {
+      "idleMovers": 5,
+      "infiniteAnimations": 5
+    },
+    "emulation--mission-control--achromatopsia--light": {
+      "idleMovers": 5,
+      "infiniteAnimations": 5
+    },
+    "emulation--mission-control--contrast-more--dark": {
+      "axeNodes": 12,
+      "idleMovers": 5,
+      "infiniteAnimations": 5
+    },
+    "emulation--mission-control--contrast-more--light": {
+      "axeNodes": 35,
+      "idleMovers": 5,
+      "infiniteAnimations": 5
+    },
+    "emulation--mission-control--deuteranopia--dark": {
+      "idleMovers": 5,
+      "infiniteAnimations": 5
+    },
+    "emulation--mission-control--deuteranopia--light": {
+      "idleMovers": 5,
+      "infiniteAnimations": 5
+    },
+    "emulation--mission-control--forced-colors--dark": {
+      "axeNodes": 115,
+      "idleMovers": 5,
+      "infiniteAnimations": 5
+    },
+    "emulation--mission-control--forced-colors--light": {
+      "axeNodes": 30,
+      "idleMovers": 5,
+      "infiniteAnimations": 5
+    },
+    "emulation--mission-control--protanopia--dark": {
+      "idleMovers": 5,
+      "infiniteAnimations": 5
+    },
+    "emulation--mission-control--protanopia--light": {
+      "idleMovers": 5,
+      "infiniteAnimations": 5
+    },
+    "emulation--mission-control--reduced-motion--dark": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--mission-control--reduced-motion--light": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--mission-control--tritanopia--dark": {
+      "idleMovers": 5,
+      "infiniteAnimations": 5
+    },
+    "emulation--mission-control--tritanopia--light": {
+      "idleMovers": 5,
+      "infiniteAnimations": 5
+    },
+    "emulation--override-cockpit--achromatopsia--dark": {
+      "idleMovers": 8,
+      "infiniteAnimations": 8
+    },
+    "emulation--override-cockpit--achromatopsia--light": {
+      "idleMovers": 8,
+      "infiniteAnimations": 8
+    },
+    "emulation--override-cockpit--contrast-more--dark": {
+      "axeNodes": 9,
+      "idleMovers": 8,
+      "infiniteAnimations": 8
+    },
+    "emulation--override-cockpit--contrast-more--light": {
+      "axeNodes": 22,
+      "idleMovers": 8,
+      "infiniteAnimations": 8
+    },
+    "emulation--override-cockpit--deuteranopia--dark": {
+      "idleMovers": 8,
+      "infiniteAnimations": 8
+    },
+    "emulation--override-cockpit--deuteranopia--light": {
+      "idleMovers": 8,
+      "infiniteAnimations": 8
+    },
+    "emulation--override-cockpit--forced-colors--dark": {
+      "axeNodes": 89,
+      "idleMovers": 8,
+      "infiniteAnimations": 8
+    },
+    "emulation--override-cockpit--forced-colors--light": {
+      "axeNodes": 23,
+      "idleMovers": 8,
+      "infiniteAnimations": 8
+    },
+    "emulation--override-cockpit--protanopia--dark": {
+      "idleMovers": 8,
+      "infiniteAnimations": 8
+    },
+    "emulation--override-cockpit--protanopia--light": {
+      "idleMovers": 8,
+      "infiniteAnimations": 8
+    },
+    "emulation--override-cockpit--reduced-motion--dark": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--override-cockpit--reduced-motion--light": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--override-cockpit--tritanopia--dark": {
+      "idleMovers": 8,
+      "infiniteAnimations": 8
+    },
+    "emulation--override-cockpit--tritanopia--light": {
+      "idleMovers": 8,
+      "infiniteAnimations": 8
+    },
+    "state--mission-control--http-503--dark": {
+      "axeNodes": 9,
+      "idleMovers": 2,
+      "infiniteAnimations": 2,
+      "smallTargets": 4,
+      "smallText": 106
+    },
+    "state--mission-control--http-503--light": {
+      "axeNodes": 23,
+      "idleMovers": 2,
+      "infiniteAnimations": 2,
+      "smallTargets": 4,
+      "smallText": 106
+    },
+    "state--mission-control--offline--dark": {
+      "axeNodes": 9,
+      "idleMovers": 3,
+      "infiniteAnimations": 3,
+      "smallTargets": 4,
+      "smallText": 106
+    },
+    "state--mission-control--offline--light": {
+      "axeNodes": 19,
+      "idleMovers": 3,
+      "infiniteAnimations": 3,
+      "smallTargets": 4,
+      "smallText": 106
+    },
+    "state--mission-control--schema-violation--dark": {
+      "axeNodes": 9,
+      "idleMovers": 3,
+      "infiniteAnimations": 3,
+      "smallTargets": 4,
+      "smallText": 106
+    },
+    "state--mission-control--schema-violation--light": {
+      "axeNodes": 19,
+      "idleMovers": 3,
+      "infiniteAnimations": 3,
+      "smallTargets": 4,
+      "smallText": 106
+    },
+    "state--mission-control--ws-flap--dark": {
+      "axeNodes": 9,
+      "idleMovers": 4,
+      "infiniteAnimations": 4,
+      "smallTargets": 4,
+      "smallText": 106
+    },
+    "state--mission-control--ws-flap--light": {
+      "axeNodes": 20,
+      "idleMovers": 4,
+      "infiniteAnimations": 4,
+      "smallTargets": 4,
+      "smallText": 106
+    },
+    "state--override-cockpit--http-503--dark": {
+      "axeNodes": 9,
+      "idleMovers": 8,
+      "infiniteAnimations": 8,
+      "smallTargets": 4,
+      "smallText": 83
+    },
+    "state--override-cockpit--http-503--light": {
+      "axeNodes": 23,
+      "idleMovers": 8,
+      "infiniteAnimations": 8,
+      "smallTargets": 4,
+      "smallText": 83
+    },
+    "state--override-cockpit--offline--dark": {
+      "axeNodes": 9,
+      "idleMovers": 8,
+      "infiniteAnimations": 8,
+      "smallTargets": 4,
+      "smallText": 82
+    },
+    "state--override-cockpit--offline--light": {
+      "axeNodes": 22,
+      "idleMovers": 8,
+      "infiniteAnimations": 8,
+      "smallTargets": 4,
+      "smallText": 82
+    },
+    "surface--agent-council--dark--1280": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 85
+    },
+    "surface--agent-council--dark--320": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 84
+    },
+    "surface--agent-council--dark--768": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 85
+    },
+    "surface--agent-council--hc--1280": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 85
+    },
+    "surface--agent-council--hc--320": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 84
+    },
+    "surface--agent-council--hc--768": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 85
+    },
+    "surface--agent-council--light--1280": {
+      "axeNodes": 21,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 85
+    },
+    "surface--agent-council--light--320": {
+      "axeNodes": 21,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 84
+    },
+    "surface--agent-council--light--768": {
+      "axeNodes": 21,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 85
+    },
+    "surface--audit-vault--dark--1280": {
+      "axeNodes": 5,
+      "idleMovers": 2,
+      "infiniteAnimations": 2,
+      "smallTargets": 4,
+      "smallText": 37
+    },
+    "surface--audit-vault--dark--320": {
+      "axeNodes": 5,
+      "idleMovers": 2,
+      "infiniteAnimations": 2,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 36
+    },
+    "surface--audit-vault--dark--768": {
+      "axeNodes": 5,
+      "idleMovers": 2,
+      "infiniteAnimations": 2,
+      "smallTargets": 3,
+      "smallText": 37
+    },
+    "surface--audit-vault--hc--1280": {
+      "axeNodes": 5,
+      "idleMovers": 2,
+      "infiniteAnimations": 2,
+      "smallTargets": 4,
+      "smallText": 37
+    },
+    "surface--audit-vault--hc--320": {
+      "axeNodes": 5,
+      "idleMovers": 2,
+      "infiniteAnimations": 2,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 36
+    },
+    "surface--audit-vault--hc--768": {
+      "axeNodes": 5,
+      "idleMovers": 2,
+      "infiniteAnimations": 2,
+      "smallTargets": 3,
+      "smallText": 37
+    },
+    "surface--audit-vault--light--1280": {
+      "axeNodes": 11,
+      "idleMovers": 2,
+      "infiniteAnimations": 2,
+      "smallTargets": 4,
+      "smallText": 37
+    },
+    "surface--audit-vault--light--320": {
+      "axeNodes": 11,
+      "idleMovers": 2,
+      "infiniteAnimations": 2,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 36
+    },
+    "surface--audit-vault--light--768": {
+      "axeNodes": 11,
+      "idleMovers": 2,
+      "infiniteAnimations": 2,
+      "smallTargets": 3,
+      "smallText": 37
+    },
+    "surface--council-replay--dark--1280": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 34
+    },
+    "surface--council-replay--dark--320": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 33
+    },
+    "surface--council-replay--dark--768": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 34
+    },
+    "surface--council-replay--hc--1280": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 34
+    },
+    "surface--council-replay--hc--320": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 33
+    },
+    "surface--council-replay--hc--768": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 34
+    },
+    "surface--council-replay--light--1280": {
+      "axeNodes": 7,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 34
+    },
+    "surface--council-replay--light--320": {
+      "axeNodes": 7,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 33
+    },
+    "surface--council-replay--light--768": {
+      "axeNodes": 7,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 34
+    },
+    "surface--decision-detail--dark--1280": {
+      "axeNodes": 5,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 42
+    },
+    "surface--decision-detail--dark--320": {
+      "axeNodes": 5,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 41
+    },
+    "surface--decision-detail--dark--768": {
+      "axeNodes": 5,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 42
+    },
+    "surface--decision-detail--hc--1280": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 42
+    },
+    "surface--decision-detail--hc--320": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 41
+    },
+    "surface--decision-detail--hc--768": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 42
+    },
+    "surface--decision-detail--light--1280": {
+      "axeNodes": 10,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 42
+    },
+    "surface--decision-detail--light--320": {
+      "axeNodes": 10,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 41
+    },
+    "surface--decision-detail--light--768": {
+      "axeNodes": 10,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 42
+    },
+    "surface--decision-theater--dark--1280": {
+      "axeNodes": 5,
+      "idleMovers": 1,
+      "infiniteAnimations": 1,
+      "smallTargets": 4,
+      "smallText": 40
+    },
+    "surface--decision-theater--dark--320": {
+      "axeNodes": 5,
+      "idleMovers": 1,
+      "infiniteAnimations": 1,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 39
+    },
+    "surface--decision-theater--dark--768": {
+      "axeNodes": 5,
+      "idleMovers": 1,
+      "infiniteAnimations": 1,
+      "smallTargets": 3,
+      "smallText": 40
+    },
+    "surface--decision-theater--hc--1280": {
+      "axeNodes": 5,
+      "idleMovers": 1,
+      "infiniteAnimations": 1,
+      "smallTargets": 4,
+      "smallText": 40
+    },
+    "surface--decision-theater--hc--320": {
+      "axeNodes": 5,
+      "idleMovers": 1,
+      "infiniteAnimations": 1,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 39
+    },
+    "surface--decision-theater--hc--768": {
+      "axeNodes": 5,
+      "idleMovers": 1,
+      "infiniteAnimations": 1,
+      "smallTargets": 3,
+      "smallText": 40
+    },
+    "surface--decision-theater--light--1280": {
+      "axeNodes": 10,
+      "idleMovers": 1,
+      "infiniteAnimations": 1,
+      "smallTargets": 4,
+      "smallText": 40
+    },
+    "surface--decision-theater--light--320": {
+      "axeNodes": 10,
+      "idleMovers": 1,
+      "infiniteAnimations": 1,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 39
+    },
+    "surface--decision-theater--light--768": {
+      "axeNodes": 10,
+      "idleMovers": 1,
+      "infiniteAnimations": 1,
+      "smallTargets": 3,
+      "smallText": 40
+    },
+    "surface--demo-theater--dark--1280": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 14
+    },
+    "surface--demo-theater--dark--320": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 13
+    },
+    "surface--demo-theater--dark--768": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 14
+    },
+    "surface--demo-theater--hc--1280": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 14
+    },
+    "surface--demo-theater--hc--320": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 13
+    },
+    "surface--demo-theater--hc--768": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 14
+    },
+    "surface--demo-theater--light--1280": {
+      "axeNodes": 5,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 14
+    },
+    "surface--demo-theater--light--320": {
+      "axeNodes": 5,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 13
+    },
+    "surface--demo-theater--light--768": {
+      "axeNodes": 5,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 14
+    },
+    "surface--ingress--dark--1280": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 15
+    },
+    "surface--ingress--dark--320": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 14
+    },
+    "surface--ingress--dark--768": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 15
+    },
+    "surface--ingress--hc--1280": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 15
+    },
+    "surface--ingress--hc--320": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 14
+    },
+    "surface--ingress--hc--768": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 15
+    },
+    "surface--ingress--light--1280": {
+      "axeNodes": 5,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 15
+    },
+    "surface--ingress--light--320": {
+      "axeNodes": 5,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 14
+    },
+    "surface--ingress--light--768": {
+      "axeNodes": 5,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 15
+    },
+    "surface--live-markets--dark--1280": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 98
+    },
+    "surface--live-markets--dark--320": {
+      "axeNodes": 5,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 97
+    },
+    "surface--live-markets--dark--768": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 98
+    },
+    "surface--live-markets--hc--1280": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 98
+    },
+    "surface--live-markets--hc--320": {
+      "axeNodes": 5,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 97
+    },
+    "surface--live-markets--hc--768": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 98
+    },
+    "surface--live-markets--light--1280": {
+      "axeNodes": 18,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 98
+    },
+    "surface--live-markets--light--320": {
+      "axeNodes": 12,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 97
+    },
+    "surface--live-markets--light--768": {
+      "axeNodes": 19,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 98
+    },
+    "surface--login--dark--1280": {
+      "axeNodes": 5,
+      "idleMovers": 2,
+      "infiniteAnimations": 2,
+      "smallTargets": 4,
+      "smallText": 71
+    },
+    "surface--login--dark--320": {
+      "axeNodes": 5,
+      "idleMovers": 2,
+      "infiniteAnimations": 2,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 70
+    },
+    "surface--login--dark--768": {
+      "axeNodes": 5,
+      "idleMovers": 2,
+      "infiniteAnimations": 2,
+      "smallTargets": 3,
+      "smallText": 71
+    },
+    "surface--login--hc--1280": {
+      "axeNodes": 4,
+      "idleMovers": 3,
+      "infiniteAnimations": 3,
+      "smallTargets": 4,
+      "smallText": 71
+    },
+    "surface--login--hc--320": {
+      "axeNodes": 4,
+      "idleMovers": 2,
+      "infiniteAnimations": 2,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 70
+    },
+    "surface--login--hc--768": {
+      "axeNodes": 4,
+      "idleMovers": 2,
+      "infiniteAnimations": 2,
+      "smallTargets": 3,
+      "smallText": 71
+    },
+    "surface--login--light--1280": {
+      "axeNodes": 21,
+      "idleMovers": 3,
+      "infiniteAnimations": 3,
+      "smallTargets": 4,
+      "smallText": 71
+    },
+    "surface--login--light--320": {
+      "axeNodes": 21,
+      "idleMovers": 2,
+      "infiniteAnimations": 2,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 70
+    },
+    "surface--login--light--768": {
+      "axeNodes": 20,
+      "idleMovers": 3,
+      "infiniteAnimations": 3,
+      "smallTargets": 3,
+      "smallText": 71
+    },
+    "surface--mission-control--dark--1280": {
+      "axeNodes": 12,
+      "idleMovers": 5,
+      "infiniteAnimations": 5,
+      "smallTargets": 4,
+      "smallText": 127
+    },
+    "surface--mission-control--dark--320": {
+      "axeNodes": 12,
+      "idleMovers": 5,
+      "infiniteAnimations": 5,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 126
+    },
+    "surface--mission-control--dark--768": {
+      "axeNodes": 12,
+      "idleMovers": 5,
+      "infiniteAnimations": 5,
+      "smallTargets": 3,
+      "smallText": 127
+    },
+    "surface--mission-control--hc--1280": {
+      "axeNodes": 8,
+      "idleMovers": 5,
+      "infiniteAnimations": 5,
+      "smallTargets": 4,
+      "smallText": 127
+    },
+    "surface--mission-control--hc--320": {
+      "axeNodes": 8,
+      "idleMovers": 5,
+      "infiniteAnimations": 5,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 126
+    },
+    "surface--mission-control--hc--768": {
+      "axeNodes": 8,
+      "idleMovers": 5,
+      "infiniteAnimations": 5,
+      "smallTargets": 3,
+      "smallText": 127
+    },
+    "surface--mission-control--light--1280": {
+      "axeNodes": 35,
+      "idleMovers": 5,
+      "infiniteAnimations": 5,
+      "smallTargets": 4,
+      "smallText": 127
+    },
+    "surface--mission-control--light--320": {
+      "axeNodes": 34,
+      "idleMovers": 5,
+      "infiniteAnimations": 5,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 126
+    },
+    "surface--mission-control--light--768": {
+      "axeNodes": 35,
+      "idleMovers": 5,
+      "infiniteAnimations": 5,
+      "smallTargets": 3,
+      "smallText": 127
+    },
+    "surface--operations--dark--1280": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 96
+    },
+    "surface--operations--dark--320": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 95
+    },
+    "surface--operations--dark--768": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 96
+    },
+    "surface--operations--hc--1280": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 96
+    },
+    "surface--operations--hc--320": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 95
+    },
+    "surface--operations--hc--768": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 96
+    },
+    "surface--operations--light--1280": {
+      "axeNodes": 9,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 96
+    },
+    "surface--operations--light--320": {
+      "axeNodes": 9,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 3,
+      "smallText": 95
+    },
+    "surface--operations--light--768": {
+      "axeNodes": 9,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 96
+    },
+    "surface--override-cockpit--dark--1280": {
+      "axeNodes": 9,
+      "idleMovers": 8,
+      "infiniteAnimations": 8,
+      "smallTargets": 4,
+      "smallText": 82
+    },
+    "surface--override-cockpit--dark--320": {
+      "axeNodes": 8,
+      "idleMovers": 8,
+      "infiniteAnimations": 8,
+      "reflowRegions": 2,
+      "smallTargets": 3,
+      "smallText": 72
+    },
+    "surface--override-cockpit--dark--768": {
+      "axeNodes": 9,
+      "idleMovers": 8,
+      "infiniteAnimations": 8,
+      "smallTargets": 3,
+      "smallText": 73
+    },
+    "surface--override-cockpit--hc--1280": {
+      "axeNodes": 8,
+      "idleMovers": 8,
+      "infiniteAnimations": 8,
+      "smallTargets": 4,
+      "smallText": 82
+    },
+    "surface--override-cockpit--hc--320": {
+      "axeNodes": 7,
+      "idleMovers": 8,
+      "infiniteAnimations": 8,
+      "reflowRegions": 2,
+      "smallTargets": 3,
+      "smallText": 72
+    },
+    "surface--override-cockpit--hc--768": {
+      "axeNodes": 8,
+      "idleMovers": 8,
+      "infiniteAnimations": 8,
+      "smallTargets": 3,
+      "smallText": 73
+    },
+    "surface--override-cockpit--light--1280": {
+      "axeNodes": 22,
+      "idleMovers": 8,
+      "infiniteAnimations": 8,
+      "smallTargets": 4,
+      "smallText": 82
+    },
+    "surface--override-cockpit--light--320": {
+      "axeNodes": 12,
+      "idleMovers": 8,
+      "infiniteAnimations": 8,
+      "reflowRegions": 2,
+      "smallTargets": 3,
+      "smallText": 72
+    },
+    "surface--override-cockpit--light--768": {
+      "axeNodes": 21,
+      "idleMovers": 8,
+      "infiniteAnimations": 8,
+      "smallTargets": 3,
+      "smallText": 73
+    },
+    "surface--steering--dark--1280": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 30
+    },
+    "surface--steering--dark--320": {
+      "axeNodes": 5,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 2,
+      "smallTargets": 3,
+      "smallText": 29
+    },
+    "surface--steering--dark--768": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 30
+    },
+    "surface--steering--hc--1280": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 30
+    },
+    "surface--steering--hc--320": {
+      "axeNodes": 5,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 2,
+      "smallTargets": 3,
+      "smallText": 29
+    },
+    "surface--steering--hc--768": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 30
+    },
+    "surface--steering--light--1280": {
+      "axeNodes": 7,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 4,
+      "smallText": 30
+    },
+    "surface--steering--light--320": {
+      "axeNodes": 8,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 2,
+      "smallTargets": 3,
+      "smallText": 29
+    },
+    "surface--steering--light--768": {
+      "axeNodes": 7,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 30
+    },
+    "surface--twin-lab--dark--1280": {
+      "axeNodes": 3,
+      "idleMovers": 4,
+      "infiniteAnimations": 4,
+      "smallTargets": 6,
+      "smallText": 69
+    },
+    "surface--twin-lab--dark--320": {
+      "axeNodes": 3,
+      "idleMovers": 4,
+      "infiniteAnimations": 4,
+      "reflowRegions": 1,
+      "smallTargets": 4,
+      "smallText": 68
+    },
+    "surface--twin-lab--dark--768": {
+      "axeNodes": 3,
+      "idleMovers": 4,
+      "infiniteAnimations": 4,
+      "smallTargets": 5,
+      "smallText": 69
+    },
+    "surface--twin-lab--hc--1280": {
+      "axeNodes": 3,
+      "idleMovers": 4,
+      "infiniteAnimations": 4,
+      "smallTargets": 6,
+      "smallText": 69
+    },
+    "surface--twin-lab--hc--320": {
+      "axeNodes": 3,
+      "idleMovers": 4,
+      "infiniteAnimations": 4,
+      "reflowRegions": 1,
+      "smallTargets": 4,
+      "smallText": 68
+    },
+    "surface--twin-lab--hc--768": {
+      "axeNodes": 3,
+      "idleMovers": 4,
+      "infiniteAnimations": 4,
+      "smallTargets": 5,
+      "smallText": 69
+    },
+    "surface--twin-lab--light--1280": {
+      "axeNodes": 10,
+      "idleMovers": 4,
+      "infiniteAnimations": 4,
+      "smallTargets": 6,
+      "smallText": 69
+    },
+    "surface--twin-lab--light--320": {
+      "axeNodes": 10,
+      "idleMovers": 4,
+      "infiniteAnimations": 4,
+      "reflowRegions": 1,
+      "smallTargets": 4,
+      "smallText": 68
+    },
+    "surface--twin-lab--light--768": {
+      "axeNodes": 10,
+      "idleMovers": 4,
+      "infiniteAnimations": 4,
+      "smallTargets": 5,
+      "smallText": 69
+    },
+    "throttle--mission-control--dark--320": {
+      "idleMovers": 5,
+      "infiniteAnimations": 5
+    }
+  },
+  "planned": 168,
+  "source": {
+    "ref": "refs/pull/122/merge",
+    "run_id": "46807953676",
+    "sha": "b4924c9ca330305eb0c1a284997c97d37d1fd2a3"
+  },
+  "totals": {
+    "axeNodes": 1458,
+    "idleMovers": 418,
+    "infiniteAnimations": 418,
+    "reflowRegions": 48,
+    "smallTargets": 483,
+    "smallText": 8642
+  },
+  "version": 1
+}
