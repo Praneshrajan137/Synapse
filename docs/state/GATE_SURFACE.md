@@ -568,7 +568,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/proof.yml::proof-map | The map reproduces byte for byte from the committed parts | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/proof.yml::proof-map | Lint and strict typing of the map's generator | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/proof.yml::proof-map-macos | Checkout (informational probe) | CONDITIONAL | conditional - advisory (named) |
-| push:main | .github/workflows/proof.yml::proof-map-macos | Python 3.11.18 (informational probe) | CONDITIONAL | conditional - advisory (named) |
+| push:main | .github/workflows/proof.yml::proof-map-macos | Python 3.11.9, the last 3.11 built for macOS (informational probe) | CONDITIONAL | conditional - advisory (named) |
 | push:main | .github/workflows/proof.yml::proof-map-macos | The runner's locked environment (informational probe) | CONDITIONAL | conditional - advisory (named) |
 | push:main | .github/workflows/proof.yml::proof-map-macos | The map reproduces byte for byte on macOS arm64 (informational probe) | CONDITIONAL | conditional - advisory (named) |
 | push:main | .github/workflows/publish-audit-anchor.yml::anchor | - | NOT EXECUTED | if: false in push:main |
@@ -927,7 +927,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/proof.yml::proof-map | The map reproduces byte for byte from the committed parts | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/proof.yml::proof-map | Lint and strict typing of the map's generator | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/proof.yml::proof-map-macos | Checkout (informational probe) | CONDITIONAL | conditional - advisory (named) |
-| pull_request | .github/workflows/proof.yml::proof-map-macos | Python 3.11.18 (informational probe) | CONDITIONAL | conditional - advisory (named) |
+| pull_request | .github/workflows/proof.yml::proof-map-macos | Python 3.11.9, the last 3.11 built for macOS (informational probe) | CONDITIONAL | conditional - advisory (named) |
 | pull_request | .github/workflows/proof.yml::proof-map-macos | The runner's locked environment (informational probe) | CONDITIONAL | conditional - advisory (named) |
 | pull_request | .github/workflows/proof.yml::proof-map-macos | The map reproduces byte for byte on macOS arm64 (informational probe) | CONDITIONAL | conditional - advisory (named) |
 | pull_request | .github/workflows/publish-audit-anchor.yml::anchor | - | NOT EXECUTED | workflow on: has no pull_request trigger |
