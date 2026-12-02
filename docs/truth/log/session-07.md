@@ -55,6 +55,15 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
   - A6 is committed locally on `feat/proof-map` and waits for #125, because its map reads the
     archived parts.
   - The A7 review is running.
+- **2026-12-02, 15:10Z.**
+  - #125 (the archives) merged as `a377182`.
+  - The A7 review reported 15 findings, and each was checked. The repairs are in two pull
+    requests: #127 (re-runs and the checker) and #128 (A6, the map and its words).
+  - The attempt's plan is amended under A7.
+  - Next:
+    - #127 merges; then `rehearse`, and a `dry-run` cancelled mid-parts and completed with
+      `gh run rerun --failed`, on `main`; then the checker on both;
+    - #128 merges.
 
 ## Decisions of this session
 
@@ -327,6 +336,92 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     gate requires.
 - **The fresh-context review (A7) was started early (2026-12-02)**, by one read-only subagent with a
   cap of 40 tool calls and no network. Its brief is at `.gl_scratch/session-7/review-a7-brief.md`.
+
+### A7. The fresh-context review, and its repairs
+
+- **The review (2026-12-02).**
+  - The account's five-hour usage limit stopped the reviewer partway through; it was resumed after
+    the reset and finished in 33 calls.
+  - It reported 15 findings, labelled **reported** here. Each was then checked in the code or in
+    PREREG-1's text (**read**) before it was repaired.
+
+| # | Severity | Finding | Checked | Disposition |
+|---|---|---|---|---|
+| 1 | critical | The run checker would have failed a faithful attempt that used the re-run freeze C allows. Attempt 1's skipped merge has no log, and a re-run plan job leaves the part matrix listed unexpanded | Confirmed: `ran()` kept every skipped record outside a rehearsal | Repaired in #127. A job that never started (skipped, or cancelled while queued) is dropped when a later attempt superseded it, and fails the checks in the last attempt. The cancelled case was added before the real exercise |
+| 2 | important | "Re-run all jobs", or a re-run of a part or merge that had succeeded, would read R_C a second time | Confirmed: `check_unique` left out its own run | Repaired in #127. The nonce rule now counts this run. A guard before every launcher (`plan.py unuploaded`) refuses when the run already holds the job's artifact, and `shape.py` requires it |
+| 3 | important | The checker passed a tampered workflow unless `--workflow-sha256` was given | Confirmed | Repaired in #127: an attempt is checked only with the rehearsed digest and `--archive` |
+| 4 | important | The map always said the attempt had no deviations | Confirmed | Repaired in #128: deviations and the checker's archived report come from `map-inputs.json`, and "none" needs both clean |
+| 5 | important | A failed C1 read "materially worse", although C1 is a non-inferiority test | Confirmed against PREREG-1 section 7 | Repaired in #128: "not shown to stay within the margin"; "materially worse" only when the whole interval lies beyond the margin |
+| 6 | minor | C3's fill failure read as a fall, and its headline hid a fill-only failure | Confirmed | Repaired in #128 |
+| 7 | minor | "A measured effect" was said for any interval not inside the margin; PREREG-1 defines only "no measured effect" | Confirmed | Repaired in #128: an effect only when an interval lies wholly outside; a crossing interval gets its own sentence |
+| 8 | minor | The plan's "a merge in a new run on the same parts" cannot run: there is no merge-only mode | Confirmed | The plan is amended below |
+| 9 | minor | Stage C's relay reads are attempts under PREREG-1 section 5 | Accepted | The plan is amended below |
+| 10 | minor | The map did not verify the signature it names | Confirmed | Repaired in #128: an attempt's signature is verified against PREREG-1's key |
+| 11 | minor | A nonce with whitespace was stripped for the checks but not in the run's title | Confirmed | Repaired in #127 |
+| 12 | minor | The plan job's attempt-only path had never run against GitHub | Confirmed | Exercised read-only (S7-M-19) |
+| 13 | minor | Two artifacts with one name collapsed silently | Confirmed | Repaired in #127 |
+| 14 | minor | The gate cited a grep test that did not exist, and a local launch after the round could read R_C | Confirmed | A test pins relay names to the frozen runner and the preflight's judge (#127); the plan is amended below |
+| 15 | nits | The C1-holds fill phrase, the C2 bound's Holm step, the plot's description, C3-holds' fill bound | Confirmed | Repaired in #128 |
+
+- **Every repair is shown failing on its plant.** Each, reverted alone, fails its test:
+  - five in `plan.py`;
+  - four in the checker;
+  - six in the map;
+  - the relay test, against a planted file naming a relay.
+- **S7-M-19 The plan job's attempt-only path, run read-only against GitHub (2026-12-02).**
+  - A fresh random nonce: `runs_with_nonce` found no run, and `check_unique` passed.
+  - `check_record` refused with no record, and passed with one naming R_C.
+  - The guard's query, run against the real dry run 46677876666, finds `results`, `part-W-N-0` and
+    `part-W-d1-S3-9` each held once, so a re-run there would be refused. On the rehearse run, no
+    `results` is held.
+  - The first try failed: `gh api` exited 1 from Python. The same call then succeeded from bash and
+    from Python, so the failure was transient. At T such a failure refuses before any part starts,
+    and the written response is `gh run rerun <id> --failed`.
+- **S7-M-20 The map, byte for byte on Linux CI (2026-12-02).**
+  - #128's `proof-map` job passed: its tests and `--check` ran on `ubuntu-26.04` in the runner's
+    hash-locked environment.
+  - The macOS arm64 probe stopped in `setup-python`. No macOS build of CPython 3.11.18 exists:
+    `actions/python-versions` builds none for any 3.11 release after 3.11.9, the later ones being
+    source-only (its manifest, read that day).
+  - The probe now runs on 3.11.9 (`f97feee`), which adds a second patch release to the third OS
+    and second architecture.
+- **The heredoc trap, met again (E-TP-13).**
+  - A bash heredoc halved the relay test's backslashes: `\\0` became a NUL byte, and `\\b` a
+    backspace.
+  - pytest refused the NUL; the backspace showed in the printed regex.
+  - Both were repaired through a script written with the Write tool, which also refuses any other
+    control byte.
+- **The macOS case and #127's re-rehearsal** are recorded when they finish.
+
+### The attempt's plan, amended after the review
+
+The gate's section 8 below stays as approved. Where the following differ from it, they supersede it.
+
+- **Re-runs.**
+  - The one re-run command is `gh run rerun <id> --failed`, run with the owner's token. A part or
+    the merge that failed before its upload is re-run that way, and so is a plan job refused before
+    any part started, once its cause is fixed without changing the workflow.
+  - Never "Re-run all jobs", and never a re-run of a job that succeeded: the plan job refuses the
+    first, and the guard refuses the second before the launcher.
+  - A changed workflow still needs a new record.
+- **The run checker, exactly.**
+  - Within the hour after the run completes:
+    `python -m scripts.check_run --run <id> --mode attempt --nonce <n> --workflow-sha256 <the
+    re-rehearsed digest> --archive docs/truth/confirm/archive/<id>`.
+  - Before the results' pull request merges, the same with `--results docs/truth/confirm/results`.
+- **A workflow bug a re-run cannot fix** replaces "a merge in a new run on the same parts". The
+  response is a new record and a full corrected run on the same seeds, reported as a deviation
+  beside the first complete run, which stays primary.
+- **Stage C's relay reads are attempts too** (PREREG-1 section 5).
+  - A commit announcing them is pushed to `main` before them.
+  - Stage B's acceptance, that no execution read the signature outside the run, covers the time
+    before the results were published.
+- **No launch outside the workflow, on any machine.** No `python -I scripts/confirm/launch.py
+  --attempt` and no `python -m scripts.confirm.run --attempt`. The hint `scripts/confirm/attempt.py`
+  prints (`python -m scripts.confirm.run --attempt <nonce>`) is stale: the runner refuses an attempt
+  not started through the launcher, and the file is frozen, so the hint stays.
+- **The map's inputs after the round** name the archived `report.json`, and the run's deviations if
+  it has any.
 
 ## The gate (approved 2026-12-01)
 
