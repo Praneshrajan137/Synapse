@@ -13,9 +13,9 @@ interface AgentProposalChipProps {
 
 const STATUS_CLASS = {
   proposed: "border-border",
-  rejected: "border-confidence-risk/40 opacity-60",
-  selected: "border-accent ring-1 ring-accent/40",
-  modified: "border-signal-warning/40",
+  rejected: "border-border-strong opacity-60",
+  selected: "border-interactive ring-1 ring-interactive/40",
+  modified: "border-border-strong",
 } as const;
 
 /**
@@ -38,9 +38,9 @@ export function AgentProposalChip({
       {...(onClick ? { type: "button" as const } : {})}
       onClick={onClick}
       className={cn(
-        "syn-card-raised flex flex-col gap-1 p-3 text-left text-sm transition-colors duration-fast ease-standard",
+        "syn-card flex flex-col gap-1 p-3 text-left text-sm transition-colors duration-feedback ease-standard",
         STATUS_CLASS[status],
-        isWinner && "border-accent",
+        isWinner && "border-border-strong",
         onClick && "hover:bg-surface",
         className,
       )}
@@ -53,12 +53,12 @@ export function AgentProposalChip({
         {confidence !== undefined && <ConfidenceChip value={confidence} />}
       </div>
       {utilityScore !== undefined && (
-        <div className="text-2xs text-ink-muted">
+        <div className="text-xs text-ink-muted">
           Utility <span className="font-mono text-ink">{utilityScore.toFixed(3)}</span>
         </div>
       )}
       {isWinner && (
-        <span className="self-start rounded bg-accent/15 px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wide text-accent">
+        <span className="self-start rounded bg-surface-sunken px-1.5 py-0.5 text-xs font-semibold text-ink">
           Selected
         </span>
       )}

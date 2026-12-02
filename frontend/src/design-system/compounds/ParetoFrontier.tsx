@@ -27,17 +27,17 @@ interface ParetoFrontierProps {
 const MARGIN = { top: 16, right: 16, bottom: 32, left: 40 };
 
 // Chromatic-token migration (ADR-044 Phase 4): SVG presentation attributes
-// accept CSS colour functions, so the --syn-* channel tokens reach visx with
+// accept CSS colour functions, so the --color-* channel tokens reach visx with
 // no raw literals (INV-CLR-009), and the scatter now flips with [data-theme].
 const AXIS = {
-  line: "rgb(var(--syn-ink-subtle))",
-  label: "rgb(var(--syn-ink-muted))",
+  line: "rgb(var(--color-border-strong))",
+  label: "rgb(var(--color-text-secondary))",
 } as const;
 const DOT = {
-  selected: "rgb(var(--syn-signal-info))",
-  dominated: "rgb(var(--syn-ink-subtle))",
-  normal: "rgb(var(--syn-accent))",
-  ring: "rgb(var(--syn-ink))",
+  selected: "rgb(var(--color-text-primary))",
+  dominated: "rgb(var(--color-text-tertiary))",
+  normal: "rgb(var(--color-text-secondary))",
+  ring: "rgb(var(--color-text-primary))",
 } as const;
 
 /**
@@ -89,17 +89,17 @@ export function ParetoFrontier({
             scale={xScale}
             stroke={AXIS.line}
             tickStroke={AXIS.line}
-            tickLabelProps={{ fill: AXIS.label, fontSize: 10 }}
+            tickLabelProps={{ fill: AXIS.label, fontSize: 12 }}
             label={xLabel}
-            labelProps={{ fill: AXIS.label, fontSize: 10 }}
+            labelProps={{ fill: AXIS.label, fontSize: 12 }}
           />
           <AxisLeft
             scale={yScale}
             stroke={AXIS.line}
             tickStroke={AXIS.line}
-            tickLabelProps={{ fill: AXIS.label, fontSize: 10 }}
+            tickLabelProps={{ fill: AXIS.label, fontSize: 12 }}
             label={yLabel}
-            labelProps={{ fill: AXIS.label, fontSize: 10 }}
+            labelProps={{ fill: AXIS.label, fontSize: 12 }}
           />
           {points.map((p) => {
             const isSelected = p.id === selectedId;
@@ -123,7 +123,7 @@ export function ParetoFrontier({
         </Group>
       </svg>
       {weights && (
-        <dl className="flex flex-wrap gap-2 text-2xs text-ink-muted">
+        <dl className="flex flex-wrap gap-2 text-xs text-ink-muted">
           {Object.entries(weights).map(([k, v]) => (
             <div
               key={k}

@@ -1,7 +1,7 @@
 import { CouncilStrip, processStateFor } from "@ds/compounds/CouncilStrip";
 import { SyntheticBadge } from "@ds/compounds/SyntheticBadge";
 import { ThemeToggle } from "@ds/compounds/ThemeToggle";
-import { useThemeStore } from "@state/theme.store";
+import { THEME_CHOICES, useThemeStore } from "@state/theme.store";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 // i18next global bootstrap (registers the "common" namespace).
@@ -62,11 +62,10 @@ describe("FE-INV-040 — reduced-motion fallbacks preserve the information", () 
     expect(interrupted.getAttribute("data-process-state")).toBe("interrupted");
   });
 
-  it("SyntheticBadge stays legible with the pulse frozen (dashed ring + label)", () => {
+  it("SyntheticBadge never moves: its dashed outline and label carry the state", () => {
     render(<SyntheticBadge />);
     const badge = screen.getByRole("img");
-    // The animated class is decoration; the dashed border + the text label
-    // carry the state when animation-duration is zeroed.
+    expect(badge.className).not.toMatch(/\banimate-/);
     expect(badge.className).toMatch(/border-dashed/);
     expect(badge).toHaveTextContent(/demo/i);
   });
@@ -74,30 +73,45 @@ describe("FE-INV-040 — reduced-motion fallbacks preserve the information", () 
 
 // ─── ThemeToggle ────────────────────────────────────────────────────────────
 
+// ADR-065 3.2: the theme menu offers the five choices of THEME_CHOICES by label.
 describe("ThemeToggle", () => {
   beforeEach(() => {
     useThemeStore.setState({ theme: "dark" });
     document.documentElement.removeAttribute("data-theme");
   });
 
-  it("renders the three themes with the current one pressed", () => {
+  it("offers the five theme choices by their labels, with the current one selected", () => {
     render(<ThemeToggle />);
-    expect(screen.getByLabelText(/dark theme/i)).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByLabelText(/light theme/i)).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByLabelText(/high-contrast theme/i)).toHaveAttribute("aria-pressed", "false");
+    const menu = screen.getByRole("combobox", { name: "Theme" });
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(
+      THEME_CHOICES.map((choice) => choice.label),
+    );
+    expect(menu).toHaveValue("dark");
   });
 
-  it("selecting a theme updates the store AND the document attribute", () => {
+  it("choosing a theme stores the choice and sets <html data-theme> at once", () => {
     render(<ThemeToggle />);
-    fireEvent.click(screen.getByLabelText(/light theme/i));
-    expect(useThemeStore.getState().theme).toBe("light");
+    fireEvent.change(screen.getByRole("combobox", { name: "Theme" }), {
+      target: { value: "light-hc" },
+    });
+    expect(useThemeStore.getState().theme).toBe("light-hc");
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light-hc");
+  });
+
+  it("'Match system' stores system and applies the theme the OS preference resolves to", () => {
+    render(<ThemeToggle />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Theme" }), {
+      target: { value: "system" },
+    });
+    expect(useThemeStore.getState().theme).toBe("system");
+    // The test environment's matchMedia states no preference, which resolves to light.
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
   });
 
-  it("high-contrast is a first-class option, not hidden behind a cycle", () => {
+  it("no longer offers the retired hc id", () => {
     render(<ThemeToggle />);
-    fireEvent.click(screen.getByLabelText(/high-contrast theme/i));
-    expect(useThemeStore.getState().theme).toBe("hc");
-    expect(document.documentElement.getAttribute("data-theme")).toBe("hc");
+    const values = screen.getAllByRole("option").map((option) => option.getAttribute("value"));
+    expect(values).not.toContain("hc");
+    expect(values).toContain("dark-hc");
   });
 });

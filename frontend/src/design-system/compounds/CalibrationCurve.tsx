@@ -20,12 +20,12 @@ interface CalibrationCurveProps {
 // SVG/inline styles, which accept token-wrapped CSS colour functions and flip
 // with [data-theme].
 const CHART = {
-  axisLabel: "rgb(var(--syn-ink-muted))",
-  tooltipBg: "rgb(var(--syn-surface))",
-  tooltipBorder: "rgb(var(--syn-border))",
-  diagonal: "rgb(var(--syn-ink-subtle))",
-  target: "rgb(var(--syn-signal-success))",
-  empirical: "rgb(var(--syn-signal-info))",
+  axisLabel: "rgb(var(--color-text-secondary))",
+  tooltipBg: "rgb(var(--color-surface-raised))",
+  tooltipBorder: "rgb(var(--color-border-strong))",
+  diagonal: "rgb(var(--color-text-tertiary))",
+  target: "rgb(var(--color-border-strong))",
+  empirical: "rgb(var(--color-text-primary))",
 } as const;
 
 /**
@@ -46,14 +46,14 @@ export function CalibrationCurve({
             dataKey="nominal"
             type="number"
             domain={[0, 1]}
-            tick={{ fill: CHART.axisLabel, fontSize: 10 }}
+            tick={{ fill: CHART.axisLabel, fontSize: 12 }}
           />
-          <YAxis type="number" domain={[0, 1]} tick={{ fill: CHART.axisLabel, fontSize: 10 }} />
+          <YAxis type="number" domain={[0, 1]} tick={{ fill: CHART.axisLabel, fontSize: 12 }} />
           <Tooltip
             contentStyle={{
               background: CHART.tooltipBg,
               border: `1px solid ${CHART.tooltipBorder}`,
-              fontSize: 11,
+              fontSize: 12,
             }}
           />
           <ReferenceLine
@@ -72,7 +72,7 @@ export function CalibrationCurve({
               value: `${(target * 100).toFixed(0)}% target`,
               position: "right",
               fill: CHART.target,
-              fontSize: 10,
+              fontSize: 12,
             }}
           />
           <Line

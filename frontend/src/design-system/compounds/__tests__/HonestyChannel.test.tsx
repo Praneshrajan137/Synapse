@@ -23,7 +23,7 @@ describe("ProvenanceChip", () => {
     expect(chip).toHaveTextContent(/provenance unavailable/i);
   });
 
-  it("a degraded output is unmissable — label + drained colour class", () => {
+  it("a degraded output is unmissable: label, glyph and the degraded colour role", () => {
     render(
       <ProvenanceChip
         provenance={{
@@ -36,7 +36,7 @@ describe("ProvenanceChip", () => {
     );
     const chip = screen.getByRole("img");
     expect(chip).toHaveTextContent(/degraded/i);
-    expect(chip.className).toMatch(/text-state-degraded/);
+    expect(chip.className).toMatch(/text-degraded-fg/);
     // Non-colour channel (INV-CLR-011): the text label + the shape glyph.
     expect(chip.textContent).toContain("▲");
   });
@@ -55,19 +55,23 @@ describe("ProvenanceChip", () => {
     const chip = screen.getByRole("img");
     expect(chip).toHaveTextContent("registry-v1.2.3");
     expect(chip.getAttribute("title")).toContain("conformal interval");
-    expect(chip.className).not.toMatch(/text-state-degraded/);
+    expect(chip.className).not.toMatch(/text-degraded-fg/);
   });
 });
 
 // ─── SyntheticBadge (FE-INV-036) ──────────────────────────────────────────
 
 describe("SyntheticBadge", () => {
-  it("carries text + dashed ring — never colour alone (INV-CLR-011)", () => {
+  it("is told by form and words alone: dashed outline, glyph and label, no colour (INV-CLR-011)", () => {
     render(<SyntheticBadge />);
     const badge = screen.getByRole("img");
     expect(badge).toHaveTextContent(/demo/i);
+    expect(badge.textContent).toContain("\u25cc");
     expect(badge.className).toMatch(/border-dashed/);
-    expect(badge.className).toMatch(/text-state-synthetic/);
+    expect(badge.className).toMatch(/text-ink-muted/);
+    expect(badge.className).not.toMatch(
+      /\b(?:text|bg|border)-(?:attention|fault|verified|degraded|interactive|agent)/,
+    );
     expect(badge.getAttribute("aria-label")).toMatch(/synthetic/i);
   });
 });

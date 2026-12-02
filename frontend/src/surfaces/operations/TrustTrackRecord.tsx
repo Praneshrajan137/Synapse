@@ -81,10 +81,10 @@ export function TrustTrackRecord({
           aria-pressed={includeSynthetic}
           aria-label="Include synthetic decisions"
           className={cn(
-            "rounded-md border px-2 py-1 text-2xs font-medium transition-colors duration-fast",
-            "focus-visible:outline-none focus-visible:shadow-focus",
+            "rounded-md border px-2 py-1 text-xs font-semibold transition-colors duration-feedback",
+            "",
             includeSynthetic
-              ? "border-state-synthetic/50 text-state-synthetic"
+              ? "border-dashed border-border-strong text-ink-muted"
               : "border-border text-ink-muted hover:text-ink",
           )}
         >
@@ -104,51 +104,49 @@ export function TrustTrackRecord({
           <div className="space-y-1">
             <div className="flex h-2 w-full overflow-hidden rounded-full bg-surface">
               <div
-                className="h-full bg-signal-success/70"
+                className="h-full bg-verified"
                 style={{ width: `${(track.confirmed / mixTotal) * 100}%` }}
                 title={`confirmed: ${track.confirmed}`}
               />
               <div
-                className="h-full bg-signal-danger/70"
+                className="h-full bg-fault"
                 style={{ width: `${(track.diverged / mixTotal) * 100}%` }}
                 title={`diverged: ${track.diverged}`}
               />
               <div
-                className="h-full bg-state-degraded"
+                className="h-full bg-border-strong"
                 style={{ width: `${(track.unknown / mixTotal) * 100}%` }}
                 title={`unknown: ${track.unknown}`}
               />
             </div>
-            <div className="flex flex-wrap gap-x-3 text-2xs text-ink-muted">
-              <span className="text-signal-success">✓ {track.confirmed} confirmed</span>
-              <span className="text-signal-danger">✕ {track.diverged} diverged</span>
-              <span className="text-state-degraded">? {track.unknown} unknown</span>
+            <div className="flex flex-wrap gap-x-3 text-xs text-ink-muted">
+              <span className="text-verified-fg">✓ {track.confirmed} confirmed</span>
+              <span className="text-fault-fg">✕ {track.diverged} diverged</span>
+              <span className="text-ink-subtle">? {track.unknown} unknown</span>
             </div>
           </div>
 
           {/* Low-confidence approvals broken out as distinct confirmed vs
               diverged counts (Req 11.2): "12 approved → 10 confirmed, 2 diverged". */}
           <div className="space-y-1">
-            <div className="text-2xs uppercase tracking-[0.14em] text-ink-subtle">
-              Low-confidence approvals
-            </div>
+            <div className="text-xs text-ink-subtle">Low-confidence approvals</div>
             {track.lowConfidenceApproved === 0 ? (
               <p className="text-xs text-ink-subtle">none in window</p>
             ) : (
               <p className="text-xs text-ink-muted">
                 <span className="font-mono text-ink">{track.lowConfidenceApproved}</span> approved
                 {" → "}
-                <span className="text-signal-success">
+                <span className="text-verified-fg">
                   ✓ {track.lowConfidenceApprovedConfirmed} confirmed
                 </span>
                 {", "}
-                <span className="text-signal-danger">
+                <span className="text-fault-fg">
                   ✕ {track.lowConfidenceApprovedDiverged} diverged
                 </span>
                 {track.lowConfidenceApprovedUnknown > 0 && (
                   <>
                     {", "}
-                    <span className="text-state-degraded">
+                    <span className="text-ink-subtle">
                       ? {track.lowConfidenceApprovedUnknown} unknown
                     </span>
                   </>
@@ -162,13 +160,13 @@ export function TrustTrackRecord({
       {/* Disclosure line is ALWAYS present (Req 11.4): sample size, window, and
           "as of" — a thin sample reads as provisional, never as a calibrated
           record. */}
-      <p className="text-2xs text-ink-subtle">
+      <p className="text-xs text-ink-subtle">
         n={track.sampleSize} scored · {track.windowLabel} · as of {track.asOf}
         {track.awaiting ? (
-          <span className="text-signal-warning"> · {AWAITING_SCORED_OUTCOMES.toLowerCase()}</span>
+          <span className="text-ink-subtle"> · {AWAITING_SCORED_OUTCOMES.toLowerCase()}</span>
         ) : (
           track.provisional && (
-            <span className="text-signal-warning">
+            <span className="text-ink-subtle">
               {" "}
               · provisional — thin sample (n&lt;{MIN_SCORED})
             </span>

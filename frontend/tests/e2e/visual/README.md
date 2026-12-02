@@ -11,15 +11,15 @@ already in the stack. **No paid visual-diffing SaaS is used** (Req 14.6, 20.2).
 
 | Surface           | Route         | Theme_Mode |
 | ----------------- | ------------- | ---------- |
-| mission-control   | `/`           | light      |
-| mission-control   | `/`           | dark       |
-| mission-control   | `/`           | hc         |
 | override-cockpit  | `/cockpit`    | dark       |
 | decision-theater  | `/decisions`  | light      |
-| audit-vault       | `/audit`      | hc         |
+| decision-theater  | `/decisions`  | light-hc   |
+| audit-vault       | `/audit`      | dark-hc    |
 
-Mission Control is captured in **all three** Theme_Modes so a Chromatic_Token
-regression in any mode is caught (Req 14.5).
+Each of the four themes (ADR-065 3.2) is captured on at least one Surface, so
+a colour-role regression in any theme is caught (Req 14.5). Mission Control is
+not captured yet: against the backendless preview its live regions never reach
+a stable frame (see the RATCHET note on `VISUAL_TARGETS`).
 
 ## Determinism (Req 14.1, 14.3)
 

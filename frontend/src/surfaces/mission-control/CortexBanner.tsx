@@ -8,7 +8,6 @@ import { deriveLiveCognition, phaseLabel } from "@lib/cognition";
 import type { Tier } from "@lib/confidence";
 import { sonificationSupported } from "@lib/sonification";
 import { useFirehoseStore } from "@state/firehose.store";
-import { useThemeStore } from "@state/theme.store";
 import { useQuery } from "@tanstack/react-query";
 import { Volume2, VolumeX } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -17,7 +16,7 @@ import { useMemo, useState } from "react";
  * CortexBanner — the ambient hero of Mission Control (SENSORIUM "Quiet Cortex").
  *
  * Reads the system's state pre-attentively from one glance:
- *   • the Pulse — live decision cadence + aggregate confidence as colour temp;
+ *   • the Pulse — live decision cadence + aggregate confidence;
  *   • the Council strip — the eight minds, rationed (quiet at rest, lit on
  *     activity), with honest health from `GET /api/v1/agents`;
  *   • a one-line situational read derived from the confidence zone (SA-L2).
@@ -34,7 +33,6 @@ const AGENT_SET: ReadonlySet<string> = new Set(AGENT_NAMES);
 export function CortexBanner() {
   const decisions = useFirehoseStore((s) => s.decisions.items);
   const cognitionEvents = useFirehoseStore((s) => s.cognition.items);
-  const theme = useThemeStore((s) => s.theme);
   const api = useSynapseApi();
 
   const agentsQuery = useQuery({
@@ -120,26 +118,23 @@ export function CortexBanner() {
   const canSonify = sonificationSupported();
 
   return (
-    // The hero band (ADR-045): the Cortex IS the flagship — the breathing
-    // pulse scaled up on the gradient void, the council row beside it.
+    // The Cortex band: the Pulse beside the council row, on a flat panel
+    // (ADR-065 3.6: only overlays have depth). The Pulse takes its colours
+    // from the CSS roles, which follow <html data-theme>, so it is handed no
+    // theme of its own.
     <section
-      className="syn-hero grid items-center gap-6 p-6 lg:grid-cols-[300px_minmax(0,1fr)]"
+      className="syn-card grid items-center gap-6 p-6 lg:grid-cols-[300px_minmax(0,1fr)]"
       aria-label="Cortex — system pulse and agent council"
     >
       <div className="mx-auto">
-        <Pulse
-          rate={signal.rate}
-          confidence={signal.confidence}
-          tierMix={signal.tierMix}
-          theme={theme}
-        />
+        <Pulse rate={signal.rate} confidence={signal.confidence} tierMix={signal.tierMix} />
       </div>
 
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
             <p className="text-sm text-ink">{read}</p>
-            <p className="text-2xs uppercase tracking-wider text-ink-subtle">
+            <p className="text-xs text-ink-subtle">
               {live
                 ? `Council ${phaseLabel(live.phase)}`
                 : activeCount > 0
@@ -154,7 +149,7 @@ export function CortexBanner() {
               aria-pressed={soundOn}
               aria-label={soundOn ? "Mute ambient pulse" : "Sonify ambient pulse"}
               title={soundOn ? "Mute ambient pulse" : "Sonify ambient pulse (opt-in)"}
-              className="shrink-0 rounded-md border border-border p-1.5 text-ink-muted transition-colors duration-fast hover:bg-surface hover:text-ink focus-visible:shadow-focus"
+              className="syn-hover shrink-0 rounded-md border border-border-strong p-1.5 text-ink-muted transition-colors duration-feedback hover:text-ink"
             >
               {soundOn ? (
                 <Volume2 size={14} aria-hidden="true" />
