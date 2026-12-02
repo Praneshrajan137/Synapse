@@ -46,6 +46,38 @@ const MOTION_SAMPLE_MS = 800;
 const MIN_TEXT_PX = 12;
 /** The tallest capture: room for every surface's content, bounded for artifact size. */
 const MAX_CAPTURE_HEIGHT = 8_000;
+/** The DOM must hold still this long before a cell is measured. */
+const DOM_QUIET_MS = 600;
+/** Give up waiting for a still DOM after this long, and record that it never settled. */
+const DOM_SETTLE_DEADLINE_MS = 15_000;
+
+/**
+ * Wait until the DOM's structure and text stop changing: element count plus text length,
+ * the same for DOM_QUIET_MS. Animation changes computed styles, not this signature, so a
+ * looping pulse cannot hold the wait open. Returns the milliseconds waited, or -1 when the
+ * DOM was still changing at the deadline (a live feed). The cell is then measured anyway,
+ * and the -1 in its record says it may differ between runs.
+ */
+async function waitForStableDom(page: Page): Promise<number> {
+  const signature = (): Promise<string> =>
+    page.evaluate(
+      () => `${document.querySelectorAll("*").length}:${document.body.innerText.length}`,
+    );
+  const started = Date.now();
+  let last = await signature();
+  let quietSince = Date.now();
+  while (Date.now() - started < DOM_SETTLE_DEADLINE_MS) {
+    await page.waitForTimeout(150);
+    const now = await signature();
+    if (now !== last) {
+      last = now;
+      quietSince = Date.now();
+    } else if (Date.now() - quietSince >= DOM_QUIET_MS) {
+      return Date.now() - started;
+    }
+  }
+  return -1;
+}
 
 /**
  * Screenshot the whole surface. The Shell scrolls inside `<main>`, not the document, so
@@ -119,16 +151,24 @@ async function runCell(page: Page, cell: GridCell): Promise<void> {
   }
 
   // The session and theme the app reads on boot. Admin sees every surface; a viewer's
-  // view of the same routes is a stage-3 cell.
+  // view of the same routes is a stage-3 cell. The login cell gets NO session: with one,
+  // /login redirects to the landing route, so runs 46807953676 and 46818923908 measured
+  // Mission Control mid-boot in the login cells, and the two runs disagreed.
+  const seedSession = cell.path !== "/login";
   await page.addInitScript(
-    ({ key, version, theme }) => {
-      sessionStorage.setItem(
-        "synapse.session",
-        JSON.stringify({ state: { role: "admin", operatorTokenRef: "e2e-operator" }, version: 0 }),
-      );
+    ({ key, version, theme, session }) => {
+      if (session) {
+        sessionStorage.setItem(
+          "synapse.session",
+          JSON.stringify({
+            state: { role: "admin", operatorTokenRef: "e2e-operator" },
+            version: 0,
+          }),
+        );
+      }
       localStorage.setItem(key, JSON.stringify({ state: { theme }, version }));
     },
-    { key: THEME_STORE_KEY, version: THEME_STORE_VERSION, theme: cell.theme },
+    { key: THEME_STORE_KEY, version: THEME_STORE_VERSION, theme: cell.theme, session: seedSession },
   );
 
   const navStarted = Date.now();
@@ -136,7 +176,12 @@ async function runCell(page: Page, cell: GridCell): Promise<void> {
   await expect(page.locator("main").first(), `${cell.id}: no <main> rendered`).toBeVisible();
   const mainVisibleMs = Date.now() - navStarted;
 
-  if (cell.path !== "/login") {
+  if (cell.path === "/login") {
+    expect(
+      new URL(page.url()).pathname,
+      `${cell.id}: /login redirected, so the sign-in page was not rendered`,
+    ).toBe("/login");
+  } else {
     expect(
       page.url(),
       `${cell.id}: bounced to /login, so the surface was not rendered`,
@@ -168,13 +213,14 @@ async function runCell(page: Page, cell: GridCell): Promise<void> {
     await cdp.send("Emulation.setEmulatedVisionDeficiency", { type: emulation.type });
   }
 
+  const metrics: Partial<Record<TotalKey, number>> = {};
+  const details: Record<string, unknown> = { mainVisibleMs };
+
   await page.evaluate(async () => {
     await document.fonts?.ready;
   });
   await page.waitForTimeout(SETTLE_MS);
-
-  const metrics: Partial<Record<TotalKey, number>> = {};
-  const details: Record<string, unknown> = { mainVisibleMs };
+  details.domSettledMs = await waitForStableDom(page);
 
   // Motion first, in a fixed idle window, before anything else touches the page.
   if (cell.checks.includes("motion")) {

@@ -11,9 +11,10 @@
  * That file imports only a TYPE from the app's aliases, which Playwright's and
  * tsx's transforms erase, so this relative import pulls no app module graph in.
  *
- * Stage 2 (ADR-065 decision 3) changes the theme ids to light, dark, light-hc and
- * dark-hc, and bumps the persisted store version. THEMES, THEME_STORE_KEY and
- * THEME_STORE_VERSION below are the only lines that change then.
+ * Stage 2 (ADR-065 decision 3) changed the theme ids to light, dark, light-hc and
+ * dark-hc and the persisted store to version 1. The stage 1 baseline's `hc` cells
+ * have no cell of the same id here, so the comparator reports them gone and the
+ * high-contrast cells start counting from the first baseline that includes them.
  */
 
 import { PRIMARY_SURFACES } from "../../src/app/primary-surfaces";
@@ -133,7 +134,11 @@ export const SURFACES: readonly GridSurface[] = [
     path: `/council/${GRID_DECISION_ID}?phase=5`,
     seedScenario: DEFAULT_SEED,
   },
-  { surfaceId: "login", path: "/login", seedScenario: null },
+  // The sign-in page, rendered with no session (a session makes /login redirect). The
+  // harness serves `authenticated` mode, so this is the sign-in form. The id is "sign-in",
+  // not "login": the old login cells measured Mission Control mid-boot after a redirect,
+  // and a new id keeps those numbers out of the comparison.
+  { surfaceId: "sign-in", path: "/login", seedScenario: null },
 ];
 
 const ALL_CHECKS: readonly GridCheck[] = ["axe", "text", "targets", "reflow", "motion"];
@@ -359,3 +364,15 @@ export const TOTAL_CHECK: Readonly<Record<TotalKey, GridCheck>> = {
 
 /** Reflow counts only where WCAG 1.4.10 applies: widths up to 360 CSS px. */
 export const REFLOW_MAX_WIDTH = 360;
+
+/**
+ * The measurement procedure's version. Bump it whenever HOW a cell is measured changes
+ * (settling, what counts, capture). A baseline measured by another procedure is not
+ * comparable, so the comparator refuses it and asks for a re-measured baseline, committed
+ * from CI. The bump and the new totals both show in the PR diff, which is where an
+ * upward reset is reviewed.
+ *
+ * 1: run 46807953676 (the first baseline).
+ * 2: login measured without a session (cell id "sign-in"); every cell waits for a still DOM.
+ */
+export const GRID_PROCEDURE_VERSION = 2;
