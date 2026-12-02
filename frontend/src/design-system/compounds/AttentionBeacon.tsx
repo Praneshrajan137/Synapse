@@ -11,12 +11,20 @@ import { useNavigate } from "react-router-dom";
 // human-in-the-loop signal the loudest thing on EVERY surface — fixing the old
 // inversion where a pending escalation was a number on one page.
 
-const SEVERITY_TONE: Record<AttentionSeverity, string> = {
-  critical: "bg-fault-subtle text-fault-fg",
-  high: "bg-attention-subtle text-attention-fg",
-  medium: "bg-attention-subtle text-attention-fg",
-  low: "bg-surface-sunken text-ink-muted",
+// What an item IS decides its colour (ADR-065 3.1, 3.9); its severity only ranks it and
+// decides whether the dot pulses. A decision waiting for review is attention, never
+// fault, even when a critical guardrail made it the most severe item. A lost connection
+// is neutral: the console is blind, not alarmed. Degradation is the degraded role.
+const KIND_TONE: Readonly<Record<AttentionItem["kind"], string>> = {
+  escalation: "bg-attention-subtle text-attention-fg",
+  disruption: "bg-attention-subtle text-attention-fg",
+  divergence: "bg-attention-subtle text-attention-fg",
+  degradation: "bg-degraded-subtle text-degraded-fg",
+  autonomy: "bg-degraded-subtle text-degraded-fg",
+  connection: "bg-surface-sunken text-ink-muted",
 };
+
+const URGENT: ReadonlySet<AttentionSeverity> = new Set(["critical", "high"]);
 
 const KIND_GLYPH: Record<AttentionItem["kind"], string> = {
   escalation: "▲",
@@ -55,7 +63,7 @@ export function AttentionBeacon() {
     );
   }
 
-  const urgent = top.severity === "critical" || top.severity === "high";
+  const urgent = URGENT.has(top.severity);
   const summary =
     actionableCount > 0
       ? `${actionableCount} need${actionableCount === 1 ? "s" : ""} you`
@@ -71,8 +79,7 @@ export function AttentionBeacon() {
         aria-label={`${items.length} item${items.length === 1 ? "" : "s"} need attention. ${top.title}: ${top.detail}`}
         className={cn(
           "inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs font-semibold",
-          "",
-          SEVERITY_TONE[top.severity],
+          KIND_TONE[top.kind],
         )}
       >
         <span
@@ -112,7 +119,7 @@ export function AttentionBeacon() {
                   aria-hidden
                   className={cn(
                     "mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-xs",
-                    SEVERITY_TONE[item.severity],
+                    KIND_TONE[item.kind],
                   )}
                 >
                   {KIND_GLYPH[item.kind]}
