@@ -9,8 +9,9 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
 
 ## How to resume
 
-1. Read "State" below, then the stage you are in under "Stages", then the gate's section 8 (the
-   attempt's plan) before anything near the round.
+1. Read "State" below, then the stage you are in under "Stages". Before anything near the round,
+   read the gate's section 8 (the attempt's plan) together with "The attempt's plan, amended after
+   the review" under A7, which supersedes it where they differ.
 2. Re-check the preservation snapshot (S7-M-03) before changing anything, by the recipe recorded
    there.
 3. Outside actions are approved as listed in the gate, section 9, with the operator's answers
