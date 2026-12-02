@@ -111,10 +111,11 @@ invariants:
     title: Sub-threshold confidence demotes Approve from default focus
     mirrors: I-5
     description: >
-      When confidence < threshold, Reject receives default keyboard focus
-      in the escalation card's action bar, so a reflexive Enter cannot
-      approve; at or above the 0.80 gate Approve does. An unknown confidence
-      counts as below the gate (isBelowThreshold).
+      When confidence is below the 0.70 gate, where an approval also needs
+      a reason (ADR-065 3.3), Reject receives default keyboard focus in the
+      escalation card's action bar, so a reflexive Enter cannot approve; at
+      or above that gate Approve does. An unknown confidence counts as below
+      the gate (isBelowThreshold).
     implementations:
       - frontend/src/surfaces/override-cockpit/EscalationCard.tsx
       - frontend/src/lib/confidence.ts
