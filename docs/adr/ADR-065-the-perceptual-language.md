@@ -157,6 +157,8 @@ The calibrated properties follow. Starting values were read in code; the targets
 
 The planted low-contrast self-test cell was reported by axe (its 1 node is not in the totals), so the run can fail on contrast. Stage 2 is held to these totals over the cells both runs share; its `light-hc` and `dark-hc` cells start counting from the first baseline that includes them.
 
+**After stage 2** (run 46844595391, procedure 4, 210 of 210 cells in the four themes), over the 125 cells both runs share: axe nodes 1198 to 324, text elements under 12 px 5742 to 28, targets under 24 px 318 to 54, running infinite animations 337 to 0, elements moving at rest 337 to 0, and two-way scroll regions at 320 px 30 to 30. Over all 210 cells, 271 axe `color-contrast` nodes remain, and the smallest text is 4.46 px, an SVG chart scaled down on Decision detail at 320 px. That run's candidate is stage 2's committed baseline.
+
 ## 3. Decision
 
 ### 3.1 Five rules
