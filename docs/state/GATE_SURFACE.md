@@ -34,12 +34,12 @@ the same pair.
 
 ## Summary
 
-Parsed 27 workflow file(s), 82 job(s), 540 step(s).
+Parsed 27 workflow file(s), 82 job(s), 541 step(s).
 
 | Trigger | Jobs executing | Jobs conditional | Jobs NOT EXECUTED | Steps blocking | Steps advisory | Steps conditional |
 |---|---|---|---|---|---|---|
-| push:main | 6 | 39 | 37 | 44 | 0 | 227 |
-| pull_request | 19 | 41 | 22 | 120 | 4 | 248 |
+| push:main | 6 | 39 | 37 | 44 | 0 | 228 |
+| pull_request | 19 | 41 | 22 | 120 | 4 | 249 |
 | tag:v* | 3 | 3 | 76 | 18 | 0 | 29 |
 
 ## Job selection
@@ -550,6 +550,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/proof.yml::workflow | Lint and strict typing of the workflow's helpers | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/proof.yml::run-checker | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/proof.yml::run-checker | uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/proof.yml::run-checker | The runner's locked environment, every wheel by its hash (mypy follows the checker into the frozen launcher and runner) | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/proof.yml::run-checker | The test runner, YAML, and the linters the kernel job uses | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/proof.yml::run-checker | A correct run passes, and every planted mismatch fails the check that names it | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/proof.yml::run-checker | Lint and strict typing of the run checker | CONDITIONAL | conditional - blocking |
@@ -897,6 +898,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/proof.yml::workflow | Lint and strict typing of the workflow's helpers | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/proof.yml::run-checker | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/proof.yml::run-checker | uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/proof.yml::run-checker | The runner's locked environment, every wheel by its hash (mypy follows the checker into the frozen launcher and runner) | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/proof.yml::run-checker | The test runner, YAML, and the linters the kernel job uses | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/proof.yml::run-checker | A correct run passes, and every planted mismatch fails the check that names it | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/proof.yml::run-checker | Lint and strict typing of the run checker | CONDITIONAL | conditional - blocking |
