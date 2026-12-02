@@ -42,6 +42,11 @@ def main() -> int:
         raise SystemExit("give --mode, or --archive-only")
     if (args.mode == "attempt") != bool(args.nonce):
         raise SystemExit("an attempt needs --nonce, and only an attempt takes one")
+    if args.mode == "attempt" and (not args.workflow_sha256 or args.archive is None):
+        raise SystemExit(
+            "an attempt is checked against the rehearsed workflow (--workflow-sha256) and "
+            "archived (--archive)"
+        )
     source = GhSource(args.repo or origin_repo())
     with tempfile.TemporaryDirectory(prefix="check-run-") as scratch_name:
         scratch = Path(scratch_name)
