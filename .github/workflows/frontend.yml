@@ -811,7 +811,12 @@ jobs:
 
   perceptual-grid:
     name: Perceptual grid (ADR-065) - every surface, theme, width and state, rendered and measured
-    runs-on: ubuntu-latest
+    # Pinned for the same reason as branch fix/playwright-ubuntu-pin (56ae02d):
+    # ubuntu-latest became Ubuntu 26.04, where the locked Playwright (1.60.0) refuses to
+    # install chromium ("Playwright does not support chromium on ubuntu26.04-x64";
+    # measured on this job, run 46807524149). Lift the pin with a Playwright that
+    # supports 26.04. The grid baseline was made on this image, so move them together.
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     # ADR-065 section 3.13. CI is the console's only pair of eyes: no browser runs on
     # the laptop (I-0). The job renders every cell of frontend/tests/grid/cells.ts
