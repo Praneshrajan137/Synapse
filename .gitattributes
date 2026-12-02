@@ -26,3 +26,8 @@ docs/truth/sealed/* -text
 # The confirmatory round's Go verifier (truth session 7, A5): gofmt and go.sum read LF, so every
 # checkout keeps LF, Windows included.
 scripts/beacon/go/** text eol=lf
+
+# The confirmatory runs' archives (truth session 7, A3/A4): each file is a record of a run, kept as
+# its exact bytes (results, logs, attestation bundles) so that sha256s and attestations check on every
+# checkout; no line-ending conversion.
+docs/truth/confirm/**/archive/** -text
