@@ -32,10 +32,12 @@ The design lives in `docs/adr/ADR-065-the-perceptual-language.md`. This file is 
 - [x] 1.4 **The check can fail.** A self-test cell renders planted low-contrast text, and the run fails unless axe reports it.
   - *Authored:* `selftest--planted-low-contrast`, text at about 1.26:1.
   - *Discharged* by run 46831296457: axe reported the planted node (1 `color-contrast` node, kept out of the totals). Run 46818923908 also showed the comparator failing a rise: `axeNodes` rose by 1 on the old login cell.
-- [~] 1.5 **Baseline.** `frontend/spec/grid/baseline.json` is committed from the comparator's CI candidate, never typed. A later run that raises any total fails.
+- [x] 1.5 **Baseline.** `frontend/spec/grid/baseline.json` is committed from the comparator's CI candidate, never typed. A later run that raises any total fails.
   - Committed unedited from run 46831296457's candidate (procedure 2, 168 cells): `axeNodes` 1380, `smallText` 8024, `smallTargets` 453, `reflowRegions` 45, `infiniteAnimations` 397, `idleMovers` 397. The procedure-1 baseline from run 46807953676 it replaces was refused by the comparator as not comparable.
   - Discharges when the next grid run on this branch compares against it and passes.
   - *That run failed, and the failure was the measurement's:* run 46834620545, on a commit that changed only documents and this file, measured `axeNodes` 1387 against 1380, and every extra node sat on an `.animate-demo-pulse` element, whose contrast depends on the animation frame axe samples. Procedure 3 cancels every running animation after the motion sample, so the static checks read resting styles. The procedure-2 baseline is replaced by the first procedure-3 candidate, and 1.5 discharges when a later run passes against that.
+  - Procedure 3's first run (46840348141) still disagreed with the earlier runs by one looping animation on one cell, because a queue row's state depended on wall-clock time. Procedure 4 fixes the page clock at one instant and waits for every finite animation to end before the motion sample. Its first run, 46842823739, is committed as the baseline: `axeNodes` 1369, `smallText` 8024, `smallTargets` 453, `reflowRegions` 45, `infiniteAnimations` 397, `idleMovers` 397. 1.5 discharges when the next run on unchanged code passes against it.
+  - *Discharged:* run 46844217587, on a commit that changed only this file, the ADR and the baseline, measured all six totals equal to the baseline and printed "OK: no total rose". The comparator failing a rise was shown by run 46818923908.
 - [x] 1.6 **Eyes used.** The main session downloads the artifact and reads the screenshots. It records the start column of the ADR's calibration table from the measured totals.
   - *Discharged:* the screenshots of run 46807953676 were read. The offline-state cell shows "Firehose live" and every agent "LIVE" in green while the browser is offline, which renders ADR claims 3 to 5. The measured start is the table after ADR-065 section 2's calibration table, from run 46831296457.
 
@@ -242,10 +244,12 @@ The resulting scale is `xs` 12/16, `sm` 14/20, `base` 16/24, `xl` 20/28, `2xl` 2
   - the WebGL and MapLibre palettes, read from CSS variables at runtime;
   - `lib/supply-graph.ts`.
   - *Discharged* by frontend run 46835038785 (head db312c6): typecheck and all 865 unit tests in 148 files passed, among them the css-tokens, deck palette, basemap, supply-graph and theme store tests.
-- [~] 2.4 **Design-system components migrated.** Covers `src/design-system/**` and `src/visualization/**`, their tests and stories, and the FE-INV registry entries 004, 007, 034, 036, 040, 050 and 072, plus the `tokens.css` path.
-- [~] 2.5 **Screens migrated.** Covers `src/surfaces/**`, `src/app/**`, `src/hooks/**`, `src/state/**` and the rest of `src/lib/**`, the e2e specs, and the effectiveness scenarios that copy colours.
+- [x] 2.4 **Design-system components migrated.** Covers `src/design-system/**` and `src/visualization/**`, their tests and stories, and the FE-INV registry entries 004, 007, 034, 036, 040, 050 and 072, plus the `tokens.css` path.
+- [x] 2.5 **Screens migrated.** Covers `src/surfaces/**`, `src/app/**`, `src/hooks/**`, `src/state/**` and the rest of `src/lib/**`, the e2e specs, and the effectiveness scenarios that copy colours.
   - *2.4 and 2.5, measured so far* (commits 604d983 to db312c6): run 46835038785 passed the typecheck, the spec and e2e typecheck, Biome and every unit test, and its grid found no total risen over the 125 cells the stage 1 baseline shares (procedure 2). The new EscalationCardFocus test failed once, at 0.79, and that failure was the registry's: FE-INV-007's rule is the 0.70 gate.
   - *Not yet executed:* every Playwright e2e spec, the visual gate and the effectiveness harness. They failed to start on ubuntu 26.04 (PR #114); stage 1 now carries #114's pin, so they run once that merge reaches this branch. 2.4 and 2.5 discharge when they pass.
+  - *Discharged* by frontend run 46842869270 (head b825ba9): Playwright E2E + axe, the visual gate, the effectiveness harness, the build and size budget and the mobile Lighthouse budget passed, with the unit suite. The FE-INV coverage job fails on six invariants with no executed assertion (010, 011, 022, 029, 056, 063), the same six on stage 1's unchanged console (run 46840348141), so stage 2 neither caused nor fixed them; the effectiveness ratchet fails on the same pre-existing unstamped baseline rows on both.
+  - Found by reading the grid's screenshots, and fixed: the attention beacon drew "6 need you" in the fault role, because it took its tone from severity (860e457).
 
 **RESUME NOTE for 2.4 and 2.5 (2026-12-02).** The agents of batch 1 (5 dispatched) stopped before finishing: four on the usage limit, and 2.1 timed out after 60 minutes. Their partial work is parked at commit `73dd0ed` on `feat/perceptual-foundation`.
 
@@ -267,11 +271,12 @@ Not measured: type-checking and the tests. Both are CI-only (I-0). Resume 2.4 an
   - Check in CI that tabular figures are present and that first-render font bytes are 120 KB or less.
   - If either check fails, keep Inter and record why in the ADR.
   - *Discharged:* every check passed, so Atkinson ships (ADR-065 3.4 records the measurements). `fonts.test.ts` passed in run 46835038785.
-- [~] 2.8 **Close the stage.**
+- [x] 2.8 **Close the stage.**
   - The three visual baselines are regenerated through the bot path and inspected.
   - CLAUDE.md's Chromatic System Rules are reworded under decision 1.
   - No grid total rises against the stage 1 baseline.
   - *So far:* the old PNGs are deleted (92aa574), so the bot regenerates baselines on the first visual run that can start; they are inspected before merge. CLAUDE.md's rules are reworded and E-CLR-08 is marked superseded. Under procedure 2 no total rose: over the 125 shared cells `axeNodes` fell from 1205 to 324, `smallText` from 5742 to 28, `smallTargets` from 318 to 54 and infinite animations from 337 to 0, and `reflowRegions` held at 30 (run 46835038785). Procedure 3 re-measures both stages; 2.8 discharges on that comparison and the inspected screenshots.
+  - *Discharged.* The bot committed four baselines (02afdca: override-cockpit dark, decision-theater light and light-hc, audit-vault dark-hc); each was opened and read. They show the four themes as specified, and three defects later stages own: the 11-link navigation truncates at 1280 px ("Override Cockpi", "Ingre"), internal ids in copy ("/ws/escalation", "I-4", "FE-INV-019"), and the verdict "All clear". Under procedure 4 (run 46844595391), over the 125 cells shared with the stage 1 baseline: `axeNodes` 1198 to 324, `smallText` 5742 to 28, `smallTargets` 318 to 54, `infiniteAnimations` 337 to 0, `idleMovers` 337 to 0, and `reflowRegions` 30 to 30. No total rose. That run's candidate is committed as this stage's baseline.
 
 ## Stage 3: Shell and structure (branch `feat/perceptual-shell`, stacked on stage 2, PR 3)
 
