@@ -10,26 +10,33 @@ The design lives in `docs/adr/ADR-065-the-perceptual-language.md`. This file is 
 
 ## Stage 1: Eyes (branch `feat/perceptual-language`, PR 1)
 
-- [~] 1.1 **Grid runner.** Write `frontend/playwright.grid.config.ts` and `frontend/tests/grid/**`: the cell list, the spec, the per-cell checks, the per-cell JSON, and the comparator.
+- [x] 1.1 **Grid runner.** Write `frontend/playwright.grid.config.ts` and `frontend/tests/grid/**`: the cell list, the spec, the per-cell checks, the per-cell JSON, and the comparator.
   - The per-cell checks are axe (wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa), smallest rendered text, interactive targets under 24 px, two-way scroll at narrow widths, and running infinite animations.
   - Demo: the job log prints the planned and collected cell counts, and the job fails if they differ.
   - *Authored 2026-12-02.* Files: `cells.ts`, `measure.ts`, `record.ts`, `grid.spec.ts`, `global-setup.ts` and `compare.ts` under `tests/grid/`, the config, and the `test:grid` and `grid:compare` scripts.
   - Planned cells: 168. That is 14 surfaces × 3 themes × 3 widths = 126; 6 fault states × 2 themes = 12; 2 surfaces × 7 emulations × 2 themes = 28; 1 throttled cell; 1 self-test.
   - Motion is measured two ways. Infinite animations come from `document.getAnimations()`. Elements moving while idle are found by comparing computed opacity, transform and filter 800 ms apart, which also sees framer-motion's JavaScript-driven loops.
   - Local checks: `biome check` clean, and a scoped `tsc --noEmit` over the grid files and their imports is clean (2.3 s). Not yet executed: CI only.
-- [~] 1.2 **Seeds.** Add harness scenarios so that every primary surface renders populated, and Overview and Review render these states: not receiving, degraded, review pending, failed read.
+  - *Discharged* by CI runs 46807953676 (procedure 1) and 46831296457 (procedure 2): 168 planned, 168 collected, and the log prints both counts. Procedure 2 measures `/login` without a session (cell id `sign-in`) and waits for a still DOM; `GRID_PROCEDURE_VERSION` makes a change of method refuse the old baseline instead of reading as a rise or fall.
+- [x] 1.2 **Seeds.** Add harness scenarios so that every primary surface renders populated, and Overview and Review render these states: not receiving, degraded, review pending, failed read.
   - *Authored with the existing scenarios only.* No new scenario was needed, and adding a JTBD scenario would change the scorecard's job set.
   - State cells: offline, http-503 (degraded), schema-violation (failed read) and ws-flap (reconnecting) on Overview; offline and http-503 on Review. Review's populated cells show a pending escalation. An Overview fault cell fails unless its universal state renders.
   - Gaps, stated rather than faked:
     - No scenario declares PricingUpdate or FreshnessAlert, so Markets' pricing and freshness tables render empty.
     - A posture with open breakers (the DegradedBanner) is not seedable with today's harness. The 503 cell shows data degradation, not posture degradation.
-- [~] 1.3 **CI job.** Add the `perceptual-grid` job and a `workflow_dispatch` trigger to `.github/workflows/frontend.yml`. Declare its blocking steps where the repository requires it, and regenerate `docs/state/GATE_SURFACE.md`.
+  - *Discharged* by run 46831296457: all 12 state cells passed, and each Overview fault cell fails unless its universal state renders.
+- [x] 1.3 **CI job.** Add the `perceptual-grid` job and a `workflow_dispatch` trigger to `.github/workflows/frontend.yml`. Declare its blocking steps where the repository requires it, and regenerate `docs/state/GATE_SURFACE.md`.
   - *Authored.* The job has no `needs`, so it runs even when unit tests are red. Its two run steps are declared blocking in `blocking-steps.yaml` (requirement ADR-065), and `GATE_SURFACE.md` is regenerated.
   - Local results: `actionlint` clean; `workflow_shape_truth` and `gate_surface --check` pass; `required_checks_truth`, `command_path_truth`, `task_claim_truth` and `ratchet_truth` pass.
-- [~] 1.4 **The check can fail.** A self-test cell renders planted low-contrast text, and the run fails unless axe reports it.
+  - *Discharged:* the job ran on PR #122 (runs 46807953676, 46818923908 and 46831296457) and failed the PR when its comparator failed. It is pinned to `ubuntu-24.04`, as PR #114 pins the others, because Playwright does not support chromium on `ubuntu-latest` (26.04).
+- [x] 1.4 **The check can fail.** A self-test cell renders planted low-contrast text, and the run fails unless axe reports it.
   - *Authored:* `selftest--planted-low-contrast`, text at about 1.26:1.
-- [ ] 1.5 **Baseline.** `frontend/spec/grid/baseline.json` is committed from the comparator's CI candidate, never typed. A later run that raises any total fails.
-- [ ] 1.6 **Eyes used.** The main session downloads the artifact and reads the screenshots. It records the start column of the ADR's calibration table from the measured totals.
+  - *Discharged* by run 46831296457: axe reported the planted node (1 `color-contrast` node, kept out of the totals). Run 46818923908 also showed the comparator failing a rise: `axeNodes` rose by 1 on the old login cell.
+- [~] 1.5 **Baseline.** `frontend/spec/grid/baseline.json` is committed from the comparator's CI candidate, never typed. A later run that raises any total fails.
+  - Committed unedited from run 46831296457's candidate (procedure 2, 168 cells): `axeNodes` 1380, `smallText` 8024, `smallTargets` 453, `reflowRegions` 45, `infiniteAnimations` 397, `idleMovers` 397. The procedure-1 baseline from run 46807953676 it replaces was refused by the comparator as not comparable.
+  - Discharges when the next grid run on this branch compares against it and passes.
+- [x] 1.6 **Eyes used.** The main session downloads the artifact and reads the screenshots. It records the start column of the ADR's calibration table from the measured totals.
+  - *Discharged:* the screenshots of run 46807953676 were read. The offline-state cell shows "Firehose live" and every agent "LIVE" in green while the browser is offline, which renders ADR claims 3 to 5. The measured start is the table after ADR-065 section 2's calibration table, from run 46831296457.
 
 ## Stage 2: Foundation (branch `feat/perceptual-foundation`, stacked on stage 1, PR 2)
 
