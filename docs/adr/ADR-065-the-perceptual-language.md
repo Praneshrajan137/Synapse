@@ -142,11 +142,11 @@ The calibrated properties follow. Starting values were read in code; the targets
 | Reflow | WCAG 1.4.10 (320 px) | Tested at 360 px | Tested at 320 px. No two-way scrolling outside tables and maps |
 | Load | LCP ≤ 2.5 s and INP ≤ 200 ms (FE-INV-010) | LCP measured at 2.1 to 3.1 s on the mobile profile against a 2.5 s budget (finding 114). Inter alone is 344 KB | Budgets met on Overview. Fonts ≤ 120 KB on first render |
 
-**Measured start.** The perceptual grid rendered and measured the console before any stage-2 change: CI run 46831296457, procedure 2, 168 of 168 cells, in the themes `dark`, `light` and the old `hc`. Its candidate is committed unedited as `frontend/spec/grid/baseline.json`.
+**Measured start.** The perceptual grid rendered and measured the console before any stage-2 change: CI run 46842823739, procedure 4, 168 of 168 cells, in the themes `dark`, `light` and the old `hc`. Its candidate is committed unedited as `frontend/spec/grid/baseline.json`. Procedures 2 and 3 were replaced because two runs of one commit disagreed: contrast on a pulsing element depended on the animation frame, and a queue row's state on the wall clock.
 
 | Property | Measured start |
 |---|---|
-| Text contrast | 887 axe `color-contrast` nodes across the 167 measured cells |
+| Text contrast | 876 axe `color-contrast` nodes across the 167 measured cells |
 | Target size | 411 axe `target-size` nodes. 453 targets under 24 px by the grid's own count |
 | Smallest text | 3 px (Decision detail at 320 px) and 6 px (Operations at 320 px). 8,024 text elements under 12 px |
 | Reflow | 45 regions that scroll both ways at 320 px |
