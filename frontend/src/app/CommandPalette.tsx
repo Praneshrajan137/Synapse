@@ -3,14 +3,11 @@ import { fuzzyFilter } from "@lib/fuzzy";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useCityStore } from "@state/city.store";
 import { useFirehoseStore } from "@state/firehose.store";
-import { THEME_CHOICES, applyTheme, useThemeStore } from "@state/theme.store";
+import { THEME_CHOICES, type ThemeChoice, applyTheme, useThemeStore } from "@state/theme.store";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { surfaceGoToCommands } from "./primary-surfaces";
-
-/** A persisted theme choice, as the theme store's registry declares it. */
-type ThemeChoiceId = (typeof THEME_CHOICES)[number]["id"];
 
 /**
  * CommandPalette — the keyboard-first verb surface (SENSORIUM P6; Raycast /
@@ -65,7 +62,7 @@ export function CommandPalette() {
       setCity(city);
       setOpen(false);
     };
-    const setThemeCmd = (theme: ThemeChoiceId) => () => {
+    const setThemeCmd = (theme: ThemeChoice) => () => {
       setTheme(theme);
       applyTheme(theme);
       setOpen(false);

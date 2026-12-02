@@ -25,8 +25,9 @@ export function ApproveForm({ requireReason, onCancel, onSubmit, pending }: Appr
       className="space-y-3"
       aria-label="Approve confirmation form"
     >
-      {/* The asterisk shows only below the 0.70 gate, where I-5 requires a
-          reason: it marks confidence below a gate, so it is attention. */}
+      {/* The asterisk shows only below the low gate (CONFIDENCE_GATE.low), where
+          I-5 requires a reason: it marks confidence below a gate, so it is
+          attention. */}
       <label className="block">
         <span className="block text-xs text-ink-muted">
           Approval rationale {requireReason && <span className="text-attention-fg">*</span>}

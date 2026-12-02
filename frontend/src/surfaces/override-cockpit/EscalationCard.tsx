@@ -9,7 +9,7 @@ import {
   TierBadge,
 } from "@ds/compounds";
 import { Button } from "@ds/primitives";
-import { CONFIDENCE_GATE } from "@lib/chromatics";
+import { isBelowThreshold } from "@lib/confidence";
 import { fmt } from "@lib/formatters";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMemo, useState } from "react";
@@ -40,9 +40,10 @@ export function EscalationCard({ message, receivedAt, pending, onCommit }: Escal
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [reasonDraft, setReasonDraft] = useState("");
 
-  // I-5 (ADR-065 3.3): below the 0.70 gate an approval also needs a reason, and
-  // Approve loses default focus (FE-INV-007). The cut-off is the shared gate.
-  const below = message.confidence < CONFIDENCE_GATE.low;
+  // I-5 (ADR-065 3.3): below the low gate (CONFIDENCE_GATE.low, the default of
+  // `isBelowThreshold`) an approval also needs a reason, and Approve loses
+  // default focus (FE-INV-007). An unknown confidence never clears the gate.
+  const below = isBelowThreshold(message.confidence);
   const tier = message.tier ?? "tier_3";
 
   // The HITL window starts when the orchestrator escalated (created_at), or
