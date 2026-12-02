@@ -835,6 +835,17 @@ steps:
     match: exact
     requirement: "R11.5"
 
+  # ADR-065 task 1.3: the perceptual grid. The render step and the comparator must both
+  # propagate. Without them the job is a screenshot gallery that can only pass. Strings
+  # are quoted byte-for-byte from `.github/workflows/frontend.yml`.
+  - workflow: .github/workflows/frontend.yml
+    job: perceptual-grid
+    step_names:
+      - "Render and measure every grid cell"
+      - "Grid totals against the committed baseline (G5 partition, ratchet)"
+    match: exact
+    requirement: "ADR-065"
+
 # ---------------------------------------------------------------------------
 # Steps declared blocking ONLY after their remediation lands.
 #

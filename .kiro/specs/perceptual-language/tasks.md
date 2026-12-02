@@ -10,12 +10,24 @@ The design lives in `docs/adr/ADR-065-the-perceptual-language.md`. This file is 
 
 ## Stage 1: Eyes (branch `feat/perceptual-language`, PR 1)
 
-- [ ] 1.1 **Grid runner.** Write `frontend/playwright.grid.config.ts` and `frontend/tests/grid/**`: the cell list, the spec, the per-cell checks, the per-cell JSON, and the comparator.
+- [~] 1.1 **Grid runner.** Write `frontend/playwright.grid.config.ts` and `frontend/tests/grid/**`: the cell list, the spec, the per-cell checks, the per-cell JSON, and the comparator.
   - The per-cell checks are axe (wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa), smallest rendered text, interactive targets under 24 px, two-way scroll at narrow widths, and running infinite animations.
   - Demo: the job log prints the planned and collected cell counts, and the job fails if they differ.
-- [ ] 1.2 **Seeds.** Add harness scenarios so that every primary surface renders populated, and Overview and Review render these states: not receiving, degraded, review pending, failed read.
-- [ ] 1.3 **CI job.** Add the `perceptual-grid` job and a `workflow_dispatch` trigger to `.github/workflows/frontend.yml`. Declare its blocking steps where the repository requires it, and regenerate `docs/state/GATE_SURFACE.md`.
-- [ ] 1.4 **The check can fail.** A self-test cell renders planted low-contrast text, and the run fails unless axe reports it.
+  - *Authored 2026-12-02.* Files: `cells.ts`, `measure.ts`, `record.ts`, `grid.spec.ts`, `global-setup.ts` and `compare.ts` under `tests/grid/`, the config, and the `test:grid` and `grid:compare` scripts.
+  - Planned cells: 168. That is 14 surfaces × 3 themes × 3 widths = 126; 6 fault states × 2 themes = 12; 2 surfaces × 7 emulations × 2 themes = 28; 1 throttled cell; 1 self-test.
+  - Motion is measured two ways. Infinite animations come from `document.getAnimations()`. Elements moving while idle are found by comparing computed opacity, transform and filter 800 ms apart, which also sees framer-motion's JavaScript-driven loops.
+  - Local checks: `biome check` clean, and a scoped `tsc --noEmit` over the grid files and their imports is clean (2.3 s). Not yet executed: CI only.
+- [~] 1.2 **Seeds.** Add harness scenarios so that every primary surface renders populated, and Overview and Review render these states: not receiving, degraded, review pending, failed read.
+  - *Authored with the existing scenarios only.* No new scenario was needed, and adding a JTBD scenario would change the scorecard's job set.
+  - State cells: offline, http-503 (degraded), schema-violation (failed read) and ws-flap (reconnecting) on Overview; offline and http-503 on Review. Review's populated cells show a pending escalation. An Overview fault cell fails unless its universal state renders.
+  - Gaps, stated rather than faked:
+    - No scenario declares PricingUpdate or FreshnessAlert, so Markets' pricing and freshness tables render empty.
+    - A posture with open breakers (the DegradedBanner) is not seedable with today's harness. The 503 cell shows data degradation, not posture degradation.
+- [~] 1.3 **CI job.** Add the `perceptual-grid` job and a `workflow_dispatch` trigger to `.github/workflows/frontend.yml`. Declare its blocking steps where the repository requires it, and regenerate `docs/state/GATE_SURFACE.md`.
+  - *Authored.* The job has no `needs`, so it runs even when unit tests are red. Its two run steps are declared blocking in `blocking-steps.yaml` (requirement ADR-065), and `GATE_SURFACE.md` is regenerated.
+  - Local results: `actionlint` clean; `workflow_shape_truth` and `gate_surface --check` pass; `required_checks_truth`, `command_path_truth`, `task_claim_truth` and `ratchet_truth` pass.
+- [~] 1.4 **The check can fail.** A self-test cell renders planted low-contrast text, and the run fails unless axe reports it.
+  - *Authored:* `selftest--planted-low-contrast`, text at about 1.26:1.
 - [ ] 1.5 **Baseline.** `frontend/spec/grid/baseline.json` is committed from the comparator's CI candidate, never typed. A later run that raises any total fails.
 - [ ] 1.6 **Eyes used.** The main session downloads the artifact and reads the screenshots. It records the start column of the ADR's calibration table from the measured totals.
 
@@ -221,6 +233,16 @@ The resulting scale is `xs` 12/16, `sm` 14/20, `base` 16/24, `xl` 20/28, `2xl` 2
   - `lib/supply-graph.ts`.
 - [ ] 2.4 **Design-system components migrated.** Covers `src/design-system/**` and `src/visualization/**`, their tests and stories, and the FE-INV registry entries 004, 007, 034, 036, 040, 050 and 072, plus the `tokens.css` path.
 - [ ] 2.5 **Screens migrated.** Covers `src/surfaces/**`, `src/app/**`, `src/hooks/**`, `src/state/**` and the rest of `src/lib/**`, the e2e specs, and the effectiveness scenarios that copy colours.
+
+**RESUME NOTE for 2.4 and 2.5 (2026-12-02).** The agents of batch 1 (5 dispatched) stopped before finishing: four on the usage limit, and 2.1 timed out after 60 minutes. Their partial work is parked at commit `73dd0ed` on `feat/perceptual-foundation`.
+
+Measured from `git diff --stat`:
+- 42 files under `frontend/src`, +857 / −544 lines.
+- Directories touched: `app/`; the design-system primitives and five compounds (ConfidenceChip, ConfidenceGauge, InitiatorBadge, SyntheticBadge, plus a story and a test); and the screens `mission-control`, `override-cockpit`, `decision-theater`, `council-theater`, `audit-vault` and `autonomy`.
+- They import `THEME_CHOICES` and `confidenceRole`, which do not exist yet (2.3 writes them). Until then the files cannot type-check.
+- Nothing was found under `design-system/**`, `ci.yml`, `tailwind.config.ts`, `src/lib`, `src/state` or `src/styles`, so 2.1 and 2.3 left nothing on disk.
+
+Not measured: type-checking and the tests. Both are CI-only (I-0). Resume 2.4 and 2.5 from that commit after 2.1 and 2.3 land, re-reading each file against 2.0.
 - [ ] 2.6 **Grammar tests that can fail.**
   - No loops: zero infinite animations in `src` and `tailwind.config.ts`.
   - No retired token or class anywhere in `src`.

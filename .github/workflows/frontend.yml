@@ -13,6 +13,9 @@ on:
       - "frontend/**"
       - "proto/domain/**"
       - ".github/workflows/frontend.yml"
+  # ADR-065 task 1.3: lets the perceptual grid be run on any branch by hand. The jobs
+  # gated on `pull_request` stay skipped on a dispatch; the ungated ones run.
+  workflow_dispatch:
 
 # A superseded pull-request push stops spending runner time: a newer push to the same PR
 # cancels this workflow's in-progress run for the older head, whose verdict nobody can act
@@ -805,3 +808,55 @@ jobs:
         run: pnpm audit --audit-level=high --prod
       - name: pnpm-lock supply-chain check (HTTPS + registry.npmjs.org only)
         run: node scripts/check-supply-chain.mjs
+
+  perceptual-grid:
+    name: Perceptual grid (ADR-065) - every surface, theme, width and state, rendered and measured
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    # ADR-065 section 3.13. CI is the console's only pair of eyes: no browser runs on
+    # the laptop (I-0). The job renders every cell of frontend/tests/grid/cells.ts
+    # with the seeded e2e build (MSW plus scripted sockets, no live network,
+    # FE-INV-054), and records axe at WCAG 2.2 AA, rendered text sizes, target sizes,
+    # two-way scrolling at 320 px and motion while idle. It uploads a screenshot of
+    # every cell.
+    #
+    # No `needs:`. The grid has to show the screens even when unit tests are red,
+    # which is exactly when a redesign needs eyes. PR and dispatch only, like the
+    # other browser jobs.
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.12.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.23"
+          cache: "pnpm"
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile=false
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Build the e2e-mode bundle (seeded harness, no live network)
+        run: pnpm build:e2e
+      - name: Render and measure every grid cell
+        # Blocking. A cell fails only when it could not be produced honestly: harness
+        # absent, a bounce to /login, a theme that did not apply, a refused seed, or a
+        # fault that did not render its state. The self-test cell also fails unless axe
+        # reports planted low-contrast text.
+        run: pnpm test:grid
+      - name: Grid totals against the committed baseline (G5 partition, ratchet)
+        # Blocking, and it runs after a red render step too. It refuses a run missing
+        # any planned cell, the absence of a committed baseline, and any total that
+        # rose. Every run writes artifacts/grid/baseline.candidate.json; the baseline is
+        # that file committed unedited.
+        if: success() || failure()
+        run: pnpm grid:compare
+      - name: Upload grid screenshots and measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perceptual-grid
+          path: |
+            frontend/artifacts/grid
+            frontend/artifacts/test-reports/playwright-grid.json
+          retention-days: 14
