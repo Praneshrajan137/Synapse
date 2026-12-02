@@ -3,18 +3,28 @@ name: SYNAPSE Beacon
 # The public randomness the release's contest and confirmatory seeds use (truth program session 3,
 # docs/truth/sealed/CONTEST-PROTOCOL.md): RFC 9380's vectors, a real drand quicknet round and
 # three tamperings, checked with the pure-Python verifier and nothing else installed.
+#
+# Truth session 7 (gate A5) adds the confirmatory round's two independent verifiers, each beside
+# the runner's py_ecc: drand's own Go reference implementation (scripts/beacon/go), for authority,
+# and @noble/curves (scripts/beacon), which also runs in a visitor's browser. Each verifies past
+# rounds, rejects a flipped bit, another round, another key and another DST, and re-derives every
+# replicate seed and the bootstrap seed equal to the frozen runner's, through one fixture.
 on:
   pull_request:
     branches: [main]
     paths:
       - "synapse_beacon/**"
       - "tests/beacon/**"
+      - "tests/confirm_seeds/**"
+      - "scripts/beacon/**"
       - ".github/workflows/beacon.yml"
   push:
     branches: [main]
     paths:
       - "synapse_beacon/**"
       - "tests/beacon/**"
+      - "tests/confirm_seeds/**"
+      - "scripts/beacon/**"
       - ".github/workflows/beacon.yml"
   workflow_dispatch:
 
@@ -36,3 +46,72 @@ jobs:
         run: pip install -r synapse_beacon/requirements.txt "pytest>=8.2,<9.0"
       - name: Beacon tests
         run: python -m pytest tests/beacon -q -o addopts="--strict-markers" -p no:cacheprovider
+
+  seeds:
+    name: Confirmatory seeds - the fixture is the frozen runner's own
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11.18"
+      - name: The runner's import closure, as freeze C fixes numpy, and the test runner
+        run: pip install "numpy==2.4.4" "simpy==4.1.1" "pytest>=8.2,<9.0"
+      - name: The seed fixture equals scripts.confirm.run and PREREG-1's text
+        run: python -m pytest tests/confirm_seeds -q -o addopts="--strict-markers" -p no:cacheprovider
+
+  noble:
+    name: Second verifier - @noble/curves, also for the browser
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.11.0"
+          package-manager-cache: false
+      - name: The locked packages, each checked against its integrity hash
+        working-directory: scripts/beacon
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Past rounds verify, corruptions are rejected, seeds equal the runner's
+        working-directory: scripts/beacon
+        run: node --test
+
+  go-reference:
+    name: Third verifier - drand's Go reference implementation
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27.4"
+          cache: false
+      - name: Formatted, vetted, and every module checked against Go's checksum database
+        working-directory: scripts/beacon/go
+        run: |
+          test -z "$(gofmt -l .)"
+          go mod verify
+          go vet ./...
+      - name: Exactly the five reviewed modules compiled in, none under a GNU licence (F-62)
+        # drand/v2/crypto is not imported: its BN254 scheme links go.dedis.ch/fixbuf, GPL-3.0, which
+        # CLAUDE.md forbids. go.sum still names fixbuf, because kyber's own tests import bn256; the
+        # verifier never compiles it, and this step checks the compiled closure, not go.sum.
+        working-directory: scripts/beacon/go
+        run: |
+          expected="github.com/drand/kyber github.com/drand/kyber-bls12381 github.com/kilic/bls12-381 golang.org/x/crypto golang.org/x/sys"
+          got="$(go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}{{end}}{{end}}' . | grep . | sort -u | tr '\n' ' ' | sed 's/ $//')"
+          test "$got" = "$expected" || { echo "compiled modules changed: $got"; exit 1; }
+          for dir in $(go list -deps -f '{{with .Module}}{{if not .Main}}{{.Dir}}{{end}}{{end}}' . | grep . | sort -u); do
+            licence="$(ls "$dir"/LICEN[CS]E* | head -1)"
+            if head -5 "$licence" | grep -q -i -E '^\s*GNU (AFFERO |LESSER )?GENERAL PUBLIC LICENSE'; then
+              echo "a GNU licence in $dir"; exit 1
+            fi
+          done
+          echo "compiled: $got"
+      - name: Past rounds verify, corruptions are rejected, seeds equal the runner's
+        working-directory: scripts/beacon/go
+        run: go test -count=1 ./...
