@@ -15,6 +15,8 @@ here"):
   runner's arguments; no other step runs the repository's Python but the checker and the workflow's
   own helpers;
 - in a part and the merge, the outputs attested before they are uploaded, and the same paths both;
+- in a part and the merge, before the launcher, the guard that refuses when this run already holds
+  the job's artifact, so no re-run of a job that had uploaded reads the round twice;
 - the modes share every step: no step of a part or the merge has a condition;
 - the matrix covers both worlds, the five cells and ten slices;
 - the lock pins exactly the run's thirteen packages, each with hashes, numpy at freeze C's 2.4.4.
@@ -45,6 +47,13 @@ COMMANDS = {
     "merge": (
         f"{LAUNCH} ${{{{ needs.plan.outputs.mode-args }}}} --merge ${{{{ runner.temp }}}}/parts"
     ),
+}
+GUARDS = {
+    "part": (
+        "python -I .github/confirm/plan.py unuploaded "
+        "part-${{ matrix.world }}-${{ matrix.cell }}-${{ matrix.slice }}"
+    ),
+    "merge": "python -I .github/confirm/plan.py unuploaded results",
 }
 HELPERS = (
     "python -I .github/confirm/plan.py",
@@ -162,7 +171,7 @@ def _job_problems(name: str, job: dict[str, Any]) -> list[str]:  # noqa: C901, P
         if strategy.get("matrix") != MATRIX or strategy.get("fail-fast") is not False:
             out.append(f"{where}: the matrix or fail-fast is not the run's")
     steps = job.get("steps") or []
-    checker_at = launch_at = -1
+    checker_at = launch_at = guard_at = -1
     attest: list[tuple[int, str]] = []
     upload: list[tuple[int, str]] = []
     for index, step in enumerate(steps):
@@ -195,6 +204,8 @@ def _job_problems(name: str, job: dict[str, Any]) -> list[str]:  # noqa: C901, P
         for line in _python_runs(run):
             if line == CHECKER:
                 checker_at = index if checker_at < 0 else checker_at
+            elif line == GUARDS.get(name):
+                guard_at = index if guard_at < 0 else guard_at
             elif "scripts/confirm" in line or "scripts.confirm" in line:
                 # Any start of the launcher is judged against the fixed command, so a dropped -I or
                 # an added option reads as what it is.
@@ -210,6 +221,8 @@ def _job_problems(name: str, job: dict[str, Any]) -> list[str]:  # noqa: C901, P
     if not any(_python_runs(str(s.get("run") or "")) == [INSTALL] for s in steps):
         out.append(f"{where}: the hash-locked install is missing")
     if name in ("part", "merge"):
+        if guard_at < 0 or (launch_at >= 0 and guard_at > launch_at):
+            out.append(f"{where}: the guard against a second read does not run before the launcher")
         if len(attest) != 1 or len(upload) != 1:
             out.append(f"{where}: one attestation and one upload expected")
         elif attest[0][0] > upload[0][0] or attest[0][1] != upload[0][1]:

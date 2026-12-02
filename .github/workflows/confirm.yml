@@ -9,11 +9,14 @@
 #              run. Each part reads R_C = 34714612 itself and verifies it; the merge analyses both
 #              worlds. Freeze C's rules (docs/truth/sealed/FREEZE-C.md, "Rules from here"):
 #              a part whose job fails before its upload may be re-run within this run; a failed
-#              merge is repeated on the same parts; anything else needs a new record.
+#              merge is repeated on the same parts; anything else needs a new record. Re-run
+#              with `gh run rerun <id> --failed` only: the plan job refuses a re-run of the
+#              whole run, and each part and the merge refuse, before the launcher, when this
+#              run already holds their artifact (.github/confirm/plan.py unuploaded).
 #
 # Every part and the merge start with exactly `python -I -u scripts/confirm/launch.py` and the
 # runner's arguments (freeze C, S6-D-20). Each job's command is read from its log by the run checker
-# (scripts/check_run.py) before any number is published, and the logs are archived beside the
+# (scripts/check_run) before any number is published, and the logs are archived beside the
 # results, because GitHub deletes a public repository's runs, logs and artifacts after 90 days.
 # Freeze C's checker runs as a step of its own before any runner step in every job.
 # The environment is pinned: the image label, CPython 3.11.18, every wheel by hash
@@ -122,6 +125,10 @@ jobs:
           python -m pip install --require-hashes --only-binary :all: -r .github/confirm/requirements.txt
       - name: Freeze C holds, checked isolated
         run: python -I docs/truth/sealed/check_freeze_c.py
+      - name: This part is not yet uploaded in this run, so no re-run reads the round twice
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -I .github/confirm/plan.py unuploaded part-${{ matrix.world }}-${{ matrix.cell }}-${{ matrix.slice }}
       - name: This part, through the launcher
         run: python -I -u scripts/confirm/launch.py ${{ needs.plan.outputs.mode-args }} --worlds ${{ matrix.world }} --cells ${{ matrix.cell }} --chunk ${{ matrix.slice }}/10 --workers 4 --raw-out ${{ runner.temp }}/parts
       - name: The part, and nothing else, was written
@@ -164,6 +171,10 @@ jobs:
         run: |
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'part-*' --dir "$RUNNER_TEMP/parts"
           test "$(find "$RUNNER_TEMP/parts" -name 'part-*.json' -type f | wc -l)" = 100
+      - name: The results are not yet uploaded in this run, so no re-run reads the round twice
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -I .github/confirm/plan.py unuploaded results
       - name: Both worlds, every part checked whole, nothing written before both are analysed
         run: python -I -u scripts/confirm/launch.py ${{ needs.plan.outputs.mode-args }} --merge ${{ runner.temp }}/parts
       - name: Both results files were written
