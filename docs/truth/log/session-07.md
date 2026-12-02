@@ -392,7 +392,34 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
   - pytest refused the NUL; the backspace showed in the printed regex.
   - Both were repaired through a script written with the Write tool, which also refuses any other
     control byte.
-- **The macOS case and #127's re-rehearsal** are recorded when they finish.
+- **S7-M-21 The map is byte-identical on three operating systems and two architectures (measured
+  2026-12-02).** `python -m scripts.proof_map --check` reproduced all 8 files:
+  - on this laptop: Windows 11, x86-64, CPython 3.11.15;
+  - on Linux CI (#128's `proof-map` job): `ubuntu-26.04`, x86-64, CPython 3.11.18;
+  - on the macOS probe (job 143558707254): image `macos-26-arm64` 20261123.0526, arm64 by
+    `uname -m`, CPython 3.11.9.
+
+  Each machine had the same hash-locked wheels (numpy 2.4.4). The recomputation runs the frozen
+  analysis, so its float work too, bootstrap included, agrees to the bit across x86-64 and arm64
+  and three CPython releases. That extends S6-M-36/37 from two systems to three and from one
+  architecture to two.
+- **#127 merged** as **`110c5cc`** at 2026-12-02T17:16:35Z (21 checks passed, 3 skipped, its head
+  containing `main`, the four checkers held). `confirm.yml`'s sha256 at `110c5cc` is
+  `45c5c4b1957ffd54840e5d7d87372bcad0b5d8946fdf8a1e8f6b87ddc109493b`: **the rehearsed digest the
+  attempt is checked against**, superseding A2's `3a41a4ea...`.
+- **S7-M-22 The re-rehearsal on `110c5cc`, rehearse (2026-12-02).** Run 46932670441, dispatched
+  17:16:55Z, complete 17:17:21Z.
+  - The run checker passes every check with the new digest.
+  - The preflight: all three relays verified round 34052212; freeze C's sums on `main`; head on
+    `main`; Python 3.11.18, numpy 2.4.4; image `ubuntu-26.04` 20261122.9.1.
+- **S7-M-23 A GitHub Actions outage, met in rehearsal (checked 2026-12-02, 17:25Z).**
+  - githubstatus.com reported a partial system outage: Actions in major outage, Webhooks degraded,
+    and an open incident, "Incident with Webhooks and Actions".
+  - The re-rehearsal's dry run (run 46932691411, dispatched 17:17:16Z) stayed queued.
+  - A push to #128 at about 17:21Z started no workflow.
+  - This is the pre-mortem's "GitHub outage" row, met before the round. Its response is unchanged:
+    check githubstatus first, and wait, since R_C does not expire.
+  - At T, githubstatus is read at T-60 and again just before the dispatch.
 
 ### The attempt's plan, amended after the review
 
@@ -423,6 +450,16 @@ The gate's section 8 below stays as approved. Where the following differ from it
   not started through the launcher, and the file is frozen, so the hint stays.
 - **The map's inputs after the round** name the archived `report.json`, and the run's deviations if
   it has any.
+- **A dispatch call that errors.** This laptop's network dropped twice on 2026-12-02. If `gh workflow
+  run` errors, the runs of `confirm.yml` are listed before any retry, because GitHub may have
+  created the run. A second dispatch is safe by construction: the one concurrency group queues it
+  until the first run ends, and its plan job then refuses the nonce. The list is checked anyway.
+- **The runner's pre-read checks, rehearsed on Dec 10.** After the attempt record merges, the frozen
+  runner's `check_attempt(<nonce>)` runs once, on a fresh clone of `main`. It reads no round: it
+  checks the record byte for byte on `origin/main`, that it is unused, R_C, freeze C's sums, the
+  commit, and freeze C's checker. Its `fetch_signature` is never called. This is the only part of
+  the attempt's own path that no rehearsal reaches, and it runs here against the real record before
+  T.
 
 ## The gate (approved 2026-12-01)
 
