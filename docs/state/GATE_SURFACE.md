@@ -34,7 +34,7 @@ the same pair.
 
 ## Summary
 
-Parsed 27 workflow file(s), 82 job(s), 541 step(s).
+Parsed 27 workflow file(s), 82 job(s), 543 step(s).
 
 | Trigger | Jobs executing | Jobs conditional | Jobs NOT EXECUTED | Steps blocking | Steps advisory | Steps conditional |
 |---|---|---|---|---|---|---|

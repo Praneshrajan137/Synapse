@@ -12,6 +12,7 @@ import copy
 import datetime as dt
 import hashlib
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -163,6 +164,23 @@ def _other_paths(w: dict[Any, Any]) -> None:
     )
 
 
+def _no_guard(w: dict[Any, Any]) -> None:
+    w["jobs"]["part"]["steps"].remove(_step(w["jobs"]["part"], "unuploaded"))
+
+
+def _guard_after(w: dict[Any, Any]) -> None:
+    steps = w["jobs"]["merge"]["steps"]
+    guard = _step(w["jobs"]["merge"], "unuploaded")
+    steps.remove(guard)
+    steps.append(guard)
+
+
+def _guard_elsewhere(w: dict[Any, Any]) -> None:
+    _step(w["jobs"]["part"], "unuploaded")["run"] = (
+        "python -I .github/confirm/plan.py unuploaded results"
+    )
+
+
 PLANTS: list[tuple[str, Callable[[dict[Any, Any]], None], str]] = [
     ("a push trigger", _push_trigger, "trigger"),
     ("a write permission", _write_permission, "permissions"),
@@ -186,6 +204,9 @@ PLANTS: list[tuple[str, Callable[[dict[Any, Any]], None], str]] = [
     ("another Python command", _stray_python, "unexpected Python command"),
     ("a fourth mode", _modes, "inputs"),
     ("the attestation and upload naming other paths", _other_paths, "other paths"),
+    ("a part without the guard", _no_guard, "second read"),
+    ("the merge's guard after its launcher", _guard_after, "second read"),
+    ("a part's guard naming another artifact", _guard_elsewhere, "second read"),
 ]
 
 
@@ -303,20 +324,78 @@ def test_an_attempt_needs_its_record_naming_r_c(tmp_path: Path) -> None:
     plan.check_record(NONCE, tmp_path)
 
 
-def test_a_nonce_another_run_started_parts_with_is_refused() -> None:
+def test_a_nonce_any_run_started_parts_with_is_refused_this_run_included() -> None:
     job = plan.Job
     ran = [job("plan - x", "completed", "success"), job("part W N 0/10", "completed", "failure")]
     refused_early = [
         job("plan - x", "completed", "failure"),
+        # GitHub lists a matrix that never started under its unexpanded name.
+        job(
+            "part ${{ matrix.world }} ${{ matrix.cell }} ${{ matrix.slice }}/10",
+            "completed",
+            "cancelled",
+        ),
         job("part W N 0/10", "completed", "skipped"),
     ]
     running = [job("part W L 3/10", "in_progress", None)]
+    this_attempt = [job("plan - x", "in_progress", None), job("part W L 3/10", "queued", None)]
     plan.check_unique(NONCE, 7, {})
-    plan.check_unique(NONCE, 7, {7: running})  # itself
+    plan.check_unique(NONCE, 7, {7: this_attempt})  # its parts wait for this job
     plan.check_unique(NONCE, 7, {5: refused_early})  # refused before the round: blocks nothing
     for jobs in (ran, running):
         with pytest.raises(plan.RefusedError, match="needs a new record"):
             plan.check_unique(NONCE, 7, {5: jobs})
+        # The whole run re-run: an earlier attempt's parts read the round already.
+        with pytest.raises(plan.RefusedError, match="never the whole run"):
+            plan.check_unique(NONCE, 7, {7: this_attempt + jobs})
+
+
+def test_a_nonce_with_whitespace_is_refused_not_stripped(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(plan.sys, "argv", ["plan.py"])
+    monkeypatch.setenv("MODE", "attempt")
+    monkeypatch.setenv("GITHUB_REF", plan.MAIN)
+    for nonce in (" " + NONCE, NONCE + " ", NONCE + "\n"):
+        monkeypatch.setenv("NONCE", nonce)
+        assert plan.main() == 1
+        # The format refuses it, before the clock: a stripped nonce would reach the clock.
+        assert "32 lowercase hex" in capsys.readouterr().err
+
+
+def test_a_run_s_title_names_the_nonce_whatever_its_spacing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def gh(*args: str) -> str:
+        if "/workflows/" in args[1]:
+            return f"11\tconfirm attempt  {NONCE}\n12\tconfirm attempt {NONCE}0\n"
+        return "part W N 0/10\tcompleted\tsuccess\n"
+
+    monkeypatch.setattr(plan, "_gh", gh)
+    assert list(plan.runs_with_nonce("o/r", NONCE)) == [11]
+
+
+def test_the_guard_refuses_an_artifact_this_run_already_holds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plan.check_unuploaded("part-W-d1-S3-9", 0)
+    plan.check_unuploaded("results", 0)
+    for name, held in (("part-W-N-0", 1), ("results", 2)):
+        with pytest.raises(plan.RefusedError, match="read the round a second time"):
+            plan.check_unuploaded(name, held)
+    with pytest.raises(plan.RefusedError, match="not a part"):
+        plan.check_unuploaded("rehearsal", 0)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+    monkeypatch.setenv("GITHUB_RUN_ID", "1")
+
+    def unreadable(*args: str) -> str:
+        raise subprocess.CalledProcessError(1, ["gh"])
+
+    monkeypatch.setattr(plan, "_gh", unreadable)
+    assert plan.unuploaded("results") == 1  # an unreadable list refuses: fail closed
+    for listed, code in (("0\n", 0), ("1\n", 1)):
+        monkeypatch.setattr(plan, "_gh", lambda *args, listed=listed: listed)
+        assert plan.unuploaded("results") == code
 
 
 # The preflight's rules.
