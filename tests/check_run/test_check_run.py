@@ -120,7 +120,9 @@ class FakeRun:
             "status": "completed",
             "conclusion": "success",
             "display_title": self.expect.title + " ",
-            "repository": {"id": REPO_ID, "full_name": REPO},
+            "repository": {"id": REPO_ID, "full_name": REPO, "owner": {"login": "o", "id": 5}},
+            "actor": {"login": "o", "id": 5},
+            "triggering_actor": {"login": "someone-else", "id": 6},
         }
         self.jobs_list: list[dict[str, Any]] = []
         self.logs: dict[int, str] = {}
@@ -516,6 +518,11 @@ def test_the_archive_keeps_what_github_deletes(tmp_path: Path) -> None:
     assert (
         sum(1 for p in written if p.startswith("attestations/")) == 103
     )  # 100 parts, 2 results, the rehearsal
+    # Who dispatched is kept as a fact about rights; no account's login is written as a person.
+    run = json.loads((folder / "run.json").read_bytes())
+    assert (run["actor_is_owner"], run["triggering_actor_is_owner"]) == (True, False)
+    assert not {"actor", "triggering_actor"} & set(run)
+    assert b"someone-else" not in b"".join((folder / rel).read_bytes() for rel in written)
     # The archive keeps the very bundles and root the checks verified, and nothing else.
     for name, data in report.bundles.items():
         assert (folder / "attestations" / f"{name}.jsonl").read_bytes() == data == _bundle(name)

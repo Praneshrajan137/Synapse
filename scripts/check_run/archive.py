@@ -54,8 +54,12 @@ def run_record(run: dict[str, Any]) -> dict[str, Any]:
     out = _pick(run, RUN_FIELDS)
     repository = run.get("repository") or {}
     out["repository"] = {"id": repository.get("id"), "full_name": repository.get("full_name")}
-    out["actor"] = (run.get("actor") or {}).get("login")
-    out["triggering_actor"] = (run.get("triggering_actor") or {}).get("login")
+    # Who dispatched the run, as a fact about rights: whether it was the repository's owner. No
+    # account's login is written as a person; the repository's own path is its identity.
+    owner = (repository.get("owner") or {}).get("id")
+    for role in ("actor", "triggering_actor"):
+        person = (run.get(role) or {}).get("id")
+        out[f"{role}_is_owner"] = person is not None and person == owner
     return out
 
 
