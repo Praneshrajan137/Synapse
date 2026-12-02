@@ -34,12 +34,12 @@ the same pair.
 
 ## Summary
 
-Parsed 27 workflow file(s), 79 job(s), 531 step(s).
+Parsed 27 workflow file(s), 79 job(s), 532 step(s).
 
 | Trigger | Jobs executing | Jobs conditional | Jobs NOT EXECUTED | Steps blocking | Steps advisory | Steps conditional |
 |---|---|---|---|---|---|---|
-| push:main | 6 | 35 | 38 | 44 | 0 | 209 |
-| pull_request | 19 | 38 | 22 | 120 | 4 | 239 |
+| push:main | 6 | 35 | 38 | 44 | 0 | 210 |
+| pull_request | 19 | 38 | 22 | 121 | 4 | 239 |
 | tag:v* | 3 | 3 | 73 | 18 | 0 | 29 |
 
 ## Job selection
@@ -390,8 +390,9 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/ci.yml::chromatic-color-gates | Install chromatic core dependencies | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/ci.yml::chromatic-color-gates | Dependency licence audit (I-1) | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/ci.yml::chromatic-color-gates | Build tokens + SDD/TDD/BDD suite (INV-CLR incl. atlas-console 019-025) | CONDITIONAL | conditional - blocking |
-| push:main | .github/workflows/ci.yml::chromatic-color-gates | Build determinism - dist matches a fresh build (INV-CLR-010) | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/ci.yml::chromatic-color-gates | Build determinism - dist and the console token file match a fresh build (INV-CLR-010) | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/ci.yml::chromatic-color-gates | No raw colour literals in components (INV-CLR-009) | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/ci.yml::chromatic-color-gates | Upload the generated colour files (chromatic-generated) | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/ci.yml::training-smoke | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/ci.yml::training-smoke | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/ci.yml::training-smoke | Install ML dep stack (CPU wheels, pinned, license-clean) | CONDITIONAL | conditional - blocking |
@@ -654,8 +655,9 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/ci.yml::chromatic-color-gates | Install chromatic core dependencies | yes | blocking |
 | pull_request | .github/workflows/ci.yml::chromatic-color-gates | Dependency licence audit (I-1) | yes | blocking |
 | pull_request | .github/workflows/ci.yml::chromatic-color-gates | Build tokens + SDD/TDD/BDD suite (INV-CLR incl. atlas-console 019-025) | yes | blocking |
-| pull_request | .github/workflows/ci.yml::chromatic-color-gates | Build determinism - dist matches a fresh build (INV-CLR-010) | yes | blocking |
+| pull_request | .github/workflows/ci.yml::chromatic-color-gates | Build determinism - dist and the console token file match a fresh build (INV-CLR-010) | yes | blocking |
 | pull_request | .github/workflows/ci.yml::chromatic-color-gates | No raw colour literals in components (INV-CLR-009) | yes | blocking |
+| pull_request | .github/workflows/ci.yml::chromatic-color-gates | Upload the generated colour files (chromatic-generated) | yes | blocking |
 | pull_request | .github/workflows/ci.yml::training-smoke | - | NOT EXECUTED | if: false in pull_request |
 | pull_request | .github/workflows/ci.yml::e4-published-artifact | uses: actions/checkout@v4 | yes | blocking |
 | pull_request | .github/workflows/ci.yml::e4-published-artifact | Set up Python 3.11 | yes | blocking |
