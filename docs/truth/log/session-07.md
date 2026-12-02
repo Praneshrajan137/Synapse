@@ -49,6 +49,12 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     - #124 merges;
     - A4's archives (the two rehearsals and session 6's frozen dry run) go in one pull request;
     - A6's stand-in map is built from those archived parts.
+- **2026-12-02, 07:10Z.**
+  - #124 (A3) merged as `f04a3f8`. The three archives are #125, whose CI is running.
+  - Session 6's compute branches are tagged.
+  - A6 is committed locally on `feat/proof-map` and waits for #125, because its map reads the
+    archived parts.
+  - The A7 review is running.
 
 ## Decisions of this session
 
@@ -239,6 +245,52 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     which GitHub writes into every log and certificate (as it already appears in freeze C's frozen
     records), and as the certificate's owner URI.
   - The operator's second account appears nowhere.
+- **Two CI repairs before the merge.**
+  - The new job ran `mypy`, which follows the checker into the frozen launcher and runner. Those
+    import numpy, which the job did not install, so 535 errors were reported in 29 files; the
+    checker's own code and its 37 tests passed. The job now installs the runner's hash-locked
+    environment first (`9f22e1d`), reproduced beforehand in a fresh venv holding only the lock
+    and the job's five packages.
+  - That commit's `run:` line held an unquoted `:all:`, so `proof.yml` did not parse: the trap #120
+    met. It is repaired as a block scalar (`37d80a9`) and recorded as CLAUDE.md E-TP-23. The cause
+    was the order of my steps: the commit ran after the gates in one line joined by `;`, so it ran
+    although they failed. Since then the gates gate the commit (`&&`, `pipefail`).
+- **Merged.** #124: 21 checks passed and 3 skipped. Its head `37d80a9` contained `main`
+  (`163296f`), and nothing under the closed trees changed. Merged as the owner, as **`f04a3f8`** at
+  2026-12-02T06:58:37Z.
+
+### A4, continued. The archives (#125)
+
+- **S7-M-17 Three runs archived by the committed checker (`d510581`), measured 2026-12-02.**
+  - The rehearse and dry-run runs pass every check again. Session 6's frozen dry run, 46564305741,
+    was gathered archive-only (`.github/workflows/session6-launch.yml` on `compute/s6-launch` at
+    `cc512e2`): every one of its 101 zips is GitHub's recorded one.
+  - **Freeze C's evidence now outlives GitHub.** That run's 100 archived parts are exactly the 100
+    whose sha256 freeze C's records list (50 per world). Its archived merge results are
+    byte-identical to `docs/truth/composition/dry-run-{W,W-d1}.json` (sha256 `6770a514...` and
+    `36f7b85a...`), so git stores each once. Its artifacts would have expired on 2026-12-31
+    (S7-M-05).
+  - **The archive is deterministic.** Two gathers of the dry run, about 20 minutes apart, wrote
+    byte-identical parts, results, attestation bundles and trusted root.
+  - **Size.** 533 files and 22 MB on disk, mostly the parts (6.5 MB gzipped per dry run).
+  - `.gitattributes` keeps every archive under `docs/truth/confirm/` out of line-ending
+    conversion. The README's three re-checks were each run as written:
+    - a decompressed part's sha256 is found in its results;
+    - its attestation verifies offline with the network blocked;
+    - the comparison with freeze C's records holds.
+- **#125** holds the three archives, opened after #124 merged and synced with `main`.
+
+### Session 6's compute branches (S7-D-08, O12)
+
+- **Tagged and pushed (2026-12-02).** Annotated tags named as the repository's earlier archives
+  are, each peeling to its branch's head:
+  - `archive/compute-s6-confirm-081e6d8`;
+  - `archive/compute-s6-launch-cc512e2`;
+  - `archive/compute-s6-measure-50924cd`;
+  - `archive/compute-s6-runs-6f028c0`;
+  - `archive/compute-s6-tune-765a6f1`.
+
+  The branches are deleted at this session's close.
 
 ### A6. The map and the proof page, written blind (in progress)
 
@@ -255,6 +307,26 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
   passed and could have reached the page. `differences` now refuses any field the parts do not
   determine, other than the head, the commit and freeze C's sums. It requires the sums to be the
   sealed ones and the commit to be a full hash. Each refusal is a test.
+- **S7-M-18 The stand-in map, built and read cold (2026-12-02).**
+  - `python -m scripts.proof_map` built the stand-in from the dry run's archived parts in 15 s, and
+    the strict recomputation held. `--check` reproduced all 8 files byte for byte, also in a fresh
+    venv holding only the lock, pytest, ruff and mypy (47 tests passed, `mypy --strict` clean).
+  - **Read as a stranger, four phrases did not survive; each was reworded before anything was
+    stamped:**
+    - C3's "waste at cost" now reads "the cost of its waste", and its table cell gives the bound
+      the claim needed ("needed below -14.53").
+    - The C2 table cells said "against 16.02"; they now name it as the margin.
+    - A cell where no trusted challenger acted now says so ("no trusted challenger acted, so
+      identical").
+    - "removing it changes cost by +552.12" now says which way, from the words ("raises cost by
+      552.12"), with the signed interval kept. A test plants both signs.
+  - The page now gives the units under its table, and the set-up each command needs (`npm ci
+    --ignore-scripts`; the runner's locked environment).
+  - `proof.yml` gains the map's job (its tests, `--check` and strict typing on Linux) and a macOS
+    arm64 probe of `--check` that gates nothing, every step labelled informational as the shape
+    gate requires.
+- **The fresh-context review (A7) was started early (2026-12-02)**, by one read-only subagent with a
+  cap of 40 tool calls and no network. Its brief is at `.gl_scratch/session-7/review-a7-brief.md`.
 
 ## The gate (approved 2026-12-01)
 
