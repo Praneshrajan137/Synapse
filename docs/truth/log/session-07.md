@@ -412,6 +412,64 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
   - The run checker passes every check with the new digest.
   - The preflight: all three relays verified round 34052212; freeze C's sums on `main`; head on
     `main`; Python 3.11.18, numpy 2.4.4; image `ubuntu-26.04` 20261122.9.1.
+- **"What was expected", added to the page (#128, 2026-12-02).**
+  - The gate's Domain Expert passed it on a condition: the page must say that the null on
+    superiority is the expected answer (F-43, F-44), as prominently as C1. It did not; it pointed
+    only to registered reports in general.
+  - The page now carries a fourth lead sentence, chosen by outcome from blind words. It is
+    "expected" when the null comes, and "against what was expected" if SYNAPSE beats it. It gives
+    session 6's measured reasons and their source:
+    - an instrument that sees a surge the moment it begins gains about 23 against C2's needed mean
+      of about 19;
+    - perfect knowledge of each day's demand cuts the cost of waste by about 6 against 14.5.
+  - **The page as the attempt will read it** was rendered locally from the dry run's numbers with a
+    placeholder signature, uncommitted. That is the version a stranger will see, and the one the
+    cold read below reads.
+- **Two scripts for the hour of T** (`.gl_scratch/session-7/`, git-ignored, because they name the
+  owner's login for the per-command token).
+  - `t_minus_60.sh <nonce> <record merge> <digest>` runs every T-60 check read-only and prints PASS
+    or STOP for each:
+    - the clock past 00:05Z;
+    - the owner's login answering;
+    - githubstatus;
+    - `main`'s head being the record's merge;
+    - the record on `main`, naming the nonce, R_C and freeze C's sums;
+    - the workflow's digest being the rehearsed one;
+    - no run queued or running, and no run already carrying the nonce.
+
+    At the end it prints the one dispatch command for the operator's yes, without running it.
+    Tested today: it stopped on the clock, the outage, a placeholder record and the queued dry run,
+    and passed the rest.
+  - `after_run.sh <run id> <nonce> <digest>` checks and archives the run on a fresh results branch,
+    places the results files, and prints the checker's verdict. It commits nothing.
+- **The page, read cold by a proxy (stage E's first step, 2026-12-02; reported, then checked).**
+  - A fresh model reader, given only the attempt-version page and no tools, answered the three
+    questions. Its failures are the page's:
+    - it could not say what SYNAPSE or the incumbent is;
+    - it read "these words were frozen" as the result written in advance;
+    - it found the F-43 sentence inconsistent: "near 19" against an observed interval of about
+      ±0.4.
+  - Each finding was checked against the frozen documents (PREREG-1 sections 1 and 3, ADR-063,
+    `power.json`) before the words changed (#128, `b737b24`). The changes:
+    - a "What this is" paragraph first;
+    - the title answered in the first word;
+    - the frozen numbers exact: C2 needed a mean gain of about 16.4 (`power.json`), and the 19
+      belonged to F-43's high-variance instrument;
+    - the round's number fixed in advance, and the blind words explained;
+    - a new C2 outcome, `below_margin`, for a gain whose whole interval lies below the margin;
+    - plain words beside PREREG-1's terms.
+  - **A blind-words defect it exposed.** Two fixed template sentences, "This is that kind of result"
+    and "It does not mean SYNAPSE did nothing", held only for a null and would have been false on
+    success. Both are gone; every fixed sentence is now true for any outcome.
+  - The proxy is a model, recorded as one. Stage E still needs one person to read the page cold;
+    the operator names that person.
+- **`after_run.sh`, tested end to end (2026-12-02).**
+  - Run with `MODE=dry-run` in a throwaway worktree on the first dry run (46677876666) and its digest
+    `3a41a4ea...`, it made the results branch, archived 315 files, placed the results and printed the
+    verdict.
+  - The verdict was "does not pass", correctly: that run predates the guard, which today's checker
+    requires before every launcher. That is the guard requirement enforced on a real log.
+  - The worktree and branch were removed.
 - **S7-M-23 A GitHub Actions outage, met in rehearsal (checked 2026-12-02, 17:25Z).**
   - githubstatus.com reported a partial system outage: Actions in major outage, Webhooks degraded,
     and an open incident, "Incident with Webhooks and Actions".
