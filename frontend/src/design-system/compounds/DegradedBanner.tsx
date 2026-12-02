@@ -37,7 +37,7 @@ export function DegradedBanner() {
   return (
     <output
       aria-live="polite"
-      className="flex items-center gap-2 border-b px-6 py-1.5 text-xs font-medium text-degraded-fg"
+      className="flex items-center gap-2 border-b px-6 py-1.5 text-xs font-semibold text-degraded-fg"
       style={{
         background: "rgb(var(--color-degraded-subtle))",
         borderColor: "rgb(var(--color-degraded-base))",

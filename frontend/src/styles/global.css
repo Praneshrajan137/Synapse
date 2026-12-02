@@ -14,11 +14,11 @@
     height: 100%;
   }
 
-  /* Flat canvas, primary text, tabular figures for every number (ADR-065 3.4). */
+  /* Flat canvas, primary text, tabular figures for every number (ADR-065 3.4): the text
+     face's `tnum` feature, which src/styles/__tests__/fonts.test.ts checks is present. */
   body {
     @apply bg-canvas font-sans text-ink antialiased;
     font-variant-numeric: tabular-nums;
-    font-feature-settings: "ss01", "cv11";
   }
 
   /* Placeholders take the tertiary text role (Preflight would fall back to a literal grey). */

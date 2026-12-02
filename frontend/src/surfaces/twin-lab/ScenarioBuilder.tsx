@@ -92,7 +92,7 @@ export function ScenarioBuilder({ pending, onRun }: ScenarioBuilderProps) {
             key={id}
             type="button"
             onClick={() => applyPreset(id as keyof typeof PRESETS)}
-            className="rounded bg-surface-raised px-2 py-0.5 text-xs font-medium text-ink-muted hover:text-ink"
+            className="rounded bg-surface-raised px-2 py-0.5 text-xs font-semibold text-ink-muted hover:text-ink"
           >
             {id.replace(/_/g, " ")}
           </button>

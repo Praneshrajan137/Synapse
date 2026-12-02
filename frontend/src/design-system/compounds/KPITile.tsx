@@ -44,11 +44,11 @@ export function KPITile({
     >
       <div className="text-xs text-ink-subtle">{label}</div>
       <div className="mt-1 flex items-baseline gap-2">
-        <div className="text-3xl font-medium tabular-nums text-ink">{value}</div>
+        <div className="text-3xl font-semibold tabular-nums text-ink">{value}</div>
         {delta && (
           <span
             className={cn(
-              "text-xs font-medium tabular-nums",
+              "text-xs font-semibold tabular-nums",
               delta.value >= 0 ? "text-ink-muted" : "text-ink-muted",
             )}
           >

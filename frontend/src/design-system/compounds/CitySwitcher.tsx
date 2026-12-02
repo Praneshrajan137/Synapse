@@ -32,7 +32,7 @@ export function CitySwitcher() {
             aria-checked={active}
             onClick={() => setCity(opt.value)}
             className={cn(
-              "rounded px-3 py-1 text-xs font-medium transition-colors duration-feedback ease-standard",
+              "rounded px-3 py-1 text-xs font-semibold transition-colors duration-feedback ease-standard",
               "",
               active ? "bg-interactive text-ink-inverse" : "text-ink-muted hover:text-ink",
             )}

@@ -41,7 +41,7 @@ function ProcessStatePanel({
   const colorVar = AGENT_COLOR_VAR[name as IdentityAgentName];
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1 text-xs font-medium text-ink-muted"
+      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1 text-xs font-semibold text-ink-muted"
       data-process-state={state}
     >
       <span

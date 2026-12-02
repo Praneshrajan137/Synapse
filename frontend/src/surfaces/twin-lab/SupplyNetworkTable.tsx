@@ -37,7 +37,7 @@ export function SupplyNetworkTable({
 
   return (
     <details className="syn-card mt-2 p-0">
-      <summary className="cursor-pointer select-none rounded-md px-3 py-2 text-xs font-medium text-ink-muted hover:text-ink">
+      <summary className="cursor-pointer select-none rounded-md px-3 py-2 text-xs font-semibold text-ink-muted hover:text-ink">
         Supply network as a table ({nodes.length} nodes · {edges.length} links)
       </summary>
 
@@ -52,16 +52,16 @@ export function SupplyNetworkTable({
             </caption>
             <thead>
               <tr className="text-ink-subtle">
-                <th scope="col" className="py-0.5 pr-3 font-medium">
+                <th scope="col" className="py-0.5 pr-3 font-semibold">
                   Node
                 </th>
-                <th scope="col" className="py-0.5 pr-3 font-medium">
+                <th scope="col" className="py-0.5 pr-3 font-semibold">
                   Type
                 </th>
-                <th scope="col" className="py-0.5 pr-3 font-medium">
+                <th scope="col" className="py-0.5 pr-3 font-semibold">
                   Position
                 </th>
-                <th scope="col" className="py-0.5 font-medium">
+                <th scope="col" className="py-0.5 font-semibold">
                   Links
                 </th>
               </tr>

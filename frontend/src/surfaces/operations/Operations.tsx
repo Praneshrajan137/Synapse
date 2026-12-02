@@ -69,7 +69,7 @@ export function Operations() {
           aria-label="Panels with no data path"
           className="syn-card space-y-1.5 p-4"
         >
-          <h2 className="text-xs font-medium text-ink-subtle">
+          <h2 className="text-xs font-semibold text-ink-subtle">
             <span aria-hidden>∅ </span>
             {t("datapath.surface_absent_title", { n: ABSENT_DATA_PATH_IDS.length })}
           </h2>

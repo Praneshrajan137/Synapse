@@ -201,7 +201,7 @@ export function ParetoParallel({
       <figcaption className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
         <span>
           {front.length} non-dominated candidate{front.length === 1 ? "" : "s"} · chosen solution
-          (knee) in <span className="font-medium text-ink">bold</span>
+          (knee) in <span className="font-semibold text-ink">bold</span>
         </span>
       </figcaption>
 

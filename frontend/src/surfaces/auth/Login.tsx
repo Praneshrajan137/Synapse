@@ -70,7 +70,7 @@ export function Login() {
           <p className="text-sm text-ink-muted">{t("login.dormant_body")}</p>
           <Link
             to="/"
-            className="inline-block text-sm font-medium text-interactive hover:underline"
+            className="inline-block text-sm font-semibold text-interactive hover:underline"
           >
             {t("login.dormant_open")}
           </Link>

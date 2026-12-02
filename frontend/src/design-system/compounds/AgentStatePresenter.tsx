@@ -91,7 +91,7 @@ export function AgentStatePresenter({ state, agent, className }: AgentStatePrese
       title={ariaLabel}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-md border px-2 py-1",
-        "border-border bg-surface text-xs font-medium",
+        "border-border bg-surface text-xs font-semibold",
         !live && "text-ink-subtle",
         className,
       )}

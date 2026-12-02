@@ -56,7 +56,7 @@ export function BurnGauge({
     <div className="syn-card px-4 py-3">
       <div className="flex items-baseline justify-between">
         <span className="text-xs text-ink-subtle">{TIER_LABEL[tier] ?? tier}</span>
-        <span className={cn("text-xs font-medium", SEVERITY_TEXT[sev])}>{word}</span>
+        <span className={cn("text-xs font-semibold", SEVERITY_TEXT[sev])}>{word}</span>
       </div>
       <div className="mt-1 text-xs text-ink-subtle">
         ≤ {data.latency_target_s}s · {(data.objective * 100).toFixed(1)}% objective

@@ -57,7 +57,7 @@ export function ProvenanceChip({ provenance, className }: ProvenanceChipProps) {
     return (
       <span
         className={cn(
-          "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-medium",
+          "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-semibold",
           "text-ink-subtle",
           className,
         )}
@@ -85,7 +85,7 @@ export function ProvenanceChip({ provenance, className }: ProvenanceChipProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-medium",
+        "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-semibold",
         degraded ? "text-degraded-fg" : "text-ink-muted",
         className,
       )}

@@ -58,7 +58,7 @@ export function EscalationPressure({ city }: { city: City }) {
     <section className="syn-card space-y-3 p-4" aria-label="Escalation pressure">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-ink">Escalation pressure</h2>
-        <Link to="/cockpit" className="text-xs font-medium text-interactive hover:underline">
+        <Link to="/cockpit" className="text-xs font-semibold text-interactive hover:underline">
           Open Cockpit →
         </Link>
       </div>

@@ -44,7 +44,7 @@ export function TwinDivergenceCaveat() {
 
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-medium text-degraded-fg"
+      className="inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-semibold text-degraded-fg"
       style={{ background: "rgb(var(--color-degraded-subtle))" }}
       role="img"
       aria-label={t("twin.caveat_aria", { kl: breach.kl.toFixed(3) })}

@@ -176,9 +176,7 @@ export function AuditVault() {
                       ref={rowVirtualizer.measureElement}
                       className="syn-hover"
                     >
-                      <td className="px-3 py-1.5 font-mono text-xs text-ink-muted">
-                        {r.audit_id}
-                      </td>
+                      <td className="px-3 py-1.5 font-mono text-xs text-ink-muted">{r.audit_id}</td>
                       <td className="px-3 py-1.5 font-mono text-xs text-ink">
                         {fmt.shortId(r.decision_id)}
                       </td>

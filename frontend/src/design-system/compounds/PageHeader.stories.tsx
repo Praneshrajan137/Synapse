@@ -22,6 +22,8 @@ export const Hero: Story = {
     size: "hero",
     title: "Mission Control",
     subtitle: "Live KPI band, decision firehose, and the city's living map.",
-    status: <Badge tone="success">Live</Badge>,
+    // A status states a checked fact and its age, in neutral (ADR-065 3.8); "Live" in
+    // green claimed a health no one had checked.
+    status: <Badge tone="neutral">Updated 14 s ago</Badge>,
   },
 };

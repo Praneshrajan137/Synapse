@@ -261,13 +261,20 @@ A continuous red-to-teal gradient tells readers that 0.79 and 0.81 are nearly th
 
 The Braille Institute designed both to keep look-alike characters distinct: 0 and O, 1, l and I. That matters here because people compare decision ids, SKUs and hashes (judgment, from the stated design intent; not measured). Both are released through Google Fonts (checked).
 
-Unverified, and the first checks in stage 2: the licence (the original family is OFL), whether tabular figures exist, and the file size. If any check fails, the fallback is Inter alone.
+**Checked in stage 2 (task 2.7), from the files the console serves:**
+- Both families are OFL-1.1, and each licence ships beside its font.
+- One variable file per family, latin subset: 33,996 + 17,752 = 51,748 bytes. Inter alone was 352,240.
+- The text face has `tnum`. Its default figures are proportional, at ten widths from 407 to 648 units, and `tnum` sets all ten to 632 (measured on the upstream TTF).
+- The mono face is fixed-pitch.
+- In both faces the zero has 3 contours and the O has 2. Inter's default zero had 2, the same as its O.
+
+`src/styles/__tests__/fonts.test.ts` keeps the byte budget, `tnum`, the fixed pitch, the zero and the licences true in CI, and shows that each check can fail. Provenance and hashes are in `frontend/public/fonts/FONTS.md`.
 
 - Inter, Space Grotesk and JetBrains Mono are retired.
 - **Scale:** 12, 14, 16, 20, 24, 30 and 40 px, with line heights 16, 20, 24, 28, 32, 36 and 44.
   - Data and tables use 14 px; prose uses 16 px.
   - 12 px is for labels and axis ticks only. Nothing is smaller, SVG text included.
-- **Weights:** 400 and 600.
+- **Weights:** 400 and 600. Tailwind's weight scale holds only these two, and `grammar-retired.test.ts` refuses `font-medium` and `font-bold`.
 - **Case:** sentence case. No letter-spaced uppercase labels.
 - **Numbers:** tabular figures for every number, with units in secondary text.
 

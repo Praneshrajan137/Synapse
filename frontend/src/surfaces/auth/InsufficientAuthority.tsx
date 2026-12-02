@@ -35,7 +35,7 @@ export function InsufficientAuthority({ required }: InsufficientAuthorityProps) 
       </h1>
       <p className="text-sm text-ink">{t("authority.needs", { role: required })}</p>
       <p className="text-sm text-ink-muted">{reason}</p>
-      <Link to="/" className="inline-block text-sm font-medium text-interactive hover:underline">
+      <Link to="/" className="inline-block text-sm font-semibold text-interactive hover:underline">
         {t("authority.back")}
       </Link>
     </section>

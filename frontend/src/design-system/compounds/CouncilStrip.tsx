@@ -180,11 +180,11 @@ export function CouncilStrip({
                 }}
                 aria-hidden="true"
               >
-                <span className="font-mono text-xs font-bold uppercase tracking-tight text-ink-inverse mix-blend-luminosity">
+                <span className="font-mono text-xs font-semibold uppercase tracking-tight text-ink-inverse mix-blend-luminosity">
                   {AGENT_INITIALS[agent]}
                 </span>
               </span>
-              <span className="w-full truncate text-center text-xs font-medium text-ink-muted">
+              <span className="w-full truncate text-center text-xs font-semibold text-ink-muted">
                 {AGENT_LABEL[agent]}
               </span>
               <span

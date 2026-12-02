@@ -27,7 +27,7 @@ export function SystemTrustStrip() {
         <h2 className="text-sm font-semibold text-ink">System trust</h2>
         <span
           className={cn(
-            "text-xs font-medium",
+            "text-xs font-semibold",
             unknown ? "text-ink-subtle" : current.degraded ? "text-degraded-fg" : "text-ink-muted",
           )}
         >

@@ -261,7 +261,7 @@ export function Ingress() {
               <span className="font-mono text-xs text-ink-muted">{lastDecisionId.slice(0, 8)}</span>
               <Link
                 to={`/decisions/${lastDecisionId}`}
-                className="text-xs font-medium text-interactive hover:underline"
+                className="text-xs font-semibold text-interactive hover:underline"
               >
                 Replay →
               </Link>

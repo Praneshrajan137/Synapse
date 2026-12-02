@@ -44,6 +44,10 @@ const RETIRED: ReadonlyArray<Rule> = [
   { name: "the retired display size scale", pattern: classPattern("text-display-") },
   // The class only: the @font-face descriptor `font-display: swap` is not it.
   { name: "the retired display face", pattern: classPattern("font-display(?![\\w-]|\\s*:)") },
+  {
+    name: "a retired weight (400 and 600 only)",
+    pattern: classPattern("font-(?:thin|extralight|light|medium|bold|extrabold|black)\\b"),
+  },
   { name: "a retired elevation shadow", pattern: classPattern("shadow-e[0-4]\\b") },
   { name: "the retired focus shadow", pattern: classPattern("shadow-focus\\b") },
   {
@@ -121,6 +125,8 @@ describe("no retired token, class or helper remains", () => {
       'className="text-lg font-semibold"',
       'className="text-display-md"',
       'className="font-display"',
+      'className="text-sm font-medium"',
+      'className="hover:font-bold"',
       'className="shadow-e2"',
       'className="focus-visible:shadow-focus"',
       'className="focus-visible:outline-none"',
@@ -138,6 +144,7 @@ describe("no retired token, class or helper remains", () => {
       'className="bg-fault-subtle text-fault-fg"',
       'className="bg-surface-raised shadow-overlay rounded-lg"',
       'className="text-xs text-xl duration-feedback ease-exit syn-card"',
+      'className="font-normal font-semibold font-mono font-sans"',
       "font-display: swap;",
       "rgb(var(--color-surface-canvas))",
       'import { BrandMark } from "@ds/primitives";',

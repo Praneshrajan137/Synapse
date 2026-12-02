@@ -90,6 +90,25 @@ export default {
         rest: "rgb(var(--color-agent-rest) / <alpha-value>)",
       },
     },
+    // ADR-065 3.4: one text face and one mono face, self-hosted (public/fonts/FONTS.md).
+    // Family names match the @font-face rules of styles/fonts.css. The fallback face is
+    // a metric-matched local face that holds the text face's line boxes while its file
+    // downloads.
+    fontFamily: {
+      sans: [
+        '"Atkinson Hyperlegible Next"',
+        '"Atkinson Hyperlegible Next Fallback"',
+        "ui-sans-serif",
+        "system-ui",
+        "sans-serif",
+      ],
+      mono: ['"Atkinson Hyperlegible Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
+    },
+    // ADR-065 3.4: two weights. Any other weight class generates no CSS.
+    fontWeight: {
+      normal: "400",
+      semibold: "600",
+    },
     // ADR-065 3.4: 12, 14, 16, 20, 24, 30 and 40 px. Nothing is smaller than 12 px.
     fontSize: {
       xs: ["0.75rem", { lineHeight: "1rem" }],
@@ -158,21 +177,6 @@ export default {
       },
       ringColor: {
         DEFAULT: "rgb(var(--color-border-strong) / <alpha-value>)",
-      },
-      fontFamily: {
-        // Self-hosted faces (ADR-045; see public/fonts/FONTS.md). Family names must
-        // match the @font-face declarations in styles/fonts.css. "Inter Variable
-        // Fallback" is a metric-matched local face that holds Inter's line boxes while
-        // InterVariable.woff2 downloads. Task 2.7 decides the typeface swap.
-        sans: [
-          '"Inter Variable"',
-          '"Inter Variable Fallback"',
-          "Inter",
-          "ui-sans-serif",
-          "system-ui",
-          "sans-serif",
-        ],
-        mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
       },
     },
   },

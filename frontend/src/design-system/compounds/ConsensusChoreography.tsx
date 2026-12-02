@@ -207,7 +207,7 @@ export function ConsensusChoreography({
     if (!hasDebate) {
       return (
         <div className="rounded-sm border border-border bg-surface p-4">
-          <p className="text-sm font-medium text-ink">No debate — fast path.</p>
+          <p className="text-sm font-semibold text-ink">No debate — fast path.</p>
           <p className="mt-1 text-xs text-ink-muted">
             Tier 1–2 decisions skip the LLM debate round; the initial proposals went straight to
             arbitration. This decision recorded {decision.debate_rounds} debate round
@@ -293,7 +293,7 @@ export function ConsensusChoreography({
             </dl>
           )}
           {decision.escalated_to_human && (
-            <p className="text-xs font-medium text-attention-fg">
+            <p className="text-xs font-semibold text-attention-fg">
               Escalated to a human operator (I-5).
             </p>
           )}
@@ -346,7 +346,7 @@ export function ConsensusChoreography({
       outcomeNode = (
         <div className="space-y-1">
           <h4 className="text-xs text-ink-muted">Outcome</h4>
-          <p className={`text-sm font-medium ${tone}`}>
+          <p className={`text-sm font-semibold ${tone}`}>
             <span aria-hidden>
               {status === "confirmed" ? "✓ " : status === "diverged" ? "✗ " : "? "}
             </span>
@@ -367,7 +367,7 @@ export function ConsensusChoreography({
         )}
         {slice.auditTraceSoFar.length > 0 && (
           <details className="text-xs text-ink-muted">
-            <summary className="cursor-pointer text-sm font-medium text-ink">Audit trace</summary>
+            <summary className="cursor-pointer text-sm font-semibold text-ink">Audit trace</summary>
             <ol className="mt-2 list-decimal space-y-1 pl-5">
               {slice.auditTraceSoFar.map((line) => (
                 <li key={line} className="break-words font-mono text-xs">
@@ -395,7 +395,7 @@ export function ConsensusChoreography({
   return (
     <section aria-label="Consensus deliberation reconstruction" className="space-y-4">
       <header className="flex flex-wrap items-center gap-2">
-        <span className="rounded-sm bg-surface-raised px-2 py-0.5 text-xs font-medium text-ink-muted">
+        <span className="rounded-sm bg-surface-raised px-2 py-0.5 text-xs font-semibold text-ink-muted">
           Recorded reconstruction
         </span>
         <span className="font-mono text-xs text-ink-subtle">{decision.decision_id}</span>
@@ -448,7 +448,7 @@ export function ConsensusChoreography({
                   type="button"
                   onClick={togglePlay}
                   aria-label={playing ? "Pause" : atEnd ? "Replay from start" : "Play"}
-                  className="rounded-sm border border-border px-2.5 py-1 text-xs font-medium text-ink transition-colors duration-feedback ease-standard hover:bg-surface"
+                  className="rounded-sm border border-border px-2.5 py-1 text-xs font-semibold text-ink transition-colors duration-feedback ease-standard hover:bg-surface"
                 >
                   {playing ? "❚❚ Pause" : atEnd ? "↺ Replay" : "▶ Play"}
                 </button>

@@ -109,9 +109,7 @@ export function DisruptionBanner() {
                     <dt className="text-ink-subtle">p95 KPI loss</dt>
                     {/* No limit is checked here, so the tail value is neutral
                         (ADR-065 3.7: colour only values outside their limits). */}
-                    <dd className="tabular-nums text-ink">
-                      {mc.p95_degradation_pct.toFixed(1)}%
-                    </dd>
+                    <dd className="tabular-nums text-ink">{mc.p95_degradation_pct.toFixed(1)}%</dd>
                   </div>
                 )}
               </dl>

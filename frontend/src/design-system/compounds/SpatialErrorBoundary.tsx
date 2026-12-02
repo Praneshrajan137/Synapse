@@ -77,7 +77,7 @@ export class SpatialErrorBoundary extends Component<
           <button
             type="button"
             onClick={this.handleRetry}
-            className="mt-1 h-8 rounded-md border border-border bg-surface-raised px-3 text-xs font-medium text-ink hover:bg-surface"
+            className="mt-1 h-8 rounded-md border border-border bg-surface-raised px-3 text-xs font-semibold text-ink hover:bg-surface"
           >
             Retry
           </button>

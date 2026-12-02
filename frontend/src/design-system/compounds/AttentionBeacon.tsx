@@ -43,7 +43,7 @@ export function AttentionBeacon() {
     return (
       <output
         aria-live="polite"
-        className="inline-flex items-center gap-1.5 rounded-sm bg-surface-sunken px-2 py-1 text-xs font-medium text-ink-muted"
+        className="inline-flex items-center gap-1.5 rounded-sm bg-surface-sunken px-2 py-1 text-xs font-semibold text-ink-muted"
       >
         <span
           aria-hidden

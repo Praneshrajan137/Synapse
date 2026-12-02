@@ -81,7 +81,7 @@ export function TrustTrackRecord({
           aria-pressed={includeSynthetic}
           aria-label="Include synthetic decisions"
           className={cn(
-            "rounded-md border px-2 py-1 text-xs font-medium transition-colors duration-feedback",
+            "rounded-md border px-2 py-1 text-xs font-semibold transition-colors duration-feedback",
             "",
             includeSynthetic
               ? "border-dashed border-border-strong text-ink-muted"

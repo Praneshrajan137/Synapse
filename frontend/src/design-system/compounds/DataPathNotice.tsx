@@ -225,7 +225,7 @@ export function DataPathNotice({ state, className }: DataPathNoticeProps) {
       <span aria-hidden className={TONE_CLASS[state.tone]}>
         {state.glyph}
       </span>
-      <span className={cn("font-medium", TONE_CLASS[state.tone])}>{t(state.labelKey)}</span>
+      <span className={cn("font-semibold", TONE_CLASS[state.tone])}>{t(state.labelKey)}</span>
       <span className="text-ink-subtle">{t(state.detailKey)}</span>
       {state.endpoint !== null && (
         <span className="font-mono text-ink-subtle">

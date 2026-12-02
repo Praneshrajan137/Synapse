@@ -71,7 +71,7 @@ export function CatchUpBanner() {
       {digest.escalations > 0 && (
         <Link
           to="/cockpit"
-          className="font-medium text-interactive hover:underline"
+          className="font-semibold text-interactive hover:underline"
           onClick={() => setDigest(null)}
         >
           Review →

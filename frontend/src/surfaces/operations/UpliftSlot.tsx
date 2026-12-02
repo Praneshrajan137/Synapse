@@ -31,7 +31,7 @@ export function UpliftSlot({ measure = null }: { readonly measure?: UpliftMeasur
     <section className="syn-card space-y-3 p-4" aria-label="System-level uplift">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-ink">System uplift</h2>
-        <span className="text-xs font-medium text-ink-subtle">
+        <span className="text-xs font-semibold text-ink-subtle">
           {slot.kind === "present" ? "measured" : "awaiting"}
         </span>
       </div>

@@ -95,7 +95,7 @@ export function DemoTheater() {
                 aria-current={isActive ? "step" : undefined}
                 aria-keyshortcuts={`${i + 1}`}
                 className={cn(
-                  "rounded px-3 py-1.5 text-xs font-medium transition-colors duration-feedback ease-standard",
+                  "rounded px-3 py-1.5 text-xs font-semibold transition-colors duration-feedback ease-standard",
                   "",
                   isActive ? "bg-interactive text-ink-inverse" : "text-ink-muted hover:text-ink",
                   isCurrent && !isActive && "ring-1 ring-interactive",
@@ -115,7 +115,7 @@ export function DemoTheater() {
           <p className="text-sm text-ink-muted">{SEGMENT_SUMMARY_KEY[selected]}</p>
           {demo.logs.length > 0 && (
             <details className="text-xs text-ink-muted" open={demo.running}>
-              <summary className="cursor-pointer text-sm font-medium text-ink">Live log</summary>
+              <summary className="cursor-pointer text-sm font-semibold text-ink">Live log</summary>
               <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap font-mono text-xs">
                 {demo.logs.join("\n")}
               </pre>
