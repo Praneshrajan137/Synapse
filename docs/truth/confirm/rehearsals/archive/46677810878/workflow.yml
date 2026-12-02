@@ -1,0 +1,183 @@
+# The confirmatory run of PREREG-1 (truth session 7, gate A2). Dispatched by hand only, on main.
+#
+# Three modes share every step; only the values the plan job computes differ:
+#   rehearse - the outside steps on a known past round (round 34052212, never R_C): the beacon
+#              verifier, every relay, the git reads. Every relay must verify.
+#   dry-run  - the D3 development seeds stand in for the round: every part and the merge, exactly as
+#              an attempt runs them, through the launcher. Writes under docs/truth/confirm/rehearsals/.
+#   attempt  - the one attempt: a record pushed to main (python -m scripts.confirm.attempt), then this
+#              run. Each part reads R_C = 34714612 itself and verifies it; the merge analyses both
+#              worlds. Freeze C's rules (docs/truth/sealed/FREEZE-C.md, "Rules from here"):
+#              a part whose job fails before its upload may be re-run within this run; a failed
+#              merge is repeated on the same parts; anything else needs a new record.
+#
+# Every part and the merge start with exactly `python -I -u scripts/confirm/launch.py` and the
+# runner's arguments (freeze C, S6-D-20). Each job's command is read from its log by the run checker
+# (scripts/check_run.py) before any number is published, and the logs are archived beside the
+# results, because GitHub deletes a public repository's runs, logs and artifacts after 90 days.
+# Freeze C's checker runs as a step of its own before any runner step in every job.
+# The environment is pinned: the image label, CPython 3.11.18, every wheel by hash
+# (.github/confirm/requirements.txt), every action by commit. Each part is attested before it is
+# uploaded, so a failure anywhere before the upload leaves the part unwritten and re-runnable.
+name: Confirmatory run
+
+run-name: confirm ${{ inputs.mode }} ${{ inputs.nonce }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "rehearse, dry-run or attempt"
+        required: true
+        type: choice
+        options:
+          - rehearse
+          - dry-run
+          - attempt
+      nonce:
+        description: "The attempt record's nonce (attempt mode only)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: confirmatory-run
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    name: plan - the inputs, the clock, freeze C and the outside steps
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    outputs:
+      mode-args: ${{ steps.plan.outputs.mode-args }}
+      results: ${{ steps.plan.outputs.results }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11.18"
+      - name: What this run may do - the ref, the nonce and, for an attempt, its record, its uniqueness and the clock
+        id: plan
+        env:
+          MODE: ${{ inputs.mode }}
+          NONCE: ${{ inputs.nonce }}
+          GH_TOKEN: ${{ github.token }}
+        run: python -I .github/confirm/plan.py >> "$GITHUB_OUTPUT"
+      - name: The run's environment, every wheel pinned by its hash
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r .github/confirm/requirements.txt
+      - name: Freeze C holds, checked isolated
+        run: python -I docs/truth/sealed/check_freeze_c.py
+      - name: The outside steps on a known past round, through the launcher
+        run: python -I -u scripts/confirm/launch.py --rehearse | tee "$RUNNER_TEMP/rehearsal.json"
+      - name: The relays and git reads this mode needs
+        run: python -I .github/confirm/relays.py "$RUNNER_TEMP/rehearsal.json" "${{ inputs.mode }}"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/rehearsal.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rehearsal
+          path: ${{ runner.temp }}/rehearsal.json
+          if-no-files-found: error
+          retention-days: 90
+
+  part:
+    name: part ${{ matrix.world }} ${{ matrix.cell }} ${{ matrix.slice }}/10
+    needs: plan
+    if: inputs.mode != 'rehearse'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        world: ["W", "W-d1"]
+        cell: ["N", "L", "S1", "S2", "S3"]
+        slice: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11.18"
+      - name: The run's environment, every wheel pinned by its hash
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r .github/confirm/requirements.txt
+      - name: Freeze C holds, checked isolated
+        run: python -I docs/truth/sealed/check_freeze_c.py
+      - name: This part, through the launcher
+        run: python -I -u scripts/confirm/launch.py ${{ needs.plan.outputs.mode-args }} --worlds ${{ matrix.world }} --cells ${{ matrix.cell }} --chunk ${{ matrix.slice }}/10 --workers 4 --raw-out ${{ runner.temp }}/parts
+      - name: The part, and nothing else, was written
+        run: |
+          ls -l "$RUNNER_TEMP/parts"
+          test "$(find "$RUNNER_TEMP/parts" -type f | wc -l)" = 1
+          test -s "$RUNNER_TEMP/parts/part-${{ matrix.world }}-${{ matrix.cell }}-${{ matrix.slice }}of10.json"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/parts/part-${{ matrix.world }}-${{ matrix.cell }}-${{ matrix.slice }}of10.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: part-${{ matrix.world }}-${{ matrix.cell }}-${{ matrix.slice }}
+          path: ${{ runner.temp }}/parts/part-${{ matrix.world }}-${{ matrix.cell }}-${{ matrix.slice }}of10.json
+          if-no-files-found: error
+          retention-days: 90
+
+  merge:
+    name: merge - both worlds, through the launcher
+    needs: [plan, part]
+    if: inputs.mode != 'rehearse'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11.18"
+      - name: The run's environment, every wheel pinned by its hash
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r .github/confirm/requirements.txt
+      - name: Freeze C holds, checked isolated
+        run: python -I docs/truth/sealed/check_freeze_c.py
+      - name: Every part of this run, fetched with gh, which pages past 100 artifacts (F-55)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'part-*' --dir "$RUNNER_TEMP/parts"
+          test "$(find "$RUNNER_TEMP/parts" -name 'part-*.json' -type f | wc -l)" = 100
+      - name: Both worlds, every part checked whole, nothing written before both are analysed
+        run: python -I -u scripts/confirm/launch.py ${{ needs.plan.outputs.mode-args }} --merge ${{ runner.temp }}/parts
+      - name: Both results files were written
+        env:
+          RESULTS: ${{ needs.plan.outputs.results }}
+        run: |
+          test "$(printf '%s\n' "$RESULTS" | grep -c .)" = 2
+          while IFS= read -r file; do test -s "$file"; echo "written: $file"; done <<< "$RESULTS"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ needs.plan.outputs.results }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results
+          path: ${{ needs.plan.outputs.results }}
+          if-no-files-found: error
+          retention-days: 90
