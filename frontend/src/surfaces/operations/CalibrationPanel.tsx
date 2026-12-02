@@ -72,10 +72,10 @@ export function CalibrationPanel({ city }: CalibrationPanelProps) {
           onClick={() => setIncludeSynthetic((s) => !s)}
           aria-pressed={includeSynthetic}
           className={cn(
-            "rounded-md border px-2 py-1 text-2xs font-medium transition-colors duration-fast",
-            "focus-visible:outline-none focus-visible:shadow-focus",
+            "rounded-md border px-2 py-1 text-xs font-medium transition-colors duration-feedback",
+            "",
             includeSynthetic
-              ? "border-state-synthetic/50 text-state-synthetic"
+              ? "border-dashed border-border-strong text-ink-muted"
               : "border-border text-ink-muted hover:text-ink",
           )}
         >
@@ -93,7 +93,7 @@ export function CalibrationPanel({ city }: CalibrationPanelProps) {
             value={formatMetric(brier)}
             tone={brier === null || brier === undefined ? "neutral" : brier > 0.25 ? "warn" : "ok"}
           />
-          <p className="text-2xs text-ink-muted">
+          <p className="text-xs text-ink-muted">
             Lower is better. <span className="text-ink-subtle">null = no scored evidence yet.</span>
           </p>
         </div>
@@ -103,43 +103,43 @@ export function CalibrationPanel({ city }: CalibrationPanelProps) {
       <div className="space-y-1">
         <div className="flex h-2 w-full overflow-hidden rounded-full bg-surface">
           <div
-            className="h-full bg-signal-success/70"
+            className="h-full bg-verified"
             style={{ width: `${(confirmedN / mixTotal) * 100}%` }}
             title={`confirmed: ${confirmedN}`}
           />
           <div
-            className="h-full bg-signal-danger/70"
+            className="h-full bg-fault"
             style={{ width: `${(divergedN / mixTotal) * 100}%` }}
             title={`diverged: ${divergedN}`}
           />
           <div
-            className="h-full bg-state-degraded"
+            className="h-full bg-border-strong"
             style={{ width: `${(nUnknown / mixTotal) * 100}%` }}
             title={`unknown: ${nUnknown}`}
           />
         </div>
-        <div className="flex flex-wrap gap-x-3 text-2xs text-ink-muted">
-          <span className="text-signal-success">✓ {confirmedN} confirmed</span>
-          <span className="text-signal-danger">✕ {divergedN} diverged</span>
-          <span className="text-state-degraded">? {nUnknown} unknown</span>
+        <div className="flex flex-wrap gap-x-3 text-xs text-ink-muted">
+          <span className="text-verified-fg">✓ {confirmedN} confirmed</span>
+          <span className="text-fault-fg">✕ {divergedN} diverged</span>
+          <span className="text-ink-subtle">? {nUnknown} unknown</span>
         </div>
       </div>
 
       {/* FE-INV-043: statistical-power disclosure is ALWAYS present. An
           unanswered read discloses the no-value marker, NOT a zero: "n=0 scored"
           is a measurement and "n=— scored" is the absence of one (Req 4.6). */}
-      <p className="text-2xs text-ink-subtle">
+      <p className="text-xs text-ink-subtle">
         n={known ? data.n_scored : NO_VALUE_MARKER} scored ·{" "}
         {known ? data.n_unknown : NO_VALUE_MARKER} unknown ·{" "}
         {known ? data.window_hours : NO_VALUE_MARKER}h window · as of{" "}
         {data?.as_of ?? NO_VALUE_MARKER}
         {!known ? (
-          <span className="text-state-degraded"> · calibration read did not answer</span>
+          <span className="text-ink-subtle"> · calibration read did not answer</span>
         ) : awaiting ? (
-          <span className="text-signal-warning"> · {AWAITING_SCORED_OUTCOMES.toLowerCase()}</span>
+          <span className="text-ink-subtle"> · {AWAITING_SCORED_OUTCOMES.toLowerCase()}</span>
         ) : (
           provisional && (
-            <span className="text-signal-warning"> · provisional — thin sample (n&lt;30)</span>
+            <span className="text-ink-subtle"> · provisional — thin sample (n&lt;30)</span>
           )
         )}
       </p>

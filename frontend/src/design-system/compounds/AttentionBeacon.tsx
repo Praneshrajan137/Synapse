@@ -12,10 +12,10 @@ import { useNavigate } from "react-router-dom";
 // inversion where a pending escalation was a number on one page.
 
 const SEVERITY_TONE: Record<AttentionSeverity, string> = {
-  critical: "bg-signal-danger/15 text-signal-danger",
-  high: "bg-signal-danger/15 text-signal-danger",
-  medium: "bg-signal-warning/15 text-signal-warning",
-  low: "bg-signal-info/15 text-signal-info",
+  critical: "bg-fault-subtle text-fault-fg",
+  high: "bg-attention-subtle text-attention-fg",
+  medium: "bg-attention-subtle text-attention-fg",
+  low: "bg-surface-sunken text-ink-muted",
 };
 
 const KIND_GLYPH: Record<AttentionItem["kind"], string> = {
@@ -43,7 +43,7 @@ export function AttentionBeacon() {
     return (
       <output
         aria-live="polite"
-        className="inline-flex items-center gap-1.5 rounded-sm bg-signal-success/12 px-2 py-1 text-2xs font-medium text-signal-success"
+        className="inline-flex items-center gap-1.5 rounded-sm bg-surface-sunken px-2 py-1 text-xs font-medium text-ink-muted"
       >
         <span
           aria-hidden
@@ -70,14 +70,14 @@ export function AttentionBeacon() {
         aria-live="assertive"
         aria-label={`${items.length} item${items.length === 1 ? "" : "s"} need attention. ${top.title}: ${top.detail}`}
         className={cn(
-          "inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-2xs font-semibold",
-          "focus-visible:shadow-focus focus-visible:outline-none",
+          "inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-xs font-semibold",
+          "",
           SEVERITY_TONE[top.severity],
         )}
       >
         <span
           aria-hidden
-          className={cn("h-1.5 w-1.5 rounded-full", urgent && "animate-pulse-confidence")}
+          className={cn("h-1.5 w-1.5 rounded-full", urgent && "animate-attention")}
           style={{ background: "currentColor" }}
         />
         <span>{summary}</span>
@@ -101,7 +101,7 @@ export function AttentionBeacon() {
           />
           <section
             aria-label="Attention items"
-            className="syn-card-raised absolute right-0 z-50 mt-1 w-80 space-y-1 p-2"
+            className="syn-card absolute right-0 z-50 mt-1 w-80 space-y-1 p-2"
           >
             {items.map((item) => (
               <div
@@ -111,32 +111,28 @@ export function AttentionBeacon() {
                 <span
                   aria-hidden
                   className={cn(
-                    "mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-2xs",
+                    "mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-xs",
                     SEVERITY_TONE[item.severity],
                   )}
                 >
                   {KIND_GLYPH[item.kind]}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => go(item)}
-                  className="min-w-0 flex-1 text-left focus-visible:shadow-focus focus-visible:outline-none"
-                >
+                <button type="button" onClick={() => go(item)} className="min-w-0 flex-1 text-left">
                   <div className="flex items-center gap-1.5">
                     <span className="truncate text-xs font-semibold text-ink">{item.title}</span>
                     {item.count > 1 && (
-                      <span className="shrink-0 font-mono text-2xs tabular-nums text-ink-subtle">
+                      <span className="shrink-0 font-mono text-xs tabular-nums text-ink-subtle">
                         ×{item.count}
                       </span>
                     )}
                   </div>
-                  <p className="mt-0.5 line-clamp-2 text-2xs text-ink-muted">{item.detail}</p>
+                  <p className="mt-0.5 line-clamp-2 text-xs text-ink-muted">{item.detail}</p>
                 </button>
                 {!item.actionable && (
                   <button
                     type="button"
                     onClick={() => acknowledge(item.key)}
-                    className="shrink-0 rounded px-1.5 py-0.5 text-2xs text-ink-subtle hover:bg-overlay hover:text-ink focus-visible:shadow-focus focus-visible:outline-none"
+                    className="shrink-0 rounded px-1.5 py-0.5 text-xs text-ink-subtle hover:bg-overlay hover:text-ink"
                     aria-label={`Acknowledge ${item.title}`}
                   >
                     Ack

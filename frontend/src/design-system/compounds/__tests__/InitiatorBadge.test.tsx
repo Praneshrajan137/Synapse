@@ -21,9 +21,9 @@ describe("InitiatorBadge", () => {
     expect(screen.queryByText("Autonomous")).not.toBeInTheDocument();
   });
 
-  it("labels an operator decision", () => {
-    render(<InitiatorBadge initiator="operator" />);
-    expect(screen.getByText("Operator")).toBeInTheDocument();
+  it("renders no badge for an operator decision: a human's own order is the unmarked case", () => {
+    const { container } = render(<InitiatorBadge initiator="operator" />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("carries an aria-label describing the origin (non-colour signal)", () => {
@@ -32,10 +32,18 @@ describe("InitiatorBadge", () => {
     expect(badge.getAttribute("aria-label") ?? "").toMatch(/autonomous|no human/i);
   });
 
-  it("uses the accent (not the synthetic) token for autonomous", () => {
-    const { container } = render(<InitiatorBadge initiator="autonomous" />);
-    const el = container.querySelector("span[style]") as HTMLElement | null;
-    // Autonomous borders with the brand/accent var; synthetic borders violet.
-    expect(el?.style.borderColor).toContain("--syn-accent");
+  it("draws autonomous as a solid neutral outline: never dashed (generated) and never interactive", () => {
+    render(<InitiatorBadge initiator="autonomous" />);
+    const badge = screen.getByRole("img");
+    expect(badge.className).toMatch(/\bborder-solid\b/);
+    expect(badge.className).toMatch(/\bborder-border-strong\b/);
+    expect(badge.className).not.toMatch(/border-dashed/);
+    expect(badge.className).not.toMatch(/interactive/);
+    expect(badge.getAttribute("style") ?? "").toBe("");
+  });
+
+  it("draws demo traffic dashed, so the two origins differ in form, not only in colour", () => {
+    render(<InitiatorBadge initiator="synthetic" />);
+    expect(screen.getByRole("img").className).toMatch(/border-dashed/);
   });
 });

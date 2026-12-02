@@ -11,7 +11,7 @@ import { Link } from "react-router-dom";
  * Decision Theater.
  *
  * ADR-044 honesty: a degraded decision (any input proposal on a fallback
- * path) carries the drained warning marker. ADR-053: the InitiatorBadge marks
+ * path) carries the degraded marker. ADR-053: the InitiatorBadge marks
  * an autonomously self-initiated decision (the SensorLoop acting on its own)
  * and a demo pulse — operator-injected decisions stay unbadged (the common
  * case), so the badge draws the eye to what is NOT a human's doing.

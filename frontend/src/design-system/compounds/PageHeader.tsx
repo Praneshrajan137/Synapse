@@ -35,12 +35,7 @@ export function PageHeader({
     <header className={cn("flex flex-wrap items-end justify-between gap-3", className)}>
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-3">
-          <h1
-            className={cn(
-              "font-display font-semibold text-ink",
-              size === "hero" ? "text-display-lg" : "text-display-md",
-            )}
-          >
+          <h1 className={cn("font-semibold text-ink", size === "hero" ? "text-3xl" : "text-2xl")}>
             {title}
           </h1>
           {status}

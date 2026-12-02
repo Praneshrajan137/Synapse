@@ -199,7 +199,7 @@ export function resolveDataPath(spec: DataPathSpec, signals: DataPathSignals): D
 
 const TONE_CLASS: Record<DataPathTone, string> = {
   muted: "text-ink-subtle",
-  degraded: "text-state-degraded",
+  degraded: "text-degraded-fg",
   absent: "text-ink-subtle",
 };
 
@@ -220,14 +220,12 @@ export function DataPathNotice({ state, className }: DataPathNoticeProps) {
     <p
       data-data-path={state.kind}
       data-synthetic-sourced={state.syntheticSourced ? "true" : "false"}
-      className={cn("flex flex-wrap items-center gap-x-1.5 gap-y-1 text-2xs", className)}
+      className={cn("flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs", className)}
     >
       <span aria-hidden className={TONE_CLASS[state.tone]}>
         {state.glyph}
       </span>
-      <span className={cn("font-medium uppercase tracking-wide", TONE_CLASS[state.tone])}>
-        {t(state.labelKey)}
-      </span>
+      <span className={cn("font-medium", TONE_CLASS[state.tone])}>{t(state.labelKey)}</span>
       <span className="text-ink-subtle">{t(state.detailKey)}</span>
       {state.endpoint !== null && (
         <span className="font-mono text-ink-subtle">
@@ -236,7 +234,7 @@ export function DataPathNotice({ state, className }: DataPathNoticeProps) {
         </span>
       )}
       {state.syntheticUnknown && (
-        <span className="text-state-degraded">{t("datapath.synthetic_unknown")}</span>
+        <span className="text-degraded-fg">{t("datapath.synthetic_unknown")}</span>
       )}
       {state.syntheticSourced && <SyntheticBadge variant="aggregate" />}
     </p>

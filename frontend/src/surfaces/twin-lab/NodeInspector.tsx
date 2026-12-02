@@ -41,19 +41,19 @@ export function NodeInspector({ selectedId, nodes, edges, onClose }: NodeInspect
   const degree = outgoing.length + incoming.length;
 
   return (
-    <aside className="syn-card-raised space-y-3 p-4" aria-label={`Inspector for node ${node.id}`}>
+    <aside className="syn-card space-y-3 p-4" aria-label={`Inspector for node ${node.id}`}>
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
             <Badge tone="neutral">{node.type}</Badge>
-            <span className="font-mono text-2xs text-ink-muted tabular-nums">{degree} links</span>
+            <span className="font-mono text-xs text-ink-muted tabular-nums">{degree} links</span>
           </div>
           <p className="mt-1 break-all font-mono text-xs text-ink">{node.id}</p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="rounded px-1.5 text-ink-subtle hover:text-ink focus-visible:shadow-focus focus-visible:outline-none"
+          className="rounded px-1.5 text-ink-subtle hover:text-ink"
           aria-label="Clear node selection"
         >
           ✕
@@ -61,7 +61,7 @@ export function NodeInspector({ selectedId, nodes, edges, onClose }: NodeInspect
       </div>
 
       {(node.lat != null || node.lon != null) && (
-        <p className="font-mono text-2xs text-ink-muted tabular-nums">
+        <p className="font-mono text-xs text-ink-muted tabular-nums">
           {node.lat?.toFixed(4)}, {node.lon?.toFixed(4)}
         </p>
       )}
@@ -82,15 +82,15 @@ interface Neighbour {
 function NeighbourList({ title, items }: { title: string; items: ReadonlyArray<Neighbour> }) {
   return (
     <div className="space-y-1">
-      <h4 className="text-2xs uppercase tracking-wide text-ink-subtle">{title}</h4>
+      <h4 className="text-xs text-ink-subtle">{title}</h4>
       {items.length === 0 ? (
-        <p className="text-2xs text-ink-subtle">None</p>
+        <p className="text-xs text-ink-subtle">None</p>
       ) : (
         <ul className="space-y-0.5">
           {items.slice(0, 12).map((n) => (
             <li
               key={`${n.edge}-${n.id}`}
-              className="flex items-center justify-between gap-2 font-mono text-2xs"
+              className="flex items-center justify-between gap-2 font-mono text-xs"
             >
               <span className="truncate text-ink-muted" title={n.id}>
                 {n.id}

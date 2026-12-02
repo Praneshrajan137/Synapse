@@ -81,11 +81,7 @@ export function ScenarioBuilder({ pending, onRun }: ScenarioBuilderProps) {
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="syn-card-raised space-y-3 p-4"
-      aria-label="Scenario builder"
-    >
+    <form onSubmit={handleSubmit} className="syn-card space-y-3 p-4" aria-label="Scenario builder">
       <header className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-ink">Scenario</h2>
       </header>
@@ -96,7 +92,7 @@ export function ScenarioBuilder({ pending, onRun }: ScenarioBuilderProps) {
             key={id}
             type="button"
             onClick={() => applyPreset(id as keyof typeof PRESETS)}
-            className="rounded bg-surface-raised px-2 py-0.5 text-2xs font-medium uppercase tracking-wide text-ink-muted hover:text-ink"
+            className="rounded bg-surface-raised px-2 py-0.5 text-xs font-medium text-ink-muted hover:text-ink"
           >
             {id.replace(/_/g, " ")}
           </button>
@@ -136,9 +132,9 @@ export function ScenarioBuilder({ pending, onRun }: ScenarioBuilderProps) {
         onChange={(v) => update("spoilage_rate_multiplier", v)}
       />
 
-      <div className="grid grid-cols-2 gap-2 text-2xs">
+      <div className="grid grid-cols-2 gap-2 text-xs">
         <label className="block">
-          <span className="block uppercase tracking-wide text-ink-muted">n scenarios</span>
+          <span className="block text-ink-muted">n scenarios</span>
           <input
             type="number"
             min={100}
@@ -148,16 +144,16 @@ export function ScenarioBuilder({ pending, onRun }: ScenarioBuilderProps) {
             onChange={(e) => update("n_scenarios", Number(e.target.value))}
             aria-invalid={nScenariosInvalid}
             aria-describedby={nScenariosInvalid ? nScenariosErrorId : undefined}
-            className="mt-1 h-8 w-full rounded-md border border-border bg-surface px-2 text-sm text-ink aria-[invalid=true]:border-signal-danger"
+            className="mt-1 h-8 w-full rounded-md border border-border bg-surface px-2 text-sm text-ink aria-[invalid=true]:border-fault"
           />
           {nScenariosInvalid && (
-            <span id={nScenariosErrorId} role="alert" className="mt-1 block text-signal-danger">
+            <span id={nScenariosErrorId} role="alert" className="mt-1 block text-fault-fg">
               Enter between 100 and 5000 scenarios.
             </span>
           )}
         </label>
         <label className="block">
-          <span className="block uppercase tracking-wide text-ink-muted">duration h</span>
+          <span className="block text-ink-muted">duration h</span>
           <input
             type="number"
             min={1}
@@ -167,10 +163,10 @@ export function ScenarioBuilder({ pending, onRun }: ScenarioBuilderProps) {
             onChange={(e) => update("duration_hours", Number(e.target.value))}
             aria-invalid={durationInvalid}
             aria-describedby={durationInvalid ? durationErrorId : undefined}
-            className="mt-1 h-8 w-full rounded-md border border-border bg-surface px-2 text-sm text-ink aria-[invalid=true]:border-signal-danger"
+            className="mt-1 h-8 w-full rounded-md border border-border bg-surface px-2 text-sm text-ink aria-[invalid=true]:border-fault"
           />
           {durationInvalid && (
-            <span id={durationErrorId} role="alert" className="mt-1 block text-signal-danger">
+            <span id={durationErrorId} role="alert" className="mt-1 block text-fault-fg">
               Enter a duration between 1 and 24 hours.
             </span>
           )}
@@ -186,7 +182,7 @@ export function ScenarioBuilder({ pending, onRun }: ScenarioBuilderProps) {
       >
         {pending ? "Running Monte Carlo…" : "Run simulation"}
       </Button>
-      <p className="text-2xs text-ink-subtle">
+      <p className="text-xs text-ink-subtle">
         INV-TW-004: 1000 scenarios complete within 10s on the reference twin.
       </p>
     </form>
@@ -204,8 +200,8 @@ interface SliderProps {
 
 function Slider({ label, value, min, max, step, onChange }: SliderProps) {
   return (
-    <label className="block text-2xs">
-      <span className="flex items-center justify-between uppercase tracking-wide text-ink-muted">
+    <label className="block text-xs">
+      <span className="flex items-center justify-between text-ink-muted">
         <span>{label}</span>
         <span className="font-mono text-ink">{value.toFixed(2)}</span>
       </span>
@@ -216,7 +212,7 @@ function Slider({ label, value, min, max, step, onChange }: SliderProps) {
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="mt-1 w-full accent-accent"
+        className="mt-1 w-full accent-interactive"
       />
     </label>
   );

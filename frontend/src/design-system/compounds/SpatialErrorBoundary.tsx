@@ -66,10 +66,10 @@ export class SpatialErrorBoundary extends Component<
           className={`syn-card flex flex-col items-center justify-center gap-2 px-6 text-center ${className ?? ""}`}
           style={{ height }}
         >
-          <span aria-hidden className="text-2xl text-confidence-risk">
+          <span aria-hidden className="text-2xl text-fault-fg">
             ⚠
           </span>
-          <p className="text-sm font-semibold text-confidence-risk">The {label} failed to load</p>
+          <p className="text-sm font-semibold text-fault-fg">The {label} failed to load</p>
           <p className="max-w-prose text-xs text-ink-muted">
             This is a load failure, not an empty result. The non-spatial summary below still lists
             the same data — retry to rebuild the visualization.
@@ -77,7 +77,7 @@ export class SpatialErrorBoundary extends Component<
           <button
             type="button"
             onClick={this.handleRetry}
-            className="mt-1 h-8 rounded-md border border-border bg-surface-raised px-3 text-xs font-medium text-ink hover:bg-surface focus-visible:outline-none focus-visible:shadow-focus"
+            className="mt-1 h-8 rounded-md border border-border bg-surface-raised px-3 text-xs font-medium text-ink hover:bg-surface"
           >
             Retry
           </button>

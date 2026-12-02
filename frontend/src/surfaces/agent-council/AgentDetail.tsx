@@ -6,6 +6,7 @@ import { Badge } from "@ds/primitives";
 import { useSynapseApi } from "@hooks/use-synapse-api";
 import { AGENT_COLOR_VAR, type AgentName as IdentityAgentName } from "@lib/agent-identity";
 import { processStateColor } from "@lib/chromatics";
+import { formatConfidence } from "@lib/confidence";
 import { fmt } from "@lib/formatters";
 import { useFirehoseStore } from "@state/firehose.store";
 import { useQuery } from "@tanstack/react-query";
@@ -40,7 +41,7 @@ function ProcessStatePanel({
   const colorVar = AGENT_COLOR_VAR[name as IdentityAgentName];
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1 text-2xs font-medium uppercase tracking-wide text-ink-muted"
+      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1 text-xs font-medium text-ink-muted"
       data-process-state={state}
     >
       <span
@@ -97,7 +98,7 @@ export function AgentDetail() {
       <section className="space-y-2">
         <h1 className="text-2xl font-semibold text-ink">Unknown agent</h1>
         <p className="text-sm text-ink-muted">
-          <Link to="/agents" className="text-accent underline">
+          <Link to="/agents" className="text-interactive underline">
             Back to Agent Council
           </Link>
         </p>
@@ -109,16 +110,14 @@ export function AgentDetail() {
     <section className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link to="/agents" className="text-2xs text-ink-muted hover:text-ink">
+          <Link to="/agents" className="text-xs text-ink-muted hover:text-ink">
             ← Agent Council
           </Link>
-          <h1 className="font-display text-display-md font-semibold capitalize text-ink">
-            {name.replace(/_/g, " ")}
-          </h1>
+          <h1 className="text-2xl font-semibold capitalize text-ink">{name.replace(/_/g, " ")}</h1>
         </div>
         <div className="flex items-center gap-2">
           <ProcessStatePanel name={name} metrics={metrics} decisions={decisions} />
-          <Badge tone={metrics.status === "healthy" ? "success" : "warning"}>
+          <Badge tone={metrics.status === "healthy" ? "neutral" : "degraded"}>
             {metrics.status}
           </Badge>
         </div>
@@ -126,8 +125,8 @@ export function AgentDetail() {
 
       <div className="grid gap-4 md:grid-cols-3">
         {(["latency_p50_ms", "latency_p95_ms", "latency_p99_ms"] as const).map((field) => (
-          <div key={field} className="syn-card-raised p-3">
-            <div className="text-2xs uppercase tracking-wide text-ink-muted">
+          <div key={field} className="syn-card p-3">
+            <div className="text-xs text-ink-muted">
               {field.replace("latency_", "").replace("_ms", "")}
             </div>
             <div className="mt-1 font-mono text-2xl text-ink">
@@ -139,9 +138,9 @@ export function AgentDetail() {
         ))}
       </div>
 
-      <section className="syn-card-raised space-y-3 p-4">
+      <section className="syn-card space-y-3 p-4">
         <h2 className="text-sm font-semibold text-ink">Calibration coverage</h2>
-        <p className="text-2xs text-ink-muted">
+        <p className="text-xs text-ink-muted">
           INV-DP-002 requires ≥85% empirical coverage on the 90% MAPIE interval.
         </p>
         <CalibrationCurve points={curvePoints} />
@@ -149,13 +148,15 @@ export function AgentDetail() {
           metrics.calibration_coverage_90 !== undefined && (
             <div className="flex items-center gap-2 text-xs">
               <span className="text-ink-muted">Current:</span>
-              <ConfidenceChip value={metrics.calibration_coverage_90} threshold={0.85} />
+              <span className="tabular-nums text-ink">
+                {formatConfidence(metrics.calibration_coverage_90)}
+              </span>
             </div>
           )}
       </section>
 
       <section className="syn-card overflow-hidden">
-        <header className="border-b border-border px-3 py-2 text-2xs uppercase tracking-wide text-ink-muted">
+        <header className="border-b border-border px-3 py-2 text-xs text-ink-muted">
           Recent decisions (firehose)
         </header>
         <ul className="divide-y divide-border">
@@ -173,7 +174,7 @@ export function AgentDetail() {
               <Link
                 to={`/decisions/${d.decision_id}`}
                 aria-label={`Open audit detail for decision ${fmt.shortId(d.decision_id)}`}
-                className="flex items-center gap-3 px-3 py-2 text-xs transition-colors duration-fast hover:bg-surface-raised/60 focus-visible:outline-none focus-visible:shadow-focus"
+                className="flex items-center gap-3 px-3 py-2 text-xs transition-colors duration-feedback hover:bg-surface-raised/60"
               >
                 <span className="font-mono text-ink-muted">{fmt.shortId(d.decision_id)}</span>
                 <TierBadge tier={d.tier} />

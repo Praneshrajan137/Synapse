@@ -7,11 +7,11 @@ interface TierBadgeProps {
   readonly title?: string;
 }
 
-const TONE: Record<Tier, "tier1" | "tier2" | "tier3" | "tier4"> = {
-  tier_1: "tier1",
-  tier_2: "tier2",
-  tier_3: "tier3",
-  tier_4: "tier4",
+const TIER_PIP: Record<Tier, string> = {
+  tier_1: "bg-tier-1",
+  tier_2: "bg-tier-2",
+  tier_3: "bg-tier-3",
+  tier_4: "bg-tier-4",
 };
 
 /**
@@ -22,10 +22,12 @@ export function TierBadge({ tier, title }: TierBadgeProps) {
   const sla = TIER_SLA_MS[tier];
   return (
     <Badge
-      tone={TONE[tier]}
+      tone="neutral"
+      className="gap-1.5"
       title={title ?? `${TIER_DESCRIPTION[tier]} • SLA ${fmt.durationMs(sla)}`}
       aria-label={`${TIER_LABEL[tier]}: ${TIER_DESCRIPTION[tier]}`}
     >
+      <span aria-hidden className={`size-2 rounded-full ${TIER_PIP[tier]}`} />
       {TIER_LABEL[tier]}
     </Badge>
   );

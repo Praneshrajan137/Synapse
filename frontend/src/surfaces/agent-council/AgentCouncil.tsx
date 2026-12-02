@@ -1,17 +1,18 @@
 import { AGENT_NAMES, type AgentMetrics, type AgentName } from "@domain/agent-health";
-import { ConfidenceChip, DataPathNotice, PageHeader, UniversalStateView } from "@ds/compounds";
+import { DataPathNotice, PageHeader, UniversalStateView } from "@ds/compounds";
 import { Badge } from "@ds/primitives";
 import { useSynapseApi } from "@hooks/use-synapse-api";
 import { useUniversalState } from "@hooks/use-universal-state";
+import { formatConfidence } from "@lib/confidence";
 import { fmt } from "@lib/formatters";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { surfaceDataPath } from "../data-paths";
 
-const TONE_FOR_STATUS = (status: string): "success" | "warning" | "danger" | "neutral" => {
-  if (status === "healthy") return "success";
-  if (status.startsWith("http_")) return "warning";
-  if (status.startsWith("unreachable")) return "danger";
+const TONE_FOR_STATUS = (status: string): "degraded" | "fault" | "neutral" => {
+  if (status === "healthy") return "neutral";
+  if (status.startsWith("http_")) return "degraded";
+  if (status.startsWith("unreachable")) return "fault";
   return "neutral";
 };
 
@@ -76,7 +77,7 @@ export function AgentCouncil() {
               <Link
                 key={name}
                 to={`/agents/${name}`}
-                className="syn-card-raised flex flex-col gap-2 p-4 text-left transition-colors duration-fast ease-standard hover:bg-surface"
+                className="syn-card flex flex-col gap-2 p-4 text-left transition-colors duration-feedback ease-standard hover:bg-surface"
                 aria-label={`Open ${name.replace(/_/g, " ")} drill-down`}
               >
                 <div className="flex items-center justify-between">
@@ -85,7 +86,7 @@ export function AgentCouncil() {
                   </span>
                   <Badge tone={TONE_FOR_STATUS(metrics.status)}>{metrics.status}</Badge>
                 </div>
-                <dl className="grid grid-cols-3 gap-2 text-2xs text-ink-muted">
+                <dl className="grid grid-cols-3 gap-2 text-xs text-ink-muted">
                   <div>
                     <dt>p50</dt>
                     <dd className="font-mono text-ink">
@@ -109,9 +110,11 @@ export function AgentCouncil() {
                 </dl>
                 {metrics.calibration_coverage_90 !== null &&
                   metrics.calibration_coverage_90 !== undefined && (
-                    <div className="flex items-center justify-between text-2xs text-ink-muted">
+                    <div className="flex items-center justify-between text-xs text-ink-muted">
                       <span>Calibration 90%</span>
-                      <ConfidenceChip value={metrics.calibration_coverage_90} threshold={0.85} />
+                      <span className="tabular-nums text-ink">
+                        {formatConfidence(metrics.calibration_coverage_90)}
+                      </span>
                     </div>
                   )}
               </Link>

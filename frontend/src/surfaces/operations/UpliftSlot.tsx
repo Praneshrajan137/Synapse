@@ -31,7 +31,7 @@ export function UpliftSlot({ measure = null }: { readonly measure?: UpliftMeasur
     <section className="syn-card space-y-3 p-4" aria-label="System-level uplift">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-ink">System uplift</h2>
-        <span className="text-2xs font-medium uppercase tracking-wide text-ink-subtle">
+        <span className="text-xs font-medium text-ink-subtle">
           {slot.kind === "present" ? "measured" : "awaiting"}
         </span>
       </div>
@@ -43,17 +43,17 @@ export function UpliftSlot({ measure = null }: { readonly measure?: UpliftMeasur
       ) : (
         <div className="space-y-2">
           <div className="font-mono text-2xl text-ink">{slot.value}</div>
-          <dl className="grid grid-cols-3 gap-2 text-2xs text-ink-subtle">
+          <dl className="grid grid-cols-3 gap-2 text-xs text-ink-subtle">
             <div className="space-y-0.5">
-              <dt className="uppercase tracking-[0.14em]">Sample size</dt>
+              <dt className="">Sample size</dt>
               <dd className="font-mono text-xs text-ink-muted">n = {slot.sampleSize}</dd>
             </div>
             <div className="space-y-0.5">
-              <dt className="uppercase tracking-[0.14em]">Window</dt>
+              <dt className="">Window</dt>
               <dd className="text-xs text-ink-muted">{slot.windowLabel}</dd>
             </div>
             <div className="space-y-0.5">
-              <dt className="uppercase tracking-[0.14em]">As of</dt>
+              <dt className="">As of</dt>
               <dd className="font-mono text-xs text-ink-muted">{slot.asOf}</dd>
             </div>
           </dl>

@@ -173,7 +173,7 @@ export function ConsensusChoreography({
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <ProposalConstellation proposals={decision.proposals} />
       <div className="space-y-2">
-        <h4 className="text-2xs uppercase tracking-wide text-ink-muted">
+        <h4 className="text-xs text-ink-muted">
           Proposals collected ({decision.proposals.length})
         </h4>
         {decision.proposals.length === 0 ? (
@@ -220,7 +220,7 @@ export function ConsensusChoreography({
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <ProposalConstellation proposals={decision.proposals} debating />
         <div className="space-y-2">
-          <h4 className="text-2xs uppercase tracking-wide text-ink-muted">
+          <h4 className="text-xs text-ink-muted">
             Debate transcript · {decision.debate_rounds} round
             {decision.debate_rounds === 1 ? "" : "s"}
           </h4>
@@ -250,10 +250,8 @@ export function ConsensusChoreography({
   const arbitrateBody = () => (
     <div className="space-y-3">
       <div className="space-y-2">
-        <h4 className="text-2xs uppercase tracking-wide text-ink-muted">
-          Consensus front — 8 objectives
-        </h4>
-        <p className="text-2xs text-ink-muted">
+        <h4 className="text-xs text-ink-muted">Consensus front — 8 objectives</h4>
+        <p className="text-xs text-ink-muted">
           The non-dominated arbitration front; the chosen knee-point solution is bold.
           {paretoFront.length === 0 && " This decision recorded no Pareto front (fast path)."}
         </p>
@@ -261,9 +259,7 @@ export function ConsensusChoreography({
       </div>
       {paretoPoints.length > 1 && (
         <div className="space-y-2">
-          <h4 className="text-2xs uppercase tracking-wide text-ink-muted">
-            Proposal utility × confidence
-          </h4>
+          <h4 className="text-xs text-ink-muted">Proposal utility × confidence</h4>
           <ParetoFrontier
             points={paretoPoints}
             weights={decision.pareto_weights}
@@ -281,7 +277,7 @@ export function ConsensusChoreography({
     return (
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-2">
-          <h4 className="text-2xs uppercase tracking-wide text-ink-muted">Selected action</h4>
+          <h4 className="text-xs text-ink-muted">Selected action</h4>
           {actionEntries.length === 0 ? (
             <p className="text-xs text-ink-muted">No action payload recorded.</p>
           ) : (
@@ -297,15 +293,13 @@ export function ConsensusChoreography({
             </dl>
           )}
           {decision.escalated_to_human && (
-            <p className="text-xs font-medium text-confidence-warn">
+            <p className="text-xs font-medium text-attention-fg">
               Escalated to a human operator (I-5).
             </p>
           )}
         </div>
         <div className="space-y-2">
-          <h4 className="text-2xs uppercase tracking-wide text-ink-muted">
-            Execution confirmations
-          </h4>
+          <h4 className="text-xs text-ink-muted">Execution confirmations</h4>
           {confirmations.length === 0 ? (
             <p className="text-xs text-ink-muted">No confirmations recorded.</p>
           ) : (
@@ -313,7 +307,7 @@ export function ConsensusChoreography({
               {confirmations.map((c, i) => (
                 <li key={`${c}-${String(i)}`} className="flex items-center gap-2 font-mono">
                   <span
-                    className={c.startsWith("error") ? "text-signal-danger" : "text-signal-success"}
+                    className={c.startsWith("error") ? "text-fault-fg" : "text-verified-fg"}
                     aria-hidden
                   >
                     {c.startsWith("error") ? "✗" : "✓"}
@@ -339,10 +333,10 @@ export function ConsensusChoreography({
       const status = typeof o.status === "string" ? o.status : "unknown";
       const tone =
         status === "confirmed"
-          ? "text-signal-success"
+          ? "text-verified-fg"
           : status === "diverged"
-            ? "text-signal-danger"
-            : "text-state-degraded";
+            ? "text-fault-fg"
+            : "text-ink-subtle";
       const label =
         status === "confirmed"
           ? "Confirmed — played out as decided"
@@ -351,7 +345,7 @@ export function ConsensusChoreography({
             : "Unknown — not yet realized";
       outcomeNode = (
         <div className="space-y-1">
-          <h4 className="text-2xs uppercase tracking-wide text-ink-muted">Outcome</h4>
+          <h4 className="text-xs text-ink-muted">Outcome</h4>
           <p className={`text-sm font-medium ${tone}`}>
             <span aria-hidden>
               {status === "confirmed" ? "✓ " : status === "diverged" ? "✗ " : "? "}
@@ -376,7 +370,7 @@ export function ConsensusChoreography({
             <summary className="cursor-pointer text-sm font-medium text-ink">Audit trace</summary>
             <ol className="mt-2 list-decimal space-y-1 pl-5">
               {slice.auditTraceSoFar.map((line) => (
-                <li key={line} className="break-words font-mono text-2xs">
+                <li key={line} className="break-words font-mono text-xs">
                   {line}
                 </li>
               ))}
@@ -401,10 +395,10 @@ export function ConsensusChoreography({
   return (
     <section aria-label="Consensus deliberation reconstruction" className="space-y-4">
       <header className="flex flex-wrap items-center gap-2">
-        <span className="rounded-sm bg-surface-raised px-2 py-0.5 text-2xs font-medium uppercase tracking-wide text-ink-muted">
+        <span className="rounded-sm bg-surface-raised px-2 py-0.5 text-xs font-medium text-ink-muted">
           Recorded reconstruction
         </span>
-        <span className="font-mono text-2xs text-ink-subtle">{decision.decision_id}</span>
+        <span className="font-mono text-xs text-ink-subtle">{decision.decision_id}</span>
         <ConfidenceChip value={decision.confidence} />
         {raw?.is_synthetic && <SyntheticBadge />}
         <ChainIntegrityChip
@@ -412,14 +406,14 @@ export function ConsensusChoreography({
           prevHash={raw?.prev_hash}
           currentHash={raw?.current_hash}
         />
-        <span className="ml-auto text-2xs text-ink-subtle">
+        <span className="ml-auto text-xs text-ink-subtle">
           Committed {fmt.relativeTime(decision.timestamp)}
         </span>
       </header>
 
       <div className="grid gap-4 lg:grid-cols-[200px_minmax(0,1fr)]">
-        <aside className="syn-card-raised space-y-3 p-4">
-          <h3 className="text-2xs uppercase tracking-wide text-ink-muted">Phases</h3>
+        <aside className="syn-card space-y-3 p-4">
+          <h3 className="text-xs text-ink-muted">Phases</h3>
           <ReasoningTimeline phaseReached={maxPhase} {...(reduced ? {} : { activePhase: phase })} />
         </aside>
 
@@ -428,7 +422,7 @@ export function ConsensusChoreography({
             // FE-INV-046: reduced motion → the whole deliberation at once, static,
             // every state carried by text. No autoplay, no scrubber.
             <div className="space-y-4">
-              <p className="text-2xs text-ink-muted">
+              <p className="text-xs text-ink-muted">
                 Reduced motion — the full deliberation is shown at once.
               </p>
               {Array.from({ length: maxPhase }, (_, i) => i + 1).map((p) => (
@@ -440,7 +434,7 @@ export function ConsensusChoreography({
                     Phase {p} —{" "}
                     <span className="capitalize">{phaseName(p as 1 | 2 | 3 | 4 | 5)}</span>
                   </h3>
-                  <p className="text-2xs text-ink-muted">
+                  <p className="text-xs text-ink-muted">
                     {PHASE_BLURB[phaseName(p as 1 | 2 | 3 | 4 | 5)]}
                   </p>
                   {phaseBody(p)}
@@ -449,12 +443,12 @@ export function ConsensusChoreography({
             </div>
           ) : (
             <>
-              <div className="syn-card-raised flex flex-wrap items-center gap-3 p-3">
+              <div className="syn-card flex flex-wrap items-center gap-3 p-3">
                 <button
                   type="button"
                   onClick={togglePlay}
                   aria-label={playing ? "Pause" : atEnd ? "Replay from start" : "Play"}
-                  className="rounded-sm border border-border px-2.5 py-1 text-xs font-medium text-ink transition-colors duration-fast ease-standard hover:bg-surface focus-visible:outline-none focus-visible:shadow-focus"
+                  className="rounded-sm border border-border px-2.5 py-1 text-xs font-medium text-ink transition-colors duration-feedback ease-standard hover:bg-surface"
                 >
                   {playing ? "❚❚ Pause" : atEnd ? "↺ Replay" : "▶ Play"}
                 </button>
@@ -463,7 +457,7 @@ export function ConsensusChoreography({
                   onClick={() => goToPhase(phase - 1)}
                   disabled={phase <= 1}
                   aria-label="Previous phase"
-                  className="rounded-sm border border-border px-2 py-1 text-xs text-ink-muted transition-colors duration-fast hover:text-ink disabled:opacity-40 focus-visible:outline-none focus-visible:shadow-focus"
+                  className="rounded-sm border border-border px-2 py-1 text-xs text-ink-muted transition-colors duration-feedback hover:text-ink disabled:opacity-40"
                 >
                   ‹
                 </button>
@@ -477,20 +471,20 @@ export function ConsensusChoreography({
                   aria-label="Phase scrubber"
                 >
                   <Slider.Track className="relative h-1.5 grow rounded-full bg-surface">
-                    <Slider.Range className="absolute h-full rounded-full bg-accent" />
+                    <Slider.Range className="absolute h-full rounded-full bg-interactive" />
                   </Slider.Track>
-                  <Slider.Thumb className="block h-4 w-4 rounded-full border border-accent bg-canvas focus-visible:outline-none focus-visible:shadow-focus" />
+                  <Slider.Thumb className="block h-4 w-4 rounded-full border border-interactive bg-canvas" />
                 </Slider.Root>
                 <button
                   type="button"
                   onClick={() => goToPhase(phase + 1)}
                   disabled={phase >= maxPhase}
                   aria-label="Next phase"
-                  className="rounded-sm border border-border px-2 py-1 text-xs text-ink-muted transition-colors duration-fast hover:text-ink disabled:opacity-40 focus-visible:outline-none focus-visible:shadow-focus"
+                  className="rounded-sm border border-border px-2 py-1 text-xs text-ink-muted transition-colors duration-feedback hover:text-ink disabled:opacity-40"
                 >
                   ›
                 </button>
-                <span className="text-2xs tabular-nums text-ink-muted">
+                <span className="text-xs tabular-nums text-ink-muted">
                   phase {phase}/{maxPhase} · <span className="capitalize">{activeName}</span>
                 </span>
               </div>

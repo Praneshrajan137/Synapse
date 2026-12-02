@@ -1,21 +1,21 @@
 // Feature: atlas-console-elevation, Property 27: Motion is never the sole information channel
 //
-// Property 27 (Validates: Requirements 6.2, 6.3) — every animated state the
-// Console can render (acting pulse, synthetic pulse, escalation beacon,
-// decision arrival) retains a STATIC, non-motion representation that still
-// conveys the full state when `prefers-reduced-motion` zeroes the motion
-// tokens. Under reduced motion the animation freezes, so the surviving text /
-// data-attribute / shape channel MUST carry the state on its own.
+// Property 27 (Validates: Requirements 6.2, 6.3), under ADR-065's motion grammar (3.5):
+// motion says what changed or what needs a person, and then stops. Nothing loops.
 //
-// The four animated states map to their static fallbacks as follows:
-//   - acting pulse       → CouncilStrip: status word + `data-process-state` attr
-//   - synthetic pulse    → SyntheticBadge: dashed ring + text label
-//   - escalation beacon  → EscalationQueue: pending sort order + queue count
-//   - decision arrival   → DecisionFirehoseTail: persistent row (id/tier/conf)
+// The four states Req 6.3 names, and what carries each:
+//   - an agent acting in a live decision -> CouncilStrip: no motion at all. The status
+//     word and `data-process-state` say it.
+//   - demo traffic -> SyntheticBadge: no motion at all. The dashed outline and the text
+//     say it.
+//   - a pending review -> EscalationQueue: the bounded attention pulse (three beats).
+//     The pending sort order and the queue count say it.
+//   - a decision arriving -> DecisionFirehoseTail: one entrance. The persistent row says
+//     it.
 //
-// The property samples over the set of animated states (with varied backing
-// data) and asserts, for each, that BOTH a token-governed motion channel and a
-// non-motion static channel are present — so removing the motion loses nothing.
+// The property samples the four states with varied backing data and asserts that a
+// static channel carries each one. It also asserts that the only animation utilities
+// present are the two the grammar keeps, so a looping pulse cannot come back unseen.
 
 import { DecisionEnvelopeSchema, type LiveDecision } from "@domain/decision-envelope";
 import type { EscalationMessage } from "@domain/escalation";
@@ -33,17 +33,35 @@ import { EscalationQueue } from "../../../surfaces/override-cockpit/EscalationQu
 // i18next global bootstrap (registers the "common" namespace used by badges).
 import "@i18n/index";
 
-// The four animated states named by Req 6.3. Each declares the token-governed
-// animation utility that carries its MOTION channel and the number of runs so
-// fast-check exercises the static fallback across varied backing data.
 type AnimatedState = "acting-pulse" | "synthetic-pulse" | "escalation-beacon" | "decision-arrival";
 
-const ANIMATION_CLASS: Record<AnimatedState, string> = {
-  "acting-pulse": "animate-pulse-confidence",
-  "synthetic-pulse": "animate-demo-pulse",
-  "escalation-beacon": "animate-urgent-pulse",
-  "decision-arrival": "animate-arrive",
+/** The motion each state may carry; `null` means none at all (ADR-065 3.5). */
+const ANIMATION_CLASS: Record<AnimatedState, string | null> = {
+  "acting-pulse": null,
+  "synthetic-pulse": null,
+  "escalation-beacon": "animate-attention",
+  "decision-arrival": "animate-enter",
 };
+
+/** Every animation utility left in the grammar; anything else is a retired loop. */
+const ALLOWED_ANIMATIONS = new Set(["animate-enter", "animate-attention"]);
+
+function animationClassesIn(root: Element): string[] {
+  const found: string[] = [];
+  for (const el of [root, ...Array.from(root.querySelectorAll("*"))]) {
+    for (const cls of (el.getAttribute("class") ?? "").split(/\s+/)) {
+      if (cls.startsWith("animate-")) found.push(cls);
+    }
+  }
+  return found;
+}
+
+function expectOnlyBoundedMotion(root: Element, expected: string | null): void {
+  const classes = animationClassesIn(root);
+  for (const cls of classes) expect(ALLOWED_ANIMATIONS.has(cls), cls).toBe(true);
+  if (expected === null) expect(classes).toEqual([]);
+  else expect(classes).toContain(expected);
+}
 
 const DECISION_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
@@ -69,8 +87,8 @@ function makeLiveDecision(confidence: number): LiveDecision {
   return { ...parsed, timestamp: new Date(0).toISOString() };
 }
 
-// Force the reduced-motion posture jsdom cannot express with CSS: the point of
-// the property is that the STATIC channel below survives with motion removed.
+// Force the reduced-motion posture jsdom cannot express with CSS: the static channel
+// must carry every state with motion removed.
 beforeAll(() => {
   Object.defineProperty(window, "matchMedia", {
     writable: true,
@@ -92,29 +110,26 @@ afterEach(() => {
   useFirehoseStore.getState().flushAll();
 });
 
-// Render an animated state with arbitrary backing data and return the element
-// that carries the motion class plus an assertion that a static channel holds.
 function renderAnimatedState(state: AnimatedState, agent: AgentName, confidence: number): void {
   switch (state) {
     case "acting-pulse": {
-      // An agent contributing to a live decision pulses; the status word and
-      // `data-process-state` attribute carry "acting" without the animation.
-      render(<CouncilStrip states={{ [agent]: { status: "healthy", active: true } }} />);
+      // An agent contributing to a live decision: the status word and the
+      // `data-process-state` attribute carry "acting", and nothing moves.
+      const { container } = render(
+        <CouncilStrip states={{ [agent]: { status: "healthy", active: true } }} />,
+      );
       const cell = screen.getByLabelText(new RegExp(AGENT_LABEL[agent], "i"));
-      // Motion channel present (token-governed animation utility)…
-      const dot = cell.querySelector(`.${ANIMATION_CLASS[state]}`);
-      expect(dot).not.toBeNull();
-      // …and a non-motion static channel conveying the same state.
+      expectOnlyBoundedMotion(container, ANIMATION_CLASS[state]);
       expect(cell.getAttribute("data-process-state")).toBe("acting");
       expect(cell.getAttribute("aria-label")).toMatch(/active in a live decision/i);
       expect(cell).toHaveTextContent(/live/i);
       return;
     }
     case "synthetic-pulse": {
-      render(<SyntheticBadge />);
+      const { container } = render(<SyntheticBadge />);
       const badge = screen.getByRole("img");
-      expect(badge.className).toContain(ANIMATION_CLASS[state]);
-      // Static channels: the dashed ring + the text label carry "synthetic".
+      expectOnlyBoundedMotion(container, ANIMATION_CLASS[state]);
+      // Static channels: the dashed outline and the text label carry "demo traffic".
       expect(badge.className).toMatch(/border-dashed/);
       expect(badge.textContent?.trim().length ?? 0).toBeGreaterThan(0);
       return;
@@ -128,10 +143,10 @@ function renderAnimatedState(state: AnimatedState, agent: AgentName, confidence:
       };
       render(<EscalationQueue entries={[entry]} activeId={null} onSelect={() => {}} />);
       const queue = screen.getByLabelText("Escalation queue");
-      // Motion channel: the pending beacon beats at the urgent cadence…
-      expect(queue.querySelector(`.${ANIMATION_CLASS[state]}`)).not.toBeNull();
-      // …the beacon itself is aria-hidden, so state must survive via the
-      // header count + pending sort order (both static, non-motion channels).
+      // Motion channel: the bounded attention pulse on the pending case...
+      expectOnlyBoundedMotion(queue, ANIMATION_CLASS[state]);
+      // ...which is aria-hidden, so the state must survive in the header count and the
+      // pending sort order, both static.
       const header = within(queue).getByText(/pending/i);
       expect(header).toHaveTextContent(/1 pending/i);
       return;
@@ -147,10 +162,9 @@ function renderAnimatedState(state: AnimatedState, agent: AgentName, confidence:
         </MemoryRouter>,
       );
       const row = screen.getByRole("listitem");
-      // Motion channel: the entrance animation utility on the row…
-      expect(row.className).toContain(ANIMATION_CLASS[state]);
-      // …the row is a persistent element whose id/tier/confidence text remains
-      // once the one-shot entrance settles (arrival is not the only signal).
+      // Motion channel: one entrance on the row...
+      expectOnlyBoundedMotion(row, ANIMATION_CLASS[state]);
+      // ...and the row persists, with its id, tier and confidence, once it settles.
       const link = within(row).getByRole("link");
       expect(link.getAttribute("aria-label")).toMatch(/decision/i);
       expect(link.textContent?.trim().length ?? 0).toBeGreaterThan(0);
@@ -159,7 +173,7 @@ function renderAnimatedState(state: AnimatedState, agent: AgentName, confidence:
   }
 }
 
-describe("Motion System — Property 27: motion is never the sole information channel", () => {
+describe("Motion System - Property 27: motion is never the sole information channel", () => {
   const stateArb: fc.Arbitrary<AnimatedState> = fc.constantFrom(
     "acting-pulse",
     "synthetic-pulse",
@@ -169,7 +183,7 @@ describe("Motion System — Property 27: motion is never the sole information ch
   const agentArb: fc.Arbitrary<AgentName> = fc.constantFrom(...AGENT_NAMES);
   const confidenceArb: fc.Arbitrary<number> = fc.integer({ min: 0, max: 100 }).map((n) => n / 100);
 
-  it("every animated state retains a static representation under reduced motion", () => {
+  it("every state keeps a static representation, and only bounded motion remains", () => {
     fc.assert(
       fc.property(stateArb, agentArb, confidenceArb, (state, agent, confidence) => {
         renderAnimatedState(state, agent, confidence);

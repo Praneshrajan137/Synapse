@@ -63,15 +63,15 @@ export function Login() {
   if (access.kind === "open") {
     return (
       <main className="grid min-h-screen place-items-center bg-canvas p-6">
-        <section
-          aria-labelledby={dormantId}
-          className="syn-card-raised w-full max-w-sm space-y-3 p-6"
-        >
+        <section aria-labelledby={dormantId} className="syn-card w-full max-w-sm space-y-3 p-6">
           <h1 id={dormantId} className="text-xl font-semibold text-ink">
             {t("login.dormant_title")}
           </h1>
           <p className="text-sm text-ink-muted">{t("login.dormant_body")}</p>
-          <Link to="/" className="inline-block text-sm font-medium text-accent hover:underline">
+          <Link
+            to="/"
+            className="inline-block text-sm font-medium text-interactive hover:underline"
+          >
             {t("login.dormant_open")}
           </Link>
         </section>
@@ -106,7 +106,7 @@ export function Login() {
     <main className="grid min-h-screen place-items-center bg-canvas p-6">
       <form
         onSubmit={onSubmit}
-        className="syn-card-raised w-full max-w-sm space-y-4 p-6"
+        className="syn-card w-full max-w-sm space-y-4 p-6"
         aria-label="Operator sign-in"
       >
         <header className="space-y-1">
@@ -117,7 +117,7 @@ export function Login() {
           </p>
         </header>
         <label className="block text-sm">
-          <span className="block text-2xs uppercase tracking-wide text-ink-muted">Operator ID</span>
+          <span className="block text-xs text-ink-muted">Operator ID</span>
           <input
             type="email"
             required
@@ -126,11 +126,11 @@ export function Login() {
             onChange={(e) => setOperatorId(e.target.value)}
             aria-invalid={error !== null}
             aria-describedby={error ? errorId : undefined}
-            className="mt-1 h-10 w-full rounded-md border border-border bg-surface px-3 text-sm text-ink focus-visible:shadow-focus focus-visible:outline-none aria-[invalid=true]:border-signal-danger"
+            className="mt-1 h-10 w-full rounded-md border border-border bg-surface px-3 text-sm text-ink aria-[invalid=true]:border-fault"
           />
         </label>
         <label className="block text-sm">
-          <span className="block text-2xs uppercase tracking-wide text-ink-muted">Password</span>
+          <span className="block text-xs text-ink-muted">Password</span>
           <input
             type="password"
             required
@@ -139,11 +139,11 @@ export function Login() {
             onChange={(e) => setPassword(e.target.value)}
             aria-invalid={error !== null}
             aria-describedby={error ? errorId : undefined}
-            className="mt-1 h-10 w-full rounded-md border border-border bg-surface px-3 text-sm text-ink focus-visible:shadow-focus focus-visible:outline-none aria-[invalid=true]:border-signal-danger"
+            className="mt-1 h-10 w-full rounded-md border border-border bg-surface px-3 text-sm text-ink aria-[invalid=true]:border-fault"
           />
         </label>
         {error && (
-          <div id={errorId} role="alert" className="text-xs text-confidence-risk">
+          <div id={errorId} role="alert" className="text-xs text-fault-fg">
             {error}
           </div>
         )}

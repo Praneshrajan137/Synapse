@@ -15,7 +15,7 @@ export function AccessBadge() {
   return (
     <output aria-live="polite" className="pointer-events-none fixed right-3 bottom-3 z-40">
       <Badge
-        tone={canAct ? "warning" : "info"}
+        tone={canAct ? "attention" : "neutral"}
         title={t(canAct ? "preview.badge_title_act" : "preview.badge_title_view")}
         className="pointer-events-auto"
       >

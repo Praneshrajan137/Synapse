@@ -9,8 +9,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   DECK_MARKS,
   type DeckPalette,
+  HEAT_ALPHAS,
   SATURATION_RISK,
   SATURATION_WARN,
+  heatColorRange,
   readDeckPalette,
   storeFillColor,
 } from "../palette";
@@ -52,7 +54,7 @@ describe("readDeckPalette", () => {
     expect(DECK_MARKS.attention.role.startsWith("attention-")).toBe(true);
     expect(DECK_MARKS.fault.role.startsWith("fault-")).toBe(true);
     expect(DECK_MARKS.faultLineEnd.role.startsWith("fault-")).toBe(true);
-    for (const mark of ["rest", "restLine", "restLineEnd", "rider"] as const) {
+    for (const mark of ["rest", "restLine", "restLineEnd", "rider", "heat"] as const) {
       expect(DECK_MARKS[mark].role.startsWith("text-"), mark).toBe(true);
     }
   });
@@ -99,5 +101,27 @@ describe("storeFillColor: quiet by default", () => {
     const palette = readDeckPalette();
     expect(storeFillColor(SATURATION_RISK + 0.01, palette)).toEqual(palette.fault);
     expect(storeFillColor(1, palette)).toEqual(palette.fault);
+  });
+});
+
+describe("heatColorRange: demand is a quantity, not a fault", () => {
+  it("draws every step in the heat mark's neutral channels, more opaque as demand rises", () => {
+    setEveryRole();
+    const palette = readDeckPalette();
+    const range = heatColorRange(palette);
+    expect(range.map(([r, g, b]) => [r, g, b])).toEqual(
+      HEAT_ALPHAS.map(() => channelsFor(DECK_MARKS.heat.role)),
+    );
+    const alphas = range.map((step) => step[3]);
+    expect(alphas).toEqual([...HEAT_ALPHAS]);
+    expect(alphas.every((alpha, i) => i === 0 || alpha > (alphas[i - 1] ?? 255))).toBe(true);
+  });
+
+  it("hands deck.gl the same range for the same palette, and a new one for a new palette", () => {
+    setEveryRole();
+    const palette = readDeckPalette();
+    expect(heatColorRange(palette)).toBe(heatColorRange(palette));
+    const next = readDeckPalette();
+    expect(heatColorRange(next)).not.toBe(heatColorRange(palette));
   });
 });

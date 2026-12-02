@@ -30,9 +30,10 @@ import { expect, test } from "@playwright/test";
  *     `pnpm test:e2e:visual:update` (Playwright `--update-snapshots`); see
  *     `tests/e2e/visual/README.md`.
  *   - Req 14.5 — the target matrix covers at least one Surface per Theme_Mode
- *     (light via Decision Theater, dark via Override Cockpit, hc via Audit
- *     Vault) so a Chromatic_Token regression in ANY mode is caught. (Mission
- *     Control is a tracked ratchet — see VISUAL_TARGETS.)
+ *     (light and light-hc via Decision Theater, dark via Override Cockpit,
+ *     dark-hc via Audit Vault) so a colour-role regression in ANY of the four
+ *     themes is caught (ADR-065 3.2). (Mission Control is a tracked ratchet;
+ *     see VISUAL_TARGETS.)
  *
  * Graceful-skip convention: harness-seeded fixtures are optional. When the
  * Effectiveness_Harness global is not wired (or the route guard redirects to
@@ -41,7 +42,8 @@ import { expect, test } from "@playwright/test";
  * (see firehose-stress.resilience.spec.ts / spatial-visualization.spec.ts).
  */
 
-type ThemeMode = "light" | "dark" | "hc";
+/** The four resolved themes `<html data-theme>` carries (`THEME_IDS`, ADR-065 3.2). */
+type ThemeMode = "light" | "dark" | "light-hc" | "dark-hc";
 
 interface VisualTarget {
   /** Surface id, used (with the theme) as the snapshot name. */
@@ -53,9 +55,9 @@ interface VisualTarget {
 }
 
 /**
- * The defined set of key Surfaces × Theme_Modes (Req 14.1, 14.5). The three
- * Theme_Modes are each exercised across real, token-dense keystone Surfaces:
- * Override Cockpit (dark), Decision Theater (light), Audit Vault (hc).
+ * The defined set of key Surfaces x Theme_Modes (Req 14.1, 14.5). Each of the
+ * four themes is exercised on a real, token-dense keystone Surface: Override
+ * Cockpit (dark), Decision Theater (light and light-hc), Audit Vault (dark-hc).
  *
  * RATCHET — mission-control (`/`) is intentionally NOT captured here yet. Against
  * the backendless `pnpm preview`, its live map (WebGL) + firehose + data-hook
@@ -63,13 +65,14 @@ interface VisualTarget {
  * `toHaveScreenshot` cannot reach a stable capture and the shot flakes even in
  * update-mode. Re-add mission-control once its volatile regions are fully frozen
  * (deterministic MSW seed for the map/firehose) so a Chromatic_Token regression
- * on `/` is caught in all three modes. Theme coverage (Req 14.5) is preserved by
- * the three keystone Surfaces below.
+ * on `/` is caught in all four themes. Theme coverage (Req 14.5) is preserved by
+ * the keystone Surfaces below.
  */
 const VISUAL_TARGETS: readonly VisualTarget[] = [
   { surface: "override-cockpit", path: "/cockpit", theme: "dark" },
   { surface: "decision-theater", path: "/decisions", theme: "light" },
-  { surface: "audit-vault", path: "/audit", theme: "hc" },
+  { surface: "decision-theater", path: "/decisions", theme: "light-hc" },
+  { surface: "audit-vault", path: "/audit", theme: "dark-hc" },
 ];
 
 /** Fixed viewport for every capture (Req 14.1). */
@@ -132,7 +135,7 @@ test.describe("Visual regression gate (Req 14)", () => {
       await page.addInitScript((theme: string) => {
         localStorage.setItem(
           "synapse.theme",
-          JSON.stringify({ state: { theme }, version: 0 }),
+          JSON.stringify({ state: { theme }, version: 1 }),
         );
       }, target.theme);
 

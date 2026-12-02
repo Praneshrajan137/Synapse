@@ -16,15 +16,15 @@ const TIER_LABEL: Record<string, string> = {
 const FULL_SCALE = 14.4;
 
 const SEVERITY_TEXT: Record<string, string> = {
-  ok: "text-signal-success",
-  warning: "text-signal-warning",
-  critical: "text-signal-danger",
+  ok: "text-ink-muted",
+  warning: "text-attention-fg",
+  critical: "text-fault-fg",
   unknown: "text-ink-subtle",
 };
 const SEVERITY_BAR: Record<string, string> = {
-  ok: "bg-signal-success",
-  warning: "bg-signal-warning",
-  critical: "bg-signal-danger",
+  ok: "bg-ink-subtle",
+  warning: "bg-attention",
+  critical: "bg-fault",
   unknown: "bg-border",
 };
 
@@ -55,14 +55,10 @@ export function BurnGauge({
   return (
     <div className="syn-card px-4 py-3">
       <div className="flex items-baseline justify-between">
-        <span className="text-2xs uppercase tracking-[0.14em] text-ink-subtle">
-          {TIER_LABEL[tier] ?? tier}
-        </span>
-        <span className={cn("text-2xs font-medium uppercase tracking-wide", SEVERITY_TEXT[sev])}>
-          {word}
-        </span>
+        <span className="text-xs text-ink-subtle">{TIER_LABEL[tier] ?? tier}</span>
+        <span className={cn("text-xs font-medium", SEVERITY_TEXT[sev])}>{word}</span>
       </div>
-      <div className="mt-1 text-2xs text-ink-subtle">
+      <div className="mt-1 text-xs text-ink-subtle">
         ≤ {data.latency_target_s}s · {(data.objective * 100).toFixed(1)}% objective
       </div>
       {/* Track + fill. A null (unknown) burn renders a drained track, never a
@@ -73,11 +69,11 @@ export function BurnGauge({
         aria-label={`${TIER_LABEL[tier] ?? tier} ${word}; fast burn ${fmtBurn(fast)}, slow burn ${fmtBurn(slow)}`}
       >
         <div
-          className={cn("h-full rounded-full transition-[width] duration-fast", SEVERITY_BAR[sev])}
+          className={cn("h-full rounded-full duration-feedback", SEVERITY_BAR[sev])}
           style={{ width: `${pct * 100}%` }}
         />
       </div>
-      <div className="mt-1.5 flex justify-between font-mono text-2xs tabular-nums text-ink-muted">
+      <div className="mt-1.5 flex justify-between font-mono text-xs tabular-nums text-ink-muted">
         <span>1h {fmtBurn(fast)}</span>
         <span>6h {fmtBurn(slow)}</span>
       </div>
@@ -119,7 +115,7 @@ export function SloBurnBoard({ data, isError }: SloBurnBoardProps) {
     <section className="space-y-2" aria-label="SLO burn by tier">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-ink">SLO burn</h2>
-        <span className="text-2xs text-ink-subtle">
+        <span className="text-xs text-ink-subtle">
           {sourceUnknown ? "source: unknown" : "multi-window (1h / 6h)"}
         </span>
       </div>

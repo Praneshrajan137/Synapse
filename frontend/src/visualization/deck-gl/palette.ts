@@ -32,6 +32,8 @@ export interface DeckPalette {
   readonly fault: RGBA;
   /** The far end of a route leg that violates freshness. */
   readonly faultLineEnd: RGBA;
+  /** Demand density: the heatmap draws this one neutral at rising opacity. */
+  readonly heat: RGBA;
 }
 
 /** A mark's colour role, and its opacity from 0 to 255. */
@@ -48,6 +50,7 @@ export const DECK_MARKS: Readonly<Record<keyof DeckPalette, DeckMark>> = {
   attention: { role: "attention-base", alpha: 220 },
   fault: { role: "fault-base", alpha: 230 },
   faultLineEnd: { role: "fault-fg", alpha: 210 },
+  heat: { role: "text-secondary", alpha: 255 },
 };
 
 function markColor(key: keyof DeckPalette): RGBA {
@@ -66,6 +69,7 @@ export function readDeckPalette(): DeckPalette {
     attention: markColor("attention"),
     fault: markColor("fault"),
     faultLineEnd: markColor("faultLineEnd"),
+    heat: markColor("heat"),
   };
 }
 
@@ -81,4 +85,24 @@ export function storeFillColor(saturation: number | undefined, palette: DeckPale
   if (sat > SATURATION_RISK) return palette.fault;
   if (sat > SATURATION_WARN) return palette.attention;
   return palette.rest;
+}
+
+/** The heatmap's opacity at each step of its range, from the least demand to the most. */
+export const HEAT_ALPHAS = [40, 80, 120, 160, 200, 240] as const;
+
+const heatRanges = new WeakMap<DeckPalette, RGBA[]>();
+
+/**
+ * The heatmap's colour range: the heat mark at each HEAT_ALPHAS opacity. Demand is a
+ * quantity, not a fault, so the range never takes a hue. One palette always gets the
+ * same array, because HeatmapLayer rebuilds its colour texture whenever `colorRange`
+ * is a different object.
+ */
+export function heatColorRange(palette: DeckPalette): RGBA[] {
+  const cached = heatRanges.get(palette);
+  if (cached) return cached;
+  const [r, g, b] = palette.heat;
+  const range = HEAT_ALPHAS.map((alpha): RGBA => [r, g, b, alpha]);
+  heatRanges.set(palette, range);
+  return range;
 }

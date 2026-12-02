@@ -37,14 +37,14 @@ export function DegradedBanner() {
   return (
     <output
       aria-live="polite"
-      className="flex items-center gap-2 border-b px-6 py-1.5 text-xs font-medium text-state-degraded"
+      className="flex items-center gap-2 border-b px-6 py-1.5 text-xs font-medium text-degraded-fg"
       style={{
-        background: "color-mix(in oklab, var(--syn-state-degraded) 12%, transparent)",
-        borderColor: "color-mix(in oklab, var(--syn-state-degraded) 35%, transparent)",
+        background: "rgb(var(--color-degraded-subtle))",
+        borderColor: "rgb(var(--color-degraded-base))",
       }}
     >
       <span aria-hidden>▲</span>
-      <span className="font-semibold uppercase tracking-wide">
+      <span className="font-semibold">
         {unknown ? t("posture.unknown") : t("posture.degraded")}
       </span>
       <span className="text-ink-muted">{detail}</span>

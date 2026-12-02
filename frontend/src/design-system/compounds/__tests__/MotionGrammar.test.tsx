@@ -62,11 +62,10 @@ describe("FE-INV-040 — reduced-motion fallbacks preserve the information", () 
     expect(interrupted.getAttribute("data-process-state")).toBe("interrupted");
   });
 
-  it("SyntheticBadge stays legible with the pulse frozen (dashed ring + label)", () => {
+  it("SyntheticBadge never moves: its dashed outline and label carry the state", () => {
     render(<SyntheticBadge />);
     const badge = screen.getByRole("img");
-    // The animated class is decoration; the dashed border + the text label
-    // carry the state when animation-duration is zeroed.
+    expect(badge.className).not.toMatch(/\banimate-/);
     expect(badge.className).toMatch(/border-dashed/);
     expect(badge).toHaveTextContent(/demo/i);
   });

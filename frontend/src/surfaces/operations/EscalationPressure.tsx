@@ -31,9 +31,9 @@ function fmtCount(n: number | null | undefined): string {
 }
 
 const ACTION_TONE: Record<string, string> = {
-  approved: "bg-signal-success/70",
-  rejected: "bg-signal-danger/70",
-  modified: "bg-signal-warning/70",
+  approved: "bg-ink-muted",
+  rejected: "bg-ink-subtle",
+  modified: "bg-border-strong",
   none: "bg-border",
 };
 
@@ -58,10 +58,7 @@ export function EscalationPressure({ city }: { city: City }) {
     <section className="syn-card space-y-3 p-4" aria-label="Escalation pressure">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold text-ink">Escalation pressure</h2>
-        <Link
-          to="/cockpit"
-          className="text-2xs font-medium text-accent hover:underline focus-visible:outline-none focus-visible:shadow-focus"
-        >
+        <Link to="/cockpit" className="text-xs font-medium text-interactive hover:underline">
           Open Cockpit →
         </Link>
       </div>
@@ -82,7 +79,7 @@ export function EscalationPressure({ city }: { city: City }) {
           With no answered read there is no mix to draw: the bar is omitted rather
           than rendered as four zero-width segments over a full-width track. */}
       <div className="space-y-1">
-        <div className="text-2xs uppercase tracking-[0.14em] text-ink-subtle">
+        <div className="text-xs text-ink-subtle">
           Override mix · {d?.window_hours ?? NO_VALUE_MARKER}h
         </div>
         {mix === null ? (
@@ -101,7 +98,7 @@ export function EscalationPressure({ city }: { city: City }) {
                 />
               ))}
             </div>
-            <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-2xs text-ink-muted">
+            <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted">
               <span>✓ {mix.approved} approved</span>
               <span>✕ {mix.rejected} rejected</span>
               <span>± {mix.modified} modified</span>
@@ -114,9 +111,9 @@ export function EscalationPressure({ city }: { city: City }) {
       {/* Top escalation reasons. "None in window" and "the read did not answer"
           are different facts and read differently (Req 10.8). */}
       <div className="space-y-1">
-        <div className="text-2xs uppercase tracking-[0.14em] text-ink-subtle">Top reasons</div>
+        <div className="text-xs text-ink-subtle">Top reasons</div>
         {!known ? (
-          <p className="text-xs text-state-degraded">
+          <p className="text-xs text-ink-subtle">
             unknown — the escalation analytics read did not answer
           </p>
         ) : d.top_reasons.length === 0 ? (
