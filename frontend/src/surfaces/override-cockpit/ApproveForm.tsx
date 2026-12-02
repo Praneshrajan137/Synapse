@@ -25,9 +25,11 @@ export function ApproveForm({ requireReason, onCancel, onSubmit, pending }: Appr
       className="space-y-3"
       aria-label="Approve confirmation form"
     >
+      {/* The asterisk shows only below the 0.70 gate, where I-5 requires a
+          reason: it marks confidence below a gate, so it is attention. */}
       <label className="block">
-        <span className="block text-2xs uppercase tracking-wide text-ink-muted">
-          Approval rationale {requireReason && <span className="text-confidence-risk">*</span>}
+        <span className="block text-xs text-ink-muted">
+          Approval rationale {requireReason && <span className="text-attention-fg">*</span>}
         </span>
         <textarea
           value={reason}
@@ -35,7 +37,7 @@ export function ApproveForm({ requireReason, onCancel, onSubmit, pending }: Appr
           rows={3}
           maxLength={4000}
           required={requireReason}
-          className="mt-1 block w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus-visible:shadow-focus focus-visible:outline-none"
+          className="mt-1 block w-full rounded-md border border-border-strong bg-surface-sunken px-3 py-2 text-sm text-ink placeholder:text-ink-subtle"
         />
       </label>
       <div className="flex justify-end gap-2">

@@ -83,4 +83,28 @@ describe("CalibrationMirror", () => {
     expect(screen.getByText(/Overtrust watch/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Trust calibration mirror/)).toBeInTheDocument();
   });
+
+  // ADR-065 3.1: a watch asks the operator to look again (attention). The
+  // "calibrated" read compares the operator with the machine's own estimate,
+  // never with a scored outcome, so it must not wear the verified colour.
+  it("colours a trust watch as attention", () => {
+    const entries = [
+      entry(0.5, "acted", "approved"),
+      entry(0.55, "acted", "approved"),
+      entry(0.6, "acted", "approved"),
+    ];
+    render(<CalibrationMirror entries={entries} />);
+    expect(screen.getByText(/Overtrust watch/).className).toMatch(/\btext-attention-fg\b/);
+  });
+
+  it("never colours the calibrated read as verified evidence", () => {
+    const entries = [
+      entry(0.95, "acted", "approved"),
+      entry(0.92, "acted", "approved"),
+      entry(0.6, "acted", "rejected"),
+    ];
+    render(<CalibrationMirror entries={entries} />);
+    const read = screen.getByText(/^Calibrated/);
+    expect(read.className).not.toMatch(/verified|success|attention|fault/);
+  });
 });

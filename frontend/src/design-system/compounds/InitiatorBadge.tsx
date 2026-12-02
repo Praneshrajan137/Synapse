@@ -1,75 +1,47 @@
 import type { DecisionInitiator } from "@domain/primitives";
 import { cn } from "@lib/cn";
 import { useTranslation } from "react-i18next";
+import { SyntheticBadge } from "./SyntheticBadge";
 
 interface InitiatorBadgeProps {
   readonly initiator: DecisionInitiator;
-  readonly className?: string;
+  readonly className?: string | undefined;
 }
 
 /**
  * The three-way decision origin (ADR-053): `autonomous` (the SensorLoop
- * convened it itself — the real product story), `synthetic` (demo traffic), or
- * `operator` (human-injected). This is the honest replacement for regexing an
- * `order_id` the UI never cleanly sees.
+ * convened it itself), `synthetic` (demo traffic), or `operator`
+ * (human-injected). This is the honest replacement for regexing an `order_id`
+ * the UI never cleanly sees.
  *
- * Each variant carries a NON-colour signal (INV-CLR-011) so it reads under CVD
- * / grayscale: a distinct glyph, border style, and text label. Autonomous uses
- * the brand/accent (the system acting on its own = the signature capability);
- * synthetic reuses the violet synthetic state with a dashed ring; operator is
- * quiet neutral. Autonomous is NEVER styled like synthetic — conflating "the
- * system decided" with "a demo pulse" is the exact lie this badge prevents.
+ * Each origin is told apart by form and words, never by colour (ADR-065 3.9,
+ * FE-INV-072):
+ *   - autonomous: neutral text, a SOLID outline, ⟳ and "Self-initiated". It is
+ *     not something the reader can act on, so it never takes the interactive
+ *     colour, and it is never dashed, which would call it generated;
+ *   - synthetic: exactly the SyntheticBadge (dashed, ◌, the demo label);
+ *   - operator: no badge. A human's own order is the unmarked case, so the
+ *     badge draws the eye only to what is NOT a human's doing.
  */
 export function InitiatorBadge({ initiator, className }: InitiatorBadgeProps) {
   const { t } = useTranslation("common");
 
-  const variant = {
-    autonomous: {
-      glyph: "⟳",
-      colorVar: "var(--syn-accent)",
-      border: "border-solid",
-      text: "text-accent",
-      animate: "",
-    },
-    synthetic: {
-      glyph: "◌",
-      colorVar: "var(--syn-state-synthetic)",
-      border: "border-dashed",
-      text: "text-state-synthetic",
-      // The demo pulse breathes at the ambient cadence (frozen under
-      // prefers-reduced-motion; the dashed ring + label still carry the state).
-      animate: "animate-demo-pulse",
-    },
-    operator: {
-      glyph: "◇",
-      colorVar: "var(--syn-ink-subtle)",
-      border: "border-solid",
-      text: "text-ink-muted",
-      animate: "",
-    },
-  }[initiator];
+  if (initiator === "operator") return null;
+  if (initiator === "synthetic") return <SyntheticBadge className={className} />;
 
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5",
-        "text-2xs font-medium uppercase tracking-wide",
-        variant.border,
-        variant.text,
-        variant.animate,
+        "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-semibold",
+        "border border-solid border-border-strong text-ink-muted",
         className,
       )}
-      style={{ borderColor: variant.colorVar }}
       role="img"
-      aria-label={t(`initiator.${initiator}.aria`, {
-        defaultValue: t("synthetic.aria"),
-      })}
-      title={t(`initiator.${initiator}.title`, {
-        defaultValue: t("synthetic.title"),
-      })}
+      aria-label={t("initiator.autonomous.aria")}
+      title={t("initiator.autonomous.title")}
     >
-      <span aria-hidden>{variant.glyph}</span>
-      {t(`initiator.${initiator}.label`, { defaultValue: t("synthetic.label") })}
+      <span aria-hidden>⟳</span>
+      {t("initiator.autonomous.label")}
     </span>
   );
 }

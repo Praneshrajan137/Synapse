@@ -9,7 +9,7 @@ import {
   TierBadge,
 } from "@ds/compounds";
 import { Button } from "@ds/primitives";
-import { isBelowThreshold } from "@lib/confidence";
+import { CONFIDENCE_GATE } from "@lib/chromatics";
 import { fmt } from "@lib/formatters";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useMemo, useState } from "react";
@@ -40,7 +40,9 @@ export function EscalationCard({ message, receivedAt, pending, onCommit }: Escal
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [reasonDraft, setReasonDraft] = useState("");
 
-  const below = isBelowThreshold(message.confidence);
+  // I-5 (ADR-065 3.3): below the 0.70 gate an approval also needs a reason, and
+  // Approve loses default focus (FE-INV-007). The cut-off is the shared gate.
+  const below = message.confidence < CONFIDENCE_GATE.low;
   const tier = message.tier ?? "tier_3";
 
   // The HITL window starts when the orchestrator escalated (created_at), or
@@ -86,7 +88,7 @@ export function EscalationCard({ message, receivedAt, pending, onCommit }: Escal
 
   return (
     <section
-      className="syn-card-raised flex flex-1 flex-col gap-4 overflow-auto p-5"
+      className="syn-card flex flex-1 flex-col gap-4 overflow-auto p-5"
       aria-label={`Active escalation ${message.decision_id}`}
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -102,7 +104,7 @@ export function EscalationCard({ message, receivedAt, pending, onCommit }: Escal
             <p className="mt-1 text-xs text-ink-muted">
               {violations.length === 0 && (message.reason ?? "Escalated for human judgement")}
             </p>
-            <p className="text-2xs text-ink-subtle">
+            <p className="text-xs text-ink-subtle">
               Received {fmt.relativeTime(new Date(receivedAt).toISOString())}
             </p>
           </div>
@@ -119,21 +121,21 @@ export function EscalationCard({ message, receivedAt, pending, onCommit }: Escal
           is shown rather than omitting the region entirely. */}
       {violations.length > 0 ? (
         <section aria-label="Guardrail violations" className="space-y-1.5">
-          <h3 className="text-2xs uppercase tracking-wide text-ink-muted">
-            Guardrail violations ({violations.length})
-          </h3>
+          <h3 className="text-xs text-ink-muted">Guardrail violations ({violations.length})</h3>
           <ul className="space-y-1">
             {violations.map((v, i) => {
+              // Severity by meaning (ADR-065 3.1): critical and high are fault,
+              // medium is attention, low is neutral. The word carries it too.
               const tone =
                 v.severity === "critical" || v.severity === "high"
-                  ? "text-signal-danger"
+                  ? "text-fault-fg"
                   : v.severity === "medium"
-                    ? "text-signal-warning"
+                    ? "text-attention-fg"
                     : "text-ink-muted";
               return (
                 <li key={`${v.code}:${v.message}:${i}`} className="flex items-start gap-2 text-xs">
-                  <span className={`shrink-0 font-semibold uppercase ${tone}`}>{v.severity}</span>
-                  <span className="font-mono text-2xs text-ink-subtle">{v.code}</span>
+                  <span className={`shrink-0 font-semibold ${tone}`}>{v.severity}</span>
+                  <span className="font-mono text-xs text-ink-subtle">{v.code}</span>
                   <span className="text-ink-muted">{v.message}</span>
                 </li>
               );
@@ -142,13 +144,13 @@ export function EscalationCard({ message, receivedAt, pending, onCommit }: Escal
         </section>
       ) : (
         <section aria-label="Guardrail violations" className="space-y-1.5">
-          <h3 className="text-2xs uppercase tracking-wide text-ink-muted">Guardrail violations</h3>
+          <h3 className="text-xs text-ink-muted">Guardrail violations</h3>
           <p className="text-xs text-ink-subtle">No violations recorded</p>
         </section>
       )}
 
       <section aria-label="Agent proposals" className="space-y-2">
-        <h3 className="text-2xs uppercase tracking-wide text-ink-muted">Proposals</h3>
+        <h3 className="text-xs text-ink-muted">Proposals</h3>
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
           {proposals.map((p, i) => {
             const agentName =
@@ -173,9 +175,7 @@ export function EscalationCard({ message, receivedAt, pending, onCommit }: Escal
 
       {paretoPoints.length > 1 && (
         <section aria-label="Pareto frontier" className="space-y-2">
-          <h3 className="text-2xs uppercase tracking-wide text-ink-muted">
-            Pareto frontier (utility vs confidence)
-          </h3>
+          <h3 className="text-xs text-ink-muted">Pareto frontier (utility vs confidence)</h3>
           <ParetoFrontier
             points={paretoPoints}
             selectedId={paretoPoints.find((p) => p.label === selectedAgent)?.id}
@@ -186,16 +186,17 @@ export function EscalationCard({ message, receivedAt, pending, onCommit }: Escal
       )}
 
       <details className="syn-card p-3 text-xs text-ink-muted">
-        <summary className="cursor-pointer text-sm font-medium text-ink">
+        <summary className="cursor-pointer text-sm font-semibold text-ink">
           Reasoning trace (A2A / context)
         </summary>
-        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-2xs">
+        <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-xs">
           {JSON.stringify(message, null, 2)}
         </pre>
       </details>
 
-      {/* Sticky action bar */}
-      <footer className="sticky bottom-0 mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-border bg-surface-raised px-2 pb-2 pt-3">
+      {/* Sticky action bar: opaque on the card's own panel surface so the
+          content scrolling beneath it stays hidden. */}
+      <footer className="sticky bottom-0 mt-auto flex flex-wrap items-center justify-end gap-2 border-t border-border bg-surface px-2 pb-2 pt-3">
         <Dialog.Root
           open={dialog === "reject"}
           onOpenChange={(o) => setDialog(o ? "reject" : null)}
@@ -264,7 +265,7 @@ function OverrideDialog({ title, children }: { title: string; children: React.Re
     <Dialog.Portal>
       <Dialog.Overlay className="fixed inset-0 z-40 bg-canvas/70 backdrop-blur-sm" />
       <Dialog.Content
-        className="fixed left-1/2 top-1/2 z-50 w-[min(560px,92vw)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-surface p-5 shadow-e4"
+        className="fixed left-1/2 top-1/2 z-50 w-[min(560px,92vw)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-surface-raised p-5 shadow-overlay"
         aria-describedby={undefined}
       >
         <Dialog.Title className="mb-3 text-base font-semibold text-ink">{title}</Dialog.Title>
