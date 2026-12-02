@@ -21,7 +21,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { CELLS, TOTAL_KEYS, type TotalKey } from "./cells";
+import { CELLS, GRID_PROCEDURE_VERSION, TOTAL_KEYS, type TotalKey } from "./cells";
 import { type CellRecord, GRID_OUT, RECORD_DIR, canonicalJson } from "./record";
 
 const BASELINE_PATH = join(process.cwd(), "spec", "grid", "baseline.json");
@@ -31,6 +31,8 @@ type Metrics = Partial<Record<TotalKey, number>>;
 
 interface Baseline {
   readonly version: 1;
+  /** Absent in the first baseline, which procedure 1 measured. */
+  readonly procedure?: number;
   readonly planned: number;
   readonly source: Readonly<Record<string, string>>;
   readonly totals: Readonly<Record<TotalKey, number>>;
@@ -106,6 +108,7 @@ function main(): number {
 
   const candidate: Baseline = {
     version: 1,
+    procedure: GRID_PROCEDURE_VERSION,
     planned: planned.size,
     source: {
       run_id: process.env.GITHUB_RUN_ID ?? "local",
@@ -128,6 +131,15 @@ function main(): number {
   }
 
   const baseline = JSON.parse(readFileSync(BASELINE_PATH, "utf8")) as Baseline;
+  const baselineProcedure = baseline.procedure ?? 1;
+  if (baselineProcedure !== GRID_PROCEDURE_VERSION) {
+    log(
+      `FAIL: the committed baseline was measured by procedure ${baselineProcedure}; this run used ` +
+        `procedure ${GRID_PROCEDURE_VERSION}, so the two are not comparable. Commit this run's ` +
+        "baseline.candidate.json, unedited, and review the change in totals in the PR diff.",
+    );
+    return 1;
+  }
   const common = Object.keys(baseline.cells).filter((id) => id in cells);
   const added = Object.keys(cells).filter((id) => !(id in baseline.cells));
   const dropped = Object.keys(baseline.cells).filter((id) => !(id in cells));
