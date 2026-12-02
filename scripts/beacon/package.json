@@ -1,0 +1,18 @@
+{
+  "name": "synapse-beacon-verify",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Verifies PREREG-1's confirmatory drand round and re-derives every replicate seed, independently of the runner's py_ecc (truth session 7, A5).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@noble/curves": "2.3.0",
+    "@noble/hashes": "2.3.0"
+  }
+}
