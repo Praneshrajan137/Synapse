@@ -220,7 +220,7 @@ The resulting scale is `xs` 12/16, `sm` 14/20, `base` 16/24, `xl` 20/28, `2xl` 2
 
 ### 2.1 to 2.8
 
-- [ ] 2.1 **Colour system v3** (`design-system/color/**` and the chromatic job in `ci.yml`). Includes:
+- [x] 2.1 **Colour system v3** (`design-system/color/**` and the chromatic job in `ci.yml`). Includes:
   - roles and values from ADR-065 section 3.2;
   - four resolved themes;
   - the generated console file;
@@ -230,16 +230,21 @@ The resulting scale is `xs` 12/16, `sm` 14/20, `base` 16/24, `xl` 20/28, `2xl` 2
   - the CI artifact of generated files.
 
   Demo: the chromatic job runs every listed invariant over four themes.
-- [ ] 2.2 **Generated files committed** from the chromatic job's artifact, after which `git diff --exit-code` passes on `dist/` and on `frontend/src/styles/tokens.generated.css`.
-- [ ] 2.3 **Frontend foundation.** Covers:
+  - *Discharged:* the colour suite passed 101 of 101 in CI runs 46819319126 and 46835038531 (chromatic job, version 3.0.0), and `lint-hex` over `frontend/src` printed "OK: no colour literals" in the second. The lightness values the gates moved from the ADR's targets are listed in ADR-065 3.2.
+- [x] 2.2 **Generated files committed** from the chromatic job's artifact, after which `git diff --exit-code` passes on `dist/` and on `frontend/src/styles/tokens.generated.css`.
+  - *Discharged:* committed unedited from run 46819319126's `chromatic-generated` artifact; the freshness step passed in run 46835038531.
+- [x] 2.3 **Frontend foundation.** Covers:
   - `tailwind.config.ts` and `src/styles/**`;
   - the theme store and the theme menu;
   - `providers.tsx` and `index.html`;
   - `lib/chromatics.ts`, `lib/confidence.ts`, `lib/agent-identity.ts` and the new `lib/css-tokens.ts`;
   - the WebGL and MapLibre palettes, read from CSS variables at runtime;
   - `lib/supply-graph.ts`.
-- [ ] 2.4 **Design-system components migrated.** Covers `src/design-system/**` and `src/visualization/**`, their tests and stories, and the FE-INV registry entries 004, 007, 034, 036, 040, 050 and 072, plus the `tokens.css` path.
-- [ ] 2.5 **Screens migrated.** Covers `src/surfaces/**`, `src/app/**`, `src/hooks/**`, `src/state/**` and the rest of `src/lib/**`, the e2e specs, and the effectiveness scenarios that copy colours.
+  - *Discharged* by frontend run 46835038785 (head db312c6): typecheck and all 865 unit tests in 148 files passed, among them the css-tokens, deck palette, basemap, supply-graph and theme store tests.
+- [~] 2.4 **Design-system components migrated.** Covers `src/design-system/**` and `src/visualization/**`, their tests and stories, and the FE-INV registry entries 004, 007, 034, 036, 040, 050 and 072, plus the `tokens.css` path.
+- [~] 2.5 **Screens migrated.** Covers `src/surfaces/**`, `src/app/**`, `src/hooks/**`, `src/state/**` and the rest of `src/lib/**`, the e2e specs, and the effectiveness scenarios that copy colours.
+  - *2.4 and 2.5, measured so far* (commits 604d983 to db312c6): run 46835038785 passed the typecheck, the spec and e2e typecheck, Biome and every unit test, and its grid found no total risen over the 125 cells the stage 1 baseline shares (procedure 2). The new EscalationCardFocus test failed once, at 0.79, and that failure was the registry's: FE-INV-007's rule is the 0.70 gate.
+  - *Not yet executed:* every Playwright e2e spec, the visual gate and the effectiveness harness. They failed to start on ubuntu 26.04 (PR #114); stage 1 now carries #114's pin, so they run once that merge reaches this branch. 2.4 and 2.5 discharge when they pass.
 
 **RESUME NOTE for 2.4 and 2.5 (2026-12-02).** The agents of batch 1 (5 dispatched) stopped before finishing: four on the usage limit, and 2.1 timed out after 60 minutes. Their partial work is parked at commit `73dd0ed` on `feat/perceptual-foundation`.
 
@@ -250,19 +255,22 @@ Measured from `git diff --stat`:
 - Nothing was found under `design-system/**`, `ci.yml`, `tailwind.config.ts`, `src/lib`, `src/state` or `src/styles`, so 2.1 and 2.3 left nothing on disk.
 
 Not measured: type-checking and the tests. Both are CI-only (I-0). Resume 2.4 and 2.5 from that commit after 2.1 and 2.3 land, re-reading each file against 2.0.
-- [ ] 2.6 **Grammar tests that can fail.**
+- [x] 2.6 **Grammar tests that can fail.**
   - No loops: zero infinite animations in `src` and `tailwind.config.ts`.
   - No retired token or class anywhere in `src`.
   - A copy ratchet whose count comes from CI.
-- [ ] 2.7 **Typeface.**
+  - *Discharged:* run 46834162171 measured 17 internal ids in reader-facing copy and failed because the ratchet file was absent; `{ "count": 17 }` was committed from that output, and run 46835038785 passed all three grammar tests. The retired-name test also refuses `font-medium` and `font-bold`. Its grid measured 0 infinite animations in 210 cells.
+- [x] 2.7 **Typeface.**
   - Self-host Atkinson Hyperlegible Next and Mono.
   - Ship their licence with them.
   - Check in CI that tabular figures are present and that first-render font bytes are 120 KB or less.
   - If either check fails, keep Inter and record why in the ADR.
-- [ ] 2.8 **Close the stage.**
+  - *Discharged:* every check passed, so Atkinson ships (ADR-065 3.4 records the measurements). `fonts.test.ts` passed in run 46835038785.
+- [~] 2.8 **Close the stage.**
   - The three visual baselines are regenerated through the bot path and inspected.
   - CLAUDE.md's Chromatic System Rules are reworded under decision 1.
   - No grid total rises against the stage 1 baseline.
+  - *So far:* the old PNGs are deleted (92aa574), so the bot regenerates baselines on the first visual run that can start; they are inspected before merge. CLAUDE.md's rules are reworded and E-CLR-08 is marked superseded. Under procedure 2 no total rose: over the 125 shared cells `axeNodes` fell from 1205 to 324, `smallText` from 5742 to 28, `smallTargets` from 318 to 54 and infinite animations from 337 to 0, and `reflowRegions` held at 30 (run 46835038785). Procedure 3 re-measures both stages; 2.8 discharges on that comparison and the inspected screenshots.
 
 ## Stages 3 to 6
 

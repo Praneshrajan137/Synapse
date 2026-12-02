@@ -214,6 +214,28 @@ These are targets in OKLCH (L C H). The build gamut-maps them, the colour gates 
 | `degraded.fg`, `.base`, `.subtle` | 0.500 0.045 75; 0.600 0.050 75; 0.950 0.015 75 | 0.760 0.040 75; 0.660 0.045 75; 0.290 0.015 75 | 0.400 0.040 75 | 0.850 0.040 75 |
 | `agent.*`: the 8 identities, hue frozen | the dist light values | the dist dark values | the light values | the dark values |
 
+**Where the colour gates moved a target.** The final values are in `design-system/color/tokens/semantic.tokens.json` and `dist/tokens.json`, and the colour suite passed 101 of 101 on them in CI run 46819319126. These lightness values differ from the table above:
+
+| Role | Theme | Target L | Final L |
+|---|---|---|---|
+| `interactive.base` | dark | 0.740 | 0.780 |
+| `interactive.base` | dark-hc | 0.840 | 0.800 |
+| `attention.fg` | light-hc | 0.420 | 0.460 |
+| `attention.base` | light | 0.650 | 0.620 |
+| `fault.fg` | dark | 0.740 | 0.800 |
+| `fault.fg` | light-hc, dark-hc | 0.420, 0.820 | 0.400, 0.800 |
+| `fault.base` | light | 0.580 | 0.550 |
+| `fault.base` | dark | 0.660 | 0.800 |
+| `degraded.fg` | dark | 0.760 | 0.790 |
+| `degraded.fg` | dark-hc | 0.850 | 0.960 |
+| `degraded.base` | dark | 0.660 | 0.600 |
+
+Two of these are large, and each follows from a pair the suite requires rather than from the meaning:
+- `fault.base` dark at 0.80 makes a dark-theme fault fill light, because the suite requires `text.inverse` on `fault.base` to reach 4.5:1.
+- `degraded.fg` dark-hc at 0.96 sits close to `text.primary`, because degraded must stay distinct from `text.tertiary`, which the suite uses as the neutral.
+
+Dropping the `text.inverse` on `fault.base` pair, or measuring distinctness against `text.secondary`, would let both return to their targets. That is the operator's choice, and it is open.
+
 **How HC and agent roles behave:**
 - In HC themes, `.base` equals `.fg`, and a `border.strong` outline replaces each `.subtle` fill.
 - An agent's lightness changes only if needed to reach 3:1 against canvas and panel. Its hue never changes.
