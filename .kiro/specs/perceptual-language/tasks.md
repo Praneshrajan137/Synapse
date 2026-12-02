@@ -273,6 +273,33 @@ Not measured: type-checking and the tests. Both are CI-only (I-0). Resume 2.4 an
   - No grid total rises against the stage 1 baseline.
   - *So far:* the old PNGs are deleted (92aa574), so the bot regenerates baselines on the first visual run that can start; they are inspected before merge. CLAUDE.md's rules are reworded and E-CLR-08 is marked superseded. Under procedure 2 no total rose: over the 125 shared cells `axeNodes` fell from 1205 to 324, `smallText` from 5742 to 28, `smallTargets` from 318 to 54 and infinite animations from 337 to 0, and `reflowRegions` held at 30 (run 46835038785). Procedure 3 re-measures both stages; 2.8 discharges on that comparison and the inspected screenshots.
 
-## Stages 3 to 6
+## Stage 3: Shell and structure (branch `feat/perceptual-shell`, stacked on stage 2, PR 3)
+
+The scope and acceptance checks are ADR-065 section 8, stage 3. Each task's Demo is the observable that would show it failed.
+
+- [~] 3.1 **The status line's function.** `src/lib/watch.ts` turns the console's evidence about its own inputs into four slots, Feed, Health, Review and World, each one sentence in ADR-065 3.9's words and one state: quiet, blind (neutral on a hatched ground), degraded, attention or simulated.
+  - The firehose socket being open is not evidence. The gateway keeps the socket open and sends a heartbeat metric only on the paths where its Kafka consumer is missing or failed to start (`api/routers/firehose.py`), so a heartbeat is the gateway reporting that it has no event stream.
+  - Demo: `watch.property.test.ts` fails if the Feed slot is ever quiet without an open socket, an event stream and an event or pong within 45 s, or if Health is ever quiet without a read from the last 45 s that has not failed since and shows no open breaker, brownout or degradation. A worked case shows today's pill calling a heartbeat-only socket "Live".
+  - *Authored.* Biome clean and a scoped `tsc` clean over the two files. Not executed: vitest is CI only.
+- [ ] 3.2 **The evidence the function reads.** The firehose client records the last data event, the last decision, the last pong, whether a heartbeat metric has arrived since the last event, and when it will retry. The posture hook records when its read last succeeded and last failed. The escalation channels report whether they are receiving.
+  - Demo: a transport test feeds a heartbeat-only stream and an open socket that stops answering pings, and each produces a blind Feed slot.
+- [ ] 3.3 **The status line in the Shell.** Four slots in the header, one polite live region that announces a slot changing state, and the hatched ground for blind. ConnectionPill's "Live" and AttentionBeacon's "All clear" are retired: verdict words come only from `watchLine` (ADR-065 3.8). Every live panel header shows "not updated since" while the Feed slot is blind.
+  - Demo: the grid's offline-state cell no longer reads "Firehose live" or any agent "LIVE" while the browser is offline (it does today: run 46807953676).
+- [ ] 3.4 **Navigation and redirects (ADR-065 3.10).** Eight links in four groups; the new routes; `/cockpit`, `/escalations`, `/audit`, `/council/:id`, `/operations`, `/twin`, `/steering`, `/ingress` and `/demo` redirect to their new pages, keeping query strings and `?phase`. Demo Theater is retired with FE-INV-029 (decision 6). Source directories keep their names.
+  - Demo: a test visits each of the 14 old URLs and lands on its new page with the query string intact.
+- [ ] 3.5 **Skip link and landmarks.** A "Skip to content" link first in tab order, and one `main`, one `nav` and one `banner` per page.
+  - Demo: an axe landmark rule and a keyboard test fail without them.
+- [ ] 3.6 **The palette, reachable without a shortcut.** An on-screen palette button; the commands "Next decision waiting for review", "Open decision by id" and "Pause live updates"; the platform's own shortcut label (Ctrl+K or Command-K). Go-to commands still derive from the registry (FE-INV-053).
+  - Demo: the registry-derived palette test lists every primary surface and the three new commands.
+- [ ] 3.7 **Read-only pages for viewers.** Where the backend already serves the reads, a viewer sees Agents, Review, Controls and Simulator read-only (decision 5), with "Operators review these. You have view access." in place of "Insufficient authority". Backend authorisation is unchanged.
+  - Demo: a viewer opening Review sees the queue with disabled actions.
+- [ ] 3.8 **Live buffers survive navigation.** The firehose buffers flush only on a city change (FE-INV-016).
+  - Demo: Overview, then Markets, then Overview again keeps the decision log (it is flushed today).
+- [ ] 3.9 **Away, the tab title, and Pause.** A "while you were away" line counts the time spent not receiving; operators see the review count in the tab title, "(2)"; every auto-updating list has Pause, shows "Paused · 4 new" and holds the reader's place.
+  - Demo: a test hides the page during a scripted gap and reads the away line; a paused list does not move when rows arrive.
+- [ ] 3.10 **Stable layout.** Scripted state changes (receiving to blind, a review arriving, a pause) shift the layout by 0.01 or less.
+  - Demo: a grid cell records the layout shift of each scripted change and fails above 0.01.
+
+## Stages 4 to 6
 
 Their scope and acceptance checks are in ADR-065 section 8. Each stage's task bodies are written here when the stage opens.
