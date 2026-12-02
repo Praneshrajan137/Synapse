@@ -37,7 +37,7 @@ export function ChainIntegrityChip({ verified, prevHash, currentHash }: ChainInt
     // one layer away (FE-INV-039, this doc comment, the API docstring) - none of
     // which an operator reads.
     return (
-      <Badge tone="success" title={t("chain.verified_title")}>
+      <Badge tone="verified" title={t("chain.verified_title")}>
         <span aria-hidden>✓ </span>
         {t("chain.verified")}
       </Badge>
@@ -45,11 +45,11 @@ export function ChainIntegrityChip({ verified, prevHash, currentHash }: ChainInt
   }
   return (
     <span className="inline-flex items-center gap-1.5">
-      <Badge tone="danger">
+      <Badge tone="fault">
         <span aria-hidden>✗ </span>
         {t("chain.tampered")}
       </Badge>
-      <span className="font-mono text-2xs text-ink-subtle" title={t("chain.hash_title")}>
+      <span className="font-mono text-xs text-ink-subtle" title={t("chain.hash_title")}>
         {fmt.shortId(prevHash ?? "", 8)}→{fmt.shortId(currentHash ?? "", 8)}
       </span>
     </span>

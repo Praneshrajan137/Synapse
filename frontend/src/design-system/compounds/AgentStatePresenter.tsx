@@ -46,7 +46,7 @@ const NOT_LIVE_GLYPH = "◍";
  */
 function identityColor(hue: string, chromaFactor: number): string {
   const pct = Math.round(chromaFactor * 100);
-  return `color-mix(in oklab, ${hue} ${pct}%, var(--syn-neutral-mix))`;
+  return `color-mix(in oklab, ${hue} ${pct}%, rgb(var(--color-agent-rest)))`;
 }
 
 export function AgentStatePresenter({ state, agent, className }: AgentStatePresenterProps) {
@@ -91,14 +91,14 @@ export function AgentStatePresenter({ state, agent, className }: AgentStatePrese
       title={ariaLabel}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-md border px-2 py-1",
-        "border-border bg-surface text-2xs font-medium",
+        "border-border bg-surface text-xs font-semibold",
         !live && "text-ink-subtle",
         className,
       )}
     >
       <span
         className={cn(
-          "flex size-4 items-center justify-center rounded-full text-[0.6rem] leading-none",
+          "flex size-4 items-center justify-center rounded-full text-xs leading-none",
           live ? "text-ink-inverse" : "text-ink-muted",
         )}
         style={live && dotColor ? { background: dotColor } : undefined}
@@ -107,10 +107,7 @@ export function AgentStatePresenter({ state, agent, className }: AgentStatePrese
         {glyph}
       </span>
       <span
-        className={cn(
-          "font-semibold uppercase tracking-wide tabular-nums",
-          live ? "text-ink" : "text-ink-subtle",
-        )}
+        className={cn("font-semibold tabular-nums", live ? "text-ink" : "text-ink-subtle")}
         aria-hidden="true"
       >
         {word}

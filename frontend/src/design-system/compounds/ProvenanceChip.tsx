@@ -57,7 +57,7 @@ export function ProvenanceChip({ provenance, className }: ProvenanceChipProps) {
     return (
       <span
         className={cn(
-          "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-2xs font-medium",
+          "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-semibold",
           "text-ink-subtle",
           className,
         )}
@@ -85,15 +85,11 @@ export function ProvenanceChip({ provenance, className }: ProvenanceChipProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-2xs font-medium",
-        degraded ? "text-state-degraded" : "text-ink-muted",
+        "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-semibold",
+        degraded ? "text-degraded-fg" : "text-ink-muted",
         className,
       )}
-      style={
-        degraded
-          ? { background: "color-mix(in oklab, var(--syn-state-degraded) 15%, transparent)" }
-          : undefined
-      }
+      style={degraded ? { background: "rgb(var(--color-degraded-subtle))" } : undefined}
       role="img"
       aria-label={
         degraded ? `${t("provenance.degraded")} — ${detail}` : `${t("provenance.real")} — ${detail}`

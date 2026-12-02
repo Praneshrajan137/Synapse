@@ -1,38 +1,38 @@
 {
-  "$description": "SYNAPSE Chromatic — agent identity registry (FROZEN, INV-CLR-012). One earned hue per agent: nominal data on the OKLCH Hue axis. Lightness is staggered across the 8 (both themes) so they stay distinct under color-vision-deficiency simulation (INV-CLR-005) — equal-lightness categorical palettes collapse under CVD. dark = bright variant for dark canvas; light = deep variant for light canvas. Changing any hue requires a version bump + ADR supersede note.",
+  "$description": "SYNAPSE Chromatic - agent identity registry (FROZEN, INV-CLR-012). One hue per agent: nominal data on the OKLCH hue axis. Lightness is staggered across the eight so they stay distinct under colour-vision-deficiency simulation (INV-CLR-005). light is the deep variant for light surfaces and dark the bright variant for dark surfaces; light-hc and dark-hc inherit them. v3.0.0 (ADR-065): an agent's lightness may move only to reach 3:1 against canvas and panel, and its hue never moves. Changing a hue needs a version bump and an ADR supersede note.",
   "ref": {
     "$type": "color",
     "agent": {
       "demand_prophet": {
-        "$description": "Foresight / forecasting oracle — indigo-violet.",
+        "$description": "Foresight / forecasting oracle - indigo-violet.",
         "$value": { "light": "oklch(0.54 0.185 292)", "dark": "oklch(0.715 0.170 292)" }
       },
       "routing_navigator": {
-        "$description": "Paths / movement — azure (the colour of maps).",
+        "$description": "Paths / movement - azure (the colour of maps).",
         "$value": { "light": "oklch(0.44 0.160 248)", "dark": "oklch(0.640 0.160 248)" }
       },
       "inventory_sentinel": {
-        "$description": "Watchful stock sentinel — magenta.",
+        "$description": "Watchful stock sentinel - magenta.",
         "$value": { "light": "oklch(0.50 0.205 330)", "dark": "oklch(0.685 0.180 330)" }
       },
       "freshness_guardian": {
-        "$description": "Perishability / produce — green.",
+        "$description": "Perishability / produce - green.",
         "$value": { "light": "oklch(0.56 0.155 145)", "dark": "oklch(0.790 0.160 145)" }
       },
       "pricing_oracle": {
-        "$description": "Economic value — deep blue-violet (v2.0.0, ADR-048: re-hued off amber-gold under the INV-CLR-012 version-bump clause). Placed in the wide H248..H292 gap with a strongly staggered lightness so it stays >=20 deg and CVD-distinct from routing_navigator (azure H248) and demand_prophet (indigo-violet H292).",
-        "$value": { "light": "oklch(0.37 0.200 270)", "dark": "oklch(0.500 0.190 270)" }
+        "$description": "Economic value - deep blue-violet (re-hued off amber-gold in v2.0.0, ADR-048). Placed in the wide H248..H292 gap with a strongly staggered lightness so it stays >= 20 deg and CVD-distinct from routing_navigator (azure H248) and demand_prophet (indigo-violet H292). v3.0.0 (ADR-065): dark L 0.50 -> 0.54 so the mark reaches 3:1 on the dark panel; hue and chroma unchanged.",
+        "$value": { "light": "oklch(0.37 0.200 270)", "dark": "oklch(0.540 0.190 270)" }
       },
       "disruption_shield": {
-        "$description": "Risk / defence — red-orange.",
+        "$description": "Risk / defence - red-orange.",
         "$value": { "light": "oklch(0.50 0.190 30)", "dark": "oklch(0.660 0.175 30)" }
       },
       "supplier_trust": {
-        "$description": "Steady reliability — cyan-teal.",
+        "$description": "Steady reliability - cyan-teal.",
         "$value": { "light": "oklch(0.60 0.115 207)", "dark": "oklch(0.755 0.135 207)" }
       },
       "sustainability_agent": {
-        "$description": "Environment / carbon — emerald.",
+        "$description": "Environment / carbon - emerald.",
         "$value": { "light": "oklch(0.46 0.115 168)", "dark": "oklch(0.700 0.130 168)" }
       }
     }

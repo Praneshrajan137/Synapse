@@ -1,6 +1,7 @@
 import { DataPathNotice, KPITile } from "@ds/compounds";
 import { useAutonomy } from "@hooks/use-autonomy";
 import { deriveAutonomyView } from "@lib/autonomy";
+import { confidenceRole } from "@lib/chromatics";
 import { fmt } from "@lib/formatters";
 import { useFirehoseStore } from "@state/firehose.store";
 import { useMemo } from "react";
@@ -121,13 +122,12 @@ export function KPIBand() {
         key: "confidence",
         label: "Avg confidence (live)",
         value: confidenceAvg !== null ? `${(confidenceAvg * 100).toFixed(0)}%` : "—",
+        // ADR-065 3.3: confidence colour is one step at the I-5 autonomy gate
+        // (CONFIDENCE_GATE.high, via `confidenceRole`): attention below it,
+        // neutral at or above it. Nothing reads as "safe".
         tone:
-          confidenceAvg !== null
-            ? confidenceAvg >= 0.9
-              ? ("neutral" as const)
-              : confidenceAvg >= 0.7
-                ? ("warn" as const)
-                : ("risk" as const)
+          confidenceAvg !== null && confidenceRole(confidenceAvg) === "attention"
+            ? ("warn" as const)
             : ("neutral" as const),
       },
       {
@@ -168,7 +168,7 @@ export function KPIBand() {
           ))}
         </div>
         <DataPathNotice state={windowPath} />
-        <p className="text-2xs text-ink-subtle">
+        <p className="text-xs text-ink-subtle">
           Counts &amp; means over the last {WINDOW} firehose events on this client, not
           server-aggregated rates.
         </p>

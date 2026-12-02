@@ -39,8 +39,8 @@ function newestFirst<T>(items: ReadonlyArray<T>): ReadonlyArray<T> {
 }
 
 function daysToExpiryClass(days: number): string {
-  if (days <= 1) return "text-confidence-risk";
-  if (days <= 3) return "text-confidence-warn";
+  if (days <= 1) return "text-attention-fg";
+  if (days <= 3) return "text-attention-fg";
   return "text-ink";
 }
 
@@ -48,12 +48,12 @@ function PricingRow({ row }: { readonly row: PricingUpdate }) {
   const cappedEssential = row.is_essential && row.multiplier >= 1.3;
   return (
     <tr className="hover:bg-surface-raised/50">
-      <td className="px-3 py-2 font-mono text-2xs tabular-nums text-ink-muted">
+      <td className="px-3 py-2 font-mono text-xs tabular-nums text-ink-muted">
         {fmt.relativeTime(row.timestamp)}
       </td>
-      <td className="px-3 py-2 font-mono text-2xs text-ink">{fmt.shortId(row.sku_id)}</td>
+      <td className="px-3 py-2 font-mono text-xs text-ink">{fmt.shortId(row.sku_id)}</td>
       <td className="px-3 py-2 text-xs text-ink-muted">{row.category}</td>
-      <td className="px-3 py-2 font-mono text-2xs tabular-nums text-ink">
+      <td className="px-3 py-2 font-mono text-xs tabular-nums text-ink">
         <span className="text-ink-subtle">{fmt.inr(row.base_price)}</span>
         <span className="px-1 text-ink-subtle" aria-hidden>
           →
@@ -62,8 +62,8 @@ function PricingRow({ row }: { readonly row: PricingUpdate }) {
       </td>
       <td
         className={cn(
-          "px-3 py-2 font-mono text-2xs tabular-nums",
-          cappedEssential ? "text-confidence-warn" : "text-ink",
+          "px-3 py-2 font-mono text-xs tabular-nums",
+          cappedEssential ? "text-attention-fg" : "text-ink",
         )}
       >
         {row.multiplier.toFixed(2)}×{cappedEssential ? " (cap)" : ""}
@@ -71,19 +71,19 @@ function PricingRow({ row }: { readonly row: PricingUpdate }) {
       <td className="px-3 py-2">
         <div className="flex items-center gap-1">
           {row.is_essential ? (
-            <Badge tone="warning">Essential</Badge>
+            <Badge tone="neutral">Essential</Badge>
           ) : (
             <Badge tone="neutral">Standard</Badge>
           )}
           {row.essential_cap_enforced ? (
-            <Badge tone="warning" title="I-6 essential cap enforced (1.3×)">
+            <Badge tone="neutral" title="I-6 essential cap enforced (1.3×)">
               🔒 Cap
             </Badge>
           ) : null}
         </div>
       </td>
       <td className="px-3 py-2">
-        <span className="font-mono text-2xs text-ink-subtle">{row.elasticity_source}</span>
+        <span className="font-mono text-xs text-ink-subtle">{row.elasticity_source}</span>
       </td>
       <td className="px-3 py-2">
         <ConfidenceChip value={row.confidence} />
@@ -95,14 +95,14 @@ function PricingRow({ row }: { readonly row: PricingUpdate }) {
 function FreshnessRow({ row }: { readonly row: FreshnessAlert }) {
   return (
     <tr className="hover:bg-surface-raised/50">
-      <td className="px-3 py-2 font-mono text-2xs tabular-nums text-ink-muted">
+      <td className="px-3 py-2 font-mono text-xs tabular-nums text-ink-muted">
         {fmt.relativeTime(row.timestamp)}
       </td>
-      <td className="px-3 py-2 font-mono text-2xs text-ink">{fmt.shortId(row.sku_id)}</td>
-      <td className="px-3 py-2 font-mono text-2xs text-ink-muted">{row.store_id}</td>
+      <td className="px-3 py-2 font-mono text-xs text-ink">{fmt.shortId(row.sku_id)}</td>
+      <td className="px-3 py-2 font-mono text-xs text-ink-muted">{row.store_id}</td>
       <td
         className={cn(
-          "px-3 py-2 font-mono text-2xs tabular-nums",
+          "px-3 py-2 font-mono text-xs tabular-nums",
           daysToExpiryClass(row.days_to_expiry),
         )}
       >
@@ -114,15 +114,15 @@ function FreshnessRow({ row }: { readonly row: FreshnessAlert }) {
           ariaLabel={`Quality score ${Math.round(row.quality_score * 100)} percent`}
         />
       </td>
-      <td className="px-3 py-2 font-mono text-2xs tabular-nums text-ink">
+      <td className="px-3 py-2 font-mono text-xs tabular-nums text-ink">
         {row.markdown_applied ? `−${row.markdown_pct}%` : "—"}
       </td>
       <td className="px-3 py-2">
         <div className="flex items-center gap-1">
           {row.fssai_compliant ? (
-            <Badge tone="success">FSSAI ✓</Badge>
+            <Badge tone="verified">FSSAI ✓</Badge>
           ) : (
-            <Badge tone="danger">FSSAI ✗</Badge>
+            <Badge tone="fault">FSSAI ✗</Badge>
           )}
           {row.rebalance_recommended && row.target_store_id ? (
             <Badge tone="neutral">Rebalance → {row.target_store_id}</Badge>
@@ -138,17 +138,17 @@ const DEMAND_HORIZONS = ["15min", "1h", "6h", "24h", "7d"] as const;
 function DemandRow({ row }: { readonly row: DemandForecast }) {
   return (
     <tr className="hover:bg-surface-raised/50">
-      <td className="px-3 py-2 font-mono text-2xs tabular-nums text-ink-muted">
+      <td className="px-3 py-2 font-mono text-xs tabular-nums text-ink-muted">
         {fmt.relativeTime(row.forecast_timestamp)}
       </td>
-      <td className="px-3 py-2 font-mono text-2xs text-ink">{fmt.shortId(row.sku_id)}</td>
-      <td className="px-3 py-2 font-mono text-2xs text-ink-muted">{row.store_id}</td>
+      <td className="px-3 py-2 font-mono text-xs text-ink">{fmt.shortId(row.sku_id)}</td>
+      <td className="px-3 py-2 font-mono text-xs text-ink-muted">{row.store_id}</td>
       {DEMAND_HORIZONS.map((h) => {
         const point = row.horizons[h];
         const lo = row.lower_90[h];
         const hi = row.upper_90[h];
         return (
-          <td key={h} className="px-3 py-2 font-mono text-2xs tabular-nums text-ink">
+          <td key={h} className="px-3 py-2 font-mono text-xs tabular-nums text-ink">
             {point != null ? Math.round(point) : "—"}
             {lo != null && hi != null && (
               <div className="text-ink-subtle" title="90% conformal interval">
@@ -160,7 +160,7 @@ function DemandRow({ row }: { readonly row: DemandForecast }) {
       })}
       <td className="px-3 py-2">
         {row.drift_detected ? (
-          <Badge tone="warning" title="Distribution drift detected — forecast under review">
+          <Badge tone="degraded" title="Distribution drift detected — forecast under review">
             Drift
           </Badge>
         ) : (
@@ -220,12 +220,12 @@ export function LiveMarkets() {
         <section className="syn-card overflow-hidden" aria-label="Recent pricing updates">
           <header className="flex items-center justify-between border-border border-b bg-surface-raised px-3 py-2">
             <h2 className="font-semibold text-ink text-sm">Pricing Oracle</h2>
-            <span className="font-mono text-2xs tabular-nums text-ink-muted">
+            <span className="font-mono text-xs tabular-nums text-ink-muted">
               {pricingRows.length}
             </span>
           </header>
           <table className="w-full text-left text-sm">
-            <thead className="bg-surface-raised text-2xs text-ink-muted uppercase tracking-wide">
+            <thead className="bg-surface-raised text-xs text-ink-muted">
               <tr>
                 <th scope="col" className="px-3 py-2">
                   Time
@@ -270,12 +270,12 @@ export function LiveMarkets() {
         <section className="syn-card overflow-hidden" aria-label="Recent freshness alerts">
           <header className="flex items-center justify-between border-border border-b bg-surface-raised px-3 py-2">
             <h2 className="font-semibold text-ink text-sm">Freshness Guardian</h2>
-            <span className="font-mono text-2xs tabular-nums text-ink-muted">
+            <span className="font-mono text-xs tabular-nums text-ink-muted">
               {freshnessRows.length}
             </span>
           </header>
           <table className="w-full text-left text-sm">
-            <thead className="bg-surface-raised text-2xs text-ink-muted uppercase tracking-wide">
+            <thead className="bg-surface-raised text-xs text-ink-muted">
               <tr>
                 <th scope="col" className="px-3 py-2">
                   Time
@@ -318,14 +318,12 @@ export function LiveMarkets() {
       <section className="syn-card overflow-hidden" aria-label="Recent demand forecasts">
         <header className="flex items-center justify-between border-border border-b bg-surface-raised px-3 py-2">
           <h2 className="font-semibold text-ink text-sm">Demand Prophet</h2>
-          <span className="font-mono text-2xs tabular-nums text-ink-muted">
-            {demandRows.length}
-          </span>
+          <span className="font-mono text-xs tabular-nums text-ink-muted">{demandRows.length}</span>
         </header>
         <DataPathNotice state={demandPath} className="border-border border-b px-3 py-2" />
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-surface-raised text-2xs text-ink-muted uppercase tracking-wide">
+            <thead className="bg-surface-raised text-xs text-ink-muted">
               <tr>
                 <th scope="col" className="px-3 py-2">
                   Time

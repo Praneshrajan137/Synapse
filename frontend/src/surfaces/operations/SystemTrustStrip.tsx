@@ -9,12 +9,12 @@ import { cn } from "@lib/cn";
  */
 
 const BREAKER_TONE: Record<string, string> = {
-  closed: "text-signal-success",
-  open: "text-signal-danger",
-  half_open: "text-signal-warning",
+  closed: "text-ink-muted",
+  open: "text-degraded-fg",
+  half_open: "text-degraded-fg",
 };
 const BROWNOUT_TONE = (level: string): string =>
-  level === "NONE" || level === "" ? "text-signal-success" : "text-signal-warning";
+  level === "NONE" || level === "" ? "text-ink-muted" : "text-degraded-fg";
 
 export function SystemTrustStrip() {
   const { posture, history } = usePostureHistory();
@@ -27,12 +27,8 @@ export function SystemTrustStrip() {
         <h2 className="text-sm font-semibold text-ink">System trust</h2>
         <span
           className={cn(
-            "text-2xs font-medium uppercase tracking-wide",
-            unknown
-              ? "text-ink-subtle"
-              : current.degraded
-                ? "text-signal-danger"
-                : "text-signal-success",
+            "text-xs font-semibold",
+            unknown ? "text-ink-subtle" : current.degraded ? "text-degraded-fg" : "text-ink-muted",
           )}
         >
           {unknown ? "posture unknown" : current.degraded ? "degraded" : "nominal"}
@@ -46,7 +42,7 @@ export function SystemTrustStrip() {
         aria-label={`Posture over the last ${history.length} samples`}
       >
         {history.length === 0 ? (
-          <span className="text-2xs text-ink-subtle">collecting posture samples…</span>
+          <span className="text-xs text-ink-subtle">collecting posture samples…</span>
         ) : (
           history.map((s) => (
             <span
@@ -56,11 +52,7 @@ export function SystemTrustStrip() {
               }
               className={cn(
                 "h-full w-1.5 rounded-sm",
-                !s.known
-                  ? "bg-border"
-                  : s.degraded
-                    ? "bg-signal-danger/80"
-                    : "bg-signal-success/70",
+                !s.known ? "bg-border" : s.degraded ? "bg-degraded" : "bg-ink-subtle",
               )}
             />
           ))
@@ -70,7 +62,7 @@ export function SystemTrustStrip() {
       <div className="grid gap-3 sm:grid-cols-2">
         {/* Brownout per city */}
         <div className="space-y-1">
-          <div className="text-2xs uppercase tracking-[0.14em] text-ink-subtle">Brownout</div>
+          <div className="text-xs text-ink-subtle">Brownout</div>
           {unknown ? (
             <p className="text-xs text-ink-subtle">unknown</p>
           ) : Object.keys(current.brownout).length === 0 ? (
@@ -89,7 +81,7 @@ export function SystemTrustStrip() {
 
         {/* Breaker board */}
         <div className="space-y-1">
-          <div className="text-2xs uppercase tracking-[0.14em] text-ink-subtle">Breakers</div>
+          <div className="text-xs text-ink-subtle">Breakers</div>
           {unknown ? (
             <p className="text-xs text-ink-subtle">unknown</p>
           ) : Object.keys(current.breakers).length === 0 ? (

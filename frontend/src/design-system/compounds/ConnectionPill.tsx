@@ -9,17 +9,17 @@ interface ConnectionPillProps {
 const PRESET: Record<WsState, { tone: string; text: string; pulse: boolean }> = {
   idle: { tone: "bg-ink-subtle/15 text-ink-muted", text: "Idle", pulse: false },
   connecting: {
-    tone: "bg-signal-warning/15 text-signal-warning",
+    tone: "bg-surface-sunken text-ink-muted",
     text: "Connecting",
     pulse: true,
   },
-  open: { tone: "bg-signal-success/15 text-signal-success", text: "Live", pulse: false },
+  open: { tone: "bg-surface-sunken text-ink-muted", text: "Live", pulse: false },
   closing: {
-    tone: "bg-signal-warning/15 text-signal-warning",
+    tone: "bg-surface-sunken text-ink-muted",
     text: "Closing",
     pulse: true,
   },
-  closed: { tone: "bg-signal-danger/15 text-signal-danger", text: "Offline", pulse: true },
+  closed: { tone: "bg-attention-subtle text-attention-fg", text: "Offline", pulse: true },
 };
 
 export function ConnectionPill({ state, label }: ConnectionPillProps) {
@@ -28,13 +28,13 @@ export function ConnectionPill({ state, label }: ConnectionPillProps) {
     <output
       aria-live="polite"
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-2xs font-medium",
+        "inline-flex items-center gap-1.5 rounded-sm px-1.5 py-0.5 text-xs font-semibold",
         cfg.tone,
       )}
     >
       <span
         aria-hidden
-        className={cn("h-1.5 w-1.5 rounded-full", cfg.pulse && "animate-pulse-confidence")}
+        className={cn("h-1.5 w-1.5 rounded-full", false)}
         style={{ background: "currentColor" }}
       />
       {label ?? cfg.text}

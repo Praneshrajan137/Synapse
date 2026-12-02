@@ -11,7 +11,7 @@ import { Link } from "react-router-dom";
  * Decision Theater.
  *
  * ADR-044 honesty: a degraded decision (any input proposal on a fallback
- * path) carries the drained warning marker. ADR-053: the InitiatorBadge marks
+ * path) carries the degraded marker. ADR-053: the InitiatorBadge marks
  * an autonomously self-initiated decision (the SensorLoop acting on its own)
  * and a demo pulse — operator-injected decisions stay unbadged (the common
  * case), so the badge draws the eye to what is NOT a human's doing.
@@ -22,7 +22,7 @@ export function DecisionFirehoseTail() {
 
   return (
     <section aria-label="Decision firehose" className="syn-card overflow-hidden">
-      <header className="border-b border-border px-3 py-2 text-2xs uppercase tracking-wide text-ink-muted">
+      <header className="border-b border-border px-3 py-2 text-xs text-ink-muted">
         Live decisions
       </header>
       <ul className="divide-y divide-border">
@@ -32,18 +32,20 @@ export function DecisionFirehoseTail() {
           </li>
         )}
         {decisions.map((d) => (
-          <li key={d.decision_id} className="animate-arrive">
+          // ADR-065 3.5: an arriving row is marked once (motion.enter) and
+          // then holds still; its id, tier and confidence carry it after.
+          <li key={d.decision_id} className="animate-enter">
             <Link
               to={`/council/${d.decision_id}`}
               aria-label={`Watch deliberation for decision ${fmt.shortId(d.decision_id)}`}
-              className="flex items-center gap-3 px-3 py-2 text-xs transition-colors duration-fast hover:bg-surface-raised/60 focus-visible:outline-none focus-visible:shadow-focus"
+              className="syn-hover flex items-center gap-3 px-3 py-2 text-xs transition-colors duration-feedback"
             >
               <span className="font-mono text-ink-muted">{fmt.shortId(d.decision_id)}</span>
               <TierBadge tier={d.tier} />
               <ConfidenceChip value={d.confidence} />
               {d.degraded && (
                 <span
-                  className="text-state-degraded"
+                  className="text-degraded-fg"
                   role="img"
                   aria-label={t("provenance.degraded")}
                   title={t("provenance.degraded")}
@@ -52,7 +54,7 @@ export function DecisionFirehoseTail() {
                 </span>
               )}
               {d.initiator !== "operator" && <InitiatorBadge initiator={d.initiator} />}
-              {d.escalated && <span className="text-confidence-warn">esc.</span>}
+              {d.escalated && <span className="text-attention-fg">esc.</span>}
               <span className="ml-auto text-ink-subtle">{fmt.relativeTime(d.timestamp)}</span>
             </Link>
           </li>

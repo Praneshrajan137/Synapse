@@ -2,14 +2,20 @@
 // SYNAPSE Chromatic System — token resolution (domain service: TokenResolver)
 //
 // Loads DTCG token files, flattens the tree, resolves {references}, and
-// gamut-maps every color into sRGB. Pure + deterministic: same input JSON
-// always produces the same output (INV-CLR-010).
+// gamut-maps every color into sRGB, once per theme. Pure + deterministic:
+// same input JSON always produces the same output (INV-CLR-010).
 // ============================================================================
 import { readFileSync } from "node:fs";
 import { oklch, clampChroma, formatHex, inGamut, converter } from "culori";
 
 const toRgb = converter("rgb");
 const isInGamut = inGamut("rgb");
+
+/** The four themes, in emit order (ADR-065 3.2). */
+export const THEMES = Object.freeze(["light", "dark", "light-hc", "dark-hc"]);
+
+/** A high-contrast theme with no branch of its own takes this theme's branch. */
+const INHERITS = Object.freeze({ "light-hc": "light", "dark-hc": "dark" });
 
 /** Round deterministically — fixed precision, trailing zeros dropped. */
 export function num(x, digits = 4) {
@@ -52,12 +58,12 @@ export function oklchToCss(o) {
   return `oklch(${num(o.l, 4)} ${num(o.c, 4)} ${num(o.h, 2)})`;
 }
 
-/** Convert an OKLCH object to a #rrggbb hex fallback (sRGB). */
+/** Convert an OKLCH object to a #rrggbb hex value (sRGB). */
 export function oklchToHex(o) {
   return formatHex(o);
 }
 
-/** Convert an OKLCH object to an [r,g,b] 0-255 integer array (deck.gl/three). */
+/** Convert an OKLCH object to an [r,g,b] 0-255 integer array (CSS channels, deck.gl, three). */
 export function oklchToRgb255(o) {
   const c = toRgb(o);
   const clamp = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
@@ -98,14 +104,33 @@ export function loadTokens(files) {
 
 const REF = /^\{([^}]+)\}$/;
 
-/** Resolve one raw value (literal | reference) for a given theme. */
+/**
+ * Pick a themed value's branch for one theme. A branch named after no theme
+ * is refused rather than ignored, so a typo such as "light_hc" fails the build
+ * instead of silently falling back to light. A missing hc branch inherits
+ * light or dark; any other missing branch throws.
+ */
+function themeBranch(value, theme) {
+  for (const key of Object.keys(value)) {
+    if (!THEMES.includes(key)) {
+      throw new Error(`DbC: themed value has unknown branch "${key}"`);
+    }
+  }
+  if (theme in value) return value[theme];
+  const parent = INHERITS[theme];
+  if (parent !== undefined && parent in value) return value[parent];
+  throw new Error(`DbC: themed value missing "${theme}" branch`);
+}
+
+/**
+ * Resolve one raw value (literal | reference | themed object) for a theme.
+ * The theme flows through references: `{x}` resolved for dark-hc reads x's
+ * dark-hc branch, or the dark branch that branch inherits.
+ */
 function resolveValue(raw, theme, flat, seen) {
   let value = raw;
   if (value && typeof value === "object") {
-    if (!(theme in value)) {
-      throw new Error(`DbC: themed value missing "${theme}" branch`);
-    }
-    value = value[theme];
+    value = themeBranch(value, theme);
   }
   if (typeof value === "string") {
     const m = value.match(REF);
@@ -125,14 +150,14 @@ function resolveValue(raw, theme, flat, seen) {
 }
 
 /**
- * Resolve the whole token graph for both themes. Returns
- * { light: Map<path, resolved>, dark: Map<path, resolved> } where a resolved
- * color carries { type:'color', oklch, css, hex, rgb255 } and other token
- * types carry { type, value }.
+ * Resolve the whole token graph for every theme. Returns an object keyed by
+ * theme id (THEMES), each a Map<path, resolved>. A resolved color carries
+ * { type:'color', oklch, css, hex, rgb255 }; other token types carry
+ * { type, value }.
  */
 export function resolveAll(flat) {
-  const out = { light: new Map(), dark: new Map() };
-  for (const theme of ["light", "dark"]) {
+  const out = Object.fromEntries(THEMES.map((theme) => [theme, new Map()]));
+  for (const theme of THEMES) {
     for (const [path, token] of flat) {
       const value = resolveValue(token.value, theme, flat, new Set());
       if (token.type === "color") {

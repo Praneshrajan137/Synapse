@@ -35,14 +35,14 @@ export class ErrorBoundary extends Component<PropsWithChildren, State> {
     return (
       <div
         role="alert"
-        className="mx-auto mt-16 max-w-2xl rounded-lg border border-confidence-risk/40 bg-surface p-6"
+        className="mx-auto mt-16 max-w-2xl rounded-lg border border-fault bg-surface p-6"
       >
-        <h2 className="text-lg font-semibold text-confidence-risk">Console crashed</h2>
+        <h2 className="text-xl font-semibold text-fault-fg">Console crashed</h2>
         <p className="mt-2 text-sm text-ink-muted">
           The interface hit an unrecoverable error. The audit trail is unaffected — every operator
           action is committed before optimistic UI updates (I-4).
         </p>
-        <pre className="mt-4 max-h-64 overflow-auto rounded bg-surface-sunken p-3 text-2xs text-ink-muted">
+        <pre className="mt-4 max-h-64 overflow-auto rounded bg-surface-sunken p-3 text-xs text-ink-muted">
           {this.state.error.name}: {this.state.error.message}
         </pre>
         <Button

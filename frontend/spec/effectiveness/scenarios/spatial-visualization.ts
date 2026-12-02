@@ -20,12 +20,13 @@
  *     canvas label it exposes, and the always-in-DOM non-spatial equivalent
  *     (a `<details>` disclosure) that carries the same data to keyboard and
  *     screen-reader users (Req 10.4).
- *   - `chromaticEncodings` — the Chromatic_Tokens the map's WebGL layers
- *     mirror, each pinned to the deck.gl rgb255 the layer uses so the real-
- *     browser check can assert the encoding equals the *resolved* CSS custom
- *     property value the rest of the Console renders with (Req 10.2). These
- *     mirror `visualization/deck-gl/palette.ts`, itself pinned against the
- *     token dist by `lib/__tests__/chromatics.test.ts`.
+ *   - `chromaticEncodings` - the colour roles the map's WebGL marks read at
+ *     runtime. The deck.gl palette (`visualization/deck-gl/palette.ts`) holds
+ *     no colour of its own: it reads these same `--color-*` variables through
+ *     `@lib/css-tokens`, so the map and the rest of the Console cannot drift
+ *     apart (ADR-065 3.2). The real-browser check asserts each role resolves to
+ *     the three sRGB channels that reader accepts, and that the marks for a
+ *     value outside its limits differ from the marks at rest (Req 10.2).
  *
  * As with the JTBD and Resilience scenarios, descriptors are validated at
  * module load so a malformed or unbound spatial scenario fails fast rather than
@@ -63,18 +64,17 @@ export interface SpatialSurfaceCheck {
 }
 
 /**
- * A Chromatic_Token the spatial WebGL layers mirror. `cssVar` is resolved in
- * the real browser (`getComputedStyle`) and asserted equal to `rgb255` — the
- * exact tuple the deck.gl layer paints with — so the Spatial_Visualization
- * provably encodes with the SAME token value as the rest of the Console
- * (Req 10.2). `rgb255` mirrors `visualization/deck-gl/palette.ts`.
+ * A colour role the spatial WebGL marks read at runtime. `cssVar` is resolved
+ * in the real browser (`getComputedStyle`) and must hold three sRGB channels
+ * "R G B", the form `readRoleRgb` in `@lib/css-tokens` accepts; the deck.gl
+ * palette maps each mark to one of these roles (`DECK_MARKS`).
  */
 export interface ChromaticEncodingBinding {
-  /** The `--syn-*` custom property the token is delivered through. */
+  /** The `--color-*` role variable the WebGL mark reads. */
   readonly cssVar: string;
-  /** The rgb255 triplet the WebGL layer paints with (deck.gl palette mirror). */
-  readonly rgb255: readonly [number, number, number];
-  /** What this token encodes on the map, in plain language. */
+  /** Whether the role marks a value at rest or one outside its limits. */
+  readonly state: "rest" | "outside-limits";
+  /** What this role encodes on the map, in plain language. */
   readonly encodes: string;
 }
 
@@ -139,28 +139,34 @@ export const SPATIAL_VISUALIZATION: SpatialScenario = {
       nonSpatialSummaryPattern: "^Supply network as a table",
     },
   ],
-  // Mirrors visualization/deck-gl/palette.ts (pinned against the token dist by
-  // lib/__tests__/chromatics.test.ts). The living map's WebGL layers paint
-  // saturated signal/confidence colour ONLY on abnormality; each tuple below is
-  // the dark-theme rgb255 of the token it mirrors, so the real-browser check
-  // can assert the map encodes with the SAME resolved token value the rest of
-  // the Console renders with (Req 10.2).
+  // The roles of DECK_MARKS in visualization/deck-gl/palette.ts. Marks are
+  // neutral; attention and fault colour only a value outside its limits
+  // (ADR-065 3.7).
   chromaticEncodings: [
-    { cssVar: "--syn-signal-info", rgb255: [102, 180, 252], encodes: "info signal (DECK_INFO)" },
     {
-      cssVar: "--syn-signal-warning",
-      rgb255: [245, 116, 0],
-      encodes: "congested-store warning (DECK_WARN)",
+      cssVar: "--color-text-tertiary",
+      state: "rest",
+      encodes: "a store, a route leg or a rider with nothing wrong",
     },
     {
-      cssVar: "--syn-signal-danger",
-      rgb255: [235, 68, 65],
-      encodes: "at-risk store / route danger (DECK_RISK)",
+      cssVar: "--color-text-secondary",
+      state: "rest",
+      encodes: "the far end of a route leg at rest, and demand density on the heatmap",
     },
     {
-      cssVar: "--syn-confidence-risk",
-      rgb255: [233, 80, 72],
-      encodes: "low-confidence risk arc (DECK_RISK_SOFT, color.confidence.low)",
+      cssVar: "--color-attention-base",
+      state: "outside-limits",
+      encodes: "a store above 70% saturation: a person may be needed",
+    },
+    {
+      cssVar: "--color-fault-base",
+      state: "outside-limits",
+      encodes: "a store above 90% saturation, or a route leg that violates freshness",
+    },
+    {
+      cssVar: "--color-fault-fg",
+      state: "outside-limits",
+      encodes: "the far end of a route leg that violates freshness",
     },
   ],
 };
@@ -208,15 +214,18 @@ export const SPATIAL_SCENARIOS: readonly SpatialScenario[] = [SPATIAL_VISUALIZAT
       );
     }
     for (const enc of s.chromaticEncodings) {
-      if (!enc.cssVar.startsWith("--syn-")) {
+      if (!/^--color-[a-z0-9-]+$/.test(enc.cssVar)) {
         throw new Error(
-          `Spatial_Visualization scenario ${s.id} encoding cssVar must be a --syn-* token: ${enc.cssVar}`,
+          `Spatial_Visualization scenario ${s.id} encoding cssVar must be a --color-* role: ${enc.cssVar}`,
         );
       }
-      const inRange = enc.rgb255.every((c) => Number.isInteger(c) && c >= 0 && c <= 255);
-      if (enc.rgb255.length !== 3 || !inRange) {
+    }
+    // A map whose marks outside their limits look like its marks at rest says
+    // nothing, so both kinds must be declared for the browser check to compare.
+    for (const state of ["rest", "outside-limits"] as const) {
+      if (!s.chromaticEncodings.some((enc) => enc.state === state)) {
         throw new Error(
-          `Spatial_Visualization scenario ${s.id} encoding ${enc.cssVar} has an invalid rgb255 tuple`,
+          `Spatial_Visualization scenario ${s.id} declares no "${state}" colour role`,
         );
       }
     }

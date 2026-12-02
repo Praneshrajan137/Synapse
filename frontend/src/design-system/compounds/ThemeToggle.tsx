@@ -1,55 +1,39 @@
-import { type Theme, applyTheme, useThemeStore } from "@state/theme.store";
+import { THEME_CHOICES, applyTheme, isThemeChoice, useThemeStore } from "@state/theme.store";
+import type { ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-const THEMES: ReadonlyArray<Theme> = ["dark", "light", "hc"];
-
-const THEME_GLYPH: Record<Theme, string> = {
-  dark: "●",
-  light: "○",
-  hc: "◐",
-};
-
 /**
- * Three-state theme control (dark / light / high-contrast) in the Shell.
- * The token layer has been fully dual-theme since the chromatic system
- * landed — this is the missing user-facing affordance. Selection is the
- * pressed state + the theme NAME, never glyph alone (INV-CLR-011).
+ * The theme menu in the Shell (ADR-065 3.2): the five choices of `THEME_CHOICES`,
+ * "Match system" first. A native select names the current choice in words, works
+ * with the keyboard and under forced colours, and takes the width of one label
+ * however many choices exist. Choosing applies the theme at once; `providers.tsx`
+ * keeps a "Match system" choice in step with later OS changes.
  */
 export function ThemeToggle() {
   const { t } = useTranslation("common");
-  const theme = useThemeStore((s) => s.theme);
+  const choice = useThemeStore((s) => s.theme);
   const setTheme = useThemeStore((s) => s.setTheme);
 
-  function select(next: Theme): void {
+  function select(event: ChangeEvent<HTMLSelectElement>): void {
+    const next = event.currentTarget.value;
+    if (!isThemeChoice(next)) return;
     setTheme(next);
     applyTheme(next);
   }
 
   return (
-    <fieldset
+    <select
       aria-label={t("theme.label")}
-      className="m-0 flex min-w-0 items-center rounded-md border border-border bg-surface p-0.5"
+      title={t("theme.label")}
+      value={choice}
+      onChange={select}
+      className="h-8 rounded-sm border border-border-strong bg-surface-sunken px-2 text-xs text-ink"
     >
-      {THEMES.map((option) => {
-        const selected = option === theme;
-        return (
-          <button
-            key={option}
-            type="button"
-            onClick={() => select(option)}
-            aria-pressed={selected}
-            aria-label={t(`theme.${option}`)}
-            title={t(`theme.${option}`)}
-            className={
-              selected
-                ? "rounded px-1.5 py-0.5 bg-surface-raised text-2xs font-medium text-ink focus-visible:outline-none focus-visible:shadow-focus"
-                : "rounded px-1.5 py-0.5 text-2xs font-medium text-ink-subtle hover:text-ink focus-visible:outline-none focus-visible:shadow-focus"
-            }
-          >
-            <span aria-hidden>{THEME_GLYPH[option]}</span>
-          </button>
-        );
-      })}
-    </fieldset>
+      {THEME_CHOICES.map((option) => (
+        <option key={option.id} value={option.id}>
+          {option.label}
+        </option>
+      ))}
+    </select>
   );
 }

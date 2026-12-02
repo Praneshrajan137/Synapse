@@ -39,18 +39,18 @@ export function BuildSHAChip() {
       title={title}
       aria-label={`Build version ${shortSha(BUILD_SHA)} — click to copy`}
       className={cn(
-        "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-2xs font-mono",
-        "transition-colors duration-fast ease-standard",
-        "focus-visible:outline-none focus-visible:shadow-focus",
+        "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-mono",
+        "transition-colors duration-feedback ease-standard",
+        "",
         isPipelineBuild
           ? "bg-surface-raised text-ink-muted hover:text-ink"
-          : "bg-signal-warning/15 text-signal-warning hover:bg-signal-warning/25",
+          : "bg-surface-sunken text-ink-muted hover:bg-surface-sunken",
       )}
     >
       <span aria-hidden>#</span>
       <span>{shortSha(BUILD_SHA)}</span>
       {copied && (
-        <span aria-live="polite" className="text-signal-success">
+        <span aria-live="polite" className="text-ink-muted">
           copied
         </span>
       )}

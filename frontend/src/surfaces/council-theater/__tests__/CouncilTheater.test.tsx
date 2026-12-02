@@ -21,6 +21,11 @@ vi.mock("@hooks/use-decision", () => ({
   useDecisionQuery: () => queryState.value,
 }));
 
+// Offline is driven explicitly so the not-receiving case can be told apart
+// from a failed load.
+const network = vi.hoisted(() => ({ offline: false }));
+vi.mock("@hooks/use-online-status", () => ({ useOnlineStatus: () => network.offline }));
+
 const DECISION_ID = "11111111-1111-4111-8111-111111111111";
 
 function fixtureDecision(): ConsensusDecision {
@@ -56,6 +61,7 @@ function renderAt(ui: ReactNode, id = DECISION_ID) {
 
 beforeEach(() => {
   queryState.value = {};
+  network.offline = false;
 });
 
 describe("CouncilTheater surface", () => {
@@ -71,6 +77,21 @@ describe("CouncilTheater surface", () => {
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/Decision unavailable/);
     expect(alert).toHaveTextContent(/not found/);
+  });
+
+  // ADR-065 3.9: a failed load is a fault; being offline is "not receiving",
+  // which is neutral, so the two never share the fault colour.
+  it("draws a failed load as a fault and being offline as neutral", () => {
+    queryState.value = { isLoading: false, isError: true, error: new Error("not found") };
+    const failed = renderAt(<CouncilTheater />);
+    expect(screen.getByRole("alert").className).toMatch(/\btext-fault-fg\b/);
+    failed.unmount();
+
+    network.offline = true;
+    renderAt(<CouncilTheater />);
+    const offline = screen.getByRole("alert");
+    expect(offline).toHaveTextContent(/You're offline/);
+    expect(offline.className).not.toMatch(/fault|danger|risk/);
   });
 
   it("renders the choreography and a deep-link back to the analyst detail", () => {
