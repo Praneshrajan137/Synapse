@@ -713,9 +713,39 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
   2026-12-03T11:43:05Z: 23 checks passed and 3 were skipped; its head contained `main` (`44d9eee`).
   - The workflow's sha256 is now **`b2b5a90790c7ab2f4ab0a0f230d354de26e1a3c717501008094b8d70cf97eb12`**.
   - The old rehearsed digest `45c5c4b1...` no longer names `main`'s workflow, so rehearsals ran
-    again on `main`. Rehearse 47099126680 succeeded, 11:46:18Z to 11:48:04Z. Dry run 47099664734
-    was dispatched at 11:49:46Z.
-- **#136** (the words, findings 2 to 5, 9b and the nits) is open, synced with `main` at `829d5e2`.
+    again on `main` (S7-M-30).
+- **#136 merged** (the words: findings 2 to 5, 9b and the nits) as **`38215f5`** at
+  2026-12-03T12:06:03Z: 23 checks passed and 3 were skipped; its head `829d5e2` contained `main`
+  (`ab0e55b`). The four checkers held on `main` after it (measured: `check_prereg` 1 s,
+  `check_freeze_w` 1 s, `check_deviation_1` 0 s, `check_freeze_c` 3 s), and the workflow's sha256
+  is still `b2b5a907...`.
+- **S7-M-30 The rehearsals of the guarded workflow on `main` (measured 2026-12-03).**
+  - **Rehearse 47099126680**, at `ab0e55b`, ran 11:46:18Z to 11:48:04Z. The run checker of #135
+    passes it in full with the new digest `b2b5a907...`: one job, image `ubuntu-26.04
+    20261122.9.1`, and all three relays verified round 34052212.
+  - **Dry run 47099664734**, at `ab0e55b`, ran 11:49:46Z to 12:08:15Z: 102 jobs, every one
+    succeeded.
+  - **The re-run exercise, run 47102719313**, at `38215f5`, was dispatched at 12:08:43Z.
+    - At 12:16:22Z the run held 33 artifacts (the preflight's report and 32 parts), and it was
+      cancelled. It completed at 12:17:09Z: 33 jobs had succeeded and 69 were cancelled.
+    - `gh run rerun --failed` completed it, with 102 artifacts held, by 12:28:54Z: every job
+      succeeded.
+    - Then the whole run was re-run, as the mistake the second review's finding 1 feared.
+- **S7-M-31 One server error ended a whole run check (measured 2026-12-03).**
+  - The run checker reads a run through a few hundred `gh` calls, and any one failing ended the
+    check with no archive.
+  - The first check of dry run 47099664734, with the checker at `ab0e55b`, met HTTP 503 on one
+    artifact's zip after 569 s.
+  - The next, through `after_run.sh` at `38215f5`, met HTTP 503 on another artifact. The script's
+    failure path held as written: it printed the checker's last error lines and its advice to run
+    it again, and exited 1.
+  - The same class as the HTTP 502 met while #133's archive was gathered. Creating #137's pull
+    request then met an HTTP 499; the list of pull requests showed none, and the second try
+    created it.
+  - **Repair: #137.** Every `gh` read is tried again after a failure that says nothing about the
+    run (HTTP 5xx or 429, a timeout, a dropped connection), up to six tries, with ADR-016's Full
+    Jitter; any other failure, a 404 included, is an answer and is returned at once. Its tests fail
+    on each of 7 plants.
 
 ### The attempt's plan, amended after the review
 
@@ -778,6 +808,9 @@ The gate's section 8 below stays as approved. Where the following differ from it
   - It is run without `-I`, because `-I` keeps the root off the import path and `scripts` would not
     import (the second review's finding 10b). The clone is `main` as fetched, so nothing at its root
     is foreign (E-TP-22).
+  - Measured on 2026-12-03 at `ab0e55b`, with a nonce that has no record: the command imports and
+    refuses ("no attempt record ...; run scripts.confirm.attempt first", exit 1); with `-I`, the
+    import fails (`No module named 'scripts.confirm'`).
 - **The Dec 9 and Dec 10 steps, exactly.**
   - #129 (this record and ADR-065) merges first, so that the sums cover both.
   - **Dec 9**, on `confirm/attempt-record` off `main`:
