@@ -10,9 +10,9 @@ Before any result existed, three claims were sealed: SYNAPSE is never materially
 
 No. SYNAPSE was never materially worse than the rule (C1 holds), but it was not shown better by the margin anywhere: not in the three shock cells (C2), and not in waste at equal fill (C3).
 
-That C2 would not be shown was expected (ADR-063, F-43). On development seeds, SYNAPSE's surge response, the one challenger it trusts, gained about 2 a store-day in S1, where C2's test needed a mean gain of about 16.4; even an instrument told of a surge the moment it begins gains only about 23. In S2 and S3 no challenger is trusted for a supplier's delay or outage, and on development seeds SYNAPSE placed exactly the incumbent's orders there. That C3 would not be shown was expected too (F-44): even perfect knowledge of each day's demand level, added to the incumbent's own rule for short shelf lives, cuts the cost of waste in L by about 6 a store-day, against a margin of 14.5. These expectations were recorded after the claims were sealed and before the round, all on development seeds: in ADR-063, in `docs/truth/composition/power.json`, and as findings F-43 and F-44 in `docs/truth/log/session-06.md`.
+That C2 would not be shown was expected (ADR-063, F-43). On development seeds, SYNAPSE's surge response, the one challenger it trusts, gained about 2 a store-day in S1, where C2's test needed a mean gain of about 16.4; even an instrument told of a surge the moment it begins gains only about 23. In S2 and S3 no challenger is trusted for a supplier's delay or outage, and on development seeds SYNAPSE placed exactly the incumbent's orders there. That C3 would not be shown was expected (F-44): even perfect knowledge of each day's demand level, added to the incumbent's own rule for short shelf lives, cuts the cost of waste in L by about 6 a store-day, against a margin of 14.5. These expectations were recorded after the claims were sealed and before the round, all on development seeds: in ADR-063, in `docs/truth/composition/power.json`, and as findings F-43 and F-44 in `docs/truth/log/session-06.md`.
 
-In the confirmatory run anyone can check it: its seeds come from drand round 34714612, a public random number nobody could know in advance, whose number PREREG-1 fixed before it was emitted; the code, the analysis and this page's wording for every possible outcome were frozen and anchored in Bitcoin before that round, so the run's numbers only choose which words appear; and one Python command recomputes every number from the run's raw parts.
+In the confirmatory run anyone can check it: its seeds come from drand round 34714612, a public random number nobody could know in advance, whose number PREREG-1 fixed before it was emitted; the code and the analysis were frozen and anchored in Bitcoin before that round, and this page's wording for every possible outcome is committed before it, so the run's numbers only choose which words appear; and one Python command recomputes every number from the run's raw parts.
 
 ## On W, the sealed world (primary)
 
@@ -66,13 +66,13 @@ Margins: C2-S1 16.02, C2-S2 14.53, C2-S3 14.53, C3 14.53. A gain bound must exce
 | The lane rule (Freshness Guardian) | 0.00 [0.00, 0.00] | +552.12 [+544.71, +559.17] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | measured effect |
 | The surge response (Disruption Shield) | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | +2.09 [+1.78, +2.47] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | no measured effect |
 
-D-4(a), the operator's autonomy mark, asks more than C1: a zero margin. A challenger may act only where its executed actions do not raise cost at the upper end of a 95% interval and do not lower fill by more than a point. It is reported beside C1 against two comparators: the cell's selected incumbent, as PREREG-1 section 7 reads, and the lane incumbent SYNAPSE holds, which its trust map uses. Against the cell's incumbent it fails in N by construction, as declared before any result: SYNAPSE holds the incumbent version that loses least across the cells it cannot tell apart (I2-P), which costs about 2.2 a store-day more than N's own (ADR-063).
+D-4(a), the operator's autonomy mark, asks more than C1: a zero margin. A challenger may act only where its executed actions do not raise cost at the upper end of a 95% interval and do not lower fill by more than a point. It is reported beside C1 against two comparators: the cell's selected incumbent, as PREREG-1 section 7 reads, and the lane incumbent SYNAPSE holds, which its trust map uses. Against the cell's incumbent it was expected to fail in N, as declared before any result: SYNAPSE holds the incumbent version that loses least across the cells it cannot tell apart (I2-P), which on development seeds cost about 2.2 a store-day more than N's own (ADR-063).
 
 ## On W-d1, the calibration's other reading (beside W)
 
 ![W-d1](figures/forest-W-d1.svg)
 
-On W-d1, the world recalibrated under deviation 1, every verdict is the same.
+On W-d1, the world recalibrated under deviation 1, every claim and every named component has the same verdict as on W.
 
 ### C1: never materially worse
 
@@ -122,7 +122,7 @@ Margins: C2-S1 16.06, C2-S2 14.53, C2-S3 14.53, C3 14.53. A gain bound must exce
 | The lane rule (Freshness Guardian) | 0.00 [0.00, 0.00] | +446.91 [+441.30, +452.53] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | measured effect |
 | The surge response (Disruption Shield) | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | +2.48 [+2.06, +2.98] | 0.00 [0.00, 0.00] | 0.00 [0.00, 0.00] | no measured effect |
 
-D-4(a), the operator's autonomy mark, asks more than C1: a zero margin. A challenger may act only where its executed actions do not raise cost at the upper end of a 95% interval and do not lower fill by more than a point. It is reported beside C1 against two comparators: the cell's selected incumbent, as PREREG-1 section 7 reads, and the lane incumbent SYNAPSE holds, which its trust map uses. Against the cell's incumbent it fails in N by construction, as declared before any result: SYNAPSE holds the incumbent version that loses least across the cells it cannot tell apart (I2-P), which costs about 2.2 a store-day more than N's own (ADR-063).
+D-4(a), the operator's autonomy mark, asks more than C1: a zero margin. A challenger may act only where its executed actions do not raise cost at the upper end of a 95% interval and do not lower fill by more than a point. It is reported beside C1 against two comparators: the cell's selected incumbent, as PREREG-1 section 7 reads, and the lane incumbent SYNAPSE holds, which its trust map uses. Against the cell's incumbent it was expected to fail in N, as declared before any result: SYNAPSE holds the incumbent version that loses least across the cells it cannot tell apart (I2-P), which on development seeds cost about 2.2 a store-day more than N's own (ADR-063).
 
 ## Description, not claims
 

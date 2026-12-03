@@ -2,7 +2,7 @@
   "about": "The words that report PREREG-1's confirmatory run, one for every outcome each claim can have, written before the round (truth session 7, A6) and chosen by the computed verdicts alone. After the round they are never edited: a change is reported as one. Numbers fill the braces; every cell-level sentence carries its interval.",
   "run_kind": {
     "dry-run": "These numbers come from the dry run: development seeds D3 stand in for the confirmatory round, which did not exist when they were computed. They are a rehearsal, not results.",
-    "attempt": "These numbers come from the confirmatory run on drand round {round}, whose seeds nobody could know before 2026-12-11T00:00:00Z: the one run that PREREG-1, the pre-registration sealed on 2026-11-19, set in advance to test its claims."
+    "attempt": "These numbers come from the confirmatory run on drand round {round}, whose seeds nobody could know before 2026-12-11T00:00:00Z: the first complete run on those seeds, which PREREG-1, the pre-registration sealed on 2026-11-19, set in advance as the test of its claims."
   },
   "headline": {
     "claimed": "Before any result existed, three claims were sealed: SYNAPSE is never materially worse than a strong ordering rule (C1); it is materially better where shocks arrive unannounced (C2); and it wastes less at equal fill where shelf lives are short (C3).",
@@ -17,9 +17,13 @@
       "C1-fails_C2-some_C3-holds": "Not cleanly. SYNAPSE was not shown to stay within the margin of the rule in {c1_cells} (C1 fails), yet it was materially better in {c2_cells} (C2) and wasted materially less where shelf lives are short (C3)."
     },
     "c1_worse": "In {cells}, the whole interval lies beyond the margin: there SYNAPSE was materially worse than the rule.",
+    "qualified": {
+      "deviations": "These are the verdicts of the first complete run, which PREREG-1 makes primary. Deviations below lists every departure from the plan; where it lists a run corrected for a defect, on the same seeds, a claim is supported only if it passes in that run too (PREREG-1 section 5).",
+      "unchecked": "The run checker did not pass this run in full: Deviations below says so, and the checker's archived report names each check that failed."
+    },
     "check": {
-      "dry-run": "In the confirmatory run anyone can check it: its seeds come from drand round 34714612, a public random number nobody could know in advance, whose number PREREG-1 fixed before it was emitted; the code, the analysis and this page's wording for every possible outcome were frozen and anchored in Bitcoin before that round, so the run's numbers only choose which words appear; and one Python command recomputes every number from the run's raw parts.",
-      "attempt": "Anyone can check it: the seeds came from drand round {round}, a public random number nobody could know in advance, whose number PREREG-1 fixed before it was emitted; the code, the analysis and this page's wording for every possible outcome were frozen and anchored in Bitcoin before that round, so the run's numbers only chose which words appear; and one Python command recomputes every number here from the run's raw parts."
+      "dry-run": "In the confirmatory run anyone can check it: its seeds come from drand round 34714612, a public random number nobody could know in advance, whose number PREREG-1 fixed before it was emitted; the code and the analysis were frozen and anchored in Bitcoin before that round, and this page's wording for every possible outcome is committed before it, so the run's numbers only choose which words appear; and one Python command recomputes every number from the run's raw parts.",
+      "attempt": "Anyone can check it: the seeds came from drand round {round}, a public random number nobody could know in advance, whose number PREREG-1 fixed before it was emitted; the code and the analysis were frozen and anchored in Bitcoin before that round, and this page's wording for every possible outcome was committed before it, so the run's numbers only chose which words appear; and one Python command recomputes every number here from the run's raw parts."
     }
   },
   "expected": {
@@ -29,7 +33,7 @@
       "some": "C2 was shown in {c2_cells} against what was expected (ADR-063, F-43): on development seeds, SYNAPSE's surge response, the one challenger it trusts, gained about 2 a store-day in S1, where C2's test needed a mean gain of about 16.4."
     },
     "C3": {
-      "fails": "That C3 would not be shown was expected too (F-44): even perfect knowledge of each day's demand level, added to the incumbent's own rule for short shelf lives, cuts the cost of waste in L by about 6 a store-day, against a margin of 14.5.",
+      "fails": "That C3 would not be shown was expected (F-44): even perfect knowledge of each day's demand level, added to the incumbent's own rule for short shelf lives, cuts the cost of waste in L by about 6 a store-day, against a margin of 14.5.",
       "holds": "C3 held against what was expected (F-44): even perfect knowledge of each day's demand level was measured to cut the cost of waste in L by only about 6 a store-day, against a margin of 14.5."
     },
     "source": "These expectations were recorded after the claims were sealed and before the round, all on development seeds: in ADR-063, in `docs/truth/composition/power.json`, and as findings F-43 and F-44 in `docs/truth/log/session-06.md`."
@@ -66,14 +70,14 @@
     "fails_both": "C3 is not shown on {world}: the cost of SYNAPSE's waste changed by {waste} a store-day (upper bound {waste_bound}; the claim needed it below -{margin}), and its fill was not shown to fall by less than a point (lower bound {fill_bound} points)."
   },
   "autonomy": {
-    "about": "D-4(a), the operator's autonomy mark, asks more than C1: a zero margin. A challenger may act only where its executed actions do not raise cost at the upper end of a 95% interval and do not lower fill by more than a point. It is reported beside C1 against two comparators: the cell's selected incumbent, as PREREG-1 section 7 reads, and the lane incumbent SYNAPSE holds, which its trust map uses. Against the cell's incumbent it fails in N by construction, as declared before any result: SYNAPSE holds the incumbent version that loses least across the cells it cannot tell apart (I2-P), which costs about 2.2 a store-day more than N's own (ADR-063).",
+    "about": "D-4(a), the operator's autonomy mark, asks more than C1: a zero margin. A challenger may act only where its executed actions do not raise cost at the upper end of a 95% interval and do not lower fill by more than a point. It is reported beside C1 against two comparators: the cell's selected incumbent, as PREREG-1 section 7 reads, and the lane incumbent SYNAPSE holds, which its trust map uses. Against the cell's incumbent it was expected to fail in N, as declared before any result: SYNAPSE holds the incumbent version that loses least across the cells it cannot tell apart (I2-P), which on development seeds cost about 2.2 a store-day more than N's own (ADR-063).",
     "met": "met",
     "not_met": "not met"
   },
   "ablation": {
     "effect": "{component} has a measured effect: removing it {direction} SYNAPSE's own cost by {ab_size} a store-day in {cell_name} [90%: {ab_lo}, {ab_hi}], an interval wholly outside the margin of {margin}.",
     "no_measured_effect": "{component} has an effect too small to count by PREREG-1's rule (\"no measured effect\"): in every cell, the 90% interval of what removing it changes lies within the margin either side of zero; in {cell_name} it is {ab_mean} [90%: {ab_lo}, {ab_hi}].",
-    "crosses_margin": "{component} is not classed by PREREG-1's rule: in {cell_name}, the 90% interval of what removing it changes, [{ab_lo}, {ab_hi}], crosses the margin of {margin}, so it lies neither inside nor wholly outside it."
+    "crosses_margin": "{component} misses PREREG-1's \"no measured effect\" without showing an effect beyond the margin: in {cell_name}, the 90% interval of what removing it changes, [{ab_lo}, {ab_hi}], crosses the margin of {margin}, lying neither within it nor wholly outside it."
   },
   "direction": {
     "raises": "raises",
@@ -84,8 +88,34 @@
     "surge_today@P/surge": "The surge response (Disruption Shield)"
   },
   "world_compare": {
-    "same": "On W-d1, the world recalibrated under deviation 1, every verdict is the same.",
-    "differs": "On W-d1, the world recalibrated under deviation 1, the verdict differs: {verdict}. W is primary, as sealed; the difference is reported, not resolved."
+    "same": "On W-d1, the world recalibrated under deviation 1, every claim and every named component has the same verdict as on W.",
+    "differs": "On W-d1, the world recalibrated under deviation 1, not every verdict is W's. {differences} W is primary, as sealed; each difference is reported, not resolved.",
+    "difference": "{subject} {on_d1} on W-d1 but {on_w} on W.",
+    "subject": {
+      "C1": "C1",
+      "C2": "C2 in {cell_name}",
+      "C3": "C3",
+      "ablation": "{component}"
+    },
+    "verdict": {
+      "C1": {
+        "holds": "holds",
+        "fails": "fails"
+      },
+      "C2": {
+        "passed": "is shown",
+        "not_passed": "is not shown"
+      },
+      "C3": {
+        "holds": "holds",
+        "fails": "is not shown"
+      },
+      "ablation": {
+        "effect": "has a measured effect",
+        "no_measured_effect": "has an effect too small to count",
+        "crosses_margin": "has an interval crossing the margin"
+      }
+    }
   },
   "cells": {
     "N": "N (no shock)",
@@ -96,22 +126,28 @@
   },
   "short": {
     "c1": {
-      "holds": "holds in every cell; closest in {closest}: upper bound {closest_hi} against {closest_margin}",
-      "fails": "fails in {cells}"
+      "holds": "holds in every cell; closest in {closest}: cost's upper bound {closest_hi} against a margin of {closest_margin}",
+      "fails_cost": "fails in {cells}; farthest in {farthest}: cost's upper bound {farthest_hi} against a margin of {farthest_margin}",
+      "fails_fill": "fails in {cells}; farthest in {farthest}: fill's lower bound {farthest_fill_lo} points against -1.00"
     },
     "c2_cell": {
       "passed": "materially better: gain {gain} [{gain_lo}, {gain_hi}], margin {margin}",
-      "identical": "no challenger acted, so exactly the incumbent's orders: {mean} [{lo}, {hi}]",
+      "identical": "no challenger acted, so exactly the incumbent's orders: cost difference {mean} [{lo}, {hi}]",
       "below_margin": "a gain below the margin: {gain} [{gain_lo}, {gain_hi}], margin {margin}",
       "better_not_by_margin": "not shown better by the margin: gain {gain} [{gain_lo}, {gain_hi}], margin {margin}",
-      "no_difference_shown": "not shown better by the margin: {mean} [{lo}, {hi}], margin {margin}",
-      "worse": "costlier: {mean} [{lo}, {hi}]"
+      "no_difference_shown": "not shown better by the margin: cost difference {mean} [{lo}, {hi}], margin {margin}",
+      "worse": "costlier: cost difference {mean} [{lo}, {hi}]"
     },
     "c3": {
       "holds": "holds: waste cost {waste}, upper bound {waste_bound}, below -{margin}",
       "fails_waste": "not shown: waste cost {waste}, upper bound {waste_bound}; needed below -{margin}",
       "fails_fill": "not shown: fill not shown within a point (lower bound {fill_bound})",
       "fails_both": "not shown: waste cost {waste}, upper bound {waste_bound}, needed below -{margin}; and fill not shown within a point (lower bound {fill_bound})"
+    },
+    "ablation": {
+      "effect": "measured effect",
+      "no_measured_effect": "no measured effect",
+      "crosses_margin": "crosses the margin"
     }
   },
   "seed_check": {
@@ -121,12 +157,17 @@
   "deviations": {
     "none": "The confirmatory run itself departed from nothing sealed: one pushed record and one workflow run, every part and the merge started with the fixed command, and the run checker passed it in full.",
     "dry-run": "This dry run is a rehearsal and spends no record; the confirmatory run's own deviations, if any, will be listed here.",
-    "listed": "The confirmatory run's own deviations are the rows after deviation 1 above; each is recorded with its reason, and the run checker's report is archived with the run.",
+    "listed": "The confirmatory run's own deviations are the rows after deviation 1 above, each recorded with its reason; the run checker's report is archived with the run. Where a row is a run corrected for a defect, PREREG-1 section 5 holds: the first complete run stays primary and its verdicts stand, the corrected run uses the same seeds, and a claim is supported only if it passes in both.",
     "unchecked": "The run checker did not pass this run in full: its report, archived with the run, names each check that failed. The numbers here are the run's as it was."
+  },
+  "attested": {
+    "checked": "The run checker (`python -m scripts.check_run`) passed this run in full, every attestation included: each part and both results files are attested to that workflow. Check one with",
+    "dry-run": "The run checker (`python -m scripts.check_run`) verifies that each part and both results files are attested to that workflow, as it did for this dry run. Check one with",
+    "unchecked": "The run checker (`python -m scripts.check_run`) did not pass this run in full: Deviations below says so, and its archived report names each check that failed, attestations included. Check any part's or results file's attestation with"
   },
   "run_itself": {
     "dry-run": "The confirmatory run is one attempt record, a file committed to this repository before the run that names the round and a one-time code, and one workflow run of `.github/workflows/confirm.yml`.",
     "none": "One attempt record, a file committed to this repository before the run that names the round and a one-time code, and one workflow run of `.github/workflows/confirm.yml`.",
-    "listed": "The pushed records and workflow runs are those the deviations above list, on `.github/workflows/confirm.yml`."
+    "listed": "The attempt record, a file committed to this repository before the run that names the round and a one-time code, and the workflow run of `.github/workflows/confirm.yml`; Deviations below lists every departure, any other record or run included."
   }
 }

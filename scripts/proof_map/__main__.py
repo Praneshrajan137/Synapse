@@ -34,14 +34,17 @@ def build() -> dict[str, bytes]:
     }
     words = w.load()
     template = (ROOT / "docs" / "truth" / "proof" / "PROOF.template.md").read_text(encoding="utf-8")
+    deviations, checked = inputs.deviations, inputs.checked()
     files = {
         "MAP.md": render.map_markdown(
-            results, frozen, inputs.kind, ROUND, words, inputs.deviations, inputs.checked()
+            results, frozen, inputs.kind, ROUND, words, deviations, checked
         ).encode("utf-8"),
         "PROOF.md": render.proof_markdown(
-            results, inputs.kind, ROUND, words, template, inputs.deviations
+            results, inputs.kind, ROUND, words, template, deviations, checked
         ).encode("utf-8"),
-        "map.json": render.map_json(results, inputs.kind, inputs.label, ROUND, words),
+        "map.json": render.map_json(
+            results, inputs.kind, inputs.label, ROUND, words, deviations, checked
+        ),
     }
     for world in recompute.WORLDS:
         files[f"figures/forest-{world}.svg"] = render.forest_svg(

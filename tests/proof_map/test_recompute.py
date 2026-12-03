@@ -127,6 +127,7 @@ def test_an_attempt_s_signature_must_be_drand_s_of_its_round() -> None:
     ("change", "named"),
     [
         ({"kind": "attempt", "nonce": "0" * 32}, "archived report"),
+        ({}, "archived report"),
         ({"deviations": [{"number": "2"}]}, "each deviation"),
         ({"deviations": "none"}, "each deviation"),
     ],
@@ -137,3 +138,45 @@ def test_inputs_name_the_report_and_well_formed_deviations(
     document = {"label": "x", "kind": "dry-run", "parts": "p", "results": "r", **change}
     with pytest.raises(SystemExit, match=named):
         rc.load_inputs(_inputs(tmp_path, document))
+
+
+NONCE = "0123456789abcdef" * 2
+
+
+def _report(tmp_path: Path, **fields: Any) -> Path:
+    path = tmp_path / "report.json"
+    path.write_text(json.dumps({"run": 1, "checks": [], **fields}), encoding="utf-8")
+    return path
+
+
+def _attempt(report: Path | None) -> rc.Inputs:
+    return rc.Inputs("x", "attempt", NONCE, Path("p"), Path("r"), report=report)
+
+
+@pytest.mark.parametrize(
+    ("fields", "named"),
+    [
+        ({"mode": "dry-run", "nonce": "", "ok": True}, "report is of mode 'dry-run'"),
+        ({"mode": "attempt", "nonce": "f" * 32, "ok": True}, "nonce 'fff+', not this run's"),
+        ({"mode": "attempt", "nonce": NONCE}, "neither ok nor not ok"),
+        ({"mode": "attempt", "nonce": NONCE, "ok": "yes"}, "neither ok nor not ok"),
+    ],
+)
+def test_only_the_run_s_own_report_says_whether_it_was_checked(
+    fields: dict[str, Any], named: str, tmp_path: Path
+) -> None:
+    with pytest.raises(SystemExit, match=named):
+        _attempt(_report(tmp_path, **fields)).checked()
+
+
+@pytest.mark.parametrize("ok", [True, False])
+def test_the_run_s_own_report_says_whether_it_was_checked(ok: bool, tmp_path: Path) -> None:
+    assert _attempt(_report(tmp_path, mode="attempt", nonce=NONCE, ok=ok)).checked() is ok
+    report = _report(tmp_path, mode="dry-run", nonce="", ok=ok)
+    assert rc.Inputs("x", "dry-run", "", Path("p"), Path("r"), report=report).checked() is ok
+    with pytest.raises(SystemExit, match="no archived report"):
+        _attempt(None).checked()
+
+
+def test_the_stand_in_s_report_is_its_own_and_passed() -> None:
+    assert rc.load_inputs(ROOT / "docs" / "truth" / "proof" / "map-inputs.json").checked() is True
