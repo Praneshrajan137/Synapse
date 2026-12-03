@@ -34,13 +34,13 @@ the same pair.
 
 ## Summary
 
-Parsed 27 workflow file(s), 82 job(s), 543 step(s).
+Parsed 27 workflow file(s), 84 job(s), 554 step(s).
 
 | Trigger | Jobs executing | Jobs conditional | Jobs NOT EXECUTED | Steps blocking | Steps advisory | Steps conditional |
 |---|---|---|---|---|---|---|
-| push:main | 6 | 39 | 37 | 44 | 0 | 228 |
-| pull_request | 19 | 41 | 22 | 120 | 4 | 249 |
-| tag:v* | 3 | 3 | 76 | 18 | 0 | 29 |
+| push:main | 6 | 41 | 37 | 44 | 0 | 239 |
+| pull_request | 19 | 43 | 22 | 120 | 4 | 260 |
+| tag:v* | 3 | 3 | 78 | 18 | 0 | 29 |
 
 ## Job selection
 
@@ -111,8 +111,10 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/policy.yml::audit-immutability | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more) |
 | push:main | .github/workflows/policy.yml::license-policy | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more) |
 | push:main | .github/workflows/policy.yml::policy-summary | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more); needs 'twin-oracle', which is conditional; needs 'dpdpa', which is conditional; needs 'audit-immutability', which is conditional; needs 'license-policy', which is conditional |
-| push:main | .github/workflows/proof.yml::workflow | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +2 more) |
-| push:main | .github/workflows/proof.yml::run-checker | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +2 more) |
+| push:main | .github/workflows/proof.yml::workflow | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +6 more) |
+| push:main | .github/workflows/proof.yml::run-checker | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +6 more) |
+| push:main | .github/workflows/proof.yml::proof-map | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +6 more) |
+| push:main | .github/workflows/proof.yml::proof-map-macos | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +6 more) |
 | push:main | .github/workflows/publish-audit-anchor.yml::anchor | NOT EXECUTED | if: false in push:main |
 | push:main | .github/workflows/publish-audit-anchor.yml::publish | CONDITIONAL | path-filtered (paths: infrastructure/audit_anchors/**) |
 | push:main | .github/workflows/regenerate-truth-docs.yml::regenerate | NOT EXECUTED | workflow on: has no push trigger |
@@ -193,8 +195,10 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/policy.yml::audit-immutability | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more) |
 | pull_request | .github/workflows/policy.yml::license-policy | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more) |
 | pull_request | .github/workflows/policy.yml::policy-summary | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more); needs 'twin-oracle', which is conditional; needs 'dpdpa', which is conditional; needs 'audit-immutability', which is conditional; needs 'license-policy', which is conditional |
-| pull_request | .github/workflows/proof.yml::workflow | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +2 more) |
-| pull_request | .github/workflows/proof.yml::run-checker | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +2 more) |
+| pull_request | .github/workflows/proof.yml::workflow | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +6 more) |
+| pull_request | .github/workflows/proof.yml::run-checker | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +6 more) |
+| pull_request | .github/workflows/proof.yml::proof-map | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +6 more) |
+| pull_request | .github/workflows/proof.yml::proof-map-macos | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +6 more) |
 | pull_request | .github/workflows/publish-audit-anchor.yml::anchor | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/publish-audit-anchor.yml::publish | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/regenerate-truth-docs.yml::regenerate | CONDITIONAL | unparsable if: (unparsable at offset 126: "*.name, 'regenerate-") |
@@ -277,6 +281,8 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | tag:v* | .github/workflows/policy.yml::policy-summary | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/proof.yml::workflow | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/proof.yml::run-checker | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/proof.yml::proof-map | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/proof.yml::proof-map-macos | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/publish-audit-anchor.yml::anchor | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/publish-audit-anchor.yml::publish | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/regenerate-truth-docs.yml::regenerate | NOT EXECUTED | workflow on: has no push trigger |
@@ -554,6 +560,17 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/proof.yml::run-checker | The test runner, YAML, and the linters the kernel job uses | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/proof.yml::run-checker | A correct run passes, and every planted mismatch fails the check that names it | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/proof.yml::run-checker | Lint and strict typing of the run checker | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/proof.yml::proof-map | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/proof.yml::proof-map | uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/proof.yml::proof-map | The runner's locked environment, every wheel by its hash (the map recomputes with the frozen code) | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/proof.yml::proof-map | The test runner and the linters the kernel job uses | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/proof.yml::proof-map | Every outcome has its words, and every unfaithful results file is refused | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/proof.yml::proof-map | The map reproduces byte for byte from the committed parts | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/proof.yml::proof-map | Lint and strict typing of the map's generator | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/proof.yml::proof-map-macos | Checkout (informational probe) | CONDITIONAL | conditional - advisory (named) |
+| push:main | .github/workflows/proof.yml::proof-map-macos | Python 3.11.9, the last 3.11 built for macOS (informational probe) | CONDITIONAL | conditional - advisory (named) |
+| push:main | .github/workflows/proof.yml::proof-map-macos | The runner's locked environment (informational probe) | CONDITIONAL | conditional - advisory (named) |
+| push:main | .github/workflows/proof.yml::proof-map-macos | The map reproduces byte for byte on macOS arm64 (informational probe) | CONDITIONAL | conditional - advisory (named) |
 | push:main | .github/workflows/publish-audit-anchor.yml::anchor | - | NOT EXECUTED | if: false in push:main |
 | push:main | .github/workflows/publish-audit-anchor.yml::publish | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/publish-audit-anchor.yml::publish | Identify new anchor files | CONDITIONAL | conditional - blocking |
@@ -902,6 +919,17 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/proof.yml::run-checker | The test runner, YAML, and the linters the kernel job uses | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/proof.yml::run-checker | A correct run passes, and every planted mismatch fails the check that names it | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/proof.yml::run-checker | Lint and strict typing of the run checker | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/proof.yml::proof-map | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/proof.yml::proof-map | uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/proof.yml::proof-map | The runner's locked environment, every wheel by its hash (the map recomputes with the frozen code) | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/proof.yml::proof-map | The test runner and the linters the kernel job uses | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/proof.yml::proof-map | Every outcome has its words, and every unfaithful results file is refused | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/proof.yml::proof-map | The map reproduces byte for byte from the committed parts | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/proof.yml::proof-map | Lint and strict typing of the map's generator | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/proof.yml::proof-map-macos | Checkout (informational probe) | CONDITIONAL | conditional - advisory (named) |
+| pull_request | .github/workflows/proof.yml::proof-map-macos | Python 3.11.9, the last 3.11 built for macOS (informational probe) | CONDITIONAL | conditional - advisory (named) |
+| pull_request | .github/workflows/proof.yml::proof-map-macos | The runner's locked environment (informational probe) | CONDITIONAL | conditional - advisory (named) |
+| pull_request | .github/workflows/proof.yml::proof-map-macos | The map reproduces byte for byte on macOS arm64 (informational probe) | CONDITIONAL | conditional - advisory (named) |
 | pull_request | .github/workflows/publish-audit-anchor.yml::anchor | - | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/publish-audit-anchor.yml::publish | - | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/regenerate-truth-docs.yml::regenerate | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
@@ -1109,6 +1137,8 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | tag:v* | .github/workflows/policy.yml::policy-summary | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/proof.yml::workflow | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/proof.yml::run-checker | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/proof.yml::proof-map | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/proof.yml::proof-map-macos | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/publish-audit-anchor.yml::anchor | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/publish-audit-anchor.yml::publish | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/regenerate-truth-docs.yml::regenerate | - | NOT EXECUTED | workflow on: has no push trigger |

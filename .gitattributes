@@ -31,3 +31,9 @@ scripts/beacon/go/** text eol=lf
 # its exact bytes (results, logs, attestation bundles) so that sha256s and attestations check on every
 # checkout; no line-ending conversion.
 docs/truth/confirm/**/archive/** -text
+
+# The map and the proof page's content (truth session 7, A6) are compared byte for byte by
+# `python -m scripts.proof_map --check`, and a confirmatory run's results files are attested by their exact
+# bytes; no line-ending conversion of either, on any checkout.
+docs/truth/proof/map/** -text
+docs/truth/confirm/results/** -text
