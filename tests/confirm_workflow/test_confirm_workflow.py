@@ -12,6 +12,8 @@ import copy
 import datetime as dt
 import hashlib
 import importlib.util
+import itertools
+import json
 import re
 import subprocess
 import sys
@@ -407,13 +409,22 @@ def test_a_nonce_with_whitespace_is_refused_not_stripped(
 def test_a_run_s_title_names_the_nonce_whatever_its_spacing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def gh(*args: str) -> str:
-        if "/workflows/" in args[1]:
-            return f"11\tconfirm attempt  {NONCE}\n12\tconfirm attempt {NONCE}0\n"
-        return "part W N 0/10\tcompleted\tsuccess\n"
-
-    monkeypatch.setattr(plan, "_gh", gh)
-    assert list(plan.runs_with_nonce("o/r", NONCE)) == [11]
+    pages = Pages(
+        {
+            "repos/o/r/actions/workflows/confirm.yml/runs": [
+                {"id": 11, "display_title": f"confirm attempt  {NONCE}"},
+                {"id": 12, "display_title": f"confirm attempt {NONCE}0"},
+            ],
+            "repos/o/r/actions/runs/11/jobs?filter=all": [
+                {"id": 1, "name": "part W N 0/10", "status": "completed", "conclusion": "success"}
+            ],
+        }
+    )
+    monkeypatch.setattr(plan, "_call", pages)
+    assert plan.runs_with_nonce("o/r", NONCE) == {
+        11: [plan.Job("part W N 0/10", "completed", "success")]
+    }
+    assert all("per_page=32&page=1" in url for url in pages.urls)
 
 
 def test_the_guard_tells_each_job_whether_this_run_holds_its_artifact(
@@ -429,6 +440,7 @@ def test_the_guard_tells_each_job_whether_this_run_holds_its_artifact(
         plan.held_line("results", -1)
     monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
     monkeypatch.setenv("GITHUB_RUN_ID", "1")
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "1")
 
     def unreadable(*args: str) -> str:
         raise subprocess.CalledProcessError(1, ["gh"])
@@ -466,6 +478,251 @@ def test_the_guard_asks_for_this_run_s_artifacts_of_that_name_only(
     assert asked == [
         ("repos/o/r/actions/runs/42/artifacts?name=part-W-N-0", "--jq", ".total_count")
     ]
+
+
+# The guard's second record: the run's earlier executions of the job (truth session 7, C1). While
+# a whole re-run is in progress GitHub's artifact list hides a large share of the run's earlier
+# uploads (measured 2026-12-03, run 47102719313: 45 and then 40 of 100 parts launched again), so the
+# guard holds a job whose earlier execution's upload step succeeded, whatever the list says.
+
+UPLOAD = "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+_IDS = itertools.count(70000)
+
+
+def _record(job: str, attempt: int, conclusion: str | None, upload: str | None) -> dict[str, Any]:
+    """A job record as GitHub's jobs listing gives it; ``upload`` is the upload step's conclusion,
+    or None for a record with no upload step at all (a job cancelled while queued)."""
+    steps = [{"name": "Set up job", "conclusion": "success"}]
+    if upload is not None:
+        steps.append({"name": UPLOAD, "conclusion": upload})
+    return {
+        "id": next(_IDS),
+        "name": job,
+        "run_attempt": attempt,
+        "status": "completed" if conclusion else "queued",
+        "conclusion": conclusion,
+        "steps": steps if conclusion != "cancelled" or upload else [],
+    }
+
+
+class Pages:
+    """A stand-in for ``gh api`` (``plan._call``) over paged listings: ``listings`` maps a path,
+    without its paging, to its items; ``fails(url, call)`` may answer with ``gh``'s error text."""
+
+    def __init__(
+        self,
+        listings: dict[str, list[dict[str, Any]]],
+        key: str = "jobs",
+        fails: Callable[[str, int], str | None] = lambda url, call: None,
+    ) -> None:
+        self.listings, self.key, self.fails = listings, key, fails
+        self.urls: list[str] = []
+
+    def __call__(self, *args: str) -> subprocess.CompletedProcess[str]:
+        url = args[0]
+        self.urls.append(url)
+        said = self.fails(url, len(self.urls))
+        if said is not None:
+            return subprocess.CompletedProcess(list(args), 1, "", said)
+        path, _, query = url.partition("?")
+        params = dict(part.split("=") for part in query.split("&"))
+        base = path + ("?filter=all" if params.get("filter") == "all" else "")
+        size, page = int(params["per_page"]), int(params["page"])
+        items = self.listings[base][(page - 1) * size : page * size]
+        key = "workflow_runs" if "/workflows/" in path else self.key
+        return subprocess.CompletedProcess(list(args), 0, json.dumps({key: items}), "")
+
+
+def _guard(
+    monkeypatch: pytest.MonkeyPatch, attempt: int, listed: int, pages: Pages | None = None
+) -> list[str]:
+    """Run the guard for part-W-L-5 in attempt ``attempt``, its artifacts listing ``listed``; the
+    job records come from ``pages``. Returns the single reads it made."""
+    asked: list[str] = []
+
+    def gh(*args: str) -> str:
+        asked.append(args[0])
+        return f"{listed}\n"
+
+    monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
+    monkeypatch.setenv("GITHUB_RUN_ID", "42")
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", str(attempt))
+    monkeypatch.setattr(plan, "_gh", gh)
+    monkeypatch.setattr(plan, "_call", pages if pages is not None else Pages({}))
+    monkeypatch.setattr(plan.time, "sleep", lambda seconds: None)
+    return asked
+
+
+def _attempts(*per_attempt: list[dict[str, Any]]) -> Pages:
+    return Pages(
+        {
+            f"repos/o/r/actions/runs/42/attempts/{n}/jobs": jobs
+            for n, jobs in enumerate(per_attempt, 1)
+        }
+    )
+
+
+def test_the_guard_holds_a_job_an_earlier_execution_uploaded_though_the_list_hides_it(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pages = _attempts(
+        [
+            _record("part W L 5/10", 1, "success", "success"),
+            _record("part W N 0/10", 1, "failure", "skipped"),
+        ],
+        [_record("part W L 5/10", 2, "success", "skipped")],
+    )
+    _guard(monkeypatch, attempt=3, listed=0, pages=pages)
+    assert plan.held("part-W-L-5") == 0
+    captured = capsys.readouterr()
+    assert captured.out == "uploaded=true\n"
+    assert "attempt 1's job" in captured.err and "launches nothing" in captured.err
+
+
+def test_the_guard_launches_only_when_neither_record_shows_an_upload(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Failed before its upload, cancelled while running, cancelled while queued: none uploaded."""
+    pages = _attempts(
+        [
+            _record("part W L 5/10", 1, "failure", "skipped"),
+            _record("part W L 5/10", 1, "cancelled", "cancelled"),
+            _record("part W L 5/10", 1, "cancelled", None),
+            _record("part W L 4/10", 1, "success", "success"),
+        ]
+    )
+    _guard(monkeypatch, attempt=2, listed=0, pages=pages)
+    assert plan.held("part-W-L-5") == 0
+    captured = capsys.readouterr()
+    assert captured.out == "uploaded=false\n"
+    assert "no earlier execution of its job uploaded it" in captured.err
+
+
+def test_a_first_attempt_or_a_listed_artifact_reads_no_job_records(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for attempt, listed, line in (
+        (1, 0, "uploaded=false"),
+        (1, 1, "uploaded=true"),
+        (4, 1, "uploaded=true"),
+    ):
+        pages = Pages({})
+        _guard(monkeypatch, attempt=attempt, listed=listed, pages=pages)
+        assert plan.held("part-W-L-5") == 0
+        assert capsys.readouterr().out == line + "\n"
+        assert pages.urls == []
+
+
+def test_unreadable_job_records_refuse_before_anything_launches(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for said in ("gh: Not Found (HTTP 404)", "gh: Server Error (HTTP 502)"):
+        pages = _attempts([])
+
+        def fails(url: str, call: int, said: str = said) -> str | None:
+            return said
+
+        pages.fails = fails
+        _guard(monkeypatch, attempt=2, listed=0, pages=pages)
+        assert plan.held("part-W-L-5") == 1
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "could not be read" in captured.err
+
+
+def test_a_succeeded_execution_with_no_upload_step_the_guard_knows_refuses(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A renamed upload step must not read as "never uploaded"."""
+    renamed = _record("part W L 5/10", 1, "success", "success")
+    renamed["steps"][1]["name"] = "Upload this part"
+    _guard(monkeypatch, attempt=2, listed=0, pages=_attempts([renamed]))
+    assert plan.held("part-W-L-5") == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "no upload-artifact step the guard recognises" in captured.err
+
+
+def test_job_records_are_read_attempt_by_attempt_in_small_pages(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    filler = [_record(f"part W-d1 S3 {n}/10", 1, "success", "success") for n in range(10)] * 7
+    for n, record in enumerate(filler):
+        record["id"] = 50000 + n
+    pages = _attempts(filler, [_record("part W L 5/10", 2, "success", "success")])
+    pages.fails = (
+        lambda url, call: "gh: Server Error (HTTP 502)" if "per_page=32&page=2" in url else None
+    )
+    _guard(monkeypatch, attempt=3, listed=0, pages=pages)
+    assert plan.held("part-W-L-5") == 0
+    assert all("--paginate" not in url and "per_page=100" not in url for url in pages.urls)
+    assert pages.urls[0] == "repos/o/r/actions/runs/42/attempts/1/jobs?per_page=32&page=1"
+    assert "repos/o/r/actions/runs/42/attempts/1/jobs?per_page=16&page=3" in pages.urls
+    assert pages.urls[-1].startswith("repos/o/r/actions/runs/42/attempts/2/jobs?per_page=")
+
+
+def test_a_single_read_is_tried_again_after_a_transient_failure_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    answers = [(1, "gh: HTTP 503"), (1, "gh: Bad Gateway (HTTP 502)"), (0, "1\n")]
+    calls: list[tuple[str, ...]] = []
+
+    def call(*args: str) -> subprocess.CompletedProcess[str]:
+        calls.append(args)
+        code, said = answers[len(calls) - 1]
+        return subprocess.CompletedProcess(
+            list(args), code, said if code == 0 else "", "" if code == 0 else said
+        )
+
+    slept: list[float] = []
+    monkeypatch.setattr(plan, "_call", call)
+    monkeypatch.setattr(plan.time, "sleep", slept.append)
+    assert plan._gh("repos/o/r/x", "--jq", ".total_count") == "1\n"
+    assert len(calls) == 3 and len(slept) == 2
+    assert 0 <= slept[0] <= 2 and 0 <= slept[1] <= 4
+    answers[:] = [(1, "gh: Not Found (HTTP 404)")]
+    calls.clear()
+    with pytest.raises(subprocess.CalledProcessError):
+        plan._gh("repos/o/r/x")
+    assert len(calls) == 1
+
+
+def test_every_artifact_s_job_is_named_as_the_workflow_names_it() -> None:
+    """The guard finds a job's earlier executions by the name confirm.yml gives the job."""
+    jobs = _workflow()["jobs"]
+    template = jobs["part"]["name"]
+    matrix = jobs["part"]["strategy"]["matrix"]
+    expanded = {
+        template.replace("${{ matrix.world }}", world)
+        .replace("${{ matrix.cell }}", cell)
+        .replace("${{ matrix.slice }}", str(slice_))
+        for world in matrix["world"]
+        for cell in matrix["cell"]
+        for slice_ in matrix["slice"]
+    }
+    names = expanded | {jobs["plan"]["name"], jobs["merge"]["name"]}
+    artifacts = [
+        f"part-{w}-{c}-{s}"
+        for w in matrix["world"]
+        for c in matrix["cell"]
+        for s in matrix["slice"]
+    ]
+    assert {plan.job_for(name) for name in [*artifacts, "rehearsal", "results"]} == names
+    assert len(names) == 102
+    with pytest.raises(plan.RefusedError, match="not a part"):
+        plan.job_for("part-W-N-10")
+
+
+def test_every_upload_step_is_the_unnamed_pinned_step_the_guard_reads() -> None:
+    """GitHub names an unnamed ``uses:`` step "Run <action>", the name ``UPLOAD_STEP`` matches."""
+    seen = 0
+    for job in _workflow()["jobs"].values():
+        for step in job.get("steps", []):
+            if "upload-artifact" in str(step.get("uses", "")):
+                seen += 1
+                assert "name" not in step
+                assert plan.UPLOAD_STEP.fullmatch("Run " + step["uses"].split()[0])
+    assert seen == 3
 
 
 # The preflight's rules.
