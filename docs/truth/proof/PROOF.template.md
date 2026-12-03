@@ -85,6 +85,11 @@ with the incumbent, on 90% intervals, as PREREG-1 fixed.
    numpy 2.4.4), recomputes both worlds from the run's raw parts with the frozen code, refuses unless
    they equal the published results, and compares every file of the map
    (`docs/truth/proof/map/MAP.md`, the cell-by-cell report this page summarises) byte for byte.
+5. **The simulation itself.** The raw parts come from the frozen simulation, which gives the same
+   result on another machine: a chunk of the dry run, re-run on Windows, matched GitHub's Linux
+   runners in every decision and every cost (truth session 7, S7-M-26). The attempt's own parts
+   cannot be re-run that way, because re-running them would read the round again, which PREREG-1
+   counts as a new attempt; their attestations and the two seed verifiers stand for them instead.
 
 ## What this does not show
 
