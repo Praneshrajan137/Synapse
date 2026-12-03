@@ -37,3 +37,8 @@ docs/truth/confirm/**/archive/** -text
 # bytes; no line-ending conversion of either, on any checkout.
 docs/truth/proof/map/** -text
 docs/truth/confirm/results/** -text
+
+# The blind sums (truth session 7, A7) and their OpenTimestamps proof. A proof commits to its file's
+# exact bytes, so no checkout may rewrite them (E-TP-24). tests/proof_map/test_stamps.py requires the
+# same of every stamped file and its proof, the sealed sums included.
+docs/truth/proof/SHA256SUMS-BLIND* -text
