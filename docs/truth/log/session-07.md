@@ -21,8 +21,8 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
    later before the results are public, and never call a relay's `latest` near
    2026-12-11T00:00Z. Know the round is emitted from the clock.
 5. Subagents: at most two or three at a time, each with a cap on calls, this file written first.
-   The plan's five-hour usage limit stopped two research subagents on 2026-12-01; each was resumed
-   from its transcript.
+   The plan's five-hour usage limit stopped two research subagents on 2026-12-01, and the second
+   review on 2026-12-03; each was resumed from its transcript.
 6. Commits carry the operator's global identity (F-61). Before committing, `git config
    --show-origin user.name` must name the global file, not `.git/config`.
 7. Pushes and pull-request commands run as the owner, by the owner's stored login per command
@@ -65,6 +65,16 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     - #127 merges; then `rehearse`, and a `dry-run` cancelled mid-parts and completed with
       `gh run rerun --failed`, on `main`; then the checker on both;
     - #128 merges.
+- **2026-12-03, 11:00Z.**
+  - #128 (A6), #131, #130 and #133 merged; `main` is `b26b883`. The run checker reads GitHub's
+    real listings of a re-run, and seven runs equal freeze C's records.
+  - The second fresh-context review, of everything changed since the first, is running.
+  - #134 keeps the blind sums' bytes exact: an OpenTimestamps proof commits to exact bytes, and two
+    Windows defaults rewrite them (S7-M-29).
+  - Next:
+    - act on the review's findings;
+    - #129 (this record and ADR-065) merges before the attempt record;
+    - Dec 9 and Dec 10 as in "The attempt's plan, amended after the review".
 
 ## Decisions of this session
 
@@ -593,17 +603,137 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     trees changed.
   - `confirm.yml` is unchanged, so the rehearsed digest `45c5c4b1...` stands, as T-60 confirmed at
     `69dced2`.
+- **#133 merged** (the re-rehearsal's archives) as **`b26b883`** at 2026-12-03T10:30:49Z: 23 checks
+  passed and 3 were skipped; its head contained `main` (`f5690d5`). The four checkers held on `main`
+  after it (measured: `check_deviation_1` 1 s, `check_freeze_c` 4 s, `check_freeze_w` 0 s,
+  `check_prereg` 1 s).
+- **The second fresh-context review** was dispatched at about 06:25Z, read-only, with no network and
+  a cap of 35 calls. Its brief is everything changed since the first review:
+  - the re-run guard;
+  - the checker's reading of real listings;
+  - the public words;
+  - the two scripts for the hour;
+  - the amended plan.
+
+  The plan's five-hour usage limit stopped it mid-review. It was resumed from its transcript after
+  the reset, at 10:30Z.
+- **S7-M-29 The blind sums would have been stamped as bytes no clone holds (measured 2026-12-03).**
+  - An OpenTimestamps proof commits to its file's exact bytes. `ots_stamp.py` and `ots_upgrade.py`
+    hash the file as read.
+  - On this laptop `core.autocrlf` is `true`, from Git for Windows' system gitconfig. No attribute
+    covered `docs/truth/proof/SHA256SUMS-BLIND`, which lies outside the `-text` rule on
+    `docs/truth/sealed/*`, so a checkout writes it as CRLF.
+  - The generator printed its lines, and on Windows Python's `print` to a redirected stdout writes
+    `\r\n` (measured with 3.11.15).
+  - A stamp of either would have committed to bytes that no clone holds. Then the page's claim that
+    its words were stamped before the round ("Check it yourself", item 2) would not have checked.
+    Nothing had been stamped.
+  - **Repairs.**
+    - The generator (`.gl_scratch/session-7/blind_sums.py`) now:
+      - writes exact LF bytes;
+      - reads each file with `git cat-file blob`;
+      - refuses to overwrite;
+      - stops before writing if a listed file is missing.
+    - A test of it with a stand-in record on `bbf6d35` passed: 34 lines, LF only, sorted, and every
+      digest the raw blob's, four of them cross-checked with `git show | sha256sum`. `confirm.yml`'s
+      line is the rehearsed digest.
+    - #134 adds `docs/truth/proof/SHA256SUMS-BLIND* -text` and a gate,
+      `tests/proof_map/test_stamps.py`. The gate requires `-text` of every committed proof and its
+      file, and of the blind sums before they exist. Its blind-sums test fails without the line.
+    - E-TP-24 records the pattern.
+  - On `main` (`b26b883`), ADR-065 and this record are absent: the generator refused, naming
+    ADR-065. So the sums can be taken only once #129 merges, as planned.
+- **The frozen `check_attempt` reads no relay** (read: `scripts/confirm/run.py`, lines 294 to 336).
+  - It runs git (fetch, show, ls-tree, merge-base), the sums digest and freeze C's checker.
+  - It compares the record with CRLF folded to LF.
+
+  So the Dec 10 check is safe on any checkout.
+- **The second review's report** (reported 2026-12-03T10:45Z, after 23 calls; each finding was
+  checked against the code before its repair). It found no critical defect, no path by which the
+  checker passes a broken run, and none by which the round is read a second time. It found two
+  important defects, eight minor ones and seven wording nits. The words, their code and the run
+  checker go into `SHA256SUMS-BLIND`, after which every change must be reported as one, so all were
+  repaired before the stamp.
+  - **1, important: one refused re-run made the run impossible to finish.**
+    - The plan job refused any re-run of the whole run, and the guard refused a re-run of a job
+      that had uploaded. "Re-run all jobs", typed by mistake, therefore failed, and the plan job's
+      own advice (`--failed`) re-ran the refusal on every try. A part or the merge that failed after
+      its upload met the same dead end.
+    - The checker would then have failed even a complete first attempt, whose data PREREG-1 makes
+      primary.
+    - **Repaired in #135.** Every job first asks whether the run holds its artifact, and a job whose
+      artifact is held launches nothing, uploads nothing and succeeds. The plan job no longer counts
+      this run's own parts. The checker allows each job one upload and no launch after it, and
+      requires the guard in every execution that succeeded.
+    - The review proposed a narrower repair: a re-run helper, and a checker option to judge the run
+      as of one attempt. Neither was taken: with the dead end removed where it arose, any re-run
+      completes the run, and the run is judged whole.
+  - **2, important: `PROOF.md` could not report a failed run check or the run's deviations.** Its
+    step 3 asserted the attestations whatever the checker found; it had no deviations section; and
+    it called the run "the one run". **Repaired in #136**, with findings 3, 4, 5's words, 9b and the
+    nits.
+  - **3.** The ablation table said "measured effect" for an interval crossing the margin.
+  - **4.** The comparison of the two worlds was garbled and compared outcomes beneath the verdicts.
+  - **5.** The page said the words were "anchored in Bitcoin before that round", and nothing checked
+    it.
+    - The review proposed a T-60 STOP unless the blind words' block is before the round, or else
+      saying "stamped".
+    - The words now say "committed before" the round, which GitHub's merge time and the Software
+      Heritage save witness. Step 2 lets the block's own time say by when.
+    - T-60 checks the block on two explorers and warns, rather than stops, if it is late, since
+      nothing at T-60 can move it. `btc_check.py --before` allows Bitcoin's two hours of header-time
+      tolerance.
+    - The stamp is made on Dec 9.
+  - **6 and 7: the scripts for the hour** (git-ignored, `.gl_scratch/session-7/`).
+    - `t_minus_60.sh`:
+      - every GitHub read is tried three times and then STOPs, so an unread list never passes for
+        an empty one;
+      - all four components must be listed and operational, and an unresolved incident warns with
+        its components named;
+      - the count of runs that carried the nonce must be a number;
+      - it closes by asking to be run again at T-5.
+
+      Measured on 2026-12-03 with a stand-in `gh` whose every read fails: each such check STOPs.
+      A real HTTP 502 on a stranded run's jobs also made it STOP, as it should; that is why reads
+      are retried.
+    - `after_run.sh` reuses its results branch on a retry, prints the checker's verdict before
+      copying anything, and copies each world's results softly.
+  - **8, repaired in #135.** The checker required the runner image even in an execution that never
+    reached the launcher; it now requires it only where the launcher ran.
+  - **9a, repaired in #135.** The workflow's helpers (`.github/confirm/*.py`) and its lock are pinned
+    by sha256 in the checker; the rehearsed digest covered `confirm.yml` only.
+  - **9b, repaired in #136.** The map trusted any `report.json`. It now requires the run's own:
+    mode and nonce equal to its inputs', and ok or not ok stated.
+  - **10a and 10b**, two steps of the amended plan that could not be carried out as written. They
+    are corrected in it below: a plan job refused for a cause a commit fixes needs a new dispatch,
+    and the Dec 10 `check_attempt` has its command.
+- **#134 merged** (the blind sums' bytes) as **`44d9eee`** at 2026-12-03T11:17:38Z: 23 checks
+  passed and 3 were skipped; its head contained `main` (`b26b883`).
+- **#135 merged** (no re-run can leave the run unable to finish) as **`ab0e55b`** at
+  2026-12-03T11:43:05Z: 23 checks passed and 3 were skipped; its head contained `main` (`44d9eee`).
+  - The workflow's sha256 is now **`b2b5a90790c7ab2f4ab0a0f230d354de26e1a3c717501008094b8d70cf97eb12`**.
+  - The old rehearsed digest `45c5c4b1...` no longer names `main`'s workflow, so rehearsals ran
+    again on `main`. Rehearse 47099126680 succeeded, 11:46:18Z to 11:48:04Z. Dry run 47099664734
+    was dispatched at 11:49:46Z.
+- **#136** (the words, findings 2 to 5, 9b and the nits) is open, synced with `main` at `829d5e2`.
 
 ### The attempt's plan, amended after the review
 
 The gate's section 8 below stays as approved. Where the following differ from it, they supersede it.
 
-- **Re-runs.**
-  - The one re-run command is `gh run rerun <id> --failed`, run with the owner's token. A part or
-    the merge that failed before its upload is re-run that way, and so is a plan job refused before
-    any part started, once its cause is fixed without changing the workflow.
-  - Never "Re-run all jobs", and never a re-run of a job that succeeded: the plan job refuses the
-    first, and the guard refuses the second before the launcher.
+- **Re-runs** (as #135 made them, the second review's finding 1).
+  - The re-run command is `gh run rerun <id> --failed`, run with the owner's token. A part or the
+    merge that failed before its upload is re-run that way, and so is a plan job refused for a
+    cause that needs no commit, such as a relay's outage during the preflight.
+  - Any re-run is safe. Every part and the merge first ask whether the run already holds their
+    artifact, and a job whose artifact is held launches nothing, uploads nothing and succeeds. So
+    "Re-run all jobs", typed by mistake, reads the round only in jobs that never uploaded, and a job
+    that failed after its upload succeeds on its next run without launching. No re-run can leave
+    the run unable to finish.
+  - A re-run runs at the run's own commit. A plan job refused for a cause that only a commit fixes
+    therefore needs a new dispatch with the same nonce. The plan job allows it, because the refused
+    run started no part. T-60's head check then names that commit's merge instead of the record's
+    (the second review's finding 10a).
   - A changed workflow still needs a new record.
 - **The run checker, exactly.**
   - Within the hour after the run completes:
@@ -643,6 +773,31 @@ The gate's section 8 below stays as approved. Where the following differ from it
   commit, and freeze C's checker. Its `fetch_signature` is never called. This is the only part of
   the attempt's own path that no rehearsal reaches, and it runs here against the real record before
   T.
+  - The command, run from the clone's root with the repository's Python 3.11:
+    `python -c "from scripts.confirm.run import check_attempt; print(check_attempt('<nonce>'))"`.
+  - It is run without `-I`, because `-I` keeps the root off the import path and `scripts` would not
+    import (the second review's finding 10b). The clone is `main` as fetched, so nothing at its root
+    is foreign (E-TP-22).
+- **The Dec 9 and Dec 10 steps, exactly.**
+  - #129 (this record and ADR-065) merges first, so that the sums cover both.
+  - **Dec 9**, on `confirm/attempt-record` off `main`:
+    - `python -m scripts.confirm.attempt` writes the record. Commit 1 holds it and this file's
+      entry for it.
+    - `python -I .gl_scratch/session-7/blind_sums.py <commit 1> <nonce>
+      docs/truth/proof/SHA256SUMS-BLIND` writes the sums as exact bytes, and `ots_stamp.py` stamps
+      them, with at least two of the four aggregators.
+    - Before committing, the file's sha256 equals the digest the proof commits to (`ots_info.py`).
+      Commit 2 holds both, and after it `git cat-file blob HEAD:docs/truth/proof/SHA256SUMS-BLIND`
+      gives that same digest.
+    - Nothing the sums list changes after commit 1. The stamp's block and the merge are written
+      into this file after the results.
+  - **Dec 10:**
+    - once Bitcoin confirms, the proof is upgraded, its block is checked on two explorers
+      (`btc_check.py`), and the upgraded proof is committed;
+    - the operator's yes, in writing (O9), then the merge;
+    - Software Heritage's save #1 (O11), its SWHID recorded;
+    - `check_attempt(<nonce>)` on a fresh clone of `main`, by the command above.
+  - From that merge until the results are archived, nothing is pushed to any branch with CI.
 
 ## The gate (approved 2026-12-01)
 

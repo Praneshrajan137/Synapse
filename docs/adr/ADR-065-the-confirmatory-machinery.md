@@ -33,12 +33,13 @@ run before the round (S6-D-20), so it is bounded by checks instead, each shown f
    - The plan job refuses:
      - a ref other than `main`, or a malformed nonce (whitespace included);
      - an attempt before 2026-12-11T00:05Z, judged by the clock alone;
-     - a nonce that any run, this one included, carried and started parts with. A part needs the
-       plan job, so a started part of this run is an earlier attempt's: the whole run is being
-       re-run.
-   - Before its launcher, every part and the merge run a guard that refuses when the run already
-     holds that job's artifact. A job that had uploaded therefore cannot read the round twice
-     through a re-run. The one re-run is `gh run rerun <id> --failed`.
+     - a nonce that another run carried and started parts with. This run's own parts do not count,
+       because of the next rule.
+   - Every part and the merge first ask whether the run already holds that job's artifact
+     (`plan.py held`). If it does, every later step of the job is skipped: the job launches
+     nothing, uploads nothing and succeeds (#135). So a job that had uploaded never reads the round
+     twice, and no re-run, of failed jobs or of the whole run, can leave the run unable to finish.
+     A part or the merge that failed before its upload is re-run with `gh run rerun <id> --failed`.
    - It then runs freeze C's checker and a preflight on a past round. Rehearse needs all three
      relays; the other modes need two of three.
    - 100 part jobs and a merge job follow. Each attests its output before uploading it, so a
@@ -49,7 +50,8 @@ run before the round (S6-D-20), so it is bounded by checks instead, each shown f
 2. **The run checker and the archive** (`scripts/check_run`, #124).
    - It reads a finished run through GitHub's API and checks:
      - its identity, and the workflow at its commit, by the rehearsed digest (required for an
-       attempt) and by every invariant;
+       attempt) and by every invariant; the workflow's helpers and its lock, by their pinned
+       sha256 (#135);
      - that freeze C's sums are the Bitcoin-anchored ones;
      - every job attempt, and every job's command and guard as its log shows them. It reads GitHub's
        real listings of a re-run, measured on a cancelled and re-run dry run (#130):
@@ -57,8 +59,10 @@ run before the round (S6-D-20), so it is bounded by checks instead, each shown f
        - a re-run lists every earlier success again, a copy with a new ID but the same start time;
        - ghost records can stay "queued" in a completed run.
 
-       A faithful re-run therefore passes, and a genuine second execution of a succeeded job still
-       fails;
+       Each job may upload in one execution at most, and launch in none after it; an execution
+       that launched and succeeded must have uploaded, and every execution that succeeded must
+       have run its guard (#135). A faithful re-run therefore passes, whole or of failed jobs, and
+       a launch after a job's upload fails;
      - every artifact against GitHub's digest, and every part against the results;
      - every attestation, verified offline from its downloaded bundle against one trusted root;
      - that no other run carrying the nonce started a part.
@@ -88,7 +92,9 @@ run before the round (S6-D-20), so it is bounded by checks instead, each shown f
      macOS arm64 is probed without gating.
 5. **The blind sums.** `docs/truth/proof/SHA256SUMS-BLIND` lists the words, the generator, the
    template, the workflow and its lock, the run checker, the verifiers and the attempt record. It is
-   stamped with OpenTimestamps and merged before the round.
+   stamped with OpenTimestamps and merged before the round. It is written as exact bytes and kept
+   from line-ending conversion (`-text`), because its proof commits to the bytes git stores
+   (E-TP-24).
 
 ## Consequences
 
