@@ -48,10 +48,24 @@ PART_ARTIFACT = re.compile(r"part-(W|W-d1)-(N|L|S1|S2|S3)-(\d)")
 PART_FILE = re.compile(r"part-(W|W-d1)-(N|L|S1|S2|S3)-(\d)of10\.json")
 INTERPRETER = re.compile(r"(?:^|[\s;&|(`'\"])python[0-9.]*(?=[\s'\"]|$)")
 
+#: The workflow's helpers and its lock, by the sha256 of the bytes git stores (LF): what the plan
+#: job, every guard and every install ran, pinned beside the workflow (the second review's finding
+#: 9a). A change to any of them changes this table in the same pull request; a test holds them
+#: equal to the tree's files.
+HELPER_SHA256 = {
+    ".github/confirm/plan.py": "5e6021222facd84440379d8927a9cf922a88928a95f0079b3898db7fde013910",
+    ".github/confirm/relays.py": "036a69a831cdae5cce8c2bccaf5aef8daa91a699ccffd27d6bc9bc12d5c4cb04",
+    ".github/confirm/requirements.txt": (
+        "de9d0a09c215ebf41997aa40b8bda7209c4ee416c5876ba7687a0b9237be4e7e"
+    ),
+}
+
 #: Each check's name, as the report and the tests read it.
 IDENTITY = "run: the confirmatory workflow, dispatched by hand on main, complete"
-WORKFLOW_CHECK = "workflow: every invariant at the run's commit; freeze C's sums anchored"
-JOBS = "jobs: every one complete; a re-run only after a failure before its upload"
+WORKFLOW_CHECK = (
+    "workflow: every invariant at the run's commit; its helpers pinned; freeze C's sums anchored"
+)
+JOBS = "jobs: every one complete; each artifact uploaded once, nothing launched after it"
 COMMANDS = "commands: the fixed one in every job, after freeze C's checker"
 ARTIFACTS = "artifacts: each zip as GitHub recorded it, holding what its name says"
 PARTS = "parts: this attempt's, launched frozen, exactly the results' record of them"
@@ -259,14 +273,39 @@ def executions(jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def guard_line(kind: str, world: str, cell: str, index: str) -> str:
-    """The guard a part or the merge runs before its launcher, as its log shows it."""
-    name = "results" if kind == "merge" else f"part-{world}-{cell}-{index}"
-    return f"python -I .github/confirm/plan.py unuploaded {name}"
+    """The guard a job runs before its attestation and upload, and a part or the merge before its
+    launcher, as its log shows it (``.github/confirm/plan.py held``)."""
+    name = {"plan": "rehearsal", "merge": "results"}.get(kind, f"part-{world}-{cell}-{index}")
+    return f'python -I .github/confirm/plan.py held {name} >> "$GITHUB_OUTPUT"'
 
 
-def check_commands(report: Report) -> None:
-    """Every job, every attempt: the launcher exactly as fixed, freeze C's checker before it, and no
-    other Python but the hash-locked install and the workflow's helpers."""
+def uploaded(job: dict[str, Any]) -> bool:
+    """Whether the job's upload step succeeded, as GitHub lists the job's steps."""
+    return any(
+        "upload-artifact" in str(step.get("name")) and step.get("conclusion") == "success"
+        for step in job.get("steps") or []
+    )
+
+
+def launches(report: Report, job: dict[str, Any]) -> list[str]:
+    """Each start of the launcher the job's log shows. A job that never started has none."""
+    if not started(job):
+        return []
+    log = logs.parse(report.logs.get(int(job["id"]), ""))
+    return [
+        line
+        for step in log.steps
+        for line in _python_lines(step)
+        if "scripts/confirm" in line or "scripts.confirm" in line
+    ]
+
+
+def check_commands(report: Report) -> None:  # noqa: C901 - one rule per branch
+    """Every execution of every job: the launcher at most once, exactly as fixed, after freeze C's
+    checker and, in a part or the merge, after the guard; the guard in every execution that
+    succeeded, so one that launched nothing did so because the run already held its artifact; the
+    run's image wherever the launcher ran; and no other Python but the hash-locked install and the
+    workflow's helpers."""
     problems: list[str] = []
     launched = 0
     jobs = executions(ran(report))
@@ -274,31 +313,36 @@ def check_commands(report: Report) -> None:
         if not started(job):
             continue  # it ran nothing; check_jobs names one left in the last attempt
         kind, world, cell, index = job_kind(str(job.get("name")))
+        if kind == "other":
+            problems.append(f"an unexpected job {job.get('name')!r}")
+            continue
         log = logs.parse(report.logs.get(int(job["id"]), ""))
         image = f"{log.image or '?'} {log.image_version or '?'}"
         report.images[image] = report.images.get(image, 0) + 1
-        if log.image != IMAGE:
-            problems.append(f"{job['name']} (attempt {job.get('run_attempt')}): image {log.image}")
-        checker_at, guard_at, launches = -1, -1, []
+        checker_at, guard_at, starts = -1, -1, []
         guard = guard_line(kind, world, cell, index)
         for at, step in enumerate(log.steps):
             for line in _python_lines(step):
                 if line == shape.CHECKER:
                     checker_at = at if checker_at < 0 else checker_at
-                elif kind in ("part", "merge") and line == guard:
+                elif line == guard:
                     guard_at = at if guard_at < 0 else guard_at
                 elif "scripts/confirm" in line or "scripts.confirm" in line:
-                    launches.append((at, line))
+                    starts.append((at, line))
                 elif line != shape.INSTALL and not line.startswith(shape.HELPERS):
                     problems.append(f"{job['name']}: an unexpected Python command {line!r}")
         succeeded = job.get("conclusion") == "success"
-        if kind == "other":
-            problems.append(f"an unexpected job {job.get('name')!r}")
-            continue
-        if succeeded and len(launches) != 1:
-            problems.append(f"{job['name']}: {len(launches)} launcher commands, not one")
+        if len(starts) > 1:
+            problems.append(f"{job['name']}: {len(starts)} launcher commands, not one")
+        if succeeded and kind == "plan" and not starts:
+            problems.append(f"{job['name']}: the preflight did not run")
+        if succeeded and guard_at < 0:
+            problems.append(f"{job['name']}: its log shows no guard ({guard})")
+        # An execution that launched nothing ran nothing of the run's, wherever it ran.
+        if starts and log.image != IMAGE:
+            problems.append(f"{job['name']} (attempt {job.get('run_attempt')}): image {log.image}")
         pattern = command_pattern(kind, report.expect, world, cell, index)
-        for at, line in launches:
+        for at, line in starts:
             launched += 1
             if pattern.fullmatch(line) is None:
                 problems.append(
@@ -323,8 +367,11 @@ def check_commands(report: Report) -> None:
 
 
 def check_jobs(report: Report) -> None:
-    """Each job's last attempt succeeded, and an earlier attempt was re-run only if it failed
-    before its upload (freeze C: a part whose job fails before writing may be re-run)."""
+    """Each job's last execution succeeded, and no job uploaded in two executions. A part or the
+    merge launched, and launched in no execution after the one that uploaded it: a re-run before
+    the upload starts the launcher again (freeze C: a part whose job fails before its upload may be
+    re-run), and a re-run after it launches nothing, as its guard decides (``plan.py held``). An
+    execution that launched and succeeded uploaded."""
     by_name: dict[str, list[dict[str, Any]]] = {}
     for job in executions(ran(report)):
         by_name.setdefault(str(job["name"]), []).append(job)
@@ -334,25 +381,30 @@ def check_jobs(report: Report) -> None:
     parts = [name for name in by_name if job_kind(name)[0] == "part"]
     if report.expect.mode != "rehearse" and len(parts) != len(WORLDS) * len(CELLS) * SLICES:
         problems.append(f"{len(parts)} part jobs, not {len(WORLDS) * len(CELLS) * SLICES}")
-    reruns = 0
-    for name, attempts in sorted(by_name.items()):
-        attempts.sort(key=lambda job: int(job.get("run_attempt") or 1))
-        if attempts[-1].get("conclusion") != "success":
-            problems.append(f"{name}: its last attempt is {attempts[-1].get('conclusion')}")
-        for earlier in attempts[:-1]:
-            reruns += 1
-            uploaded = any(
-                "upload-artifact" in str(step.get("name")) and step.get("conclusion") == "success"
-                for step in earlier.get("steps") or []
-            )
-            if earlier.get("conclusion") == "success" or uploaded:
-                problems.append(
-                    f"{name}: attempt {earlier.get('run_attempt')} was re-run after it had uploaded"
-                )
+    reruns = idle = 0
+    for name, runs in sorted(by_name.items()):
+        runs.sort(key=lambda job: int(job.get("run_attempt") or 1))
+        if runs[-1].get("conclusion") != "success":
+            problems.append(f"{name}: its last execution is {runs[-1].get('conclusion')}")
+        reruns += len(runs) - 1
+        uploads = [at for at, job in enumerate(runs) if uploaded(job)]
+        if len(uploads) > 1:
+            problems.append(f"{name}: uploaded in {len(uploads)} executions")
+        if job_kind(name)[0] not in ("part", "merge"):
+            continue  # the plan job's launcher reads only the preflight's past round
+        launched = [at for at, job in enumerate(runs) if launches(report, job)]
+        idle += len(runs) - len(launched)
+        if not launched:
+            problems.append(f"{name}: no execution launched it")
+        if uploads and any(at > uploads[0] for at in launched):
+            problems.append(f"{name}: launched again after its upload")
+        if any(runs[at].get("conclusion") == "success" and at not in uploads for at in launched):
+            problems.append(f"{name}: an execution launched and succeeded without uploading")
     report.add(
         JOBS,
         not problems,
-        "; ".join(problems[:8]) or f"{len(by_name)} jobs, {reruns} earlier attempt(s) re-run",
+        "; ".join(problems[:8])
+        or f"{len(by_name)} jobs; {reruns} re-run execution(s), {idle} of them launching nothing",
     )
 
 
@@ -398,6 +450,10 @@ def check_workflow(report: Report, source: Source) -> dict[str, bytes]:
         problems += [
             f"shape: {p}" for p in shape.problems(yaml.safe_load(text), lock.decode("utf-8"))
         ]
+    for path, digest in sorted(HELPER_SHA256.items()):
+        helper = source.file_at(sha, path)
+        if helper is None or lf_sha256(helper) != digest:
+            problems.append(f"{path} at the run's commit is not the pinned one")
     sums = {name: source.file_at(sha, f"docs/truth/sealed/{name}") for name in SUMS}
     if any(value is None for value in sums.values()):
         problems.append("freeze C's chained sums are missing at the run's commit")
