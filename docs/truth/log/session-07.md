@@ -731,6 +731,10 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     - `gh run rerun --failed` completed it, with 102 artifacts held, by 12:28:54Z: every job
       succeeded.
     - Then the whole run was re-run, as the mistake the second review's finding 1 feared.
+    - The request for it (`gh run rerun`, 12:29Z) was answered with HTTP 502, yet GitHub had
+      accepted it: each retry was refused with "This workflow is already running", and attempt 3
+      was queued. A failed call that changes GitHub's state may have taken effect, so the state is
+      read before any retry. The plan's rule for an erroring dispatch now covers a re-run too.
 - **S7-M-31 One server error ended a whole run check (measured 2026-12-03).**
   - The run checker reads a run through a few hundred `gh` calls, and any one failing ended the
     check with no archive.
@@ -787,6 +791,9 @@ The gate's section 8 below stays as approved. Where the following differ from it
   run` errors, the runs of `confirm.yml` are listed before any retry, because GitHub may have
   created the run. A second dispatch is safe by construction: the one concurrency group queues it
   until the first run ends, and its plan job then refuses the nonce. The list is checked anyway.
+  The same holds for `gh run rerun`: on 2026-12-03 a whole re-run's request was answered with HTTP
+  502 and had been accepted (S7-M-30). After an erroring re-run, the run's attempt and status are
+  read before any retry.
 - **Runners are shared.** Every workflow in the repository draws on the account's limit of about 20
   concurrent hosted jobs (R1). During the re-exercise on 2026-12-03, three pull requests' CI ran at
   the same time, and the dry run's parts ran about four at a time instead of twenty. From the
