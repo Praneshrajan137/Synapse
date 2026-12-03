@@ -24,9 +24,19 @@ run already holds the job's artifact, and every later step of the job then does 
 launches nothing, uploads nothing, and succeeds. Freeze C lets a part be re-run only if it failed
 before its upload, so no re-run reads the round a second time in a job that had uploaded. And no
 re-run can leave the run unable to finish: a job that failed after its upload, or one re-run by
-mistake after it succeeded, succeeds on its next run without launching. The guard writes
-``uploaded=false`` when the run does not hold the artifact, and exits non-zero, before anything is
-launched, when it cannot read the run's artifacts.
+mistake after it succeeded, succeeds on its next run without launching.
+
+The guard asks two of GitHub's records, and the job launches only if both say the artifact was
+never uploaded: the run's artifacts, and, in a re-run where that list does not name the artifact,
+the run's earlier executions of this job, whose upload step's conclusion says whether it uploaded.
+The artifact list alone is not enough. While a whole re-run is in progress, GitHub hides a large
+share of the run's earlier uploads from it, and ``upload-artifact`` then replaces a hidden one
+without a conflict: measured on 2026-12-03, run 47102719313, 45 and then 40 of 100 parts launched
+again in two whole re-runs, while the job records named every earlier upload (truth session 7, C1).
+The guard exits non-zero, before anything is launched, when either record cannot be read, or when
+an earlier execution of the job that succeeded has no upload step it recognises
+(:data:`UPLOAD_STEP`), so a renamed step cannot silently empty the job records. Both are read in
+small pages, each tried again after a transient failure (:func:`_listing`).
 
 The run's own mode arguments, results paths and artifact names come from here, so every part and the
 merge run the same steps in every mode, with only these values differing.
@@ -36,12 +46,14 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
 import subprocess
 import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 MODES = ("rehearse", "dry-run", "attempt")
 MAIN = "refs/heads/main"
@@ -58,7 +70,28 @@ WORKFLOW = "confirm.yml"
 #: under its unexpanded name, which this does not match.
 PART_JOB = re.compile(r"part (W|W-d1) (N|L|S1|S2|S3) \d/10")
 ARTIFACT = re.compile(r"part-(W|W-d1)-(N|L|S1|S2|S3)-\d|results|rehearsal")
+PART_ARTIFACT = re.compile(r"part-(W|W-d1)-(N|L|S1|S2|S3)-(\d)")
 ATTEMPTS = Path("docs/truth/confirm/attempts")
+#: The jobs that upload the preflight's report and the results, as confirm.yml names them; a part's
+#: job is named from its artifact (:func:`job_for`). tests/confirm_workflow pins both to the
+#: workflow.
+PLAN_JOB = "plan - the inputs, the clock, freeze C and the outside steps"
+MERGE_JOB = "merge - both worlds, through the launcher"
+#: The step whose success means a job uploaded its artifact. The workflow pins upload-artifact by
+#: commit in an unnamed step, and GitHub names an unnamed ``uses:`` step "Run <action>".
+UPLOAD_STEP = re.compile(r"Run actions/upload-artifact@[0-9a-f]{40}")
+#: Reads of GitHub, as the run checker makes them (scripts/check_run/source.py): a failure that says
+#: nothing about the run is tried again, up to TRIES times, with Full Jitter (ADR-016); a listing is
+#: read in pages of FIRST_PAGE, each asked for again at half its size after such a failure. GitHub's
+#: gateway ends a request that runs past about 11 s, and a page of a run's jobs can take that long
+#: (measured 2026-12-03: 3 of 6 pages of 100 failed so; truth session 7, C2).
+TRIES = 6
+FIRST_PAGE = 32
+TRANSIENT = re.compile(
+    r"HTTP (?:5\d\d|429)\b|timeout|timed out|deadline exceeded|connection (?:reset|refused)"
+    r"|forcibly closed|unexpected EOF|no such host",
+    re.IGNORECASE,
+)
 
 
 class RefusedError(Exception):
@@ -157,36 +190,82 @@ def check_unique(nonce: str, this_run: int, runs: dict[int, list[Job]]) -> None:
         )
 
 
+def _call(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["gh", "api", *args], capture_output=True, text=True, check=False)
+
+
+def _full_jitter_delay(attempt: int, base: float = 2.0, cap: float = 60.0) -> float:
+    """ADR-016's Full Jitter, ``random(0, min(cap, base * 2**attempt))``, the formula of
+    ``synapse_common.retry.full_jitter_delay``, written out: this file runs with the standard
+    library only."""
+    return random.uniform(0, min(cap, base * 2**attempt))  # noqa: S311
+
+
 def _gh(*args: str) -> str:
-    done = subprocess.run(["gh", "api", *args], capture_output=True, text=True, check=True)
-    return done.stdout
+    """One read of GitHub's API, tried again after a transient failure (:data:`TRANSIENT`), up to
+    :data:`TRIES` times; any other failure, or the last, raises ``CalledProcessError``."""
+    for attempt in range(TRIES):
+        done = _call(*args)
+        if done.returncode == 0:
+            return done.stdout
+        if attempt == TRIES - 1 or not TRANSIENT.search(done.stderr):
+            raise subprocess.CalledProcessError(
+                done.returncode, ["gh", "api", *args], "", done.stderr
+            )
+        print(
+            f"gh api {args[0]}: {done.stderr.strip()}; try {attempt + 2} of {TRIES}",
+            file=sys.stderr,
+        )
+        time.sleep(_full_jitter_delay(attempt))
+    raise AssertionError("unreachable")
+
+
+def _listing(path: str, key: str) -> list[dict[str, Any]]:
+    """Every item of the paged listing at ``path`` (its items under ``key``), page by page: pages of
+    :data:`FIRST_PAGE`, a page asked for again at half its size after a transient failure (down to
+    one item), up to :data:`TRIES` tries a page, with Full Jitter; any other failure, or the last,
+    raises ``CalledProcessError``. Items are kept in order, each once, by ``id``."""
+    items: list[dict[str, Any]] = []
+    seen: set[Any] = set()
+    size, offset, failures = FIRST_PAGE, 0, 0
+    joiner = "&" if "?" in path else "?"
+    while True:
+        url = f"{path}{joiner}per_page={size}&page={offset // size + 1}"
+        done = _call(url)
+        if done.returncode != 0:
+            failures += 1
+            if failures >= TRIES or not TRANSIENT.search(done.stderr):
+                raise subprocess.CalledProcessError(
+                    done.returncode, ["gh", "api", url], "", done.stderr
+                )
+            smaller = max(size // 2, 1)
+            said = f"{done.stderr.strip()}; try {failures + 1} of {TRIES}, in pages of {smaller}"
+            print(f"gh api {url}: {said}", file=sys.stderr)
+            size = smaller
+            time.sleep(_full_jitter_delay(failures - 1))
+            continue
+        failures = 0
+        page: list[dict[str, Any]] = json.loads(done.stdout)[key]
+        for item in page:
+            if item.get("id") not in seen:
+                seen.add(item.get("id"))
+                items.append(item)
+        offset += len(page)
+        if len(page) < size:
+            return items
 
 
 def runs_with_nonce(repo: str, nonce: str) -> dict[int, list[Job]]:
     """Every run of this workflow whose title names the nonce, with its jobs (every attempt)."""
     title = f"confirm attempt {nonce}"
-    listed = _gh(
-        "--paginate",
-        f"repos/{repo}/actions/workflows/{WORKFLOW}/runs?per_page=100",
-        "--jq",
-        ".workflow_runs[] | [.id, .display_title] | @tsv",
-    )
     out: dict[int, list[Job]] = {}
-    for line in listed.splitlines():
-        run_id, _, shown = line.partition("\t")
-        if " ".join(shown.split()) != title:
+    for run in _listing(f"repos/{repo}/actions/workflows/{WORKFLOW}/runs", "workflow_runs"):
+        if " ".join(str(run.get("display_title") or "").split()) != title:
             continue
-        jobs_text = _gh(
-            "--paginate",
-            f"repos/{repo}/actions/runs/{run_id}/jobs?filter=all&per_page=100",
-            "--jq",
-            '.jobs[] | [.name, .status, (.conclusion // "")] | @tsv',
-        )
-        jobs = []
-        for row in jobs_text.splitlines():
-            name, status, conclusion = (row.split("\t") + ["", "", ""])[:3]
-            jobs.append(Job(name, status, conclusion or None))
-        out[int(run_id)] = jobs
+        jobs = _listing(f"repos/{repo}/actions/runs/{run['id']}/jobs?filter=all", "jobs")
+        out[int(run["id"])] = [
+            Job(str(job["name"]), str(job["status"]), job.get("conclusion") or None) for job in jobs
+        ]
     return out
 
 
@@ -206,21 +285,89 @@ def artifacts_named(repo: str, run_id: str, name: str) -> int:
     return int(_gh(path, "--jq", ".total_count").strip())
 
 
+def job_for(artifact: str) -> str:
+    """The name of the job that uploads ``artifact``, as confirm.yml names it once its matrix is
+    expanded, or :class:`RefusedError` for a name that is no artifact of this workflow."""
+    if artifact == "rehearsal":
+        return PLAN_JOB
+    if artifact == "results":
+        return MERGE_JOB
+    part = PART_ARTIFACT.fullmatch(artifact)
+    if part is None:
+        raise RefusedError(
+            f"{artifact!r} is not a part's, the results' or the preflight's artifact"
+        )
+    world, cell, slice_ = part.groups()
+    return f"part {world} {cell} {slice_}/10"
+
+
+def uploaded_before(job: str, attempt: int, jobs: list[dict[str, Any]]) -> str | None:
+    """Which earlier execution of ``job`` uploaded its artifact, from the jobs of this run's
+    attempts before ``attempt``: one whose :data:`UPLOAD_STEP` succeeded, described, or None when
+    none did.
+    :class:`RefusedError` when an earlier execution of the job that succeeded has no step that
+    :data:`UPLOAD_STEP` names: the record no longer says what the guard reads from it."""
+    found = None
+    for record in jobs:
+        if record.get("name") != job or int(record.get("run_attempt") or 0) >= attempt:
+            continue
+        steps = [
+            step
+            for step in record.get("steps") or []
+            if UPLOAD_STEP.fullmatch(str(step.get("name")))
+        ]
+        if record.get("conclusion") == "success" and not steps:
+            raise RefusedError(
+                f"job {record.get('id')} of attempt {record.get('run_attempt')} succeeded with no "
+                "upload-artifact step the guard recognises"
+            )
+        if any(step.get("conclusion") == "success" for step in steps) and found is None:
+            found = f"attempt {record.get('run_attempt')}'s job {record.get('id')}"
+    return found
+
+
+def earlier_jobs(repo: str, run_id: str, attempt: int) -> list[dict[str, Any]]:
+    """The jobs of every attempt of this run before ``attempt``, each attempt's listing whole."""
+    jobs: list[dict[str, Any]] = []
+    for earlier in range(1, attempt):
+        jobs += _listing(f"repos/{repo}/actions/runs/{run_id}/attempts/{earlier}/jobs", "jobs")
+    return jobs
+
+
 def held(name: str) -> int:
     """The guard: prints ``uploaded=true`` when this run already holds the artifact ``name``, so
-    the job's later steps do nothing, else ``uploaded=false``. Exits 1, before anything is launched,
-    when the run's artifacts cannot be read."""
+    the job's later steps do nothing, else ``uploaded=false``. It holds when the run's artifacts
+    list the name, or, in a re-run, when an earlier execution of the job uploaded it
+    (:func:`uploaded_before`).
+    Exits 1, before anything is launched, when either record cannot be read."""
     try:
         repo, run_id = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_RUN_ID"]
+        attempt = int(os.environ.get("GITHUB_RUN_ATTEMPT") or "1")
         line = held_line(name, artifacts_named(repo, run_id, name))
+        listed = line == "uploaded=true"
+        earlier = None
+        if not listed and attempt > 1:
+            earlier = uploaded_before(job_for(name), attempt, earlier_jobs(repo, run_id, attempt))
+            line = "uploaded=true" if earlier else line
     except RefusedError as refusal:
         print(f"refused: {refusal}", file=sys.stderr)
         return 1
     except (subprocess.CalledProcessError, KeyError, ValueError) as error:
-        print(f"refused: this run's artifacts could not be read ({error!r})", file=sys.stderr)
+        print(f"refused: this run's records could not be read ({error!r})", file=sys.stderr)
         return 1
-    if line == "uploaded=true":
-        print(f"{name}: already uploaded in this run; this job launches nothing", file=sys.stderr)
+    if listed:
+        print(
+            f"{name}: already uploaded in this run, as its artifacts list it; "
+            "this job launches nothing",
+            file=sys.stderr,
+        )
+    elif earlier:
+        said = f"by {earlier}, though its artifacts do not list it now"
+        print(f"{name}: already uploaded in this run, {said}; this job launches nothing",
+              file=sys.stderr)  # fmt: skip
+    elif attempt > 1:
+        print(f"{name}: not yet uploaded in this run: not listed, and no earlier execution of "
+              "its job uploaded it", file=sys.stderr)  # fmt: skip
     else:
         print(f"{name}: not yet uploaded in this run", file=sys.stderr)
     print(line)
