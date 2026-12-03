@@ -141,6 +141,7 @@ class FakeRun:
                     "run_attempt": 1,
                     "status": "completed",
                     "conclusion": "success",
+                    "started_at": _moment(next_id),
                     "steps": steps,
                 }
             )
@@ -481,7 +482,12 @@ def test_a_part_with_another_launch_record_fails(change: dict[str, Any], tmp_pat
 def test_a_re_run_after_an_upload_fails_and_one_before_it_passes(tmp_path: Path) -> None:
     fake = FakeRun()
     job = _part_job(fake)
-    earlier = copy.deepcopy(job) | {"id": 7, "run_attempt": 1, "conclusion": "failure"}
+    earlier = copy.deepcopy(job) | {
+        "id": 7,
+        "run_attempt": 1,
+        "conclusion": "failure",
+        "started_at": EARLY,
+    }
     fake.logs[7] = fake.logs[job["id"]]
     job["run_attempt"] = 2
     fake.run_meta["run_attempt"] = 2
@@ -489,6 +495,14 @@ def test_a_re_run_after_an_upload_fails_and_one_before_it_passes(tmp_path: Path)
     assert _failed(_check(fake, tmp_path)) == [JOBS]  # its upload step had succeeded
     earlier["steps"] = [{"name": UPLOAD, "conclusion": "skipped"}]
     assert _check(fake, tmp_path).ok
+
+
+def _moment(job_id: int) -> str:
+    """A start time unique to a job, after T; an earlier attempt starts before it (EARLY)."""
+    return f"2026-12-11T05:{job_id // 60 % 60:02d}:{job_id % 60:02d}Z"
+
+
+EARLY = "2026-12-11T04:31:00Z"
 
 
 def _skipped(job_id: int, name: str, attempt: int) -> dict[str, Any]:
@@ -516,7 +530,12 @@ def test_a_faithful_re_run_of_a_failed_part_passes(tmp_path: Path) -> None:
     # the failed jobs (gh run rerun <id> --failed): the part and the merge.
     fake = FakeRun("attempt", NONCE)
     part = _part_job(fake)
-    failed = copy.deepcopy(part) | {"id": 7, "run_attempt": 1, "conclusion": "failure"}
+    failed = copy.deepcopy(part) | {
+        "id": 7,
+        "run_attempt": 1,
+        "conclusion": "failure",
+        "started_at": EARLY,
+    }
     failed["steps"] = [{"name": UPLOAD, "conclusion": "skipped"}]
     fake.logs[7] = fake.logs[part["id"]]
     fake.jobs_list += [failed, _skipped(8, MERGE, 1)]
@@ -531,7 +550,12 @@ def test_a_faithful_re_run_of_a_failed_plan_job_passes(tmp_path: Path) -> None:
     # never expanded, and the merge were skipped. Attempt 2 re-ran the failed jobs.
     fake = FakeRun("attempt", NONCE)
     plan_job = fake.jobs_list[0]
-    failed = copy.deepcopy(plan_job) | {"id": 7, "run_attempt": 1, "conclusion": "failure"}
+    failed = copy.deepcopy(plan_job) | {
+        "id": 7,
+        "run_attempt": 1,
+        "conclusion": "failure",
+        "started_at": EARLY,
+    }
     failed["steps"] = [
         {"name": "Run python -I -u scripts/confirm/launch.py", "conclusion": "failure"}
     ]
@@ -551,7 +575,12 @@ def test_a_cancelled_run_re_run_passes_and_a_queued_job_left_cancelled_fails(
     # still queued, and so was the merge. Attempt 2 re-ran the failed jobs.
     fake = FakeRun("attempt", NONCE)
     killed, queued = _part_job(fake), _part_job(fake, "part W-d1 N 1/10")
-    first = copy.deepcopy(killed) | {"id": 7, "run_attempt": 1, "conclusion": "cancelled"}
+    first = copy.deepcopy(killed) | {
+        "id": 7,
+        "run_attempt": 1,
+        "conclusion": "cancelled",
+        "started_at": EARLY,
+    }
     first["steps"] = [{"name": UPLOAD, "conclusion": "skipped"}]
     fake.logs[7] = fake.logs[killed["id"]]
     never = {**_skipped(8, queued["name"], 1), "conclusion": "cancelled"}
@@ -563,6 +592,58 @@ def test_a_cancelled_run_re_run_passes_and_a_queued_job_left_cancelled_fails(
     # The same queued part never re-run: the run is incomplete.
     fake.jobs_list.remove(queued)
     never["run_attempt"] = 2
+    assert JOBS in _failed(_check(fake, tmp_path))
+
+
+def test_github_s_copies_of_carried_jobs_are_one_execution(tmp_path: Path) -> None:
+    # As GitHub lists a re-run (measured on run 47030019669): attempt 2 lists every job that
+    # had succeeded again, with a new id but the same start time and the same log.
+    fake = FakeRun("attempt", NONCE)
+    part = _part_job(fake)
+    merge = next(j for j in fake.jobs_list if j["name"] == MERGE)
+    failed = copy.deepcopy(part) | {
+        "id": 7,
+        "run_attempt": 1,
+        "conclusion": "failure",
+        "started_at": EARLY,
+    }
+    failed["steps"] = [{"name": UPLOAD, "conclusion": "skipped"}]
+    fake.logs[7] = fake.logs[part["id"]]
+    copies = []
+    for job in fake.jobs_list:
+        if job is part or job is merge:
+            continue
+        twin = copy.deepcopy(job) | {"id": job["id"] + 50000, "run_attempt": 2}
+        fake.logs[twin["id"]] = fake.logs[job["id"]]
+        copies.append(twin)
+    fake.jobs_list += [failed, _skipped(8, MERGE, 1), *copies]
+    _later(fake, part)
+    _later(fake, merge)
+    report = _check(fake, tmp_path)
+    assert report.ok, _failed(report)
+    launches = next(c.detail for c in report.checks if c.name == COMMAND)
+    assert launches.startswith("103 launcher commands")  # each execution once
+    # A second execution of a part that had succeeded starts later: it still fails.
+    copies[5]["started_at"] = "2026-12-11T06:00:00Z"
+    assert JOBS in _failed(_check(fake, tmp_path))
+
+
+def test_github_s_ghost_records_beside_the_one_that_ran_pass_and_alone_fail(
+    tmp_path: Path,
+) -> None:
+    # As GitHub listed run 47030019669: beside the re-run part that succeeded, two records of
+    # the same job, still "queued" in the completed run, with steps listed and no log.
+    fake = FakeRun("attempt", NONCE)
+    part = _part_job(fake)
+    ghosts = [
+        copy.deepcopy(part) | {"id": 70 + i, "status": "queued", "conclusion": None}
+        for i in range(2)
+    ]
+    fake.jobs_list += ghosts  # no log for them, as GitHub has none
+    report = _check(fake, tmp_path)
+    assert report.ok, _failed(report)
+    # Without the record that ran, the ghosts alone are an incomplete run.
+    fake.jobs_list.remove(part)
     assert JOBS in _failed(_check(fake, tmp_path))
 
 
@@ -617,6 +698,18 @@ def test_a_second_run_of_the_nonce_that_started_parts_fails(tmp_path: Path) -> N
         {"name": "part W N 0/10", "status": "completed", "conclusion": "failure"}
     ]
     assert _failed(_check(fake, tmp_path)) == [NONCE_CHECK]
+
+
+def test_archive_only_gathers_a_run_whose_jobs_did_not_all_start(tmp_path: Path) -> None:
+    # As GitHub lists a cancelled run: a job cancelled while queued has no steps, and its log
+    # answers 404 (measured on run 46932691411). The fake has no log for it either.
+    fake = FakeRun()
+    fake.jobs_list.append({**_skipped(9999, "part W N 0/10", 1), "conclusion": "cancelled"})
+    report = checks.gather_only(fake, RUN)
+    assert report.ok, [c.detail for c in report.checks]
+    assert 9999 not in report.logs
+    written = archive.write(report, tmp_path / "archive")
+    assert any(p.name == "jobs.json" for p in written)
 
 
 def test_the_archive_keeps_what_github_deletes(tmp_path: Path) -> None:
