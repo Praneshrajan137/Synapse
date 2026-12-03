@@ -1,0 +1,117 @@
+# ADR-065: The confirmatory run's machinery: one workflow, a run checker and its archive, two independent verifiers, and a map written blind
+
+## Status
+
+Accepted (truth program session 7, stages A2 to A7). It runs ADR-064's frozen runner on GitHub's
+runners for PREREG-1's confirmatory round, keeps what GitHub deletes, and fixes the words that will
+report the result before the result exists. None of it is frozen: the attempt's own path cannot
+run before the round (S6-D-20), so it is bounded by checks instead, each shown failing on a plant.
+
+## Context
+
+- ADR-064 froze the runner and its launcher and fixed the attempt's command (freeze C). PREREG-1
+  section 5 makes an attempt any execution that reads R_C's signature, and requires each to be
+  pushed before its output is opened.
+- Five things were missing at session 7's start:
+  - **A workflow.** Something had to run the fixed command 100 times and merge, identically in
+    rehearsal and in the attempt. Session 6's dry run ran through a temporary workflow on a
+    temporary branch.
+  - **A guard against a repeat.** The runner's "used" check reads results files only, so a second
+    dispatch of the same nonce before its results reach `main` would read the round again.
+  - **Evidence that outlives GitHub.** Since 2026-10-01, a public repository's runs, logs and
+    artifacts are deleted after at most 90 days, and logs need a signed-in account to read.
+  - **Independent verification.** The round's signature was verified only by the runner's own
+    py_ecc.
+  - **Words written before the result.** Without them, the report of a null or a failure could be
+    chosen after the fact.
+
+## Decision
+
+1. **One workflow, three modes** (`.github/workflows/confirm.yml`, #120).
+   - It is dispatched by hand only. `rehearse`, `dry-run` and `attempt` share every step and
+     differ only in the mode argument.
+   - The plan job refuses:
+     - a ref other than `main`, or a malformed nonce (whitespace included);
+     - an attempt before 2026-12-11T00:05Z, judged by the clock alone;
+     - a nonce that any run, this one included, carried and started parts with. A part needs the
+       plan job, so a started part of this run is an earlier attempt's: the whole run is being
+       re-run.
+   - Before its launcher, every part and the merge run a guard that refuses when the run already
+     holds that job's artifact. A job that had uploaded therefore cannot read the round twice
+     through a re-run. The one re-run is `gh run rerun <id> --failed`.
+   - It then runs freeze C's checker and a preflight on a past round. Rehearse needs all three
+     relays; the other modes need two of three.
+   - 100 part jobs and a merge job follow. Each attests its output before uploading it, so a
+     failure before the upload leaves the job re-runnable within the run.
+   - Pinning: actions by commit SHA, wheels by hash (`--require-hashes --only-binary :all:`),
+     CPython 3.11.18, `ubuntu-26.04`, and one concurrency group.
+   - Its invariants are code (`.github/confirm/shape.py`), each shown failing on a plant.
+2. **The run checker and the archive** (`scripts/check_run`, #124).
+   - It reads a finished run through GitHub's API and checks:
+     - its identity, and the workflow at its commit, by the rehearsed digest (required for an
+       attempt) and by every invariant;
+     - that freeze C's sums are the Bitcoin-anchored ones;
+     - every job attempt, and every job's command and guard as its log shows them. It reads GitHub's
+       real listings of a re-run, measured on a cancelled and re-run dry run (#130):
+       - a job that never started has no steps and no log;
+       - a re-run lists every earlier success again, a copy with a new ID but the same start time;
+       - ghost records can stay "queued" in a completed run.
+
+       A faithful re-run therefore passes, and a genuine second execution of a succeeded job still
+       fails;
+     - every artifact against GitHub's digest, and every part against the results;
+     - every attestation, verified offline from its downloaded bundle against one trusted root;
+     - that no other run carrying the nonce started a part.
+   - It writes the archive committed under `docs/truth/confirm/`: metadata, logs, the workflow,
+     parts, results, the verified bundles and their trusted root.
+   - No account is named in it as a person.
+3. **Two verifiers, independent of the runner and of each other** (`scripts/beacon/`, #121).
+   - `@noble/curves` 2.3.0 in JavaScript, the release audited in full scope, which can also run in
+     a visitor's browser.
+   - Go on drand's own crypto libraries, `kyber` v1.3.3 and `kyber-bls12381` v0.3.5, assembled as
+     drand v2.1.8 assembles the scheme (F-62).
+   - Each verifies the recorded signature against PREREG-1's sealed key, and re-derives every
+     replicate's seed and the bootstrap seed from the committed results, with no relay.
+4. **The map, written blind** (`scripts/proof_map`).
+   - One command recomputes both worlds from the committed parts through the frozen merge's own
+     `analyse_world`. It refuses unless the committed results are exactly the parts' own, and, for
+     an attempt, unless the recorded signature verifies against PREREG-1's key.
+   - The run's deviations, and the run checker's archived report, come from the map's inputs.
+     "None" is said only for a run with no deviation listed that the checker passed in full.
+   - The words say only what the tests show. A failed C1 was not shown to stay within the margin,
+     and "materially worse" is said only for an interval wholly beyond it. A measured effect is
+     said only for an interval wholly outside the margin.
+   - It renders, with the standard library only, the map and the proof page's content from words
+     committed before the round (`docs/truth/proof/sentences.json`). There is a sentence for every
+     outcome of every claim, chosen by the computed verdicts alone.
+   - `--check` reproduces every file byte for byte. It is gated on Linux CI and run on the laptop;
+     macOS arm64 is probed without gating.
+5. **The blind sums.** `docs/truth/proof/SHA256SUMS-BLIND` lists the words, the generator, the
+   template, the workflow and its lock, the run checker, the verifiers and the attempt record. It is
+   stamped with OpenTimestamps and merged before the round.
+
+## Consequences
+
+- **The workflow is not frozen, but any change to it shows.** The run checker requires the
+  rehearsed workflow's sha256, and reads every job's command from its log. The run is
+  deterministic, so anyone can recompute it from its parts.
+- **A stranger can check the run without GitHub.** The archive, offline attestation verification,
+  the two verifiers and the map's `--check` need no account and no relay.
+- **Cost.** Each archived run adds about 13 MB to the repository, most of it the parts.
+- **What remains assumed.** The beacon's unpredictability rests on the League of Entropy's
+  threshold, which no check of ours can test. Rekor and GitHub's runners are trusted for what they
+  attest.
+
+## Alternatives Rejected
+
+- **Freezing the workflow:** its attempt path cannot run before the round (S6-D-20).
+- **A shadow attempt on a past round with patched constants:** it would test the patches, not the
+  attempt.
+- **matplotlib for the figures:** its bytes depend on its version and settings.
+- **A map drawn from the results files alone:** it would not be a function of the parts.
+- **A GitHub release as the durable store:** it is still GitHub. Git history is the store, and
+  Software Heritage holds a copy.
+- **drand's v2 Go module as the verifier:** it links a GPL-3.0 dependency (F-62).
+- **Rust `drand-verify`:** dormant since 2024.
+- **One verifier:** authority (drand's own crypto) and nothing to install (noble in a browser) are
+  different needs.
