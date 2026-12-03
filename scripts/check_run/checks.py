@@ -201,9 +201,15 @@ def job_kind(name: str) -> tuple[str, str, str, str]:
 
 
 def started(job: dict[str, Any]) -> bool:
-    """Whether a job attempt ran anything. GitHub lists a skipped job, and one cancelled while
-    still queued, with no steps; neither has a log or a command."""
-    return job.get("conclusion") != "skipped" and bool(job.get("steps"))
+    """Whether a job record ran anything. GitHub lists a skipped job, and one cancelled while
+    still queued, with no steps; and after a re-run it can list ghost records of a job, still
+    "queued" in a completed run, beside the record that ran (measured on run 47030019669).
+    None of these has a log or a command."""
+    return (
+        job.get("status") == "completed"
+        and job.get("conclusion") != "skipped"
+        and bool(job.get("steps"))
+    )
 
 
 def ran(report: Report) -> list[dict[str, Any]]:
@@ -216,15 +222,40 @@ def ran(report: Report) -> list[dict[str, Any]]:
       attempt's skipped merge, and re-running a failed plan job lists the part matrix it
       skipped, unexpanded; a cancelled run lists its queued jobs cancelled, with no steps.
 
-    Outside a rehearsal, a job that never started in the run's last attempt is kept: the run is
+    A record that never started is also dropped when the same job has a record that started in
+    the same or a later attempt: GitHub's ghost records beside the one that ran. Outside a
+    rehearsal, a job with no record that started in the run's last attempt is kept: the run is
     incomplete, and the checks fail."""
     last = int(report.run.get("run_attempt") or 1)
-    return [
-        job
-        for job in report.jobs
-        if started(job)
-        or (report.expect.mode != "rehearse" and int(job.get("run_attempt") or 1) >= last)
-    ]
+    latest_start: dict[str, int] = {}
+    for job in report.jobs:
+        if started(job):
+            name, attempt = str(job.get("name")), int(job.get("run_attempt") or 1)
+            latest_start[name] = max(latest_start.get(name, 0), attempt)
+    kept = []
+    for job in report.jobs:
+        attempt = int(job.get("run_attempt") or 1)
+        superseded = (
+            report.expect.mode == "rehearse"
+            or attempt < last
+            or latest_start.get(str(job.get("name")), 0) >= attempt
+        )
+        if started(job) or not superseded:
+            kept.append(job)
+    return kept
+
+
+def executions(jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each job's distinct executions. A re-run attempt lists every job that had succeeded as a
+    new record, with a new id but the start time, steps and log of the execution it copies
+    (measured on run 47030019669). Such a copy is collapsed into the earliest record of that
+    execution, so a faithful re-run is not read as a second run of every part; a genuine
+    re-run starts later, and stays."""
+    kept: dict[tuple[str, str, str], dict[str, Any]] = {}
+    for job in sorted(jobs, key=lambda j: int(j.get("run_attempt") or 1)):
+        moment = str(job.get("started_at")) if started(job) else f"never {job.get('id')}"
+        kept.setdefault((str(job.get("name")), moment, str(job.get("conclusion"))), job)
+    return list(kept.values())
 
 
 def guard_line(kind: str, world: str, cell: str, index: str) -> str:
@@ -238,7 +269,7 @@ def check_commands(report: Report) -> None:
     other Python but the hash-locked install and the workflow's helpers."""
     problems: list[str] = []
     launched = 0
-    jobs = ran(report)
+    jobs = executions(ran(report))
     for job in jobs:
         if not started(job):
             continue  # it ran nothing; check_jobs names one left in the last attempt
@@ -295,7 +326,7 @@ def check_jobs(report: Report) -> None:
     """Each job's last attempt succeeded, and an earlier attempt was re-run only if it failed
     before its upload (freeze C: a part whose job fails before writing may be re-run)."""
     by_name: dict[str, list[dict[str, Any]]] = {}
-    for job in ran(report):
+    for job in executions(ran(report)):
         by_name.setdefault(str(job["name"]), []).append(job)
     expected = {"plan"} if report.expect.mode == "rehearse" else {"plan", "merge", "part"}
     kinds = {job_kind(name)[0] for name in by_name}
@@ -621,7 +652,8 @@ def gather_only(source: Source, run_id: int) -> Report:
     report.run = source.run(run_id)
     report.jobs = source.jobs(run_id)
     for job in report.jobs:
-        report.logs[int(job["id"])] = source.log(int(job["id"]))
+        if started(job):  # GitHub answers 404 for the log of a job that never started
+            report.logs[int(job["id"])] = source.log(int(job["id"]))
     report.artifacts = source.artifacts(run_id)
     report.workflow_text = source.file_at(
         str(report.run.get("head_sha")), str(report.run.get("path"))
