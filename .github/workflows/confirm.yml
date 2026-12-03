@@ -10,9 +10,10 @@
 #              worlds. Freeze C's rules (docs/truth/sealed/FREEZE-C.md, "Rules from here"):
 #              a part whose job fails before its upload may be re-run within this run; a failed
 #              merge is repeated on the same parts; anything else needs a new record. Re-run
-#              with `gh run rerun <id> --failed` only: the plan job refuses a re-run of the
-#              whole run, and each part and the merge refuse, before the launcher, when this
-#              run already holds their artifact (.github/confirm/plan.py unuploaded).
+#              with `gh run rerun <id> --failed`. Every job first asks whether this run already
+#              holds its artifact (.github/confirm/plan.py held). If it does, the job's later
+#              steps do nothing, so a re-run of a job that had uploaded reads nothing twice, and
+#              no re-run, of any job, can leave the run unable to finish.
 #
 # Every part and the merge start with exactly `python -I -u scripts/confirm/launch.py` and the
 # runner's arguments (freeze C, S6-D-20). Each job's command is read from its log by the run checker
@@ -89,10 +90,17 @@ jobs:
         run: python -I -u scripts/confirm/launch.py --rehearse | tee "$RUNNER_TEMP/rehearsal.json"
       - name: The relays and git reads this mode needs
         run: python -I .github/confirm/relays.py "$RUNNER_TEMP/rehearsal.json" "${{ inputs.mode }}"
+      - name: Whether this run already holds the preflight's report; if so, this job uploads nothing
+        id: held
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -I .github/confirm/plan.py held rehearsal >> "$GITHUB_OUTPUT"
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        if: steps.held.outputs.uploaded == 'false'
         with:
           subject-path: ${{ runner.temp }}/rehearsal.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.held.outputs.uploaded == 'false'
         with:
           name: rehearsal
           path: ${{ runner.temp }}/rehearsal.json
@@ -125,21 +133,26 @@ jobs:
           python -m pip install --require-hashes --only-binary :all: -r .github/confirm/requirements.txt
       - name: Freeze C holds, checked isolated
         run: python -I docs/truth/sealed/check_freeze_c.py
-      - name: This part is not yet uploaded in this run, so no re-run reads the round twice
+      - name: Whether this run already holds this part; if so, this job launches and uploads nothing
+        id: held
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python -I .github/confirm/plan.py unuploaded part-${{ matrix.world }}-${{ matrix.cell }}-${{ matrix.slice }}
+        run: python -I .github/confirm/plan.py held part-${{ matrix.world }}-${{ matrix.cell }}-${{ matrix.slice }} >> "$GITHUB_OUTPUT"
       - name: This part, through the launcher
+        if: steps.held.outputs.uploaded == 'false'
         run: python -I -u scripts/confirm/launch.py ${{ needs.plan.outputs.mode-args }} --worlds ${{ matrix.world }} --cells ${{ matrix.cell }} --chunk ${{ matrix.slice }}/10 --workers 4 --raw-out ${{ runner.temp }}/parts
       - name: The part, and nothing else, was written
+        if: steps.held.outputs.uploaded == 'false'
         run: |
           ls -l "$RUNNER_TEMP/parts"
           test "$(find "$RUNNER_TEMP/parts" -type f | wc -l)" = 1
           test -s "$RUNNER_TEMP/parts/part-${{ matrix.world }}-${{ matrix.cell }}-${{ matrix.slice }}of10.json"
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        if: steps.held.outputs.uploaded == 'false'
         with:
           subject-path: ${{ runner.temp }}/parts/part-${{ matrix.world }}-${{ matrix.cell }}-${{ matrix.slice }}of10.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.held.outputs.uploaded == 'false'
         with:
           name: part-${{ matrix.world }}-${{ matrix.cell }}-${{ matrix.slice }}
           path: ${{ runner.temp }}/parts/part-${{ matrix.world }}-${{ matrix.cell }}-${{ matrix.slice }}of10.json
@@ -165,28 +178,34 @@ jobs:
           python -m pip install --require-hashes --only-binary :all: -r .github/confirm/requirements.txt
       - name: Freeze C holds, checked isolated
         run: python -I docs/truth/sealed/check_freeze_c.py
+      - name: Whether this run already holds the results; if so, this job launches and uploads nothing
+        id: held
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -I .github/confirm/plan.py held results >> "$GITHUB_OUTPUT"
       - name: Every part of this run, fetched with gh, which pages past 100 artifacts (F-55)
+        if: steps.held.outputs.uploaded == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'part-*' --dir "$RUNNER_TEMP/parts"
           test "$(find "$RUNNER_TEMP/parts" -name 'part-*.json' -type f | wc -l)" = 100
-      - name: The results are not yet uploaded in this run, so no re-run reads the round twice
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python -I .github/confirm/plan.py unuploaded results
       - name: Both worlds, every part checked whole, nothing written before both are analysed
+        if: steps.held.outputs.uploaded == 'false'
         run: python -I -u scripts/confirm/launch.py ${{ needs.plan.outputs.mode-args }} --merge ${{ runner.temp }}/parts
       - name: Both results files were written
+        if: steps.held.outputs.uploaded == 'false'
         env:
           RESULTS: ${{ needs.plan.outputs.results }}
         run: |
           test "$(printf '%s\n' "$RESULTS" | grep -c .)" = 2
           while IFS= read -r file; do test -s "$file"; echo "written: $file"; done <<< "$RESULTS"
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        if: steps.held.outputs.uploaded == 'false'
         with:
           subject-path: ${{ needs.plan.outputs.results }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.held.outputs.uploaded == 'false'
         with:
           name: results
           path: ${{ needs.plan.outputs.results }}
