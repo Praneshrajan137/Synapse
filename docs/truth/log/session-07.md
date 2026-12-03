@@ -473,11 +473,48 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
 - **S7-M-23 A GitHub Actions outage, met in rehearsal (checked 2026-12-02, 17:25Z).**
   - githubstatus.com reported a partial system outage: Actions in major outage, Webhooks degraded,
     and an open incident, "Incident with Webhooks and Actions".
-  - The re-rehearsal's dry run (run 46932691411, dispatched 17:17:16Z) stayed queued.
+  - **Corrected on 2026-12-03.** I first wrote that the re-rehearsal's dry run (run 46932691411)
+    stayed queued. It did not: the exercise script's log shows that its first attempt ran.
+    - 17:22:44Z: 40 parts had completed, and the script cancelled the run.
+    - 17:23:37Z: it re-ran the failed jobs.
+    - The status I read as "queued" was that re-run, stranded by the outage.
   - A push to #128 at about 17:21Z started no workflow.
   - This is the pre-mortem's "GitHub outage" row, met before the round. Its response is unchanged:
     check githubstatus first, and wait, since R_C does not expire.
   - At T, githubstatus is read at T-60 and again just before the dispatch.
+- **S7-M-24 A run stranded by the outage, and what it holds (measured 2026-12-03, 03:39 to 03:45Z).**
+  - Ten hours later, with GitHub "all systems operational", run 46932691411 still reads queued, at
+    attempt 1. Attempt 2 does not exist (404), and every listed job is attempt 1's and complete.
+  - Each way of clearing it is refused:
+    - `gh run cancel`: "Cannot cancel a workflow run that is completed";
+    - `gh run rerun --failed`: "This workflow is already running";
+    - `force-cancel`: HTTP 409, "Cannot cancel a workflow re-run that has not yet queued".
+  - The re-run request is stuck in GitHub before its queue. Only deleting the run, which is
+    irreversible, would clear it; it is left as it is.
+  - **It does not block the attempt.** A rehearse dispatched at 03:43:43Z (run 47029854670) ran at
+    once and passed (03:44:06Z), so the record holds no concurrency slot.
+  - `t_minus_60.sh` now tells such a record, which lists jobs that are all complete, from a live
+    run, which lists none yet or some open. Tested: it stopped on the live re-exercise dry run, and
+    did not count the stale record.
+  - Pre-mortem row added: **a run stranded by an outage.** Confirm by its title that it is a
+    rehearsal and never the attempt. Confirm it holds no slot, as a rehearse showed. Dispatch past it.
+- **S7-M-25 GitHub's listing of a cancelled run, which the checker's repair must read (measured).**
+  Attempt 1 of run 46932691411, cancelled after 40 parts, lists:
+  - 41 jobs succeeded (the plan and 40 parts);
+  - 20 parts were cancelled after starting, with their 13 steps;
+  - 41 were cancelled while queued (40 parts and the merge), with **no steps**, and listed
+    "cancelled", not "skipped".
+
+  So a job that never started appears as "cancelled" with no steps. The first repair of finding 1,
+  which dropped only "skipped" jobs, would have failed on all 41. `started()` (#127) treats "no steps"
+  as never started, so it reads this listing.
+- **#128 (A6) merged** as **`69dced2`** at 2026-12-03T03:44:43Z:
+  - 23 checks passed and 3 were skipped. On `b737b24` the proof jobs passed, the Linux map's
+    `--check` and the macOS arm64 probe among them.
+  - Its head contained `main` (`110c5cc`), the four checkers held, and nothing under the closed
+    trees changed.
+  - `confirm.yml` is unchanged, so the rehearsed digest `45c5c4b1...` stands, as T-60 confirmed at
+    `69dced2`.
 
 ### The attempt's plan, amended after the review
 
@@ -512,6 +549,11 @@ The gate's section 8 below stays as approved. Where the following differ from it
   run` errors, the runs of `confirm.yml` are listed before any retry, because GitHub may have
   created the run. A second dispatch is safe by construction: the one concurrency group queues it
   until the first run ends, and its plan job then refuses the nonce. The list is checked anyway.
+- **A run stranded by an outage** (S7-M-24). If GitHub still shows a run of `confirm.yml` queued
+  after an outage, `t_minus_60.sh` tells a stale record, whose listed jobs are all complete, from a
+  live run. A stale record is confirmed by its title to be a rehearsal, never the attempt, and the
+  dispatch goes past it: such a record holds no concurrency slot. A live queued or running run stops
+  the dispatch.
 - **The runner's pre-read checks, rehearsed on Dec 10.** After the attempt record merges, the frozen
   runner's `check_attempt(<nonce>)` runs once, on a fresh clone of `main`. It reads no round: it
   checks the record byte for byte on `origin/main`, that it is unused, R_C, freeze C's sums, the
