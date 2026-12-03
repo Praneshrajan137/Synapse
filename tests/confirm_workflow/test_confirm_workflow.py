@@ -46,7 +46,8 @@ relays = _load("relays")
 
 
 def _workflow() -> dict[Any, Any]:
-    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    loaded: dict[Any, Any] = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    return loaded
 
 
 def _lock() -> str:
@@ -54,7 +55,8 @@ def _lock() -> str:
 
 
 def _step(job: dict[str, Any], needle: str) -> dict[str, Any]:
-    for step in job["steps"]:
+    steps: list[dict[str, Any]] = job["steps"]
+    for step in steps:
         if needle in str(step.get("run", "")) or needle in str(step.get("uses", "")):
             return step
     raise AssertionError(f"no step with {needle!r}")
@@ -166,20 +168,51 @@ def _other_paths(w: dict[Any, Any]) -> None:
 
 
 def _no_guard(w: dict[Any, Any]) -> None:
-    w["jobs"]["part"]["steps"].remove(_step(w["jobs"]["part"], "unuploaded"))
+    w["jobs"]["part"]["steps"].remove(_step(w["jobs"]["part"], "plan.py held"))
 
 
 def _guard_after(w: dict[Any, Any]) -> None:
     steps = w["jobs"]["merge"]["steps"]
-    guard = _step(w["jobs"]["merge"], "unuploaded")
+    guard = _step(w["jobs"]["merge"], "plan.py held")
     steps.remove(guard)
     steps.append(guard)
 
 
 def _guard_elsewhere(w: dict[Any, Any]) -> None:
-    _step(w["jobs"]["part"], "unuploaded")["run"] = (
-        "python -I .github/confirm/plan.py unuploaded results"
+    _step(w["jobs"]["part"], "plan.py held")["run"] = (
+        'python -I .github/confirm/plan.py held results >> "$GITHUB_OUTPUT"'
     )
+
+
+def _guard_without_id(w: dict[Any, Any]) -> None:
+    del _step(w["jobs"]["plan"], "plan.py held")["id"]
+
+
+def _second_held_id(w: dict[Any, Any]) -> None:
+    _step(w["jobs"]["merge"], "gh run download")["id"] = "held"
+
+
+def _plan_guard_after_upload(w: dict[Any, Any]) -> None:
+    steps = w["jobs"]["plan"]["steps"]
+    guard = _step(w["jobs"]["plan"], "plan.py held")
+    steps.remove(guard)
+    steps.append(guard)
+    for step in steps:
+        step.pop("if", None)
+
+
+def _condition_before_guard(w: dict[Any, Any]) -> None:
+    _step(w["jobs"]["part"], "pip install")["if"] = shape.HELD
+
+
+def _another_condition(w: dict[Any, Any]) -> None:
+    _step(w["jobs"]["part"], "scripts/confirm/launch.py")["if"] = (
+        "steps.held.outputs.uploaded != 'true'"
+    )
+
+
+def _unguarded_upload(w: dict[Any, Any]) -> None:
+    del _step(w["jobs"]["merge"], "actions/upload-artifact")["if"]
 
 
 PLANTS: list[tuple[str, Callable[[dict[Any, Any]], None], str]] = [
@@ -208,6 +241,12 @@ PLANTS: list[tuple[str, Callable[[dict[Any, Any]], None], str]] = [
     ("a part without the guard", _no_guard, "second read"),
     ("the merge's guard after its launcher", _guard_after, "second read"),
     ("a part's guard naming another artifact", _guard_elsewhere, "second read"),
+    ("the plan's guard without its id", _guard_without_id, "its step's id held"),
+    ("a second step with the guard's id", _second_held_id, "its step's id held"),
+    ("the plan's guard after its upload", _plan_guard_after_upload, "before the attestation"),
+    ("a condition before the guard", _condition_before_guard, "only the guard decides"),
+    ("another condition after the guard", _another_condition, "only the guard decides"),
+    ("an upload the guard does not hold back", _unguarded_upload, "condition is None"),
 ]
 
 
@@ -325,7 +364,7 @@ def test_an_attempt_needs_its_record_naming_r_c(tmp_path: Path) -> None:
     plan.check_record(NONCE, tmp_path)
 
 
-def test_a_nonce_any_run_started_parts_with_is_refused_this_run_included() -> None:
+def test_a_nonce_another_run_started_parts_with_is_refused() -> None:
     job = plan.Job
     ran = [job("plan - x", "completed", "success"), job("part W N 0/10", "completed", "failure")]
     refused_early = [
@@ -346,9 +385,10 @@ def test_a_nonce_any_run_started_parts_with_is_refused_this_run_included() -> No
     for jobs in (ran, running):
         with pytest.raises(plan.RefusedError, match="needs a new record"):
             plan.check_unique(NONCE, 7, {5: jobs})
-        # The whole run re-run: an earlier attempt's parts read the round already.
-        with pytest.raises(plan.RefusedError, match="never the whole run"):
-            plan.check_unique(NONCE, 7, {7: this_attempt + jobs})
+        with pytest.raises(plan.RefusedError, match=r"run\(s\) \[5\]"):
+            plan.check_unique(NONCE, 7, {5: jobs, 7: this_attempt})
+        # This run re-run, whichever of its jobs: each job's guard decides whether it launches.
+        plan.check_unique(NONCE, 7, {7: this_attempt + jobs})
 
 
 def test_a_nonce_with_whitespace_is_refused_not_stripped(
@@ -376,27 +416,56 @@ def test_a_run_s_title_names_the_nonce_whatever_its_spacing(
     assert list(plan.runs_with_nonce("o/r", NONCE)) == [11]
 
 
-def test_the_guard_refuses_an_artifact_this_run_already_holds(
-    monkeypatch: pytest.MonkeyPatch,
+def test_the_guard_tells_each_job_whether_this_run_holds_its_artifact(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    plan.check_unuploaded("part-W-d1-S3-9", 0)
-    plan.check_unuploaded("results", 0)
-    for name, held in (("part-W-N-0", 1), ("results", 2)):
-        with pytest.raises(plan.RefusedError, match="read the round a second time"):
-            plan.check_unuploaded(name, held)
-    with pytest.raises(plan.RefusedError, match="not a part"):
-        plan.check_unuploaded("rehearsal", 0)
+    assert plan.held_line("part-W-d1-S3-9", 0) == "uploaded=false"
+    assert plan.held_line("results", 1) == "uploaded=true"
+    assert plan.held_line("rehearsal", 2) == "uploaded=true"
+    for name in ("part-W-N-10", "part-X-N-0", "result", "parts"):
+        with pytest.raises(plan.RefusedError, match="not a part"):
+            plan.held_line(name, 0)
+    with pytest.raises(plan.RefusedError, match="artifacts named"):
+        plan.held_line("results", -1)
     monkeypatch.setenv("GITHUB_REPOSITORY", "o/r")
     monkeypatch.setenv("GITHUB_RUN_ID", "1")
 
     def unreadable(*args: str) -> str:
         raise subprocess.CalledProcessError(1, ["gh"])
 
+    # An unreadable list fails the step and writes no output, so every later step is skipped
+    # and the job fails, having launched nothing: fail closed.
     monkeypatch.setattr(plan, "_gh", unreadable)
-    assert plan.unuploaded("results") == 1  # an unreadable list refuses: fail closed
-    for listed, code in (("0\n", 0), ("1\n", 1)):
+    assert plan.held("results") == 1
+    assert capsys.readouterr().out == ""
+    monkeypatch.setattr(plan, "_gh", lambda *args: "not a number\n")
+    assert plan.held("results") == 1
+    assert capsys.readouterr().out == ""
+    for listed, line in (("0\n", "uploaded=false"), ("1\n", "uploaded=true")):
         monkeypatch.setattr(plan, "_gh", lambda *args, listed=listed: listed)
-        assert plan.unuploaded("results") == code
+        assert plan.held("results") == 0
+        assert capsys.readouterr().out == line + "\n"
+    monkeypatch.setattr(plan.sys, "argv", ["plan.py", "held"])
+    assert plan.main() == 2
+    monkeypatch.setattr(plan.sys, "argv", ["plan.py", "held", "results"])
+    assert plan.main() == 0
+    assert capsys.readouterr().out == "uploaded=true\n"
+
+
+def test_the_guard_asks_for_this_run_s_artifacts_of_that_name_only(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[tuple[str, ...]] = []
+
+    def gh(*args: str) -> str:
+        asked.append(args)
+        return "0\n"
+
+    monkeypatch.setattr(plan, "_gh", gh)
+    assert plan.artifacts_named("o/r", "42", "part-W-N-0") == 0
+    assert asked == [
+        ("repos/o/r/actions/runs/42/artifacts?name=part-W-N-0", "--jq", ".total_count")
+    ]
 
 
 # The preflight's rules.

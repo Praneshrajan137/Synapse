@@ -87,6 +87,10 @@ class FakeRun:
         self.files: dict[str, bytes] = {
             checks.WORKFLOW: (ROOT / checks.WORKFLOW).read_bytes().replace(b"\r\n", b"\n"),
             checks.LOCK: (ROOT / checks.LOCK).read_bytes().replace(b"\r\n", b"\n"),
+            **{
+                path: (ROOT / path).read_bytes().replace(b"\r\n", b"\n")
+                for path in checks.HELPER_SHA256
+            },
             **{f"docs/truth/sealed/{name}": data for name, data in _sums().items()},
         }
         imports = checks.expected_imports(_sums())
@@ -156,6 +160,7 @@ class FakeRun:
                 checks.shape.CHECKER,
                 checks.shape.COMMANDS["plan"],
                 'python -I .github/confirm/relays.py "$RUNNER_TEMP/rehearsal.json" "x"',
+                checks.guard_line("plan", "", "", ""),
             ],
         )
         self.artifacts_list: list[dict[str, Any]] = []
@@ -353,7 +358,12 @@ def test_another_entry_script_fails(tmp_path: Path) -> None:
     _replace_in_log(
         fake, _part_job(fake, "part W-d1 S1 7/10"), "scripts/confirm/launch.py", "start.py"
     )
-    assert _failed(_check(fake, tmp_path)) == [COMMAND]
+    report = _check(fake, tmp_path)
+    # The command check names the script; the jobs check, that the launcher never ran.
+    assert _failed(report) == [JOBS, COMMAND]
+    details = {c.name: c.detail for c in report.checks}
+    assert "unexpected Python command" in details[COMMAND]
+    assert "no execution launched it" in details[JOBS]
 
 
 def test_the_launcher_before_freeze_c_s_checker_fails(tmp_path: Path) -> None:
@@ -658,10 +668,119 @@ def test_a_job_skipped_in_the_run_s_last_attempt_fails(tmp_path: Path) -> None:
 def test_a_launch_without_its_guard_before_it_fails(job_name: str, tmp_path: Path) -> None:
     fake = FakeRun("attempt", NONCE)
     job = next(j for j in fake.jobs_list if j["name"] == job_name)
-    _replace_in_log(fake, job, "plan.py unuploaded", "plan.py unuploaded-not")
+    _replace_in_log(fake, job, "plan.py held", "plan.py held-not")
     report = _check(fake, tmp_path)
-    assert COMMAND in _failed(report)
+    assert _failed(report) == [COMMAND]
     assert "guard against a second read" in next(c.detail for c in report.checks if not c.ok)
+
+
+def _no_op(fake: FakeRun, job: dict[str, Any], job_id: int, attempt: int) -> dict[str, Any]:
+    """An execution of ``job`` that found its artifact held: its guard ran and nothing after it,
+    as the log and the steps GitHub lists show."""
+    kind, world, cell, index = checks.job_kind(job["name"])
+    commands = [checks.shape.INSTALL, checks.shape.CHECKER]
+    if kind == "plan":
+        commands += [
+            'python -I .github/confirm/plan.py >> "$GITHUB_OUTPUT"',
+            checks.shape.COMMANDS["plan"],
+        ]
+    commands.append(checks.guard_line(kind, world, cell, index))
+    fake.logs[job_id] = _log(commands)
+    return copy.deepcopy(job) | {
+        "id": job_id,
+        "run_attempt": attempt,
+        "started_at": f"2026-12-11T07:{job_id // 60 % 60:02d}:{job_id % 60:02d}Z",
+        "steps": [{"name": UPLOAD, "conclusion": "skipped"}],
+    }
+
+
+def test_a_whole_run_re_run_after_it_completed_launches_nothing_and_passes(
+    tmp_path: Path,
+) -> None:
+    # `gh run rerun <id>` on a complete run: every job runs again and finds its artifact held.
+    fake = FakeRun("attempt", NONCE)
+    first = list(fake.jobs_list)
+    fake.jobs_list += [_no_op(fake, job, job["id"] + 50000, 2) for job in first]
+    fake.run_meta["run_attempt"] = 2
+    report = _check(fake, tmp_path)
+    assert report.ok, [(c.name, c.detail) for c in report.checks if not c.ok]
+    detail = next(c.detail for c in report.checks if c.name == JOBS)
+    assert detail.endswith("102 re-run execution(s), 101 of them launching nothing")
+    # A part that launched again in the re-run read the round a second time.
+    again = next(j for j in fake.jobs_list if j["name"] == "part W-d1 L 8/10" and j["id"] > 50000)
+    fake.logs[again["id"]] = fake.logs[_part_job(fake, "part W-d1 L 8/10")["id"]]
+    assert _failed(_check(fake, tmp_path)) == [JOBS]
+
+
+def test_a_job_that_failed_after_its_upload_is_re_run_as_a_no_op(tmp_path: Path) -> None:
+    # Attempt 1: a part uploaded, then its job failed (a post step), so the merge was skipped.
+    # Attempt 2, `--failed`: the part finds its artifact held and launches nothing; the merge runs.
+    fake = FakeRun("attempt", NONCE)
+    part = _part_job(fake)
+    merge = next(j for j in fake.jobs_list if j["name"] == MERGE)
+    part["conclusion"] = "failure"
+    fake.jobs_list += [_no_op(fake, part, 7, 2) | {"conclusion": "success"}, _skipped(8, MERGE, 1)]
+    _later(fake, merge)
+    report = _check(fake, tmp_path)
+    assert report.ok, [(c.name, c.detail) for c in report.checks if not c.ok]
+    # Had it launched again, it would have read the round twice.
+    fake.logs[7] = fake.logs[part["id"]]
+    assert _failed(_check(fake, tmp_path)) == [JOBS]
+
+
+def test_a_part_no_execution_launched_fails(tmp_path: Path) -> None:
+    fake = FakeRun("attempt", NONCE)
+    part = _part_job(fake)
+    fake.jobs_list[fake.jobs_list.index(part)] = _no_op(fake, part, part["id"], 1)
+    report = _check(fake, tmp_path)
+    assert _failed(report) == [JOBS]
+    assert "no execution launched it" in next(c.detail for c in report.checks if not c.ok)
+
+
+def test_an_execution_that_launched_succeeded_and_did_not_upload_fails(tmp_path: Path) -> None:
+    fake = FakeRun()
+    _part_job(fake, "part W S3 2/10")["steps"] = [{"name": UPLOAD, "conclusion": "skipped"}]
+    assert _failed(_check(fake, tmp_path)) == [JOBS]
+
+
+def test_a_succeeded_execution_without_its_guard_fails(tmp_path: Path) -> None:
+    # Every execution that succeeded ran its guard; here the plan job's, in the whole run's re-run.
+    fake = FakeRun("attempt", NONCE)
+    first = list(fake.jobs_list)
+    fake.jobs_list += [_no_op(fake, job, job["id"] + 50000, 2) for job in first]
+    fake.run_meta["run_attempt"] = 2
+    plan_again = next(j for j in fake.jobs_list if j["id"] == first[0]["id"] + 50000)
+    _replace_in_log(fake, plan_again, "plan.py held", "plan.py hold")
+    report = _check(fake, tmp_path)
+    assert _failed(report) == [COMMAND]
+    assert "shows no guard" in next(c.detail for c in report.checks if not c.ok)
+
+
+def test_an_execution_that_launched_nothing_may_run_on_another_image(tmp_path: Path) -> None:
+    fake = FakeRun("attempt", NONCE)
+    first = list(fake.jobs_list)
+    fake.jobs_list += [_no_op(fake, job, job["id"] + 50000, 2) for job in first]
+    fake.run_meta["run_attempt"] = 2
+    idle = next(j for j in fake.jobs_list if j["name"] == "part W N 0/10" and j["id"] > 50000)
+    _replace_in_log(fake, idle, "Image: ubuntu-26.04", "Image: ubuntu-28.04")
+    assert _check(fake, tmp_path).ok
+    plan_again = next(j for j in fake.jobs_list if j["id"] == first[0]["id"] + 50000)
+    _replace_in_log(fake, plan_again, "Image: ubuntu-26.04", "Image: ubuntu-28.04")
+    assert _failed(_check(fake, tmp_path)) == [COMMAND]  # the preflight ran there
+
+
+@pytest.mark.parametrize("path", sorted(checks.HELPER_SHA256))
+def test_a_helper_other_than_the_pinned_one_fails(path: str, tmp_path: Path) -> None:
+    fake = FakeRun()
+    fake.files[path] += b"# changed\n"
+    report = _check(fake, tmp_path)
+    assert _failed(report) == [WORKFLOW]
+    assert path in next(c.detail for c in report.checks if not c.ok)
+
+
+def test_the_pinned_helpers_are_the_tree_s() -> None:
+    for path, digest in checks.HELPER_SHA256.items():
+        assert checks.lf_sha256((ROOT / path).read_bytes()) == digest, path
 
 
 def test_an_artifact_listed_twice_fails(tmp_path: Path) -> None:
