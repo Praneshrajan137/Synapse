@@ -508,6 +508,29 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
   So a job that never started appears as "cancelled" with no steps. The first repair of finding 1,
   which dropped only "skipped" jobs, would have failed on all 41. `started()` (#127) treats "no steps"
   as never started, so it reads this listing.
+- **S7-M-26 The simulation itself reproduces on another machine (measured 2026-12-03).**
+  - The frozen launcher re-ran one chunk of the archived dry run on this laptop:
+    `python -I -u scripts/confirm/launch.py --dry-run --worlds W --cells S1 --chunk 3/10 --workers 8
+    --raw-out <folder>`. That is 20 replicates of the demand surge, where SYNAPSE's challenger acts.
+    The setup was Windows 11 x86-64, CPython 3.11.15 and numpy 2.4.4; the dry-run seeds involve no
+    round.
+  - It was compared field by field with the same part as GitHub's Linux runner computed it on
+    2026-12-01 (run 46677876666, CPython 3.11.18):
+    - 19,970 values are identical;
+    - the order digests of all 80 replicate-arm pairs are identical;
+    - every arm's cost, fill, held, lost, wasted and per-item cost, and both replay checks, are
+      identical.
+  - Only circumstance differs: where and when it ran, and each child process's environment and
+    PID.
+  - S6-M-36 showed three runs agreeing on GitHub's runners; this one crosses operating system and
+    Python release. It answers the cold reader's question, whether the simulation re-runs from the
+    seeds on another machine, for the dry run. Re-running the attempt itself would read the round
+    again, which PREREG-1 counts as a new attempt.
+- **#130: archive-only gathers a run whose jobs did not all start.** The repair of finding 1
+  reached `check_run` but not `gather_only`, which still fetched a log for every job. GitHub
+  answers 404 for the log of a job that never started (measured on run 46932691411), so gathering
+  the stranded run, or any cancelled run, would have crashed. Its first test fails without the
+  repair.
 - **#128 (A6) merged** as **`69dced2`** at 2026-12-03T03:44:43Z:
   - 23 checks passed and 3 were skipped. On `b737b24` the proof jobs passed, the Linux map's
     `--check` and the macOS arm64 probe among them.
@@ -549,6 +572,11 @@ The gate's section 8 below stays as approved. Where the following differ from it
   run` errors, the runs of `confirm.yml` are listed before any retry, because GitHub may have
   created the run. A second dispatch is safe by construction: the one concurrency group queues it
   until the first run ends, and its plan job then refuses the nonce. The list is checked anyway.
+- **Runners are shared.** Every workflow in the repository draws on the account's limit of about 20
+  concurrent hosted jobs (R1). During the re-exercise on 2026-12-03, three pull requests' CI ran at
+  the same time, and the dry run's parts ran about four at a time instead of twenty. From the
+  attempt record's merge until the results are archived, nothing is pushed to any branch with CI,
+  and T-60 lists the workflow runs in progress across the repository.
 - **A run stranded by an outage** (S7-M-24). If GitHub still shows a run of `confirm.yml` queued
   after an outage, `t_minus_60.sh` tells a stale record, whose listed jobs are all complete, from a
   live run. A stale record is confirmed by its title to be a rehearsal, never the attempt, and the
