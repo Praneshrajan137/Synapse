@@ -526,6 +526,44 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     Python release. It answers the cold reader's question, whether the simulation re-runs from the
     seeds on another machine, for the dry run. Re-running the attempt itself would read the round
     again, which PREREG-1 counts as a new attempt.
+- **S7-M-27 The re-run exercise, for real (2026-12-03).**
+  - Dry run 47030019669 was dispatched on `main` (`69dced2`) at 03:45:04Z and cancelled at 04:00:23Z,
+    once 40 parts had completed. The failed jobs were re-run with `gh run rerun --failed` at
+    04:01:09Z, and the run completed **successfully at attempt 2** at 04:24:50Z.
+  - On a completed run GitHub listed 206 records, every ID distinct.
+    - **Attempt 1:**
+      - 41 succeeded: the plan and 40 parts;
+      - 4 were cancelled after starting;
+      - 57 were cancelled while still queued, with no steps.
+    - **Attempt 2:**
+      - 102 succeeded: copies of attempt 1's 41 successes, the 60 re-run parts, and the merge;
+      - 2 ghost records stayed queued.
+  - It is the attempt's re-run path run for real, and it found three things no fake had shown,
+    each repaired in #130:
+    - **Copies.** Each job that had succeeded is listed again under attempt 2: a new job ID, but
+      the same start time and steps, and a byte-identical log. Read by job name, every such part had
+      two successes. The checker would have failed the faithful re-run as "re-run after upload" and
+      counted its launch twice. `executions()` now collapses a copy into its execution; a genuine
+      re-run starts later, and stays.
+    - **Ghosts.** The re-run of `part W-d1 S3 9/10` listed two more records of that job in attempt
+      2, still "queued" in the completed run, with no conclusion and no log, beside the record that
+      ran and succeeded. A record now counts as started only once completed, and one that never
+      started is dropped when the same job has a record that started.
+    - **Logs that never existed.** GitHub answers 404 for the log of a job that never started.
+      Archive-only now skips such jobs, as `check_run` does.
+  - Every repair fails its own test when it is removed.
+- **S7-M-28 The repaired checker passes the real exercise in full (measured 2026-12-03).**
+  - #130's checker on run 47030019669 (`--mode dry-run`, digest `45c5c4b1...`) found:
+    - 102 jobs, 4 earlier attempts re-run, each cancelled before its upload;
+    - 106 launches, each the fixed command, on two image versions: GitHub rolled `ubuntu-26.04`
+      from 20261122.9.1 (72 jobs) to 20261129.15.1 (34) during the run;
+    - 102 artifacts, 100 parts and 2 results files, and all 103 attestations verified.
+  - **The results equal freeze C's frozen records in every computed field, for both worlds.** That
+    makes seven runs that agree, and this is the first assembled across a cancellation and a
+    re-run. The re-run path changes no number.
+  - The archive holds 360 files and 14 MB.
+- **#131 merged** (the page's sentence on re-running the simulation) as **`acded3b`** at
+  2026-12-03T04:29:52Z: 23 checks passed and 3 were skipped; its head contained `main`.
 - **#130: archive-only gathers a run whose jobs did not all start.** The repair of finding 1
   reached `check_run` but not `gather_only`, which still fetched a log for every job. GitHub
   answers 404 for the log of a job that never started (measured on run 46932691411), so gathering
