@@ -751,19 +751,120 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     Jitter; any other failure, a 404 included, is an answer and is returned at once. Its tests fail
     on each of 7 plants.
 
+- **S7-D-09 The "now" investigation, gated (2026-12-03).**
+  - The operator asked for the problem of the "now" to be solved at the frontier, under a
+    root-cause mandate in GATED mode: investigate, open in writing, wait for approval, then build.
+    The mandate's text is the operator's prompt and is kept out of the repository, like the
+    session prompts.
+  - The opening, `.gl_scratch/session-7/OPENING-now-rca.md` (git-ignored), with its evidence
+    beside it, ranked five proven causes, C1 to C5. The operator's answer, verbatim: "Approve the
+    plan".
+- **F-63 The re-run guard failed open: a whole re-run read the round again in parts that had
+  uploaded (proven by reproduction, S7-M-32).**
+  - #135's guard asked one record, the run's artifact list. While a whole re-run is in progress,
+    GitHub hides a large share of the run's earlier uploads from it, and `upload-artifact` then
+    replaces a hidden one with no 409 (E-TP-25).
+  - **Why it was created.** In every earlier run and `--failed` re-run the list had been whole:
+    the merge always found its 100 parts. GitHub does not document artifacts in a whole re-run.
+    Only trying one could show it, and the re-rehearsal existed to try one.
+  - **Why it survived.** The exercise was judged by its conclusion and its artifact count, which
+    look the same whether parts relaunched or not. The run checker, which reads every log and
+    fails a launch after an upload, had not been run on it, because it kept ending on HTTP 503s
+    (F-64). This record said at the time that a whole re-run "reads the round only in jobs that
+    never uploaded". That was wrong, and is corrected under "Re-runs" below.
+  - **Repair: #138.** The guard also reads the earlier executions' upload steps, and launches only
+    if neither record shows an upload. It refuses if either record cannot be read, or if a
+    succeeded execution has no upload step it recognises. 11 of 11 plants are caught after a
+    passing control run.
+  - The proof by intervention on `main` (a whole re-run of a fresh dry run, which must launch no
+    part) is recorded below when it has run.
+- **S7-M-32 Two whole re-runs of the exercise run (measured 2026-12-03; evidence in
+  `.gl_scratch/session-7/evidence-2026-12-03/`).**
+  - **Attempt 3** (the exercise's whole re-run, 12:29Z to 12:41Z). 45 of 100 parts logged `not yet
+    uploaded in this run`, ran the launcher, attested and uploaded again. The run still concluded
+    "success" with 102 artifacts. The relaunches were spread through the attempt, and their
+    originals came from both earlier attempts (21 of 32 from attempt 1, 24 of 68 from attempt 2).
+  - **Attempt 4** (15:34Z to 15:43Z, with `probe_rerun.py` reading every 40 s or so).
+    - 40 parts launched again, every one of them first uploaded in attempt 1 or 2; none of attempt
+      3's uploads was hidden.
+    - The unfiltered list climbed 62, 63, 63, 64, 72, 79, 83, 92, 94, 98, 102, 102.
+    - The guard's question answered 0 in 35 of 120 asks, each wrong.
+    - The job records named all 100 earlier uploads in 12 of 12 rounds.
+  - **After each attempt completed**, all 100 names were listed (measured after attempt 3).
+  - **Both re-run requests** (12:29Z and 15:34Z) were answered HTTP 502 and had begun (E-TP-27).
+  - **Ruled out:**
+    - a silent fault of the name filter: the unfiltered total drops too;
+    - a window at an attempt's start: the false answers spread through attempt 3;
+    - GitHub incidents: none for Actions or API Requests that day (S7-M-34).
+- **F-64 One server error, or one slow page, ended a whole run check (proven, S7-M-33).**
+  - Every read was a single try, in one all-or-nothing pass of about 300 `gh` calls of about 3 s
+    each. Listings went through one `--paginate` call that fails whole on any one page.
+  - The tests used a fake source, so the transport was never exercised.
+  - **Repair: #137.** Single reads are retried after HTTP 5xx or 429 or a dropped connection, with
+    Full Jitter. Listings are read in pages of 32, each retried and halved after a timeout. 12 of
+    12 plants are caught after a control run.
+  - The control run exists because a first plant harness "caught" every plant only because pytest
+    refused an option it lacks.
+- **S7-M-33 Four checks of dry run 47099664734, and the gateway's timeout (measured 2026-12-03).**
+  - **Check 1** (the checker at `ab0e55b`): HTTP 503 on one artifact's zip after 569 s.
+  - **Check 2** (`after_run.sh`): HTTP 503 on another. The script's failure path held: it printed
+    the checker's last lines and its advice to run it again, and exited 1.
+  - **The run of #137's first commit** died at 12:31:34Z on a log fetch with empty stderr. That was
+    18 s after the `/autocompact` command at 12:31:16Z, when the session's background tasks were
+    stopped. The same log was then fetched 3 of 3 times without fault, so a silent `gh` failure
+    there is falsified and the session's teardown is the supported explanation.
+  - **Check 3** (#137's first commit): the paginated job listing answered HTTP 502 on all 6 tries.
+  - **Bisected:**
+    - page 1 answers 502 after about 11.2 s at 100 or 50 jobs a page, while page 2 answers in
+      about 1 s;
+    - pages of 10 take 1.5 s or about 10 s, the same page fast once and slow the next;
+    - single jobs take about 1 s.
+  - **Three full listings at each size**, every failure at about 11 s: 3 of 6 pages of 100 failed,
+    2 of 9 of 50, 4 of 15 of 25, 3 of 33 of 10.
+  - **Check 4** (#137 with paging, the before/after test) passed in full in 1040 s: 20 reads met
+    HTTP 503 and passed on their second try. Its numbers: 102 jobs, 102 launcher commands, 102
+    artifacts, 100 parts and 2 results files, 103 attestations verified. Both worlds equal freeze
+    C's frozen records in every computed field, though the run's jobs ran on two runner images
+    (`ubuntu-26.04 20261122.9.1` for 72, `20261129.15.1` for 30).
+- **S7-M-34 GitHub's status page saw none of it (measured 2026-12-03).** githubstatus.com listed
+  Actions, API Requests, Git Operations and Webhooks operational. Its only incident that day was in
+  Copilot, 11:29Z to 11:57Z, while the API answered 502, 503 and 499 from 12:00Z to past 16:00Z.
+  T-60 now probes the hour's reads themselves: a page of 32 jobs, a log and a zip, each timed. It
+  warns over 8 s or on failure (E-TP-26). Measured: PASS at 16:13Z, on run 47102719313.
+- **The hour's re-run helper**, `.gl_scratch/session-7/rerun_failed.sh` (git-ignored, like T-60).
+  - It issues only `gh run rerun <id> --failed`, and refuses a run that is not complete or that
+    succeeded.
+  - After an errored request it reads the run's attempt before anything else, and asks again only
+    if the attempt did not move.
+  - Measured:
+    - it stops on run 47099664734, which succeeded;
+    - against a stand-in `gh` whose re-run answers 502 but takes effect, it made 1 request and
+      did not ask again;
+    - against one whose re-run is lost, it made 2 and stopped;
+    - neither ever requested a whole re-run.
+- **#137 updated and pushed** (`9e9242f`: the retry and the paging); **#138 opened** (the guard).
+  Both are in CI.
+
 ### The attempt's plan, amended after the review
 
 The gate's section 8 below stays as approved. Where the following differ from it, they supersede it.
 
-- **Re-runs** (as #135 made them, the second review's finding 1).
-  - The re-run command is `gh run rerun <id> --failed`, run with the owner's token. A part or the
-    merge that failed before its upload is re-run that way, and so is a plan job refused for a
-    cause that needs no commit, such as a relay's outage during the preflight.
-  - Any re-run is safe. Every part and the merge first ask whether the run already holds their
-    artifact, and a job whose artifact is held launches nothing, uploads nothing and succeeds. So
-    "Re-run all jobs", typed by mistake, reads the round only in jobs that never uploaded, and a job
-    that failed after its upload succeeds on its next run without launching. No re-run can leave
-    the run unable to finish.
+- **Re-runs** (as #135 and #138 made them, the second review's finding 1, F-63).
+  - Every re-run goes through `bash .gl_scratch/session-7/rerun_failed.sh <id>`, which issues only
+    `gh run rerun <id> --failed` with the owner's token, and reads the run's attempt before any
+    retry (E-TP-27). Re-run that way:
+    - a part or the merge that failed before its upload;
+    - a plan job refused for a cause that needs no commit, such as a relay's outage during the
+      preflight.
+  - **Never "Re-run all jobs"**, and never `gh run rerun` without `--failed`.
+    - This record said here on 2026-12-03 that any re-run was safe. Two whole re-runs disproved it
+      (S7-M-32): GitHub hides earlier uploads from the guard while one is in progress.
+    - With #138 the guard also reads the job records, so a whole re-run should launch no part. The
+      proof run below tests that.
+    - The merge's download still reads the artifact list, so a whole re-run stays a mistake.
+  - A job whose artifact is held launches nothing, uploads nothing and succeeds. So a job that
+    failed after its upload succeeds on its next run without launching, and no re-run can leave the
+    run unable to finish.
   - A re-run runs at the run's own commit. A plan job refused for a cause that only a commit fixes
     therefore needs a new dispatch with the same nonce. The plan job allows it, because the refused
     run started no part. T-60's head check then names that commit's merge instead of the record's

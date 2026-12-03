@@ -37,9 +37,21 @@ run before the round (S6-D-20), so it is bounded by checks instead, each shown f
        because of the next rule.
    - Every part and the merge first ask whether the run already holds that job's artifact
      (`plan.py held`). If it does, every later step of the job is skipped: the job launches
-     nothing, uploads nothing and succeeds (#135). So a job that had uploaded never reads the round
-     twice, and no re-run, of failed jobs or of the whole run, can leave the run unable to finish.
+     nothing, uploads nothing and succeeds (#135). So no re-run can leave the run unable to finish.
      A part or the merge that failed before its upload is re-run with `gh run rerun <id> --failed`.
+   - The guard asks two of GitHub's records and launches only if both say the artifact was never
+     uploaded (#138):
+     - the run's artifact list;
+     - in a re-run where the list does not name the artifact, the earlier executions of the job,
+       whose upload step's conclusion says whether it uploaded.
+
+     #135's guard asked the artifact list alone, and it failed open. While a whole re-run is in
+     progress, GitHub hides a large share of earlier uploads from that list (E-TP-25). Measured on
+     run 47102719313: 45 and then 40 of 100 parts launched again in two whole re-runs. The guard
+     refuses, before anything launches, if either record cannot be read, or if a succeeded
+     execution has no upload step it recognises.
+   - A whole re-run is still never issued. The merge's download reads the artifact list too. The
+     hour's re-runs go through a helper that issues `--failed` only (E-TP-27).
    - It then runs freeze C's checker and a preflight on a past round. Rehearse needs all three
      relays; the other modes need two of three.
    - 100 part jobs and a merge job follow. Each attests its output before uploading it, so a
@@ -69,6 +81,11 @@ run before the round (S6-D-20), so it is bounded by checks instead, each shown f
    - It writes the archive committed under `docs/truth/confirm/`: metadata, logs, the workflow,
      parts, results, the verified bundles and their trusted root.
    - No account is named in it as a person.
+   - It survives GitHub's transient failures (#137). A single read is tried again after HTTP 5xx or
+     429 or a dropped connection, with Full Jitter; a 404 is an answer. Listings are read in pages
+     of 32, a page halved after a timeout. On 2026-12-03 three checks of one dry run had each ended
+     on a single HTTP 503 or a page past GitHub's ~11 s gateway timeout. The same run then passed
+     in full, with 20 HTTP 503s absorbed (E-TP-26).
 3. **Two verifiers, independent of the runner and of each other** (`scripts/beacon/`, #121).
    - `@noble/curves` 2.3.0 in JavaScript, the release audited in full scope, which can also run in
      a visitor's browser.
@@ -104,6 +121,12 @@ run before the round (S6-D-20), so it is bounded by checks instead, each shown f
 - **A stranger can check the run without GitHub.** The archive, offline attestation verification,
   the two verifiers and the map's `--check` need no account and no relay.
 - **Cost.** Each archived run adds about 13 MB to the repository, most of it the parts.
+- **Each change to a pinned helper makes today's checker refuse older runs.** Its rule is the
+  helpers' pinned sha256. So each run is archived with the checker as it stood for that run, and
+  the README says which.
+- **A residual risk, recorded and not tested.** After a whole re-run, a merge that had not yet
+  succeeded may miss parts the list hides. It fails closed on its count of 100, and the hour's
+  procedure issues no whole re-run.
 - **What remains assumed.** The beacon's unpredictability rests on the League of Entropy's
   threshold, which no check of ours can test. Rekor and GitHub's runners are trusted for what they
   attest.
