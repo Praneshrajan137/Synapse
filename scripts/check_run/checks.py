@@ -227,6 +227,19 @@ def ran(report: Report) -> list[dict[str, Any]]:
     ]
 
 
+def executions(jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each job's distinct executions. A re-run attempt lists every job that had succeeded as a
+    new record, with a new id but the start time, steps and log of the execution it copies
+    (measured on run 47030019669). Such a copy is collapsed into the earliest record of that
+    execution, so a faithful re-run is not read as a second run of every part; a genuine
+    re-run starts later, and stays."""
+    kept: dict[tuple[str, str, str], dict[str, Any]] = {}
+    for job in sorted(jobs, key=lambda j: int(j.get("run_attempt") or 1)):
+        moment = str(job.get("started_at")) if started(job) else f"never {job.get('id')}"
+        kept.setdefault((str(job.get("name")), moment, str(job.get("conclusion"))), job)
+    return list(kept.values())
+
+
 def guard_line(kind: str, world: str, cell: str, index: str) -> str:
     """The guard a part or the merge runs before its launcher, as its log shows it."""
     name = "results" if kind == "merge" else f"part-{world}-{cell}-{index}"
@@ -238,7 +251,7 @@ def check_commands(report: Report) -> None:
     other Python but the hash-locked install and the workflow's helpers."""
     problems: list[str] = []
     launched = 0
-    jobs = ran(report)
+    jobs = executions(ran(report))
     for job in jobs:
         if not started(job):
             continue  # it ran nothing; check_jobs names one left in the last attempt
@@ -295,7 +308,7 @@ def check_jobs(report: Report) -> None:
     """Each job's last attempt succeeded, and an earlier attempt was re-run only if it failed
     before its upload (freeze C: a part whose job fails before writing may be re-run)."""
     by_name: dict[str, list[dict[str, Any]]] = {}
-    for job in ran(report):
+    for job in executions(ran(report)):
         by_name.setdefault(str(job["name"]), []).append(job)
     expected = {"plan"} if report.expect.mode == "rehearse" else {"plan", "merge", "part"}
     kinds = {job_kind(name)[0] for name in by_name}
