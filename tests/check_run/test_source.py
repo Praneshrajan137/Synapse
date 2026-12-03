@@ -9,6 +9,8 @@ replaced by a stand-in that answers as ``gh`` does, and ``time.sleep`` records t
 from __future__ import annotations
 
 import contextlib
+import json
+import re
 import subprocess
 from typing import TYPE_CHECKING
 
@@ -17,6 +19,7 @@ import pytest
 from scripts.check_run import source
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
 
 
@@ -158,3 +161,119 @@ def test_verifying_an_attestation_reads_nothing_and_is_tried_once(
     )
     assert got is None
     assert len(gh.calls) == 1
+
+
+class Pages:
+    """A stand-in for ``gh api`` over a paged listing of ``count`` items under ``key``. It answers
+    ``per_page`` and ``page`` as GitHub does, and ``fails(per_page, page, call)`` may answer a
+    request with ``gh``'s error instead, its text naming the HTTP status."""
+
+    def __init__(
+        self,
+        count: int,
+        key: str = "jobs",
+        fails: Callable[[int, int, int], str | None] = lambda size, page, call: None,
+    ) -> None:
+        self.items = [{"id": 1000 + n, "n": n} for n in range(count)]
+        self.key, self.fails = key, fails
+        self.calls: list[list[str]] = []
+        self.sizes: list[int] = []
+
+    def __call__(
+        self, args: list[str], cwd: Path | None = None
+    ) -> subprocess.CompletedProcess[bytes]:
+        self.calls.append(args)
+        query = dict(part.split("=") for part in args[-1].split("?", 1)[1].split("&"))
+        size, page = int(query["per_page"]), int(query["page"])
+        self.sizes.append(size)
+        said = self.fails(size, page, len(self.calls))
+        if said is not None:
+            return subprocess.CompletedProcess(args, 1, b"", said.encode())
+        chunk = self.items[(page - 1) * size : page * size]
+        body = json.dumps({"total_count": len(self.items), self.key: chunk}).encode()
+        return subprocess.CompletedProcess(args, 0, body, b"")
+
+
+def test_a_listing_is_read_in_small_pages_never_in_one_call(
+    monkeypatch: pytest.MonkeyPatch, slept: list[float]
+) -> None:
+    """Measured on 2026-12-03: `gh api --paginate` at 100 a page lost a run's whole job listing to
+    one page that ran past GitHub's gateway timeout, six tries in a row."""
+    pages = Pages(102)
+    monkeypatch.setattr(source, "_run", pages)
+    got = source.GhSource("o/r").jobs(47099664734)
+    assert [item["n"] for item in got] == list(range(102))
+    assert all("--paginate" not in call for call in pages.calls)
+    assert max(pages.sizes) == source.FIRST_PAGE <= 32
+    assert len(pages.calls) == 4
+    assert slept == []
+
+
+def test_a_page_that_times_out_is_asked_for_again_at_half_its_size(
+    monkeypatch: pytest.MonkeyPatch, slept: list[float]
+) -> None:
+    """Pages of 32 or more always run past the gateway; pages of 16 come back."""
+    pages = Pages(
+        70, fails=lambda size, page, call: "gh: Server Error (HTTP 502)" if size >= 32 else None
+    )
+    monkeypatch.setattr(source, "_run", pages)
+    got = source.GhSource("o/r").jobs(1)
+    assert [item["n"] for item in got] == list(range(70))
+    assert pages.sizes[:2] == [32, 16]
+    assert set(pages.sizes[1:]) == {16}
+    assert len(slept) == 1
+
+
+def test_a_halving_in_the_middle_keeps_every_item_once_and_in_order(
+    monkeypatch: pytest.MonkeyPatch, slept: list[float]
+) -> None:
+    """The second page of 32 fails twice; the listing goes on from item 32 in pages of 8."""
+
+    def fails(size: int, page: int, call: int) -> str | None:
+        return "gh: HTTP 503" if call in (2, 3) else None
+
+    pages = Pages(100, key="artifacts", fails=fails)
+    monkeypatch.setattr(source, "_run", pages)
+    got = source.GhSource("o/r").artifacts(1)
+    assert [item["n"] for item in got] == list(range(100))
+    assert pages.sizes[:4] == [32, 32, 16, 8]
+    assert len(slept) == 2
+
+
+def test_each_page_is_tried_again_and_a_lasting_failure_is_reported(
+    monkeypatch: pytest.MonkeyPatch, slept: list[float]
+) -> None:
+    pages = Pages(
+        50,
+        key="workflow_runs",
+        fails=lambda size, page, call: "gh: HTTP 502" if call > 1 else None,
+    )
+    monkeypatch.setattr(source, "_run", pages)
+    with pytest.raises(RuntimeError, match="HTTP 502"):
+        source.GhSource("o/r").workflow_runs("confirm.yml")
+    assert len(pages.calls) == 1 + source.TRIES
+    assert pages.sizes == [32, 32, 16, 8, 4, 2, 1]
+    assert len(slept) == source.TRIES - 1
+
+
+@pytest.mark.parametrize("said", ["gh: Not Found (HTTP 404)", "gh: HTTP 410", "gh: HTTP 422"])
+def test_an_answer_ends_a_listing_at_once(
+    monkeypatch: pytest.MonkeyPatch, slept: list[float], said: str
+) -> None:
+    pages = Pages(50, fails=lambda size, page, call: said)
+    monkeypatch.setattr(source, "_run", pages)
+    with pytest.raises(RuntimeError, match=re.escape(said)):
+        source.GhSource("o/r").jobs(1)
+    assert len(pages.calls) == 1
+    assert slept == []
+
+
+@pytest.mark.parametrize("count", [0, 1, 31, 32, 33, 64])
+def test_a_listing_ends_at_its_last_item_whatever_its_length(
+    monkeypatch: pytest.MonkeyPatch, slept: list[float], count: int
+) -> None:
+    pages = Pages(count, key="artifacts")
+    monkeypatch.setattr(source, "_run", pages)
+    got = source.GhSource("o/r").artifacts(1)
+    assert [item["n"] for item in got] == list(range(count))
+    assert len(pages.calls) == count // 32 + 1
