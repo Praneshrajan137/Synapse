@@ -562,6 +562,15 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     makes seven runs that agree, and this is the first assembled across a cancellation and a
     re-run. The re-run path changes no number.
   - The archive holds 360 files and 14 MB.
+- **The re-rehearsal's archives (#133, 2026-12-03).**
+  - Four runs were archived. The two rehearses (46932670441, 47029854670) were checked with the
+    rehearsed digest. The exercise's dry run (47030019669) was checked with #130's repaired checker.
+  - The stranded run (46932691411) was gathered archive-only: 107 files, every log of a job that
+    started, and no 404. That was #130's archive-only repair working against GitHub; its first try
+    met HTTP 502 on that run's job listing, and a retry worked.
+  - Across the 487 files, no account is named as a person.
+  - The README says which checker judged each run: the first two rehearsals predate the guard,
+    which today's checker requires.
 - **#131 merged** (the page's sentence on re-running the simulation) as **`acded3b`** at
   2026-12-03T04:29:52Z: 23 checks passed and 3 were skipped; its head contained `main`.
 - **#130: archive-only gathers a run whose jobs did not all start.** The repair of finding 1
