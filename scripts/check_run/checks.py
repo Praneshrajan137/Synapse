@@ -621,7 +621,8 @@ def gather_only(source: Source, run_id: int) -> Report:
     report.run = source.run(run_id)
     report.jobs = source.jobs(run_id)
     for job in report.jobs:
-        report.logs[int(job["id"])] = source.log(int(job["id"]))
+        if started(job):  # GitHub answers 404 for the log of a job that never started
+            report.logs[int(job["id"])] = source.log(int(job["id"]))
     report.artifacts = source.artifacts(run_id)
     report.workflow_text = source.file_at(
         str(report.run.get("head_sha")), str(report.run.get("path"))

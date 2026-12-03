@@ -619,6 +619,18 @@ def test_a_second_run_of_the_nonce_that_started_parts_fails(tmp_path: Path) -> N
     assert _failed(_check(fake, tmp_path)) == [NONCE_CHECK]
 
 
+def test_archive_only_gathers_a_run_whose_jobs_did_not_all_start(tmp_path: Path) -> None:
+    # As GitHub lists a cancelled run: a job cancelled while queued has no steps, and its log
+    # answers 404 (measured on run 46932691411). The fake has no log for it either.
+    fake = FakeRun()
+    fake.jobs_list.append({**_skipped(9999, "part W N 0/10", 1), "conclusion": "cancelled"})
+    report = checks.gather_only(fake, RUN)
+    assert report.ok, [c.detail for c in report.checks]
+    assert 9999 not in report.logs
+    written = archive.write(report, tmp_path / "archive")
+    assert any(p.name == "jobs.json" for p in written)
+
+
 def test_the_archive_keeps_what_github_deletes(tmp_path: Path) -> None:
     fake = FakeRun("attempt", NONCE)
     report = _check(fake, tmp_path / "scratch")
