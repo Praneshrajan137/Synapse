@@ -11,6 +11,14 @@ conversion, so every digest below checks on any checkout.
 | 46677810878 | `confirm rehearse`, `.github/workflows/confirm.yml` on `main` at `761b61b`, 2026-12-01T15:20:02Z to 15:21:26Z. The preflight on past round 34052212 | Every check of the run checker passes; all three relays verified the round | `archive/46677810878/` |
 | 46677876666 | `confirm dry-run`, the same workflow and commit, 15:20:21Z to 15:46:36Z. 100 parts and the merge on PREREG-1's development seeds D3 | Every check passes, all 103 attestations included. Its results equal freeze C's frozen dry-run records in every computed field | `archive/46677876666/` |
 | 46564305741 | Session 6's dry run, the one freeze C's records cite: `.github/workflows/session6-launch.yml` on `compute/s6-launch` at `cc512e2`, 2026-12-01T02:52:10Z to 03:04:18Z | Gathered only (`--archive-only`), every zip GitHub's recorded one. Its 100 parts are exactly the 100 whose sha256 freeze C's records list, and its merge results equal those records in every field | `archive/46564305741/` |
+| 46932670441 | `confirm rehearse` on `main` at `110c5cc`, the workflow with the guard (sha256 `45c5c4b1...`, the attempt's rehearsed digest), 2026-12-02T17:16:55Z to 17:17:21Z | Every check passes; all three relays verified the round | `archive/46932670441/` |
+| 46932691411 | `confirm dry-run` at `110c5cc`, 2026-12-02: cancelled after 40 parts. Its re-run of the failed jobs was stranded by GitHub's Actions outage and never became an attempt; GitHub still shows it queued | Gathered only: its job listing is the record of how GitHub lists a cancelled run (jobs cancelled while queued have no steps and no log) | `archive/46932691411/` |
+| 47029854670 | `confirm rehearse` at `110c5cc`, 2026-12-03T03:43:43Z to 03:44:06Z, dispatched to learn whether the stranded run held the concurrency group: it ran at once | Every check passes | `archive/47029854670/` |
+| 47030019669 | `confirm dry-run` at `69dced2`, 2026-12-03T03:45:04Z to 04:24:50Z: cancelled after 40 parts and completed with `gh run rerun --failed`, the one re-run the attempt allows (attempt 2) | Every check of the repaired checker (#130) passes, reading GitHub's copies and ghost records of a re-run. Its results equal freeze C's frozen records in every computed field | `archive/47030019669/` |
+
+Each run was checked with the run checker as it stood when it was archived. The first two predate the
+guard against a second read (#127), which today's checker requires before every launcher, so today's
+checker would refuse them on that rule alone.
 
 The dry run through the confirmatory workflow (46677876666) is also the stand-in from which the map
 (`docs/truth/proof/map/`) is drawn until the confirmatory run exists.
