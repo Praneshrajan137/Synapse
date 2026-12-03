@@ -628,6 +628,25 @@ def test_github_s_copies_of_carried_jobs_are_one_execution(tmp_path: Path) -> No
     assert JOBS in _failed(_check(fake, tmp_path))
 
 
+def test_github_s_ghost_records_beside_the_one_that_ran_pass_and_alone_fail(
+    tmp_path: Path,
+) -> None:
+    # As GitHub listed run 47030019669: beside the re-run part that succeeded, two records of
+    # the same job, still "queued" in the completed run, with steps listed and no log.
+    fake = FakeRun("attempt", NONCE)
+    part = _part_job(fake)
+    ghosts = [
+        copy.deepcopy(part) | {"id": 70 + i, "status": "queued", "conclusion": None}
+        for i in range(2)
+    ]
+    fake.jobs_list += ghosts  # no log for them, as GitHub has none
+    report = _check(fake, tmp_path)
+    assert report.ok, _failed(report)
+    # Without the record that ran, the ghosts alone are an incomplete run.
+    fake.jobs_list.remove(part)
+    assert JOBS in _failed(_check(fake, tmp_path))
+
+
 def test_a_job_skipped_in_the_run_s_last_attempt_fails(tmp_path: Path) -> None:
     fake = FakeRun("attempt", NONCE)
     merge = next(j for j in fake.jobs_list if j["name"] == MERGE)
