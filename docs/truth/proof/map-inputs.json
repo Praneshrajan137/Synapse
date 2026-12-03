@@ -1,0 +1,9 @@
+{
+  "kind": "dry-run",
+  "label": "the stand-in: the dry run through the confirmatory workflow (run 46677876666), on PREREG-1's D3 seeds",
+  "deviations": [],
+  "nonce": "",
+  "parts": "docs/truth/confirm/rehearsals/archive/46677876666/parts",
+  "report": "docs/truth/confirm/rehearsals/archive/46677876666/report.json",
+  "results": "docs/truth/confirm/rehearsals/archive/46677876666/results"
+}
