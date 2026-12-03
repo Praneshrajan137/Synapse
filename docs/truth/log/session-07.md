@@ -562,6 +562,14 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     makes seven runs that agree, and this is the first assembled across a cancellation and a
     re-run. The re-run path changes no number.
   - The archive holds 360 files and 14 MB.
+- **#130 merged** as **`f5690d5`** at 2026-12-03T06:27:12Z: 23 checks passed and 3 were skipped;
+  its head contained `main`, and the four checkers held. The checker on `main` now reads GitHub's
+  copies, ghosts and never-started jobs. #133 is synced with it.
+- **Separate work this session started: [#132](https://github.com/Praneshrajan137/Synapse/pull/132).**
+  The scheduled integration workflow had failed since 2026-11-29: Playwright does not support
+  `ubuntu-latest`, which is now 26.04. A separate session pinned the job to `ubuntu-24.04`, where it
+  installs Chromium and boots the stack. It then ends at its documented fidelity verdict, which
+  awaits the operator's design decision. It touches none of the confirmatory machinery.
 - **The re-rehearsal's archives (#133, 2026-12-03).**
   - Four runs were archived. The two rehearses (46932670441, 47029854670) were checked with the
     rehearsed digest. The exercise's dry run (47030019669) was checked with #130's repaired checker.

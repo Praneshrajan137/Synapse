@@ -51,8 +51,14 @@ run before the round (S6-D-20), so it is bounded by checks instead, each shown f
      - its identity, and the workflow at its commit, by the rehearsed digest (required for an
        attempt) and by every invariant;
      - that freeze C's sums are the Bitcoin-anchored ones;
-     - every job attempt, and every job's command and guard as its log shows them. A job that never
-       started is passed over when a later attempt superseded it, so a faithful re-run passes;
+     - every job attempt, and every job's command and guard as its log shows them. It reads GitHub's
+       real listings of a re-run, measured on a cancelled and re-run dry run (#130):
+       - a job that never started has no steps and no log;
+       - a re-run lists every earlier success again, a copy with a new ID but the same start time;
+       - ghost records can stay "queued" in a completed run.
+
+       A faithful re-run therefore passes, and a genuine second execution of a succeeded job still
+       fails;
      - every artifact against GitHub's digest, and every part against the results;
      - every attestation, verified offline from its downloaded bundle against one trusted root;
      - that no other run carrying the nonce started a part.
