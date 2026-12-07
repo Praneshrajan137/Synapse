@@ -4,10 +4,18 @@
 // Compiles the DTCG token JSON (the domain model) into four delivery
 // artifacts. Deterministic: same JSON in -> byte-identical artifacts out
 // (INV-CLR-010). Run via `npm run build` or `make tokens-build`.
+//
+// It builds when run, never when imported, and each artifact is written
+// whole: to a temporary file beside it, then renamed over it. A reader of
+// dist/ sees the old file or the new one, never a part. Before, importing this
+// module rebuilt dist/ with writeFileSync (truncate, then write), and the test
+// suite's files run in parallel: tests/_load.mjs read an empty tokens.json once
+// in CI ("Unexpected end of JSON input", SYNAPSE CI run 47050230364), and a
+// reader racing the build failed 421 of 11298 parses in 15 s (truth session 7).
 // ============================================================================
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, renameSync, rmSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { loadTokens, resolveAll, num } from "./resolve.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -360,9 +368,44 @@ function emitJson({ resolved, paths }) {
   return JSON.stringify({ $generated: "build.mjs", version: VERSION, tokens: out }, null, 2) + "\n";
 }
 
-function build() {
+/** How many times a rename over an artifact is tried before its error is thrown. */
+const RENAME_TRIES = 20;
+
+/** Sleep `ms` milliseconds, synchronously: the build is synchronous. */
+const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/** Rename `temporary` over `path`. Windows refuses (EPERM, EACCES, EBUSY) while another process has
+ * `path` open, as a reader of dist/ may (measured: the first version of this build crashed so, in a
+ * reader's race, on Windows), so the rename is tried again with Full Jitter (ADR-016),
+ * random(0, min(50, 2 * 2^attempt)) ms. POSIX never refuses. */
+function renameOver(temporary, path) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(temporary, path);
+      return;
+    } catch (error) {
+      const locked = ["EPERM", "EACCES", "EBUSY"].includes(error.code);
+      if (!locked || attempt >= RENAME_TRIES - 1) throw error;
+      sleepSync(Math.random() * Math.min(50, 2 * 2 ** attempt));
+    }
+  }
+}
+
+/** Write `content` to `path` whole: a temporary file in the same directory, renamed over it. */
+function writeWhole(path, content) {
+  const temporary = `${path}.${process.pid}.tmp`;
+  try {
+    writeFileSync(temporary, content, "utf8");
+    renameOver(temporary, path);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
+
+/** Build the four artifacts into `outDir` (dist/ by default); returns their names. */
+function build(outDir = DIST) {
   const m = model();
-  mkdirSync(DIST, { recursive: true });
+  mkdirSync(outDir, { recursive: true });
   const artifacts = {
     "tokens.css": emitCss(m),
     "tokens.ts": emitTs(m),
@@ -370,12 +413,29 @@ function build() {
     "tokens.json": emitJson(m),
   };
   for (const [name, content] of Object.entries(artifacts)) {
-    writeFileSync(join(DIST, name), content, "utf8");
+    writeWhole(join(outDir, name), content);
   }
   return Object.keys(artifacts);
 }
 
-const written = build();
-process.stdout.write(`chromatic build OK — ${written.join(", ")}\n`);
+/** Whether this module is the script node was asked to run, compared by real path, so a link or
+ * junction in the path cannot turn `npm run build` into a silent no-op. */
+function isEntryScript() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
+  } catch {
+    return false;
+  }
+}
+
+// Only when run (`node build/build.mjs [--out <dir>]`), never on import.
+if (isEntryScript()) {
+  const args = process.argv.slice(2);
+  const at = args.indexOf("--out");
+  const outDir = at >= 0 && args[at + 1] ? resolve(args[at + 1]) : DIST;
+  const written = build(outDir);
+  process.stdout.write(`chromatic build OK — ${written.join(", ")}\n`);
+}
 
 export { build, model, confidenceStops };
