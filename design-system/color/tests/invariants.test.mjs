@@ -15,8 +15,11 @@ import {
   CONTRAST_PAIRS,
 } from "./_load.mjs";
 import { build } from "../build/build.mjs";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { execFileSync, spawn } from "node:child_process";
+import { pathToFileURL } from "node:url";
 import { ROOT } from "./_load.mjs";
 import { wcag, apca } from "../build/contrast.mjs";
 import { deltaEOK, hueDistance, simulateCvd, CVD_TYPES } from "../build/cvd.mjs";
@@ -171,13 +174,79 @@ describe("INV-CLR-009 — no raw colour literals", () => {
 });
 
 describe("INV-CLR-010 — build determinism", () => {
-  it("INV-CLR-010 rebuilding yields byte-identical artifacts", () => {
-    const names = ["tokens.css", "tokens.ts", "tailwind-preset.cjs", "tokens.json"];
-    const before = names.map((n) => readFileSync(join(ROOT, "dist", n), "utf8"));
-    build();
-    const after = names.map((n) => readFileSync(join(ROOT, "dist", n), "utf8"));
-    names.forEach((n, i) => expect(after[i], n).toBe(before[i]));
+  const NAMES = ["tokens.css", "tokens.ts", "tailwind-preset.cjs", "tokens.json"];
+  const BUILD = join(ROOT, "build", "build.mjs");
+  // A checkout may hold the committed files with CRLF (core.autocrlf on Windows); the build writes LF.
+  const committed = (n) => readFileSync(join(ROOT, "dist", n), "utf8").replace(/\r\n/g, "\n");
+  const scratch = () => mkdtempSync(join(tmpdir(), "chromatic-build-"));
+
+  it("INV-CLR-010 a fresh build equals the committed dist, byte for byte", () => {
+    // Built apart from dist/, so the test compares the committed artifacts with a new build. The
+    // test before this one rebuilt dist/ in place, after importing the build had already rebuilt
+    // it, and so compared a build with itself.
+    const out = scratch();
+    try {
+      build(out);
+      NAMES.forEach((n) => expect(readFileSync(join(out, n), "utf8"), n).toBe(committed(n)));
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
   });
+
+  it("INV-CLR-010 importing the build writes nothing; running it builds", () => {
+    // The suite's files run in parallel and read dist/ as they load (tests/_load.mjs): a module
+    // that rebuilt dist/ on import raced them (SYNAPSE CI run 47050230364).
+    const before = NAMES.map((n) => statSync(join(ROOT, "dist", n)).mtimeMs);
+    const url = JSON.stringify(pathToFileURL(BUILD).href);
+    execFileSync(process.execPath, ["--input-type=module", "-e", `await import(${url});`]);
+    expect(NAMES.map((n) => statSync(join(ROOT, "dist", n)).mtimeMs)).toEqual(before);
+    const out = scratch();
+    try {
+      const said = execFileSync(process.execPath, [BUILD, "--out", out], { encoding: "utf8" });
+      expect(said).toContain("chromatic build OK");
+      NAMES.forEach((n) => expect(readFileSync(join(out, n), "utf8"), n).toBe(committed(n)));
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+
+  it("INV-CLR-010 a reader never sees part of an artifact while it is rebuilt", async () => {
+    // A child process rebuilds into a scratch directory for two seconds while this one parses
+    // tokens.json there, as tests/_load.mjs parses dist/. Measured with the old in-place writes:
+    // 421 of 11298 parses failed in 15 s (394 empty files, 27 cut at a write chunk).
+    const out = scratch();
+    try {
+      build(out);
+      const url = JSON.stringify(pathToFileURL(BUILD).href);
+      const child = spawn(process.execPath, [
+        "--input-type=module",
+        "-e",
+        `const m = await import(${url}); const end = Date.now() + 2000;` +
+          ` while (Date.now() < end) m.build(${JSON.stringify(out)});`,
+      ]);
+      const exited = new Promise((done) => child.on("exit", done));
+      // A reader pauses about a millisecond between reads, as a real one does; the old in-place
+      // writes still left tokens.json empty or cut often enough to be seen (a plant shows it).
+      const pause = new Int32Array(new SharedArrayBuffer(4));
+      let reads = 0;
+      let failures = 0;
+      const end = Date.now() + 2200;
+      while (Date.now() < end) {
+        reads++;
+        try {
+          JSON.parse(readFileSync(join(out, "tokens.json"), "utf8"));
+        } catch {
+          failures++;
+        }
+        Atomics.wait(pause, 0, 0, 1);
+      }
+      expect(await exited).toBe(0);
+      expect(reads).toBeGreaterThan(100);
+      expect(failures).toBe(0);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  }, 20000);
 });
 
 describe("INV-CLR-011 — colour is never the sole channel", () => {

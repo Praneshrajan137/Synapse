@@ -122,15 +122,22 @@ def _texts(value: Any) -> list[str]:
     return []
 
 
+#: Every state a run can be reported in: its kind, whether it lists deviations of its own, and
+#: whether the run checker passed it.
+RUN_STATES = list(itertools.product(("dry-run", "attempt"), (False, True), (True, False)))
+ONE = ({"number": "2", "dated": "2026-12-11", "what": "a corrected run", "effect": "beside"},)
+
+
 def _render_everything(a: dict[str, Any], b: dict[str, Any]) -> list[str]:
     out = []
     for world, analysis_ in (("W", a), ("W-d1", b)):
         out += _texts(w.claim_sentences(analysis_, world, WORDS))
         out += _texts(w.short_claims(analysis_, WORDS))
+    for kind, listed, checked in RUN_STATES:
+        out += _texts(w.headline(a, kind, WORDS, 34714612, listed, checked))
     for kind in ("dry-run", "attempt"):
-        out += _texts(w.headline(a, kind, WORDS, 34714612))
         out.append(w.seed_check(kind, "ab" * 48, WORDS, 34714612))
-    out.append(w.world_compare(a, b, WORDS))
+    out += [w.world_compare(a, b, WORDS), w.world_compare(b, a, WORDS)]
     return out
 
 
@@ -367,15 +374,128 @@ def test_the_deviations_say_none_only_for_a_checked_run_without_any() -> None:
     def said(deviations: tuple[dict[str, str], ...], checked: bool) -> str:
         return "\n".join(render.deviations_lines("attempt", WORDS, deviations, checked))
 
-    one = ({"number": "2", "dated": "2026-12-11", "what": "a corrected run", "effect": "beside"},)
     assert WORDS["deviations"]["none"] in said((), True)
-    for deviations, checked in ((one, True), ((), False), (one, False)):
+    for deviations, checked in ((ONE, True), ((), False), (ONE, False)):
         text = said(deviations, checked)
         assert WORDS["deviations"]["none"] not in text
         assert (WORDS["deviations"]["unchecked"] in text) == (not checked)
         assert ("a corrected run" in text) == bool(deviations)
-    page = render.proof_markdown(FROZEN, "attempt", 34714612, WORDS, TEMPLATE, one)
+    page = render.proof_markdown(FROZEN, "attempt", 34714612, WORDS, TEMPLATE, ONE)
     assert WORDS["run_itself"]["listed"] in page and WORDS["run_itself"]["none"] not in page
+
+
+# The second A7 review's repairs (truth session 7).
+
+
+@pytest.mark.parametrize(("kind", "listed", "checked"), RUN_STATES)
+def test_the_proof_page_says_what_the_map_says_about_the_run(
+    kind: str, listed: bool, checked: bool
+) -> None:
+    """A failed run check and the run's own deviations reach the page a stranger reads, not only
+    MAP.md: in what was found, in the attestation step and in a section of their own."""
+    deviations = ONE if listed else ()
+    page = render.proof_markdown(FROZEN, kind, 34714612, WORDS, TEMPLATE, deviations, checked)
+    mapped = render.map_markdown(FROZEN, FROZEN, kind, 34714612, WORDS, deviations, checked)
+    found = w.headline(FROZEN["W"]["analysis"], kind, WORDS, 34714612, listed, checked)["found"]
+    assert found in page and found in mapped
+    attempt = kind == "attempt"
+    qualified = WORDS["headline"]["qualified"]
+    assert (qualified["deviations"] in found) == (attempt and listed)
+    assert (qualified["unchecked"] in found) == (not checked)
+    chosen = "unchecked" if not checked else ("dry-run" if not attempt else "checked")
+    for key, text in WORDS["attested"].items():
+        assert (text in page) == (key == chosen), key
+    said = WORDS["deviations"]
+    assert (said["none"] in page) == (attempt and not listed and checked)
+    assert (said["listed"] in page) == (attempt and listed)
+    assert (said["unchecked"] in page) == (not checked)
+    assert (said["dry-run"] in page) == (not attempt)
+    for text in said.values():
+        assert (text in page) == (text in mapped)
+    assert (WORDS["run_itself"]["listed"] in page) == (attempt and listed)
+    assert "\n## Deviations\n" in page and ("a corrected run" in page) == listed
+
+
+def test_map_json_carries_whether_the_run_was_checked_and_its_deviations() -> None:
+    document = json.loads(render.map_json(FROZEN, "attempt", "x", 34714612, WORDS, ONE, False))
+    assert document["checked"] is False
+    assert document["deviations"] == [dict(ONE[0])]
+    assert WORDS["headline"]["qualified"]["unchecked"] in document["headline"]["found"]
+    clean = json.loads(render.map_json(FROZEN, "attempt", "x", 34714612, WORDS))
+    assert clean["checked"] is True and clean["deviations"] == []
+
+
+@pytest.mark.parametrize(
+    ("low", "high", "outcome"),
+    [(-1.0, 1.0, "no_measured_effect"), (16.0, 20.0, "effect"), (10.0, 20.0, "crosses_margin")],
+)
+def test_the_ablation_table_gives_each_component_its_sentence_s_class(
+    low: float, high: float, outcome: str
+) -> None:
+    a = analysis(ablations={c: outcome == "no_measured_effect" for c in COMPONENTS})
+    if outcome != "no_measured_effect":
+        _ablate(a, low, high)
+    label = WORDS["short"]["ablation"][outcome]
+    rows = render.ablation_table(a, WORDS)
+    for component in COMPONENTS:
+        assert w.ablation(a, component)[0] == outcome
+        row = next(r for r in rows if r.startswith(f"| {WORDS['components'][component]} |"))
+        assert row.endswith(f"| {label} |"), row
+
+
+def test_the_worlds_are_compared_on_claims_not_on_the_outcomes_beneath_them() -> None:
+    on_w = analysis(c2={"S2": "identical"})
+    on_d1 = analysis(c2={"S2": "no_difference_shown"})
+    assert w.c2_cell(on_w, "S2") != w.c2_cell(on_d1, "S2")
+    assert w.world_compare(on_w, on_d1, WORDS) == WORDS["world_compare"]["same"]
+    shown = analysis(
+        c2={"S2": "passed"},
+        ablations={"freshness_guardian": True, "surge_today@P/surge": False},
+    )
+    for cell in w.CELLS:
+        shown["cells"][cell]["ablations"]["surge_today@P/surge"].update(
+            mean=18.0, low90=16.0, high90=20.0, inside=False
+        )
+    text = w.world_compare(on_w, shown, WORDS)
+    assert "C2 in S2 (a supplier's delay) is shown on W-d1 but is not shown on W." in text
+    assert (
+        "The surge response (Disruption Shield) has a measured effect on W-d1 but has an effect "
+        "too small to count on W." in text
+    )
+    assert not re.search(r"[_@]|surge_today|freshness_guardian|C1 |C3 ", text), text
+    assert BRACES.search(text) is None
+
+
+def test_a_failed_c1_shows_the_bound_farthest_past_its_limit() -> None:
+    a = analysis()
+    _cell_c1(a, "N", (3.0, -1.0, 15.0), 0.004)
+    _cell_c1(a, "L", (3.0, -1.0, 16.0), 0.004)
+    text = w.short_claims(a, WORDS)["C1"]
+    assert text.startswith("fails in N (no shock) and L (shelf lives halved);"), text
+    assert "farthest in L (shelf lives halved): cost's upper bound +16.00" in text
+    assert "against a margin of 14.50" in text
+    b = analysis()
+    _cell_c1(b, "S3", (1.0, 0.0, 2.0), -0.009)
+    text = w.short_claims(b, WORDS)["C1"]
+    assert "farthest in S3 (a supplier's outage): fill's lower bound -1.30 points" in text
+
+
+def test_every_outcome_and_state_has_its_label() -> None:
+    classes = {"effect", "no_measured_effect", "crosses_margin"}
+    compare = WORDS["world_compare"]
+    assert set(WORDS["ablation"]) == set(WORDS["short"]["ablation"]) == classes
+    assert set(compare["verdict"]["ablation"]) == classes
+    assert set(compare["subject"]) == set(compare["verdict"]) == {"C1", "C2", "C3", "ablation"}
+    assert set(WORDS["short"]["c1"]) == {"holds", "fails_cost", "fails_fill"}
+    assert set(WORDS["attested"]) == {"checked", "dry-run", "unchecked"}
+    assert set(WORDS["headline"]["qualified"]) == {"deviations", "unchecked"}
+    assert set(WORDS["run_itself"]) == {"dry-run", "none", "listed"}
+
+
+def test_each_expected_sentence_reads_on_its_own() -> None:
+    """C3's expectation follows C2's whichever way C2 went, so it leans on nothing before it."""
+    for key, text in WORDS["expected"]["C3"].items():
+        assert re.search(r"\btoo\b|\bas well\b|\balso\b", text) is None, key
 
 
 def test_the_forest_plot_fits_any_outcome() -> None:

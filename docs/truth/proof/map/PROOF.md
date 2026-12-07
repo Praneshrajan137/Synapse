@@ -22,23 +22,25 @@ These numbers come from the dry run: development seeds D3 stand in for the confi
 
 **What was found.** No. SYNAPSE was never materially worse than the rule (C1 holds), but it was not shown better by the margin anywhere: not in the three shock cells (C2), and not in waste at equal fill (C3).
 
-**What was expected.** That C2 would not be shown was expected (ADR-063, F-43). On development seeds, SYNAPSE's surge response, the one challenger it trusts, gained about 2 a store-day in S1, where C2's test needed a mean gain of about 16.4; even an instrument told of a surge the moment it begins gains only about 23. In S2 and S3 no challenger is trusted for a supplier's delay or outage, and on development seeds SYNAPSE placed exactly the incumbent's orders there. That C3 would not be shown was expected too (F-44): even perfect knowledge of each day's demand level, added to the incumbent's own rule for short shelf lives, cuts the cost of waste in L by about 6 a store-day, against a margin of 14.5. These expectations were recorded after the claims were sealed and before the round, all on development seeds: in ADR-063, in `docs/truth/composition/power.json`, and as findings F-43 and F-44 in `docs/truth/log/session-06.md`.
+**What was expected.** That C2 would not be shown was expected (ADR-063, F-43). On development seeds, SYNAPSE's surge response, the one challenger it trusts, gained about 2 a store-day in S1, where C2's test needed a mean gain of about 16.4; even an instrument told of a surge the moment it begins gains only about 23. In S2 and S3 no challenger is trusted for a supplier's delay or outage, and on development seeds SYNAPSE placed exactly the incumbent's orders there. That C3 would not be shown was expected (F-44): even perfect knowledge of each day's demand level, added to the incumbent's own rule for short shelf lives, cuts the cost of waste in L by about 6 a store-day, against a margin of 14.5. These expectations were recorded after the claims were sealed and before the round, all on development seeds: in ADR-063, in `docs/truth/composition/power.json`, and as findings F-43 and F-44 in `docs/truth/log/session-06.md`.
 
-**How to check it.** In the confirmatory run anyone can check it: its seeds come from drand round 34714612, a public random number nobody could know in advance, whose number PREREG-1 fixed before it was emitted; the code, the analysis and this page's wording for every possible outcome were frozen and anchored in Bitcoin before that round, so the run's numbers only choose which words appear; and one Python command recomputes every number from the run's raw parts.
+**How to check it.** In the confirmatory run anyone can check it: its seeds come from drand round 34714612, a public random number nobody could know in advance, whose number PREREG-1 fixed before it was emitted; the code and the analysis were frozen and anchored in Bitcoin before that round, and this page's wording for every possible outcome is committed before it, so the run's numbers only choose which words appear; and one Python command recomputes every number from the run's raw parts.
 
 ![The cost difference in every cell, with its 95% interval and margins](figures/forest-W.svg)
 
 | Claim | On W (primary) | On W-d1 (deviation 1's recalibrated world) |
 |---|---|---|
-| C1, never materially worse | holds in every cell; closest in N (no shock): upper bound +2.67 against 14.53 | holds in every cell; closest in N (no shock): upper bound +2.57 against 14.53 |
+| C1, never materially worse | holds in every cell; closest in N (no shock): cost's upper bound +2.67 against a margin of 14.53 | holds in every cell; closest in N (no shock): cost's upper bound +2.57 against a margin of 14.53 |
 | C2 in S1, a demand surge | a gain below the margin: 2.09 [1.73, 2.55], margin 16.02 | a gain below the margin: 2.48 [1.98, 3.08], margin 16.06 |
-| C2 in S2, a supplier's delay | no challenger acted, so exactly the incumbent's orders: 0.00 [0.00, 0.00] | no challenger acted, so exactly the incumbent's orders: 0.00 [0.00, 0.00] |
-| C2 in S3, a supplier's outage | no challenger acted, so exactly the incumbent's orders: 0.00 [0.00, 0.00] | no challenger acted, so exactly the incumbent's orders: 0.00 [0.00, 0.00] |
+| C2 in S2, a supplier's delay | no challenger acted, so exactly the incumbent's orders: cost difference 0.00 [0.00, 0.00] | no challenger acted, so exactly the incumbent's orders: cost difference 0.00 [0.00, 0.00] |
+| C2 in S3, a supplier's outage | no challenger acted, so exactly the incumbent's orders: cost difference 0.00 [0.00, 0.00] | no challenger acted, so exactly the incumbent's orders: cost difference 0.00 [0.00, 0.00] |
 | C3, less waste at equal fill (L) | not shown: waste cost -0.001, upper bound +0.001; needed below -14.53 | not shown: waste cost -0.003, upper bound +0.001; needed below -14.53 |
 
 Costs are in the world's money units per store per day, SYNAPSE minus the incumbent, with 95%
 intervals: negative means SYNAPSE cost less. A gain is the incumbent's cost minus SYNAPSE's. Each
 cell's margin, about one point of fill rate in money, was fixed for each world before the round.
+C3's bounds in the table, like C2's in the map, are one-sided, at the level of the step of Holm's
+procedure that decided each: 1 - 0.025/h with h hypotheses left, 99.375% while all four remain.
 
 A claim not shown is one whose test did not clear the margin fixed in advance; the interval beside it
 says how far the result lay from that margin. Tests whose methods are fixed before any result exists
@@ -55,7 +57,7 @@ with the incumbent, on 90% intervals, as PREREG-1 fixed.
 
 - The lane rule (Freshness Guardian) has a measured effect: removing it raises SYNAPSE's own cost by 552.12 a store-day in L (shelf lives halved) [90%: +544.71, +559.17], an interval wholly outside the margin of 14.53.
 - The surge response (Disruption Shield) has an effect too small to count by PREREG-1's rule ("no measured effect"): in every cell, the 90% interval of what removing it changes lies within the margin either side of zero; in S1 (a demand surge) it is +2.09 [90%: +1.78, +2.47].
-- On W-d1, the world recalibrated under deviation 1, every verdict is the same.
+- On W-d1, the world recalibrated under deviation 1, every claim and every named component has the same verdict as on W.
 
 ## Check it yourself
 
@@ -63,8 +65,8 @@ with the incumbent, on 90% intervals, as PREREG-1 fixed.
    it existed: quicknet emits a round every 3 seconds from its genesis at 2023-08-23T15:09:27Z, so that
    round came out at 2026-12-11T00:00:00Z, and its number could not be picked afterwards.
    This page shows the dry run, whose seeds are the fixed development seeds D3, so there is no round to check yet; the confirmatory run's seeds come from drand round 34714612.
-   Replicate j's seed is the first 8 bytes, read big-endian, of
-   `SHA-256("synapse/prereg-1/confirm/" || signature || j)`, with j as 8 bytes, big-endian, shifted
+   Replicate j's seed comes from `SHA-256("synapse/prereg-1/confirm/" || signature || j)`, with j
+   written as 8 bytes, big-endian: the digest's first 8 bytes, read as a big-endian number, shifted
    right by one bit (PREREG-1 section 5), so any one can be checked by hand. Two
    independent programs verify the round's signature and re-derive every replicate's seed:
    `node scripts/beacon/verify_confirm.mjs --results <the two results files>` (JavaScript,
@@ -78,10 +80,11 @@ with the incumbent, on 90% intervals, as PREREG-1 fixed.
    - SYNAPSE's composition, the analysis code and the runner, freeze C (`SHA256SUMS-C`, block 978278).
 
    This page's wording for every possible outcome, the code that chooses among them and the attempt
-   record (`docs/truth/proof/SHA256SUMS-BLIND`, with its proof beside it) were stamped before the
-   round too: the run's numbers only chose which of the words appear.
+   record were committed before the round too: `docs/truth/proof/SHA256SUMS-BLIND` lists them, and
+   the OpenTimestamps proof beside it names the Bitcoin block that holds it, whose time says by when.
+   The run's numbers only chose which of the words appear.
 3. **The run itself.** The confirmatory run is one attempt record, a file committed to this repository before the run that names the round and a one-time code, and one workflow run of `.github/workflows/confirm.yml`.
-   Every part and both results files are attested to that workflow; check one with
+   The run checker (`python -m scripts.check_run`) verifies that each part and both results files are attested to that workflow, as it did for this dry run. Check one with
    `gh attestation verify <file> -R <this repository> --signer-workflow <this repository>/.github/workflows/confirm.yml`.
    The run's logs, its metadata and the attestation bundles are kept in this repository
    (`docs/truth/confirm/archive/`), because GitHub deletes them after 90 days. With no network, add
@@ -96,6 +99,17 @@ with the incumbent, on 90% intervals, as PREREG-1 fixed.
    runners in every decision and every cost (truth session 7, S7-M-26). The attempt's own parts
    cannot be re-run that way, because re-running them would read the round again, which PREREG-1
    counts as a new attempt; their attestations and the two seed verifiers stand for them instead.
+
+## Deviations
+
+What departed from PREREG-1 as sealed: deviation 1, recorded before the round, then the run's own,
+each dated, with its effect on these numbers.
+
+| Deviation | Dated | What departs from PREREG-1 | Effect on this map |
+|---|---|---|---|
+| 1, the calibration's other reading | 2026-11-24 | Section 2: the world recalibrated after freeze W, as a second world W-d1 beside the frozen one | Every claim is judged on W, as sealed, and reported on W-d1 beside it |
+
+This dry run is a rehearsal and spends no record; the confirmatory run's own deviations, if any, will be listed here.
 
 ## What this does not show
 

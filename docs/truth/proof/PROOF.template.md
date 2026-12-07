@@ -35,6 +35,8 @@ lives halved (L), a demand surge (S1), a supplier's delay (S2) and a supplier's 
 Costs are in the world's money units per store per day, SYNAPSE minus the incumbent, with 95%
 intervals: negative means SYNAPSE cost less. A gain is the incumbent's cost minus SYNAPSE's. Each
 cell's margin, about one point of fill rate in money, was fixed for each world before the round.
+C3's bounds in the table, like C2's in the map, are one-sided, at the level of the step of Holm's
+procedure that decided each: 1 - 0.025/h with h hypotheses left, 99.375% while all four remain.
 
 A claim not shown is one whose test did not clear the margin fixed in advance; the interval beside it
 says how far the result lay from that margin. Tests whose methods are fixed before any result exists
@@ -57,8 +59,8 @@ with the incumbent, on 90% intervals, as PREREG-1 fixed.
    it existed: quicknet emits a round every 3 seconds from its genesis at 2023-08-23T15:09:27Z, so that
    round came out at 2026-12-11T00:00:00Z, and its number could not be picked afterwards.
    {{seed_source_sentence}}
-   Replicate j's seed is the first 8 bytes, read big-endian, of
-   `SHA-256("synapse/prereg-1/confirm/" || signature || j)`, with j as 8 bytes, big-endian, shifted
+   Replicate j's seed comes from `SHA-256("synapse/prereg-1/confirm/" || signature || j)`, with j
+   written as 8 bytes, big-endian: the digest's first 8 bytes, read as a big-endian number, shifted
    right by one bit (PREREG-1 section 5), so any one can be checked by hand. Two
    independent programs verify the round's signature and re-derive every replicate's seed:
    `node scripts/beacon/verify_confirm.mjs --results <the two results files>` (JavaScript,
@@ -72,10 +74,11 @@ with the incumbent, on 90% intervals, as PREREG-1 fixed.
    - SYNAPSE's composition, the analysis code and the runner, freeze C (`SHA256SUMS-C`, block 978278).
 
    This page's wording for every possible outcome, the code that chooses among them and the attempt
-   record (`docs/truth/proof/SHA256SUMS-BLIND`, with its proof beside it) were stamped before the
-   round too: the run's numbers only chose which of the words appear.
+   record were committed before the round too: `docs/truth/proof/SHA256SUMS-BLIND` lists them, and
+   the OpenTimestamps proof beside it names the Bitcoin block that holds it, whose time says by when.
+   The run's numbers only chose which of the words appear.
 3. **The run itself.** {{run_itself}}
-   Every part and both results files are attested to that workflow; check one with
+   {{attested}}
    `gh attestation verify <file> -R <this repository> --signer-workflow <this repository>/.github/workflows/confirm.yml`.
    The run's logs, its metadata and the attestation bundles are kept in this repository
    (`docs/truth/confirm/archive/`), because GitHub deletes them after 90 days. With no network, add
@@ -90,6 +93,13 @@ with the incumbent, on 90% intervals, as PREREG-1 fixed.
    runners in every decision and every cost (truth session 7, S7-M-26). The attempt's own parts
    cannot be re-run that way, because re-running them would read the round again, which PREREG-1
    counts as a new attempt; their attestations and the two seed verifiers stand for them instead.
+
+## Deviations
+
+What departed from PREREG-1 as sealed: deviation 1, recorded before the round, then the run's own,
+each dated, with its effect on these numbers.
+
+{{deviations}}
 
 ## What this does not show
 

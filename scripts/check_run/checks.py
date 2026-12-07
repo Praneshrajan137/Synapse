@@ -53,7 +53,7 @@ INTERPRETER = re.compile(r"(?:^|[\s;&|(`'\"])python[0-9.]*(?=[\s'\"]|$)")
 #: 9a). A change to any of them changes this table in the same pull request; a test holds them
 #: equal to the tree's files.
 HELPER_SHA256 = {
-    ".github/confirm/plan.py": "5e6021222facd84440379d8927a9cf922a88928a95f0079b3898db7fde013910",
+    ".github/confirm/plan.py": "6e629dfee6f8e45c8c18fac18f23a4550d35c5a53e55ec6e4d18e7b11724d12f",
     ".github/confirm/relays.py": "036a69a831cdae5cce8c2bccaf5aef8daa91a699ccffd27d6bc9bc12d5c4cb04",
     ".github/confirm/requirements.txt": (
         "de9d0a09c215ebf41997aa40b8bda7209c4ee416c5876ba7687a0b9237be4e7e"
