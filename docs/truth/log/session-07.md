@@ -959,13 +959,40 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
   - Repair (#140): such a record is named by the check that needs it, and everything else is still
     read, checked and archived. A job whose log could not be read is never taken to have launched
     nothing. 6 of 6 plants caught after a control.
+  - The before/after test on the real runs: both checks had ended with no archive. With #140's
+    checker, both complete. The proof run gave 309 files, its jobs check passing. The exercise run
+    gave 564 files, its jobs check naming every relaunch.
+- **S7-D-11 CodeRabbit (2026-12-07).**
+  - The operator's words: "You can also use Code Rabbit. The plugin is connected, and you have all
+    the access. The account is a 14-days, advanced, trial."
+  - Its reviews are read as review data, and each finding is checked against the code before
+    anything is done about it.
+  - **On #140, one finding.** When a part's only execution had an unread log, `check_jobs` said its
+    launch status was unknown and also reported "no execution launched it". Verified; repaired in
+    `b7d45b2` (an unread execution is neither launched nor idle). The test rejects the contradiction,
+    and its plant is caught.
+  - **On #129, five findings, all verified:**
+    1. E-TP-24 compared `HEAD:<file>` before committing, but `HEAD` holds no new file before its
+       first commit. It now compares the staged blob, `git cat-file blob :<file>`, and so do the
+       Dec 9 steps.
+    2. An errored dispatch returns no run ID, and its run can appear after a delay, so one listing
+       can miss it. The bounded two-minute search is now in E-TP-27, the plan and T-60.
+    3. This record stated #140's repair as current while #140 was open. #140 merges before this
+       record does, and its merge is recorded below.
+    4. `scripts/confirm/run.py` imports NumPy when loaded (line 86), so the Dec 10 command needs the
+       run's hash-locked environment. The plan now names it.
+    5. The hour's tools lived only in a git-ignored folder, so a successor with a clean checkout could
+       not follow the plan. #142 commits them to `scripts/attempt_ops/`. No account is written in
+       them: each reads the repository and its owner from the `origin` remote. Its tests cover the
+       re-run helper against a stand-in `gh` (4 of 4 plants caught). The plan now names the
+       committed paths; the scratch copies are superseded.
 
 ### The attempt's plan, amended after the review
 
 The gate's section 8 below stays as approved. Where the following differ from it, they supersede it.
 
 - **Re-runs** (as #135 and #138 made them, the second review's finding 1, F-63).
-  - Every re-run goes through `bash .gl_scratch/session-7/rerun_failed.sh <id>`, which issues only
+  - Every re-run goes through `bash scripts/attempt_ops/rerun_failed.sh <id>`, which issues only
     `gh run rerun <id> --failed` with the owner's token, and reads the run's attempt before any
     retry (E-TP-27). Re-run that way:
     - a part or the merge that failed before its upload;
@@ -978,7 +1005,8 @@ The gate's section 8 below stays as approved. Where the following differ from it
       part (S7-M-35). But it still deleted 53 of the run's 102 artifacts (F-65), and nothing in the
       workflow can stop that. Until the run is archived, a whole re-run destroys about half its
       evidence.
-  - **Archive as soon as the run completes.** Run `after_run.sh` at once, not "within the hour".
+  - **Archive as soon as the run completes.** Run `scripts/attempt_ops/after_run.sh` at once, not "within the
+    hour".
     Until the archive is taken, the only copy of the parts is GitHub's, and one click of "Re-run
     all jobs", the first choice in GitHub's re-run menu, deletes about half of them.
   - A job whose artifact is held launches nothing, uploads nothing and succeeds. So a job that
@@ -1014,6 +1042,9 @@ The gate's section 8 below stays as approved. Where the following differ from it
   The same holds for `gh run rerun`: on 2026-12-03 a whole re-run's request was answered with HTTP
   502 and had been accepted (S7-M-30). After an erroring re-run, the run's attempt and status are
   read before any retry.
+  - A dispatch returns no run ID, and its run can appear after a short delay, so one listing can miss
+    it (CodeRabbit's review of #129). The runs created at or after the dispatch are listed again and
+    again for two minutes before any retry, and the dispatch is repeated only if none appears.
 - **Runners are shared.** Every workflow in the repository draws on the account's limit of about 20
   concurrent hosted jobs (R1). During the re-exercise on 2026-12-03, three pull requests' CI ran at
   the same time, and the dry run's parts ran about four at a time instead of twenty. From the
@@ -1030,7 +1061,11 @@ The gate's section 8 below stays as approved. Where the following differ from it
   commit, and freeze C's checker. Its `fetch_signature` is never called. This is the only part of
   the attempt's own path that no rehearsal reaches, and it runs here against the real record before
   T.
-  - The command, run from the clone's root with the repository's Python 3.11:
+  - The environment: `scripts/confirm/run.py` imports NumPy when loaded, so a Python 3.11 with the
+    run's hash-locked packages, either the repository's `.venv` (3.11.15, NumPy 2.4.4, as
+    measured) or a fresh one: `python -m pip install --require-hashes --only-binary :all: -r
+    .github/confirm/requirements.txt` (CodeRabbit's review of #129).
+  - The command, run from the clone's root with that Python:
     `python -c "from scripts.confirm.run import check_attempt; print(check_attempt('<nonce>'))"`.
   - It is run without `-I`, because `-I` keeps the root off the import path and `scripts` would not
     import (the second review's finding 10b). The clone is `main` as fetched, so nothing at its root
@@ -1043,17 +1078,19 @@ The gate's section 8 below stays as approved. Where the following differ from it
   - **Dec 9**, on `confirm/attempt-record` off `main`:
     - `python -m scripts.confirm.attempt` writes the record. Commit 1 holds it and this file's
       entry for it.
-    - `python -I .gl_scratch/session-7/blind_sums.py <commit 1> <nonce>
-      docs/truth/proof/SHA256SUMS-BLIND` writes the sums as exact bytes, and `ots_stamp.py` stamps
-      them, with at least two of the four aggregators.
-    - Before committing, the file's sha256 equals the digest the proof commits to (`ots_info.py`).
-      Commit 2 holds both, and after it `git cat-file blob HEAD:docs/truth/proof/SHA256SUMS-BLIND`
-      gives that same digest.
+    - `python -I scripts/attempt_ops/blind_sums.py <commit 1> <nonce>
+      docs/truth/proof/SHA256SUMS-BLIND` writes the sums as exact bytes, and
+      `scripts/attempt_ops/ots_stamp.py` stamps them, with at least two of the four aggregators.
+      The OpenTimestamps helpers run in their own environment (`scripts/attempt_ops/README.md`).
+    - Before committing, the staged blob's sha256 (`git cat-file blob
+      :docs/truth/proof/SHA256SUMS-BLIND`) equals the digest the proof commits to
+      (`scripts/attempt_ops/ots_info.py`). Commit 2 holds both, and after it `git cat-file blob
+      HEAD:docs/truth/proof/SHA256SUMS-BLIND` gives that same digest.
     - Nothing the sums list changes after commit 1. The stamp's block and the merge are written
       into this file after the results.
   - **Dec 10:**
     - once Bitcoin confirms, the proof is upgraded, its block is checked on two explorers
-      (`btc_check.py`), and the upgraded proof is committed;
+      (`scripts/attempt_ops/btc_check.py`), and the upgraded proof is committed;
     - the operator's yes, in writing (O9), then the merge;
     - Software Heritage's save #1 (O11), its SWHID recorded;
     - `check_attempt(<nonce>)` on a fresh clone of `main`, by the command above.
