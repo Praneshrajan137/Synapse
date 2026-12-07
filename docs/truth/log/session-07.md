@@ -75,6 +75,21 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     - act on the review's findings;
     - #129 (this record and ADR-065) merges before the attempt record;
     - Dec 9 and Dec 10 as in "The attempt's plan, amended after the review".
+- **2026-12-07, 15:00Z.**
+  - #136, #138 and #137 merged; `main` is `8e8ac0b`.
+  - The "now" investigation (S7-D-09) proved three defects in the run's machinery:
+    - #135's re-run guard failed open (F-63). Repaired in #138, and proven by intervention: 0
+      relaunches where the old guard gave 45 and 40 (S7-M-35).
+    - The run checker could not finish against GitHub as it behaved (F-64). Repaired in #137: the
+      run it could not check passes in full.
+    - A whole re-run deletes about half of a run's artifacts, which do not come back (F-65). This
+      one is procedure: never a whole re-run, and archive the moment the run completes.
+  - #129's failing check was the colour suite's flake (F-66). Repaired in #139, whose CI is running.
+  - Next:
+    - #139 merges;
+    - the archives' pull request (the rehearse, the dry run, the exercise and the proof run);
+    - this record and ADR-065 land (#129) before Dec 9;
+    - Dec 9 and Dec 10 as planned, and the attempt at 2026-12-11T04:30Z.
 
 ## Decisions of this session
 
@@ -761,9 +776,9 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     plan".
 - **F-63 The re-run guard failed open: a whole re-run read the round again in parts that had
   uploaded (proven by reproduction, S7-M-32).**
-  - #135's guard asked one record, the run's artifact list. While a whole re-run is in progress,
-    GitHub hides a large share of the run's earlier uploads from it, and `upload-artifact` then
-    replaces a hidden one with no 409 (E-TP-25).
+  - #135's guard asked one record, the run's artifact list. A whole re-run deletes a large share of
+    the run's earlier uploads as it starts, and `upload-artifact` then re-creates a deleted name
+    with no 409 (E-TP-25; "hides" until 2026-12-07, corrected by F-65).
   - **Why it was created.** In every earlier run and `--failed` re-run the list had been whole:
     the merge always found its 100 parts. GitHub does not document artifacts in a whole re-run.
     Only trying one could show it, and the re-rehearsal existed to try one.
@@ -790,7 +805,10 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     - The unfiltered list climbed 62, 63, 63, 64, 72, 79, 83, 92, 94, 98, 102, 102.
     - The guard's question answered 0 in 35 of 120 asks, each wrong.
     - The job records named all 100 earlier uploads in 12 of 12 rounds.
-  - **After each attempt completed**, all 100 names were listed (measured after attempt 3).
+  - **After each attempt completed**, all 100 names were listed (measured after attempt 3). This
+    record read that as the list being "whole again". It was wrong: the deleted parts had launched
+    again and re-uploaded. With no relaunch, a run stays short of the deleted artifacts (F-65,
+    S7-M-35).
   - **Both re-run requests** (12:29Z and 15:34Z) were answered HTTP 502 and had begun (E-TP-27).
   - **Ruled out:**
     - a silent fault of the name filter: the unfiltered total drops too;
@@ -843,7 +861,88 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     - against one whose re-run is lost, it made 2 and stopped;
     - neither ever requested a whole re-run.
 - **#137 updated and pushed** (`9e9242f`: the retry and the paging); **#138 opened** (the guard).
-  Both are in CI.
+  - #137's CI on `9e9242f`: 22 checks passed and 3 were skipped. The macOS arm64 map probe,
+    informational by design, never started. GitHub's annotation: "The job was not acquired by Runner
+    of type hosted even after multiple attempts", with a notice of macOS arm64 capacity
+    constraints. #137 was then synced with `main` (`3fd96ab`) for a fresh run.
+- **#138 merged** (the guard asks the job records too) as **`43d8c30`** at 2026-12-03T16:50:30Z: 23
+  checks passed and 3 were skipped; its head `efeafe3` contained `main` (`38215f5`).
+  - The four checkers held on `main` after it (`check_prereg` 1 s, `check_freeze_w` 0 s,
+    `check_deviation_1` 1 s, `check_freeze_c` 2 s).
+  - `confirm.yml` is still `b2b5a907...`; `plan.py` is now `6e629dfe...`, the digest the checker pins.
+  - From here, today's checker refuses runs made before `43d8c30` on the pin alone. So the runs made
+    on the old guard were checked, for their archives, with #137's checker, which still pins their
+    `plan.py`.
+- **`after_run.sh`'s retry path (measured 2026-12-03).** With a stand-in for the checker (it writes
+  a passing report; everything else is the real script), a first run reused the results branch an
+  earlier try had made. A second found itself already on it. Both printed the verdict before
+  copying both worlds' results. Its failure path had already run for real on an HTTP 503 (S7-M-33).
+  The test branch was local only and is deleted.
+
+- **S7-D-10 The repository's visibility (2026-12-07).**
+  - The operator made the repository private, then public again the same day. The operator's
+    words: "I changed the repository to private", then "I changed the repository to public now".
+  - While it was private, reads needed the owner's login, and the CLI's default account and an
+    anonymous `git fetch` both answered "not found". At 14:22:01Z an anonymous read worked again,
+    and GitHub reported it public.
+  - The private state's consequences were checked and reported to the operator before it ended:
+    - GitHub's documentation says artifact attestations in a private repository need GitHub
+      Enterprise Cloud (snippet); every part of the attempt attests before its upload.
+    - On Enterprise Cloud, a private repository's attestations go to GitHub's own Sigstore
+      instance, which has no public transparency log (snippet).
+    - A private repository's Actions minutes are metered, and its standard Linux runner has 2 CPUs
+      (snippet).
+    - Software Heritage saves only public repositories, and strangers can see none of the record.
+  - The operator also offered wider access to the account. It was declined as not needed: the
+    owner's stored login, with `repo` and `workflow` scopes, covers this work.
+- **#137 merged** (the checker's retry and paging) as **`8e8ac0b`** at 2026-12-07T14:22:54Z: 23
+  checks passed and 3 were skipped, the macOS probe among them this time; its head `3fd96ab`
+  contained `main` (`43d8c30`).
+- **S7-M-35 The repaired guard, proven by intervention (measured 2026-12-07).** Proof dry run
+  47155482777 had completed on `43d8c30` on 2026-12-03, 102 jobs succeeded. It was re-run whole
+  at 14:23Z under `probe_rerun.py` (log beside the opening's evidence, `probe_proof.log`).
+  - The request was answered HTTP 502 and the re-run began: the third time (E-TP-27).
+  - Attempt 2 completed "success" at 14:31Z with **no part launched**: no artifact was created
+    after the re-run began.
+  - The artifact list showed 49 of 102 throughout. The guard's per-name question answered 0 in 98
+    of 180 asks. The job records named all 100 earlier uploads in 18 of 18 rounds, and every
+    part's guard held on them.
+  - So the weakness appeared with the cause (#135's list-only guard: 45 and 40 relaunches,
+    S7-M-32) and is absent without it (#138: 0 relaunches, while the list was worse than before).
+- **F-65 A whole re-run deletes about half of a run's artifacts, and they do not come back
+  (proven, S7-M-35).**
+  - After the proof re-run completed, the list still showed 49 artifacts. Missing were 52 parts and
+    the preflight's report; the results survived.
+  - `part-W-L-0`, whose attempt-1 upload log names artifact 15751617686, answers HTTP 404 by that
+    ID, and so does its zip. The repository-wide list does not show it either.
+  - So the artifacts were deleted, not hidden. The 2026-12-03 reading that "the list is whole again"
+    after an attempt (S7-M-32, E-TP-25) was wrong: under the old guard the deleted parts had
+    launched again and re-uploaded. E-TP-25, ADR-065 and this record are corrected.
+  - A `--failed` re-run deleted nothing: the exercise's attempt 2 kept all 33 earlier artifacts.
+  - **Consequence for the attempt.** GitHub deletes the artifacts as a whole re-run starts, before
+    any job of it runs, so nothing in the workflow can stop it. Until the run is archived, the
+    parts exist only on GitHub. So the attempt's evidence is fragile until the archive: one click
+    of "Re-run all jobs", the first choice in GitHub's re-run menu, loses about half of it
+    irreversibly. The rules: never a whole re-run (the helper cannot issue one), and `after_run.sh`
+    as soon as the run completes.
+  - Proof run 47155482777 cannot be archived whole for that reason. Its check fails on the missing
+    artifacts, as it must, and its archive keeps every log and what remains.
+- **F-66 #129's failing check was the colour suite's flake, not #129's (proven; repaired in #139).**
+  - SYNAPSE CI run 47050230364: `tests/mutation.test.mjs` failed at import with "Unexpected end of
+    JSON input", reading `dist/tokens.json` through `tests/_load.mjs`.
+  - Cause: `design-system/color/build/build.mjs` rebuilt `dist/` when imported, and
+    `tests/invariants.test.mjs` imports it while vitest runs the other files in parallel. Its
+    `writeFileSync` truncates and then writes.
+  - Reproduced on demand: one process rebuilding as the build does, one parsing as `_load.mjs`
+    does. 421 of 11,298 parses failed in 15 s: 394 on an empty file, 27 on one cut at a write
+    chunk. Forty local runs of the suite never showed it.
+  - Repair (#139):
+    - the build builds only when run, recognised by real path;
+    - each artifact is written whole, to a temporary file renamed over it, with a jittered retry of
+      the rename for Windows, which refuses one over an open file (`EPERM`, measured);
+    - INV-CLR-010's test now compares a fresh build with the committed `dist/`. The old test
+      compared a build with itself.
+  - 5 of 5 plants caught after a control; 70 of 70 tests, three runs.
 
 ### The attempt's plan, amended after the review
 
@@ -858,10 +957,14 @@ The gate's section 8 below stays as approved. Where the following differ from it
       preflight.
   - **Never "Re-run all jobs"**, and never `gh run rerun` without `--failed`.
     - This record said here on 2026-12-03 that any re-run was safe. Two whole re-runs disproved it
-      (S7-M-32): GitHub hides earlier uploads from the guard while one is in progress.
-    - With #138 the guard also reads the job records, so a whole re-run should launch no part. The
-      proof run below tests that.
-    - The merge's download still reads the artifact list, so a whole re-run stays a mistake.
+      (S7-M-32): a whole re-run deletes a large share of the run's earlier uploads as it starts.
+    - With #138 the guard also reads the job records, and on 2026-12-07 a whole re-run launched no
+      part (S7-M-35). But it still deleted 53 of the run's 102 artifacts (F-65), and nothing in the
+      workflow can stop that. Until the run is archived, a whole re-run destroys about half its
+      evidence.
+  - **Archive as soon as the run completes.** Run `after_run.sh` at once, not "within the hour".
+    Until the archive is taken, the only copy of the parts is GitHub's, and one click of "Re-run
+    all jobs", the first choice in GitHub's re-run menu, deletes about half of them.
   - A job whose artifact is held launches nothing, uploads nothing and succeeds. So a job that
     failed after its upload succeeds on its next run without launching, and no re-run can leave the
     run unable to finish.

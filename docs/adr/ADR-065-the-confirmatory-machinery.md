@@ -45,13 +45,16 @@ run before the round (S6-D-20), so it is bounded by checks instead, each shown f
      - in a re-run where the list does not name the artifact, the earlier executions of the job,
        whose upload step's conclusion says whether it uploaded.
 
-     #135's guard asked the artifact list alone, and it failed open. While a whole re-run is in
-     progress, GitHub hides a large share of earlier uploads from that list (E-TP-25). Measured on
-     run 47102719313: 45 and then 40 of 100 parts launched again in two whole re-runs. The guard
+     #135's guard asked the artifact list alone, and it failed open. A whole re-run deletes a
+     large share of the run's earlier artifacts as it starts (E-TP-25). Measured on run
+     47102719313: 45 and then 40 of 100 parts launched again in two whole re-runs. The guard
      refuses, before anything launches, if either record cannot be read, or if a succeeded
-     execution has no upload step it recognises.
-   - A whole re-run is still never issued. The merge's download reads the artifact list too. The
-     hour's re-runs go through a helper that issues `--failed` only (E-TP-27).
+     execution has no upload step it recognises. Proven on run 47155482777 (2026-12-07): in a whole
+     re-run that deleted 53 of its 102 artifacts, no part launched.
+   - **A whole re-run is never issued.** The guard keeps it from reading the round twice, but
+     nothing can keep it from deleting about half the run's evidence before it is archived. The
+     hour's re-runs go through a helper that issues `--failed` only (E-TP-27), which deletes
+     nothing, and a run is archived as soon as it completes.
    - It then runs freeze C's checker and a preflight on a past round. Rehearse needs all three
      relays; the other modes need two of three.
    - 100 part jobs and a merge job follow. Each attests its output before uploading it, so a
@@ -124,9 +127,11 @@ run before the round (S6-D-20), so it is bounded by checks instead, each shown f
 - **Each change to a pinned helper makes today's checker refuse older runs.** Its rule is the
   helpers' pinned sha256. So each run is archived with the checker as it stood for that run, and
   the README says which.
-- **A residual risk, recorded and not tested.** After a whole re-run, a merge that had not yet
-  succeeded may miss parts the list hides. It fails closed on its count of 100, and the hour's
-  procedure issues no whole re-run.
+- **A run's evidence is fragile until it is archived.** A single "Re-run all jobs", the first
+  choice in GitHub's re-run menu, deletes about half of a run's artifacts, measured. Nothing in
+  the workflow can stop it, because GitHub deletes them before any job of the new attempt runs. So
+  the procedure forbids it, the helper cannot issue it, and the archive is taken as soon as the
+  run completes. A merge after such a re-run would fail closed on its count of 100.
 - **What remains assumed.** The beacon's unpredictability rests on the League of Entropy's
   threshold, which no check of ours can test. Rekor and GitHub's runners are trusted for what they
   attest.
