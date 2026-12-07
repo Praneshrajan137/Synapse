@@ -134,6 +134,7 @@ def c1_table(analysis: dict[str, Any], words: dict[str, Any]) -> list[str]:
         "Challenger decisions clipped",
     ]
     rows = [_row(header), _rule(len(header))]
+    met, not_met = words["autonomy"]["met"], words["autonomy"]["not_met"]
     for cell in CELLS:
         data = analysis["cells"][cell]
         autonomy = data["autonomy"]
@@ -149,8 +150,8 @@ def c1_table(analysis: dict[str, Any], words: dict[str, Any]) -> list[str]:
                     w.plain(data["margin"]),
                     interval(data["fill_difference"], scale=100),
                     _yes(data["c1"]["passes"], "passes", "fails"),
-                    _yes(autonomy["against_cell_incumbent"], "met", "not met"),
-                    _yes(autonomy["against_lane_incumbent"], "met", "not met"),
+                    _yes(autonomy["against_cell_incumbent"], met, not_met),
+                    _yes(autonomy["against_lane_incumbent"], met, not_met),
                     clipped,
                 ]
             )
@@ -199,14 +200,15 @@ def holm_table(analysis: dict[str, Any]) -> list[str]:
 
 
 def ablation_table(analysis: dict[str, Any], words: dict[str, Any]) -> list[str]:
+    """Each component's 90% interval in every cell, and its class as its sentence states it: a
+    measured effect only where an interval lies wholly outside the margin."""
     header = ["Component", *(words["cells"][c] for c in CELLS), "Verdict"]
     rows = [_row(header), _rule(len(header))]
     for component in sorted(analysis["ablations"]):
         cells = [
             interval(analysis["cells"][c]["ablations"][component], "low90", "high90") for c in CELLS
         ]
-        none = analysis["ablations"][component]["no_measured_effect"]
-        verdict = _yes(none, "no measured effect", "measured effect")
+        verdict = words["short"]["ablation"][w.ablation(analysis, component)[0]]
         rows.append(_row([words["components"][component], *cells, verdict]))
     return rows
 
@@ -289,17 +291,15 @@ def deviations_lines(
     deviations: tuple[dict[str, str], ...] = (),
     checked: bool = True,
 ) -> list[str]:
-    """PREREG-1's deviations, then the run's own, from the map's inputs; and the sentence that
-    says which: none only for a run with no deviation listed that the run checker passed in
-    full."""
+    """PREREG-1's deviations, then the run's own, from the map's inputs; and the sentences that say
+    which: none only for an attempt with no deviation listed that the run checker passed in full,
+    and the checker's failure for any run it did not pass."""
     header = ["Deviation", "Dated", "What departs from PREREG-1", "Effect on this map"]
     said = words["deviations"]
-    if kind == "dry-run":
-        sentences = [said["dry-run"]]
-    else:
-        sentences = [said["listed"]] if deviations else []
-        sentences += [said["unchecked"]] if not checked else []
-        sentences = sentences or [said["none"]]
+    listed = [said["listed"]] if deviations else []
+    sentences = [said["dry-run"]] if kind == "dry-run" else listed
+    sentences += [said["unchecked"]] if not checked else []
+    sentences = sentences or [said["none"]]
     own = [_row([d["number"], d["dated"], d["what"], d["effect"]]) for d in deviations]
     paragraphs = [line for sentence in sentences for line in ("", str(sentence))]
     return [
@@ -367,7 +367,7 @@ def map_markdown(
     checked: bool = True,
 ) -> str:
     primary = results["W"]["analysis"]
-    head = w.headline(primary, kind, words, round_number)
+    head = w.headline(primary, kind, words, round_number, bool(deviations), checked)
     out = [
         "# The map: PREREG-1's claims, cell by cell",
         "",
@@ -423,13 +423,19 @@ def map_json(
     label: str,
     round_number: int,
     words: dict[str, Any],
+    deviations: tuple[dict[str, str], ...] = (),
+    checked: bool = True,
 ) -> bytes:
+    """The map as data: the run, whether the run checker passed it, its own deviations, and every
+    world's verdicts, words and analysis."""
     primary = results["W"]["analysis"]
     document: dict[str, Any] = {
         "kind": kind,
         "label": label,
         "round": round_number if kind == "attempt" else None,
-        "headline": w.headline(primary, kind, words, round_number),
+        "checked": checked,
+        "deviations": [dict(d) for d in deviations],
+        "headline": w.headline(primary, kind, words, round_number, bool(deviations), checked),
         "headline_key": w.headline_key(primary),
         "world_compare": w.world_compare(primary, results["W-d1"]["analysis"], words),
         "worlds": {},
@@ -462,11 +468,13 @@ def proof_markdown(
     words: dict[str, Any],
     template: str,
     deviations: tuple[dict[str, str], ...] = (),
+    checked: bool = True,
 ) -> str:
     """The proof page's content: the template, written before the round, filled with the chosen
-    words and the numbers."""
+    words and the numbers. Whether the run checker passed the run, and the run's own deviations,
+    choose words as the verdicts do, so the page says what MAP.md says."""
     primary = results["W"]["analysis"]
-    head = w.headline(primary, kind, words, round_number)
+    head = w.headline(primary, kind, words, round_number, bool(deviations), checked)
     short = {world: w.short_claims(results[world]["analysis"], words) for world in WORLDS}
     table = "\n".join(
         _row([label, short["W"][key], short["W-d1"][key]]) for key, label in CLAIM_ROWS
@@ -488,6 +496,10 @@ def proof_markdown(
         "run_itself": words["run_itself"][
             "dry-run" if kind == "dry-run" else ("listed" if deviations else "none")
         ],
+        "attested": words["attested"][
+            "unchecked" if not checked else ("dry-run" if kind == "dry-run" else "checked")
+        ],
+        "deviations": "\n".join(deviations_lines(kind, words, deviations, checked)),
     }
     text = template
     for key, value in fills.items():

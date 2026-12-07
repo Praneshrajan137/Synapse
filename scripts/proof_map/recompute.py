@@ -47,14 +47,26 @@ class Inputs:
     results: Path
     #: The run's own deviations, each with its number, date, what departs and its effect.
     deviations: tuple[dict[str, str], ...] = ()
-    #: The run checker's archived report of the run; an attempt must name it.
+    #: The run checker's archived report of the run; the inputs must name it.
     report: Path | None = None
 
     def checked(self) -> bool:
-        """Whether the run checker passed the run in full, as its archived report says."""
+        """Whether the run checker passed the run in full, as its archived report says. The report
+        must be of this run's mode and nonce, and say ok or not in so many words: a report of
+        another run, or one that says neither, cannot speak for this one."""
         if self.report is None:
-            return True
-        return bool(json.loads(self.report.read_text(encoding="utf-8")).get("ok"))
+            raise SystemExit("map inputs: no archived report says whether the run checker passed")
+        report = json.loads(self.report.read_text(encoding="utf-8"))
+        mode, nonce = report.get("mode"), report.get("nonce")
+        if mode != self.kind or nonce != self.nonce:
+            raise SystemExit(
+                f"map inputs: the archived report is of mode {mode!r} and nonce {nonce!r}, "
+                f"not this run's {self.kind!r} and {self.nonce!r}"
+            )
+        ok = report.get("ok")
+        if not isinstance(ok, bool):
+            raise SystemExit("map inputs: the archived report says neither ok nor not ok")
+        return ok
 
     @property
     def results_label(self) -> str:
@@ -79,8 +91,8 @@ def load_inputs(path: Path) -> Inputs:
     ):
         raise SystemExit(f"map inputs: each deviation has exactly {sorted(fields)}, as text")
     report = document.get("report")
-    if kind == "attempt" and not report:
-        raise SystemExit("map inputs: an attempt names the run checker's archived report")
+    if not report:
+        raise SystemExit("map inputs: name the run checker's archived report of the run")
     return Inputs(
         label=str(document["label"]),
         kind=kind,

@@ -175,13 +175,28 @@ def cell_numbers(analysis: dict[str, Any], name: str, words: dict[str, Any]) -> 
 
 
 def verdicts(analysis: dict[str, Any]) -> dict[str, str]:
-    """Every verdict the map reports, as outcome keys, for comparing the two worlds."""
+    """Every outcome the map reports, as outcome keys, cell by cell (map.json)."""
     out = {"C1": "holds" if analysis["C1"] else "fails"}
     for name in SHOCKS:
         out[f"C2 {name}"] = c2_cell(analysis, name)
     out["C3"] = c3(analysis)
     for component in sorted(analysis["ablations"]):
         out[f"ablation {component}"] = ablation(analysis, component)[0]
+    return out
+
+
+def claim_verdicts(analysis: dict[str, Any]) -> dict[str, tuple[str, str, str]]:
+    """The verdicts the two worlds are compared on: C1, C2 in each shock cell, C3 and each named
+    component's class. Not the outcomes beneath them: a cell where no challenger acted and one where
+    a challenger acted without a gain both leave C2 not shown there. Each is its words' section, the
+    verdict and the cell or component it names."""
+    out = {"C1": ("C1", "holds" if analysis["C1"] else "fails", "")}
+    for name in SHOCKS:
+        shown = analysis["holm"]["C2_cells"][name]
+        out[f"C2 {name}"] = ("C2", "passed" if shown else "not_passed", name)
+    out["C3"] = ("C3", "holds" if analysis["holm"]["C3"] else "fails", "")
+    for component in sorted(analysis["ablations"]):
+        out[f"ablation {component}"] = ("ablation", ablation(analysis, component)[0], component)
     return out
 
 
@@ -240,9 +255,17 @@ def claim_sentences(analysis: dict[str, Any], world: str, words: dict[str, Any])
 
 
 def headline(
-    primary: dict[str, Any], kind: str, words: dict[str, Any], round_number: int
+    primary: dict[str, Any],
+    kind: str,
+    words: dict[str, Any],
+    round_number: int,
+    deviations: bool = False,
+    checked: bool = True,
 ) -> dict[str, str]:
-    """The three sentences a stranger reads first: claimed, found, how to check."""
+    """The sentences a stranger reads first: what the run is, what was claimed, found and expected,
+    and how to check it. What was found is qualified when the run's own deviations are listed (by
+    PREREG-1 section 5, a claim is supported only if it passes in a corrected run too) and when the
+    run checker did not pass the run in full."""
     failing = [words["cells"][c] for c in CELLS if c1_cell(primary["cells"][c]) != "passes"]
     worse = [words["cells"][c] for c in CELLS if c1_cell(primary["cells"][c]).startswith("worse")]
     passed = [words["cells"][c] for c in SHOCKS if primary["holm"]["C2_cells"][c]]
@@ -251,6 +274,11 @@ def headline(
     )
     if worse:
         found += " " + words["headline"]["c1_worse"].format(cells=listed(worse))
+    qualified = words["headline"]["qualified"]
+    if kind == "attempt" and deviations:
+        found += " " + qualified["deviations"]
+    if not checked:
+        found += " " + qualified["unchecked"]
     said = words["expected"]
     expected = " ".join(
         [
@@ -268,18 +296,40 @@ def headline(
     }
 
 
+def c1_farthest(analysis: dict[str, Any]) -> tuple[str, str]:
+    """For a failed C1, the failing cell whose bound lies farthest past C1's limit, and which limit
+    that is: cost, when any cell's upper cost bound reaches its margin, else fill."""
+    cells = analysis["cells"]
+    cost = [c for c in CELLS if not cells[c]["c1"]["cost_upper_below_margin"]]
+    if cost:
+        excess = {c: cells[c]["delta"]["high95"] - cells[c]["margin"] for c in cost}
+        return max(cost, key=lambda c: (excess[c], -CELLS.index(c))), "cost"
+    fill = [c for c in CELLS if not cells[c]["c1"]["fill_lower_above_floor"]] or list(CELLS)
+    low = {c: cells[c]["fill_difference"]["low95"] for c in fill}
+    return min(fill, key=lambda c: (low[c], CELLS.index(c))), "fill"
+
+
 def short_claims(analysis: dict[str, Any], words: dict[str, Any]) -> dict[str, str]:
-    """The proof page's table: one short verdict per claim and shock cell, with its numbers."""
+    """The proof page's table: one short verdict per claim and shock cell, with its numbers. A
+    failed C1 shows the bound that lies farthest past its limit."""
     short = words["short"]
     failing = [words["cells"][c] for c in CELLS if c1_cell(analysis["cells"][c]) != "passes"]
     cells = analysis["cells"]
     closest = min(CELLS, key=lambda c: (cells[c]["margin"] - cells[c]["delta"]["high95"], c))
+    key, farthest = "holds", closest
+    if not analysis["C1"]:
+        farthest, limit = c1_farthest(analysis)
+        key = f"fails_{limit}"
     out = {
-        "C1": short["c1"]["holds" if analysis["C1"] else "fails"].format(
+        "C1": short["c1"][key].format(
             cells=listed(failing),
             closest=words["cells"][closest],
             closest_hi=money(cells[closest]["delta"]["high95"]),
             closest_margin=plain(cells[closest]["margin"]),
+            farthest=words["cells"][farthest],
+            farthest_hi=money(cells[farthest]["delta"]["high95"]),
+            farthest_margin=plain(cells[farthest]["margin"]),
+            farthest_fill_lo=points(cells[farthest]["fill_difference"]["low95"]),
         )
     }
     for name in SHOCKS:
@@ -302,12 +352,28 @@ def seed_check(kind: str, signature: str | None, words: dict[str, Any], round_nu
 
 
 def world_compare(primary: dict[str, Any], secondary: dict[str, Any], words: dict[str, Any]) -> str:
-    a, b = verdicts(primary), verdicts(secondary)
-    differing = [
-        f"{k} is {b[k].replace('_', ' ')} on W-d1, {a[k].replace('_', ' ')} on W"
-        for k in a
-        if a[k] != b.get(k)
-    ]
-    if not differing:
-        return str(words["world_compare"]["same"])
-    return str(words["world_compare"]["differs"].format(verdict="; ".join(differing)))
+    """W-d1's verdicts against W's, claim by claim (:func:`claim_verdicts`), each difference in
+    words, cells and components named as the rest of the page names them."""
+    said = words["world_compare"]
+    on_w, on_d1 = claim_verdicts(primary), claim_verdicts(secondary)
+    if set(on_w) != set(on_d1):
+        raise SystemExit("the two worlds do not report the same claims and components")
+    differences = []
+    for key, (section, verdict, name) in on_w.items():
+        other = on_d1[key][1]
+        if other == verdict:
+            continue
+        subject = said["subject"][section].format(
+            cell_name=words["cells"][name] if section == "C2" else "",
+            component=words["components"][name] if section == "ablation" else "",
+        )
+        differences.append(
+            said["difference"].format(
+                subject=subject,
+                on_d1=said["verdict"][section][other],
+                on_w=said["verdict"][section][verdict],
+            )
+        )
+    if not differences:
+        return str(said["same"])
+    return str(said["differs"].format(differences=" ".join(differences)))
