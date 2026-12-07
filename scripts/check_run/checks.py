@@ -406,9 +406,15 @@ def check_jobs(report: Report) -> None:
             problems.append(
                 f"{name}: the log of job {ids} could not be read, so whether it launched is unknown"
             )
-        launched = [at for at, job in enumerate(runs) if launches(report, job)]
-        idle += len(runs) - len(launched)
-        if not launched:
+        # An unread execution is neither launched nor idle: its launch status is unknown, and says
+        # nothing for or against "no execution launched it" (CodeRabbit's review of #140).
+        launched = [
+            at
+            for at, job in enumerate(runs)
+            if int(job["id"]) not in report.unread_logs and launches(report, job)
+        ]
+        idle += len(runs) - len(launched) - len(unread)
+        if not launched and not unread:
             problems.append(f"{name}: no execution launched it")
         if uploads and any(at > uploads[0] for at in launched):
             problems.append(f"{name}: launched again after its upload")

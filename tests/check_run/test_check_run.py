@@ -916,6 +916,8 @@ def test_a_log_github_cannot_serve_is_named_never_read_as_launching_nothing(
     failed = {c.name: c.detail for c in report.checks if not c.ok}
     assert set(failed) == {JOBS, COMMAND}
     assert "whether it launched is unknown" in failed[JOBS]
+    # Unknown is not "not launched": the job's only execution must not also read as unlaunched.
+    assert "no execution launched it" not in failed[JOBS]
     assert "its log could not be read" in failed[COMMAND]
     written = {p.name for p in archive.write(report, tmp_path / "archive")}
     assert "report.json" in written
