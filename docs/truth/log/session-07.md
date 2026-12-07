@@ -977,8 +977,8 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
        Dec 9 steps.
     2. An errored dispatch returns no run ID, and its run can appear after a delay, so one listing
        can miss it. The bounded two-minute search is now in E-TP-27, the plan and T-60.
-    3. This record stated #140's repair as current while #140 was open. #140 merges before this
-       record does, and its merge is recorded below.
+    3. This record stated #140's repair as current while #140 was open. #140 merged before this
+       record, as recorded below.
     4. `scripts/confirm/run.py` imports NumPy when loaded (line 86), so the Dec 10 command needs the
        run's hash-locked environment. The plan now names it.
     5. The hour's tools lived only in a git-ignored folder, so a successor with a clean checkout could
@@ -986,6 +986,13 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
        them: each reads the repository and its owner from the `origin` remote. Its tests cover the
        re-run helper against a stand-in `gh` (4 of 4 plants caught). The plan now names the
        committed paths; the scratch copies are superseded.
+- **#140 merged** (one unservable record no longer costs the archive) as **`7095986`** at
+  2026-12-07T15:41:48Z: 23 checks passed and 3 were skipped; its head `b7d45b2` contained `main`
+  (`f20c4d9`).
+  - The informational macOS arm64 map probe was cancelled unrun. GitHub's annotation: "The job was
+    not acquired by Runner of type hosted even after multiple attempts", with a notice of macOS arm64
+    capacity constraints.
+  - It had passed on #140's previous head, and #140 does not touch the map.
 
 ### The attempt's plan, amended after the review
 
