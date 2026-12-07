@@ -943,6 +943,22 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     - INV-CLR-010's test now compares a fresh build with the committed `dist/`. The old test
       compared a build with itself.
   - 5 of 5 plants caught after a control; 70 of 70 tests, three runs.
+  - **#139 merged** as **`f20c4d9`** at 2026-12-07T14:55:04Z: 20 checks passed and 3 were skipped,
+    the colour gates among them; its head `5a64f97` contained `main` (`8e8ac0b`).
+- **F-67 One record GitHub could not serve cost the archive of every other (proven; repaired in
+  #140).**
+  - With #137's retries, the checks of proof run 47155482777 and exercise run 47102719313 both
+    ended with no archive. One artifact's zip in each, `part-W-d1-N-9` and `part-W-S2-9`, answered
+    HTTP 500 ("Failed to generate URL to download artifact") on every try.
+  - Each is listed, not expired, with a digest, and answers a GET by its ID; only its zip cannot be
+    served. 48 of the proof run's 49 listed zips downloaded.
+  - Both runs had been re-run whole. Dry run 47099664734, never re-run whole, served all 102 zips.
+    So a whole re-run probably leaves some artifacts half-deleted (hypothesis; F-65 is proven).
+  - The defect is ours: any read of many records (each zip, each job's log) could end the whole
+    check, so one bad record cost the logs, the job records and every other part.
+  - Repair (#140): such a record is named by the check that needs it, and everything else is still
+    read, checked and archived. A job whose log could not be read is never taken to have launched
+    nothing. 6 of 6 plants caught after a control.
 
 ### The attempt's plan, amended after the review
 
