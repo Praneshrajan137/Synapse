@@ -17,6 +17,8 @@ on:
       - "tests/confirm_workflow/**"
       - "scripts/check_run/**"
       - "tests/check_run/**"
+      - "scripts/attempt_ops/**"
+      - "tests/attempt_ops/**"
       - "scripts/proof_map/**"
       - "tests/proof_map/**"
       - "docs/truth/proof/**"
@@ -30,6 +32,8 @@ on:
       - "tests/confirm_workflow/**"
       - "scripts/check_run/**"
       - "tests/check_run/**"
+      - "scripts/attempt_ops/**"
+      - "tests/attempt_ops/**"
       - "scripts/proof_map/**"
       - "tests/proof_map/**"
       - "docs/truth/proof/**"
@@ -62,6 +66,13 @@ jobs:
           ruff check .github/confirm/ tests/confirm_workflow/
           ruff format --check .github/confirm/ tests/confirm_workflow/
           mypy --strict .github/confirm/plan.py .github/confirm/relays.py .github/confirm/shape.py
+      - name: The attempt's operator scripts parse, name no account, and re-run only failed jobs
+        # scripts/attempt_ops: the hour's tools. The OpenTimestamps helpers import a library kept in
+        # its own environment, never a dependency (E-TP-09), so they are linted, not type-checked.
+        run: |
+          python -m pytest tests/attempt_ops -q -o addopts="--strict-markers" -p no:cacheprovider
+          ruff check scripts/attempt_ops/ tests/attempt_ops/
+          ruff format --check scripts/attempt_ops/ tests/attempt_ops/
 
   run-checker:
     name: The run checker - each check failing on a planted mismatch of its kind
