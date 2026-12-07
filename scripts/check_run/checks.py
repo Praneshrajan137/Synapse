@@ -124,6 +124,8 @@ class Report:
     run: dict[str, Any] = field(default_factory=dict)
     jobs: list[dict[str, Any]] = field(default_factory=list)
     logs: dict[int, str] = field(default_factory=dict)
+    #: Started jobs whose log GitHub did not serve, after the source's retries: job id -> why.
+    unread_logs: dict[int, str] = field(default_factory=dict)
     artifacts: list[dict[str, Any]] = field(default_factory=list)
     zips: dict[str, bytes] = field(default_factory=dict)
     parts: dict[str, bytes] = field(default_factory=dict)
@@ -316,6 +318,12 @@ def check_commands(report: Report) -> None:  # noqa: C901 - one rule per branch
         if kind == "other":
             problems.append(f"an unexpected job {job.get('name')!r}")
             continue
+        if int(job["id"]) in report.unread_logs:
+            reason = report.unread_logs[int(job["id"])]
+            problems.append(
+                f"{job.get('name')} (job {job['id']}): its log could not be read ({reason})"
+            )
+            continue
         log = logs.parse(report.logs.get(int(job["id"]), ""))
         image = f"{log.image or '?'} {log.image_version or '?'}"
         report.images[image] = report.images.get(image, 0) + 1
@@ -392,9 +400,21 @@ def check_jobs(report: Report) -> None:
             problems.append(f"{name}: uploaded in {len(uploads)} executions")
         if job_kind(name)[0] not in ("part", "merge"):
             continue  # the plan job's launcher reads only the preflight's past round
-        launched = [at for at, job in enumerate(runs) if launches(report, job)]
-        idle += len(runs) - len(launched)
-        if not launched:
+        unread = [job for job in runs if int(job["id"]) in report.unread_logs]
+        if unread:
+            ids = ", ".join(str(job["id"]) for job in unread)
+            problems.append(
+                f"{name}: the log of job {ids} could not be read, so whether it launched is unknown"
+            )
+        # An unread execution is neither launched nor idle: its launch status is unknown, and says
+        # nothing for or against "no execution launched it" (CodeRabbit's review of #140).
+        launched = [
+            at
+            for at, job in enumerate(runs)
+            if int(job["id"]) not in report.unread_logs and launches(report, job)
+        ]
+        idle += len(runs) - len(launched) - len(unread)
+        if not launched and not unread:
             problems.append(f"{name}: no execution launched it")
         if uploads and any(at > uploads[0] for at in launched):
             problems.append(f"{name}: launched again after its upload")
@@ -487,7 +507,11 @@ def check_artifacts(report: Report, source: Source) -> None:
         problems.append(f"artifacts missing {missing[:4]} extra {extra[:4]}")
     for name in sorted(set(found) & names):
         artifact = found[name]
-        data = source.artifact_zip(int(artifact["id"]))
+        try:
+            data = source.artifact_zip(int(artifact["id"]))
+        except RuntimeError as error:
+            problems.append(f"{name}: its zip could not be downloaded ({error})")
+            continue
         report.zips[name] = data
         recorded = str(artifact.get("digest") or "")
         if recorded != "sha256:" + hashlib.sha256(data).hexdigest():
@@ -700,6 +724,21 @@ def check_nonce_unique(report: Report, source: Source) -> None:
     )
 
 
+def read_logs(report: Report, source: Source) -> None:
+    """Every started job's log (GitHub answers 404 for the log of a job that never started). A log
+    GitHub does not serve, after the source's retries, goes in ``report.unread_logs`` and is named
+    by every check that needs it, and the rest of the run is still read, checked and archived. One
+    record GitHub cannot serve must not cost the archive of all the others: on 2026-12-07 one
+    artifact of run 47155482777 answered HTTP 500 to every download, and the whole check, archive
+    included, ended on it (truth session 7, F-67)."""
+    for job in report.jobs:
+        if started(job):
+            try:
+                report.logs[int(job["id"])] = source.log(int(job["id"]))
+            except RuntimeError as error:
+                report.unread_logs[int(job["id"])] = str(error)
+
+
 def gather_only(source: Source, run_id: int) -> Report:
     """Archive-only: a run of another workflow (session 6's dry run), gathered without the
     confirmatory workflow's checks. Every zip is still checked against GitHub's digest of it, and
@@ -707,16 +746,21 @@ def gather_only(source: Source, run_id: int) -> Report:
     report = Report(run_id, Expect(mode="archive-only"))
     report.run = source.run(run_id)
     report.jobs = source.jobs(run_id)
-    for job in report.jobs:
-        if started(job):  # GitHub answers 404 for the log of a job that never started
-            report.logs[int(job["id"])] = source.log(int(job["id"]))
+    read_logs(report, source)
     report.artifacts = source.artifacts(run_id)
     report.workflow_text = source.file_at(
         str(report.run.get("head_sha")), str(report.run.get("path"))
     )
-    problems = []
+    problems = [
+        f"the log of job {job_id} could not be read ({why})"
+        for job_id, why in sorted(report.unread_logs.items())
+    ]
     for artifact in sorted(report.artifacts, key=lambda a: str(a["name"])):
-        data = source.artifact_zip(int(artifact["id"]))
+        try:
+            data = source.artifact_zip(int(artifact["id"]))
+        except RuntimeError as error:
+            problems.append(f"{artifact['name']}: its zip could not be downloaded ({error})")
+            continue
         report.zips[str(artifact["name"])] = data
         if str(artifact.get("digest") or "") != "sha256:" + hashlib.sha256(data).hexdigest():
             problems.append(f"{artifact['name']}: the zip's sha256 is not GitHub's digest")
@@ -740,9 +784,7 @@ def check_run(source: Source, run_id: int, expect: Expect, scratch: Path) -> Rep
     report = Report(run_id, expect)
     report.run = source.run(run_id)
     report.jobs = source.jobs(run_id)
-    for job in report.jobs:
-        if started(job):  # a job that never started has no log
-            report.logs[int(job["id"])] = source.log(int(job["id"]))
+    read_logs(report, source)
     report.artifacts = source.artifacts(run_id)
     check_identity(report, source)
     sums = check_workflow(report, source)
