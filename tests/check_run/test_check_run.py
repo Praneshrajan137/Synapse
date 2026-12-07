@@ -869,3 +869,66 @@ def test_a_skipped_part_outside_a_rehearsal_fails(tmp_path: Path) -> None:
     fake = FakeRun()
     _part_job(fake)["conclusion"] = "skipped"
     assert JOBS in _failed(_check(fake, tmp_path))
+
+
+# One record GitHub cannot serve (truth session 7, F-67). On 2026-12-07 one artifact of run
+# 47155482777 answered HTTP 500 ("Failed to generate URL to download artifact") to every download,
+# and the whole check, its archive included, ended on it.
+
+UNSERVED = "gh api x: gh: Failed to generate URL to download artifact (HTTP 500)"
+
+
+def _unserved(fake: FakeRun, method: str, bad: int) -> None:
+    """Make ``fake`` answer one record as GitHub did: an error, after the source's retries."""
+    original = getattr(fake, method)
+
+    def answer(key: int) -> Any:
+        if key == bad:
+            raise RuntimeError(UNSERVED)
+        return original(key)
+
+    setattr(fake, method, answer)
+
+
+def test_an_artifact_github_cannot_serve_fails_its_check_and_the_rest_is_kept(
+    tmp_path: Path,
+) -> None:
+    fake = FakeRun("attempt", NONCE)
+    _unserved(fake, "artifact_zip", int(_artifact_of(fake, "part-W-d1-N-9of10.json")["id"]))
+    report = _check(fake, tmp_path / "scratch")
+    failed = {c.name: c.detail for c in report.checks if not c.ok}
+    assert ARTIFACTS in failed
+    assert "part-W-d1-N-9: its zip could not be downloaded" in failed[ARTIFACTS]
+    assert set(failed) <= {ARTIFACTS, PARTS}
+    assert len(report.zips) == 101
+    written = {p.name for p in archive.write(report, tmp_path / "archive")}
+    assert {"report.json", "jobs.json", "artifacts.json"} <= written
+
+
+def test_a_log_github_cannot_serve_is_named_never_read_as_launching_nothing(
+    tmp_path: Path,
+) -> None:
+    fake = FakeRun("attempt", NONCE)
+    job = _part_job(fake)
+    _unserved(fake, "log", int(job["id"]))
+    report = _check(fake, tmp_path / "scratch")
+    assert int(job["id"]) in report.unread_logs
+    failed = {c.name: c.detail for c in report.checks if not c.ok}
+    assert set(failed) == {JOBS, COMMAND}
+    assert "whether it launched is unknown" in failed[JOBS]
+    assert "its log could not be read" in failed[COMMAND]
+    written = {p.name for p in archive.write(report, tmp_path / "archive")}
+    assert "report.json" in written
+
+
+def test_archive_only_names_what_github_cannot_serve_and_keeps_the_rest(tmp_path: Path) -> None:
+    fake = FakeRun()
+    _unserved(fake, "artifact_zip", int(fake.artifacts_list[0]["id"]))
+    _unserved(fake, "log", int(_part_job(fake)["id"]))
+    report = checks.gather_only(fake, RUN)
+    assert not report.ok
+    detail = report.checks[0].detail
+    assert "could not be downloaded" in detail and "could not be read" in detail
+    assert len(report.zips) == len(fake.artifacts_list) - 1
+    written = {p.name for p in archive.write(report, tmp_path / "archive")}
+    assert "report.json" in written
