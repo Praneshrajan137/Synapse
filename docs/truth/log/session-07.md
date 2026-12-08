@@ -192,7 +192,7 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
   exact pins gives 13 packages and 440 file hashes. It installs with `--require-hashes
   --only-binary :all:` into a fresh Windows venv, all 13 importing.
 - **The workflow and its tests** (commits `59a64b4`, `84c1bf1`): 49 tests, 23 plants each caught by
-  its rule.
+  its rule (measured).
   - One plant was first caught for the wrong reason: a dropped `-I` read as "an unexpected Python
     command". So every line that reaches the runner is now judged against the fixed command, and
     Python hidden in a shell string is caught too.
@@ -265,7 +265,7 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
   GitHub's API, checks it, and with `--archive` writes what GitHub deletes after 90 days. That is
   the run and job metadata, every log, the workflow at the commit, the parts, the results, and the
   attestation bundles with their trusted root. `--archive-only` gathers another workflow's run.
-  Its 37 tests fail each check on a planted mismatch of its kind.
+  Its 37 tests fail each check on a planted mismatch of its kind (measured).
 - **S7-M-14 A network cut exposed a defect before landing (measured 2026-12-02).**
   - The first version verified each attestation online.
   - During its run on the real dry run, the laptop's DNS failed (about 06:18 to 06:20Z: "lookup
@@ -477,7 +477,7 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     - no run queued or running, and no run already carrying the nonce.
 
     At the end it prints the one dispatch command for the operator's yes, without running it.
-    Tested today: it stopped on the clock, the outage, a placeholder record and the queued dry run,
+    Tested on 2026-12-02: it stopped on the clock, the outage, a placeholder record and the queued dry run,
     and passed the rest.
   - `after_run.sh <run id> <nonce> <digest>` checks and archives the run on a fresh results branch,
     places the results files, and prints the checker's verdict. It commits nothing.
@@ -1205,6 +1205,17 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
       GitHub call;
     - T-60's recovery message for a carried nonce should appear only when every other check
       passed.
+- **On #129, CodeRabbit's review of `29dfc95`** (2026-12-08T09:18:24Z): six findings, all held.
+  - Three act on the attempt's procedure:
+    - a recovery commit that changes a pinned helper must change its pin;
+    - `dispatch.sh` prints the cancel command and cancels nothing itself, and the rule for a run on
+      another commit whose parts have started is now written down;
+    - the Dec 9 comparison hashes the blob (`| sha256sum`).
+  - Three rode along in the same push: two test counts labelled, a relative date made absolute,
+    and E-TP-28's listing given `--limit`.
+  - The gate's own text is kept verbatim. The finding on an IST-only time there is answered here.
+  - Its four pre-merge checks reported "action required" with no finding: the pull request's
+    title and description were edited while they ran. They run again on the next push.
 
   The other two findings name `docs/truth/log/session-07.md` and
   `docs/adr/ADR-065-the-confirmatory-machinery.md`. This record adds both. It merges before
@@ -1255,6 +1266,10 @@ The gate's section 8 below stays as approved. Where the following differ from it
     therefore needs a new dispatch with the same nonce. The plan job allows it, because the refused
     run started no part. T-60's head check then names that commit's merge instead of the record's
     (the second review's finding 10a).
+  - If that commit changes `.github/confirm/plan.py`, `relays.py` or `requirements.txt`, the same
+    commit sets the file's entry in `HELPER_SHA256` (`scripts/check_run/checks.py`) to the sha256 of
+    its LF bytes. Otherwise the run checker fails a good run: it compares each pinned helper with
+    its bytes at the run's commit (CodeRabbit's review of #129).
   - A changed workflow still needs a new record.
 - **The run checker, exactly.**
   - Within the hour after the run completes:
@@ -1279,8 +1294,15 @@ The gate's section 8 below stays as approved. Where the following differ from it
   - A dispatch names a branch, so the run takes whatever commit `main` holds at that moment. The
     script reads `main`'s head from GitHub right before dispatching, and stops unless that is the
     record's merge.
-  - It then checks the new run's head commit. A run on another commit is cancelled at once,
-    before any part starts, by the command the script prints.
+  - It then checks the new run's head commit. On a mismatch it prints the command that cancels the
+    run, and the operator runs it at once. The script itself cancels nothing.
+  - The workflow does not compare the run's commit with the record's merge, so the run's parts
+    start once its plan job passes. Cancelled before then, the run has read no round, and the
+    nonce stays usable.
+  - If a part has started, the run is not cancelled: after the read, never cancel. The run
+    checker then decides whether it stands, from the workflow, its pinned helpers and freeze C's
+    sums at the run's commit. If it does not stand, a new record and a corrected run on the same
+    seeds follow, reported as a deviation (the abort rules; CodeRabbit's review of #129).
   - It stops without the owner's token.
 - **A dispatch call that errors.** This laptop's network dropped twice on 2026-12-02. If `gh workflow
   run` errors, the runs of `confirm.yml` are listed before any retry, because GitHub may have
@@ -1331,9 +1353,9 @@ The gate's section 8 below stays as approved. Where the following differ from it
       `scripts/attempt_ops/ots_stamp.py` stamps them, with at least two of the four aggregators.
       The OpenTimestamps helpers run in their own environment (`scripts/attempt_ops/README.md`).
     - Before committing, the staged blob's sha256 (`git cat-file blob
-      :docs/truth/proof/SHA256SUMS-BLIND`) equals the digest the proof commits to
+      :docs/truth/proof/SHA256SUMS-BLIND | sha256sum`) equals the digest the proof commits to
       (`scripts/attempt_ops/ots_info.py`). Commit 2 holds both, and after it `git cat-file blob
-      HEAD:docs/truth/proof/SHA256SUMS-BLIND` gives that same digest.
+      HEAD:docs/truth/proof/SHA256SUMS-BLIND | sha256sum` gives that same digest.
     - Nothing the sums list changes after commit 1. The stamp's block and the merge are written
       into this file after the results.
   - **Dec 10:**
