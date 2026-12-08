@@ -34,7 +34,7 @@ WORKFLOW = b"name: Confirmatory run\n"
 GH = """#!/usr/bin/env bash
 case "$*" in
   "auth token"*) echo stand-in-token ;;
-  "run list --workflow confirm.yml --status completed"*) echo "" ;;
+  "run list"*"--status completed"*) echo "" ;;
   *"databaseId,status,updatedAt"*) echo "$QUEUED" ;;
   *"/jobs"*) echo "gh: Server Error (HTTP 502)" >&2; exit 1 ;;
   *"status,workflowName"*) echo "" ;;

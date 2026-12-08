@@ -23,15 +23,25 @@ GIT = shutil.which("git")
 NONCE = "0123456789abcdef0123456789abcdef"
 
 # MODE: ok (the dispatch succeeds), errored (it answers HTTP 502 but starts the run), norun (no run
-# appears), notoken (the owner's login gives no token). RUN_HEAD is the new run's head commit.
+# appears), notoken (the owner's login gives no token). Before the dispatch, the run listing gives
+# EARLIER, the runs that already carry the nonce. After it, the first listing gives AFTER_FIRST if
+# set, and every listing then AFTER (default: the new run 555 on RUN_HEAD), one run per line.
+# Every call is logged to gh_calls.
 GH = """#!/usr/bin/env bash
+echo "$*" >> "$SHIM_DIR/gh_calls"
 case "$*" in
   "auth token"*) [ "$MODE" = notoken ] && exit 1; echo stand-in-token ;;
   "workflow run confirm.yml"*)
     echo "$*" >> "$SHIM_DIR/dispatches"
     if [ "$MODE" = errored ]; then echo "HTTP 502: Bad Gateway" >&2; exit 1; fi ;;
-  "run list --workflow confirm.yml"*)
-    [ "$MODE" = norun ] || echo "555 $RUN_HEAD" ;;
+  "run list"*"--workflow confirm.yml"*)
+    if [ ! -f "$SHIM_DIR/dispatches" ]; then
+      [ -n "${EARLIER:-}" ] && printf '%b\n' "$EARLIER"; exit 0
+    fi
+    [ "$MODE" = norun ] && exit 0
+    n=$(cat "$SHIM_DIR/lists" 2>/dev/null || echo 0); echo $((n + 1)) > "$SHIM_DIR/lists"
+    if [ "$n" = 0 ] && [ -n "${AFTER_FIRST:-}" ]; then printf '%b\n' "$AFTER_FIRST"; exit 0; fi
+    printf '%b\n' "${AFTER:-555 $RUN_HEAD}" ;;
   *) echo "unexpected gh: $*" >&2; exit 2 ;;
 esac
 """
@@ -69,7 +79,10 @@ def clone(tmp_path: Path) -> Path:
     return tmp_path / "work"
 
 
-def _dispatch(work: Path, record: str, mode: str = "ok", run_head: str = "") -> tuple[str, int]:
+def _dispatch(
+    work: Path, record: str, mode: str = "ok", run_head: str = "", **runs: str
+) -> tuple[str, int]:
+    """Run dispatch.sh in ``work``; ``runs`` sets EARLIER, AFTER_FIRST and AFTER."""
     shim = work.parent / "bin"
     env = {
         **os.environ,
@@ -79,6 +92,7 @@ def _dispatch(work: Path, record: str, mode: str = "ok", run_head: str = "") -> 
         "RUN_HEAD": run_head or record,
         "PAUSE_SCALE": "0",
         "LOOK_TRIES": "2",
+        **runs,
     }
     env.pop("GH_TOKEN", None)
     done = subprocess.run(
@@ -143,4 +157,51 @@ def test_an_errored_dispatch_is_looked_for_and_never_sent_twice(clone: Path) -> 
 def test_no_run_appearing_stops_without_a_second_dispatch(clone: Path) -> None:
     out, calls = _dispatch(clone, _git("rev-parse", "HEAD", cwd=clone), mode="norun")
     assert calls == 1
-    assert "STOP  no run carrying the nonce appeared" in out
+    assert "STOP  no new run carrying the nonce appeared" in out
+
+
+@skip
+def test_a_record_that_is_not_a_commit_here_dispatches_nothing(clone: Path) -> None:
+    out, calls = _dispatch(clone, "deadbeef" * 5)
+    assert calls == 0
+    assert "is not a commit here" in out
+
+
+@skip
+def test_mains_head_that_cannot_be_read_dispatches_nothing(clone: Path) -> None:
+    record = _git("rev-parse", "HEAD", cwd=clone)
+    _git("remote", "set-url", "origin", str(clone.parent / "nowhere.git"), cwd=clone)
+    out, calls = _dispatch(clone, record)
+    assert calls == 0
+    assert "STOP  main's head could not be read from GitHub" in out
+
+
+@skip
+def test_an_earlier_run_of_the_nonce_is_never_taken_for_the_new_one(clone: Path) -> None:
+    """After a refusal before any part, the nonce is usable again, and its earlier run is still
+    listed. The new run may not be listed yet on the first look."""
+    record = _git("rev-parse", "HEAD", cwd=clone)
+    earlier = f"444 {record}"
+    out, calls = _dispatch(
+        clone, record, EARLIER=earlier, AFTER_FIRST=earlier, AFTER=f"{earlier}\n555 {record}"
+    )
+    assert calls == 1, out
+    assert f"run 555, on the record's merge {record[:12]}" in out
+    assert "run 444," not in out
+
+
+@skip
+def test_two_new_runs_of_the_nonce_stop(clone: Path) -> None:
+    record = _git("rev-parse", "HEAD", cwd=clone)
+    out, calls = _dispatch(clone, record, AFTER=f"555 {record}\n556 {record}")
+    assert calls == 1
+    assert "STOP  2 new runs carry this nonce" in out
+
+
+@skip
+def test_every_actions_call_names_the_repository_it_checked(clone: Path) -> None:
+    out, calls = _dispatch(clone, _git("rev-parse", "HEAD", cwd=clone))
+    assert calls == 1, out
+    logged = (clone.parent / "gh_calls").read_text(encoding="utf-8").splitlines()
+    actions = [line for line in logged if not line.startswith("auth token")]
+    assert actions and all("--repo " in line for line in actions), actions

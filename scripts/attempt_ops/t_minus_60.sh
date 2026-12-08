@@ -17,6 +17,8 @@ PY="${PY:-python}"
 # owner's stored login supplies every token. No account is written into this file.
 SLUG="$(git remote get-url origin)"; SLUG="${SLUG#*github.com[:/]}"; SLUG="${SLUG%.git}"
 OWNER_LOGIN="${SLUG%%/*}"
+# Every GitHub call names this repository (--repo, or its path in the API): none goes wherever the
+# GitHub CLI's own repository context points (CodeRabbit's review of #142).
 EARLIEST=1796947500  # 2026-12-11T00:05:00Z: R_C's emission plus the plan job's margin
 failed=0
 pass() { echo "PASS  $1"; }
@@ -98,15 +100,15 @@ timed() {  # "<seconds> <ok|failed>" for the command; a transient failure is tri
   rm -f "$err"
   echo "$(( ($(date +%s%N) - start) / 1000000000 )) failed"
 }
-probe_run=$(retry gh run list --workflow confirm.yml --status completed --limit 30 \
+probe_run=$(retry gh run list --repo "$SLUG" --workflow confirm.yml --status completed --limit 30 \
   --json databaseId,displayTitle --jq '[.[] | select(.displayTitle | startswith("confirm dry-run"))][0].databaseId')
 if [ -n "$probe_run" ] && [ "$probe_run" != null ]; then
-  probe_job=$(retry gh api "repos/{owner}/{repo}/actions/runs/$probe_run/jobs?filter=all&per_page=1&page=1" --jq '.jobs[0].id')
-  probe_artifact=$(retry gh api "repos/{owner}/{repo}/actions/runs/$probe_run/artifacts?per_page=1" --jq '.artifacts[0].id')
+  probe_job=$(retry gh api "repos/$SLUG/actions/runs/$probe_run/jobs?filter=all&per_page=1&page=1" --jq '.jobs[0].id')
+  probe_artifact=$(retry gh api "repos/$SLUG/actions/runs/$probe_run/artifacts?per_page=1" --jq '.artifacts[0].id')
   slow=""
-  for read in "jobs page|repos/{owner}/{repo}/actions/runs/$probe_run/jobs?filter=all&per_page=32&page=1" \
-              "job log|repos/{owner}/{repo}/actions/jobs/$probe_job/logs" \
-              "artifact zip|repos/{owner}/{repo}/actions/artifacts/$probe_artifact/zip"; do
+  for read in "jobs page|repos/$SLUG/actions/runs/$probe_run/jobs?filter=all&per_page=32&page=1" \
+              "job log|repos/$SLUG/actions/jobs/$probe_job/logs" \
+              "artifact zip|repos/$SLUG/actions/artifacts/$probe_artifact/zip"; do
     label=${read%%|*}; path=${read#*|}
     result=$(timed gh api "$path"); seconds=${result% *}; outcome=${result#* }
     if [ "$outcome" != ok ] || [ "$seconds" -gt 8 ]; then slow="$slow $label (${seconds}s, $outcome);"; fi
@@ -155,7 +157,7 @@ else stop "the workflow on main is $workflow, not the rehearsed $DIGEST"; fi
 # - Any other run that is not complete is live, and stops the dispatch.
 # - The stranded run was last updated at 2026-12-02T17:23:37Z, and all 102 jobs of its one attempt
 #   are complete (read 2026-12-08).
-if rows=$(retry gh run list --workflow confirm.yml --limit 200 --json databaseId,status,updatedAt \
+if rows=$(retry gh run list --repo "$SLUG" --workflow confirm.yml --limit 200 --json databaseId,status,updatedAt \
     --jq '.[] | select(.status != "completed") | "\(.databaseId) \(.updatedAt)"'); then
   live=""; stale=""; unread=""
   clock=$(date -u +%s)
@@ -173,13 +175,13 @@ else stop "the runs of confirm.yml could not be listed, three tries"; fi
 # Every workflow shares the account's ~20 concurrent hosted jobs. Scheduled ones start far from their
 # cron times (the 04:00Z integration run began at 03:18Z on 2026-12-03), and each runs a few minutes.
 # Another run at T only slows the attempt's parts, so it warns; it does not stop.
-if others=$(retry gh run list --limit 100 --json status,workflowName \
+if others=$(retry gh run list --repo "$SLUG" --limit 100 --json status,workflowName \
     --jq '[.[] | select(.status != "completed" and .workflowName != "Confirmatory run") | .workflowName] | join(", ")'); then
   if [ -z "$others" ]; then pass "no other workflow is running in the repository"
   else warn "other workflows running, sharing the runners: $others"; fi
 else stop "the repository's runs could not be listed, three tries"; fi
 
-if carried=$(retry gh run list --workflow confirm.yml --limit 200 --json displayTitle \
+if carried=$(retry gh run list --repo "$SLUG" --workflow confirm.yml --limit 200 --json displayTitle \
     --jq "[.[] | select((.displayTitle | split(\" \") | map(select(. != \"\")) | join(\" \")) == \"confirm attempt $NONCE\")] | length"); then
   if [ "$carried" = "0" ]; then pass "no run has carried this nonce"
   elif [[ "$carried" =~ ^[0-9]+$ ]]; then

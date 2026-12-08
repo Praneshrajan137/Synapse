@@ -37,9 +37,10 @@ py -3.11 -m venv <dir>
 ```
 
 On Linux and macOS, use `python3.11 -m venv <dir>`, and `bin/python` in place of `Scripts/python`.
-Run the helpers with that Python and `-I`. `t_minus_60.sh` finds it through
-`OTS_PY=<dir>/Scripts/python.exe` (`OTS_PY=<dir>/bin/python` on Linux and macOS), and warns if it
-is unset.
+Run the helpers with that Python and `-I`. `t_minus_60.sh` finds it through `OTS_PY`, which must
+reach the script: `export OTS_PY=<dir>/Scripts/python.exe` first (`<dir>/bin/python` on Linux and
+macOS), or put the assignment on the same line as the command. Unset, the script warns and skips
+the stamp.
 The `ots` command-line tool is not used: on Windows it does not start (E-TP-09).
 
 ## The runner's environment, for the Dec 10 `check_attempt`
