@@ -90,6 +90,20 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     - the archives' pull request (the rehearse, the dry run, the exercise and the proof run);
     - this record and ADR-065 land (#129) before Dec 9;
     - Dec 9 and Dec 10 as planned, and the attempt at 2026-12-11T04:30Z.
+- **2026-12-08, 06:20Z.**
+  - #140 merged as `7095986`.
+  - CodeRabbit now reviews with this repository's own rules (S7-D-12, S7-M-36): #143.
+  - Its review of #142 gave seven findings. Five held and are repaired in `06c8697`, `0410f83`
+    and `f05672e`; the other two name files this record adds. Its second review, under #143's
+    configuration, gave nine more, all held, repaired in `7c4bd8c`; its third, six more, in
+    `15d226b`, among them `dispatch.sh`, the one dispatch; its fourth, three more, in `c67efc6`;
+    its fifth, three more, in `e25daf5`.
+  - Two open pull requests claim ADR-065 (F-68). This record keeps it.
+  - #143 merged as `85e87e5`; #142, synced with it, is re-running CI.
+  - Next:
+    - #142 merges, then this record (#129), then #143 and #141, each synced first;
+    - Dec 9 and Dec 10 as in "The attempt's plan, amended after the review", then the attempt at
+      2026-12-11T04:30Z.
 
 ## Decisions of this session
 
@@ -698,6 +712,10 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     - T-60 checks the block on two explorers and warns, rather than stops, if it is late, since
       nothing at T-60 can move it. `btc_check.py --before` allows Bitcoin's two hours of header-time
       tolerance.
+      - **Corrected 2026-12-08** (CodeRabbit's review of #142). A block's header time bounds nothing
+        from above, since its miner sets it. `--before` now requires the explorers to have served
+        the block before the bound, by their own clocks, so it runs on Dec 10. At T-60 the check
+        says only that the proof commits to the sums and is in Bitcoin.
     - The stamp is made on Dec 9.
   - **6 and 7: the scripts for the hour** (git-ignored, `.gl_scratch/session-7/`).
     - `t_minus_60.sh`:
@@ -993,6 +1011,201 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     not acquired by Runner of type hosted even after multiple attempts", with a notice of macOS arm64
     capacity constraints.
   - It had passed on #140's previous head, and #140 does not touch the map.
+- **S7-D-12 CodeRabbit, used in full (2026-12-07).**
+  - The operator's words: "Research about Code Rabbit, Advanced Account, a 14-day trial account. We
+    have to use it fully and effectively, meaning we have to use most of it, all the features in
+    CodeRabbit, and all the atom-level things in CodeRabbit. We have to use it fully. If it can fix,
+    auto-fix, whatever it can, code Rabbit, and many, many, infinite-level things. Take full access
+    of the entire Code Rabbit."
+  - Read as: every CodeRabbit feature that costs nothing and keeps this session's rules is used.
+    Each one that could cost money, or push to a branch, is put to the operator first.
+- **S7-M-36 CodeRabbit for this repository (measured 2026-12-07 and 2026-12-08, through CodeRabbit's
+  own tools and `gh`).**
+  - **The account:** a 14-day Advanced trial with no spend. The repository is enrolled in
+    CodeRabbit's configuration version 3. Its configuration was CodeRabbit's defaults, with no file
+    and no learnings.
+  - **#143, the configuration:**
+    - `.coderabbit.yaml`: the assertive profile, path filters for run archives and generated files,
+      merge-risk and security-risk facts, and the summary in the walkthrough rather than the
+      description;
+    - seven review documents in `.coderabbit/instructions/`;
+    - five pre-merge checks in `.coderabbit/pre-merge-checks/`, in warning mode.
+
+    The documents name CLAUDE.md's rules and the files that hold them, and never copy a rule
+    (CLAUDE.md, "Documentation Discipline").
+  - **Its validation:** CodeRabbit's preview of the file's policy resolved with `complete: true`. A
+    draft with keys that version 3 does not accept was refused, so the preview validates.
+  - **Its first review under the configuration, of #143 itself:**
+    - the five checks reported as check runs: three passed, and two were skipped, their paths
+      untouched;
+    - the summary was in the walkthrough;
+    - four findings, all held, repaired in `a879719`. Among them: a plain guideline entry applies
+      only under its own folder, so the skill and the steering file now name the code they govern.
+  - **The settings version 3 keeps out of the file**, saved in CodeRabbit's settings for this
+    repository at 2026-12-08T06:12:08Z:
+    - early access on;
+    - the simplify finishing touch on;
+    - learnings kept to this repository;
+    - instructions for generated unit tests: pytest with stand-ins, no network, no round at or after
+      R_C, nothing sealed and nothing in a closed tree.
+
+    Measured after #143 merged: they are saved but not applied. With the file's
+    `inheritance: false`, CodeRabbit resolves the file over its own defaults only, and its effective
+    configuration lists two layers, the defaults and the file. Applying them takes `inheritance:
+    true`, a change to the file. It waits until the results are archived: what these settings add
+    beyond early access needs write access anyway.
+  - **Seven learnings,** each a rule a review must not suggest breaking:
+    - the sealed files and the closed trees;
+    - never a whole re-run of a `confirm.yml` run;
+    - look before retrying a call that changes state;
+    - nothing reads round 34714612 or later outside the attempt's run;
+    - the record's labels;
+    - `python -I`;
+    - line endings.
+  - **Not used, and why:**
+    - **Deep Scan, the full security scan.** CodeRabbit refused it with `usage_billing_required`
+      (measured 2026-12-07). Usage billing can cost money, which I-1 leaves to the operator.
+    - **Autofix, and the finishing touches that commit** (fix comments, fix CI, unit tests, simplify,
+      merge conflicts).
+      - They need the operator to grant CodeRabbit write access to the repository.
+      - From the attempt record's merge until the results are archived, nothing may be pushed to a
+        branch with CI.
+      - Autofix on #129 was stopped on 2026-12-07; its findings were already repaired here.
+      - If write access is granted later, the stacked-pull-request mode keeps CodeRabbit's commits
+        off the branch under review.
+    - **Features version 3 fixes off:** sequence diagrams, the effort estimate, the poem, the
+      linked-issue assessment, and the built-in title and description checks. #143's title and
+      verification checks replace the last two.
+    - **Scheduled reports** (a daily stand-up, a sprint report, release notes). Each is delivered by
+      email, Slack, Discord or Teams, so it needs an address or a channel, which is the operator's
+      to give.
+    - **Verify, which drives the app through journeys, and the coding agent, which writes code.**
+      Neither was set up: both act on the repository, so both wait until the results are
+      archived.
+    - **Local reviews** of uncommitted changes, before a push. CodeRabbit's tools state that this
+      connection has no review consent (read 2026-12-08). Granting it is the operator's to do, and
+      the review also needs CodeRabbit's command-line tool on this laptop.
+- **On #142, seven findings from CodeRabbit** (its review of `08d1107`, 2026-12-07T15:57:46Z). Five
+  held:
+  1. **`after_run.sh`.** A try that ended before writing an archive showed an earlier try's report
+     as its verdict.
+     - Each try now archives into a folder of its own, taken only when the checker says it wrote it.
+     - An earlier archive is kept beside the new one, never overwritten (F-65).
+  2. **`rerun_failed.sh`.** After an errored request, an unreadable state stood for attempt 0, and the
+     script asked again. It now stops: an unread attempt is not an unmoved one.
+  3. **`t_minus_60.sh`, queued runs.** A re-run requested minutes earlier passed as a stale record,
+     since every job of its earlier attempt was complete.
+     - Jobs cannot tell the two apart, so none are read. A slow page of jobs answers HTTP 502
+       (E-TP-26), and an unread one would stop the dispatch for nothing.
+     - A run is a stale record only if GitHub has not updated it for a day. On GitHub's hosted
+       runners a job runs at most 6 hours. GitHub documents a 24-hour queue limit for self-hosted
+       runners only (read 2026-12-08), and a first repair, `0410f83`, wrongly relied on it.
+     - The stranded record was last updated at 2026-12-02T17:23:37Z, and all 102 jobs of its one
+       attempt are complete (read page by page on 2026-12-08).
+  4. **`t_minus_60.sh`, the stamp.** An older proof beside changed blind sums could report its own
+     block. The proof must now commit to the sums on `main` before and after its upgrade.
+  5. **`btc_check.py --before`.** It took a block's header time, plus two hours, as a bound on when
+     the block existed. Its miner sets that time, and consensus bounds it only from below.
+     - The bound is now the block being seen: every explorer must have served it before the bound,
+       by the server's own HTTP `Date`.
+     - So the check passes only when run before the bound: on Dec 10, not at T-60. At T-60 it says
+       only that the proof commits to the sums and is in Bitcoin.
+     - The account under A7's finding 5 is corrected there.
+
+  Repaired in `06c8697`, `0410f83` and `f05672e`. Each repair has a test that fails on the old
+  script: 6 of 6 caught after a control, and `pytest tests/attempt_ops` gives 32 passed
+  (measured 2026-12-08).
+
+  The new `btc_check.py` was also run for real on freeze C's proof, with `--before
+  2026-12-11T00:00:00Z` and the OpenTimestamps environment of A1 (measured 2026-12-08, 06:35Z).
+  - Every attested block verified on both explorers.
+  - The earliest, block 978278, carries a header time of 2026-12-01T04:30:19Z, reported as set by
+    its miner.
+  - Both explorers had served it by 06:34:54Z by their own HTTP `Date`: before the bound, exit 0.
+- **On #142, nine more findings from CodeRabbit's second review** (of `578f7ea`, 2026-12-08T06:45:33Z),
+  the first under #143's configuration. Several cite that configuration's own instructions. All
+  held:
+  1. `rerun_failed.sh` and `t_minus_60.sh` tried every failed read again, at fixed waits. A read is
+     now tried again only after a transient failure (HTTP 5xx or 429, a timeout, a dropped
+     connection), at most three times, after a Full Jitter wait (ADR-016). A 404 is an answer.
+  2. A re-run request that is refused (HTTP 403) now stops instead of being asked again.
+  3. `rerun_failed.sh` went on when the owner's login gave no token, and could have acted through
+     whichever account the GitHub CLI had active. It now stops.
+  4. T-60 checked `main`'s head, then printed a dispatch of the moving `main`. If `main` moved in
+     between, the attempt would have run on another commit, and the run checker would have
+     refused it only after the parts had read the round. The printed command now checks
+     `main`'s head against the record's merge (`git ls-remote`) right before it dispatches. The
+     next step checks the new run's head commit.
+  5. The OpenTimestamps environment needs Python 3.11 (`btc_check.py` uses `datetime.UTC`); the
+     README now says so.
+  6. The remaining four asked for tests: each new guard needed a test that fails without it.
+
+  Repaired in `7c4bd8c`. Its tests cover no token, a 404 read once, a refusal not asked again, an
+  attempt read as no number before and after an error, a partial archive with no completion
+  line, a proof that stops committing after its upgrade, and a 404 in T-60. 8 of 8 caught after a
+  control of 8 passed, and `pytest tests/attempt_ops` gives 41 passed (measured 2026-12-08).
+- **On #142, CodeRabbit's third review** (of `7c4bd8c`, 2026-12-08T07:07:16Z): three actionable
+  findings and three wider notes, all held.
+  - The one-line dispatch that T-60 printed could not be tested, and took a fresh token with no
+    check. `scripts/attempt_ops/dispatch.sh` replaces it:
+    - it stops without the owner's token;
+    - it reads `main`'s head from GitHub right before dispatching, and stops unless that is the
+      record's merge;
+    - afterwards it finds the run that carries the nonce, for up to two minutes, even after an
+      errored dispatch, and never dispatches a second time itself;
+    - if the run is on another commit, it prints the command that cancels it before any part
+      starts.
+  - T-60's stop for a nonce that a run already carried now says what to check. A run refused
+    before any part started leaves the nonce usable (#127, #138).
+  - `after_run.sh` moves an earlier try's results copies out of the folder that is committed, and
+    gives no commit instruction when the report fails.
+  - The README names the OpenTimestamps Python's path on Linux and macOS.
+
+  Repaired in `15d226b`, each guard with a test that fails without it: 6 of 6 caught after a
+  control of 6 passed, and `pytest tests/attempt_ops` gives 51 passed (measured 2026-12-08).
+- **On #142, CodeRabbit's fourth review** (of `15d226b`, 2026-12-08T07:26:59Z): three findings, all
+  held.
+  - A major one. A run refused before any part leaves the nonce usable and stays listed.
+    `dispatch.sh` stopped at the first run carrying the nonce, so in that recovery it could name
+    the earlier run, and print its cancel command, while the new run went on. It now lists the
+    runs carrying the nonce before dispatching, and takes only a run that was not among them.
+  - `dispatch.sh` and T-60's reads named no repository, so the GitHub CLI's own repository context
+    chose one. Every call now names the repository read from `origin`, whose head was checked.
+  - Three refusals had no test: a record that is not a commit, `main`'s head that cannot be read,
+    two new runs carrying the nonce.
+
+  Repaired in `c67efc6`: 5 of 5 caught after a control of 5 passed, and `pytest tests/attempt_ops`
+  gives 56 passed (measured 2026-12-08).
+- **On #142, CodeRabbit's fifth review** (of `c67efc6`, 2026-12-08T07:49:06Z): three findings, all
+  held.
+  - After an errored re-run request, `rerun_failed.sh` asked again whenever the attempt had not
+    moved. A run with the same attempt that is now queued may be a request still settling. It asks
+    again only if the same attempt is still complete and unsuccessful, and otherwise stops.
+  - `dispatch.sh`'s stop when the runs cannot be listed before the dispatch now has a test.
+  - The README quotes `OTS_PY`, so a path with spaces stays whole.
+
+  Repaired in `e25daf5`: 2 of 2 caught after a control of 2 passed, and `pytest tests/attempt_ops`
+  gives 58 passed (measured 2026-12-08). The findings per review ran 7, 9, 6, 3 and 3.
+
+  The other two findings name `docs/truth/log/session-07.md` and
+  `docs/adr/ADR-065-the-confirmatory-machinery.md`. This record adds both. It merges before
+  `blind_sums.py` runs, and by design that script refuses a missing file rather than skip it.
+- **F-68 Two open pull requests claim ADR-065 (read 2026-12-08).**
+  - This record (#129) adds `ADR-065-the-confirmatory-machinery.md`, named in this session's gate on
+    2026-12-01.
+  - The drafts #122, #123 and #126 add `ADR-065-the-perceptual-language.md`, accepted by the
+    operator on 2026-12-02.
+  - The names differ, so both would merge with no conflict and leave two ADR-065s. Nothing checked
+    for it.
+  - This record keeps the number. It merges first, and from Dec 9 the blind sums list the ADR by its
+    path, so renumbering it later would break them. The drafts renumber before they merge.
+  - CLAUDE.md's E-TP-28 now says how an ADR's number is chosen.
+- **#143 merged** (CodeRabbit's configuration) as **`85e87e5`** at 2026-12-08T06:32:25Z: 23 checks
+  passed and 5 were skipped; its head `a879719` contained `main` (`7095986`).
+  - CodeRabbit's second review asked how the files its configuration excludes are kept private. The
+    answer, posted on #143, is that the archive writer stores no account (only
+    `actor_is_owner`, asserted in `tests/check_run/test_check_run.py`). Logs and parts are gzip, and
+    the generated files are rebuilt from reviewed sources.
 
 ### The attempt's plan, amended after the review
 
@@ -1042,6 +1255,14 @@ The gate's section 8 below stays as approved. Where the following differ from it
   not started through the launcher, and the file is frozen, so the hint stays.
 - **The map's inputs after the round** name the archived `report.json`, and the run's deviations if
   it has any.
+- **The dispatch is `bash scripts/attempt_ops/dispatch.sh <nonce> <record merge>`** (CodeRabbit's
+  third review of #142). It replaces the `gh workflow run` of the gate's section 8.
+  - A dispatch names a branch, so the run takes whatever commit `main` holds at that moment. The
+    script reads `main`'s head from GitHub right before dispatching, and stops unless that is the
+    record's merge.
+  - It then checks the new run's head commit. A run on another commit is cancelled at once,
+    before any part starts, by the command the script prints.
+  - It stops without the owner's token.
 - **A dispatch call that errors.** This laptop's network dropped twice on 2026-12-02. If `gh workflow
   run` errors, the runs of `confirm.yml` are listed before any retry, because GitHub may have
   created the run. A second dispatch is safe by construction: the one concurrency group queues it
@@ -1058,8 +1279,9 @@ The gate's section 8 below stays as approved. Where the following differ from it
   attempt record's merge until the results are archived, nothing is pushed to any branch with CI,
   and T-60 lists the workflow runs in progress across the repository.
 - **A run stranded by an outage** (S7-M-24). If GitHub still shows a run of `confirm.yml` queued
-  after an outage, `t_minus_60.sh` tells a stale record, whose listed jobs are all complete, from a
-  live run. A stale record is confirmed by its title to be a rehearsal, never the attempt, and the
+  after an outage, `t_minus_60.sh` tells a stale record from a live run: a stale record is one that
+  GitHub has not updated for a day. A re-run requested minutes earlier lists no open job either, so
+  jobs are not read (CodeRabbit's review of #142). A stale record is confirmed by its title to be a rehearsal, never the attempt, and the
   dispatch goes past it: such a record holds no concurrency slot. A live queued or running run stops
   the dispatch.
 - **The runner's pre-read checks, rehearsed on Dec 10.** After the attempt record merges, the frozen
@@ -1096,8 +1318,14 @@ The gate's section 8 below stays as approved. Where the following differ from it
     - Nothing the sums list changes after commit 1. The stamp's block and the merge are written
       into this file after the results.
   - **Dec 10:**
-    - once Bitcoin confirms, the proof is upgraded, its block is checked on two explorers
-      (`scripts/attempt_ops/btc_check.py`), and the upgraded proof is committed;
+    - once Bitcoin confirms, the proof is upgraded, its block is checked on two explorers with
+      `scripts/attempt_ops/btc_check.py <proof> --before 2026-12-11T00:00:00Z`, and the upgraded
+      proof is committed. The check passes only before that time, since its bound is the explorers
+      serving the block (CodeRabbit's review of #142).
+      - Its output goes in the message of the commit that adds the upgraded proof. This file is
+        listed in the blind sums and stays unchanged until the results.
+      - The merge of that commit before the round is a witness of its own: the upgraded proof's
+        path to its block cannot be made before the block exists.
     - the operator's yes, in writing (O9), then the merge;
     - Software Heritage's save #1 (O11), its SWHID recorded;
     - `check_attempt(<nonce>)` on a fresh clone of `main`, by the command above.
