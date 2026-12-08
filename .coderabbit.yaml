@@ -27,9 +27,13 @@ reviews:
       - "!infrastructure/sbom/**"
     code_guidelines:
       enabled: true
+      # A plain entry applies a guideline only under its own folder, so each of these names the
+      # code it governs. CLAUDE.md, at the root, already governs the whole repository.
       filePatterns:
-        - ".claude/skills/**/*.md"
-        - ".kiro/steering/*.md"
+        - files: ".claude/skills/**/*.md"
+          applyTo: "agents/**,orchestrator/**,packages/**,digital_twin/**,api/**,data_fabric/**"
+        - files: ".kiro/steering/engineering-learnings.md"
+          applyTo: "**"
     merge_risk_instructions: |
       Highest risk: a change to a sealed file, other than an upgraded OpenTimestamps proof (.ots)
       of the same digest. A file is sealed if docs/truth/sealed/SHA256SUMS, SHA256SUMS-W,
@@ -37,9 +41,12 @@ reviews:
       No intent makes it correct.
 
       High risk:
-      - The confirmatory run's machinery: .github/workflows/confirm.yml, .github/confirm/,
-        scripts/check_run/, scripts/attempt_ops/ and scripts/beacon/. A change alters what was
+      - The confirmatory workflow and the helpers it runs: .github/workflows/confirm.yml and
+        .github/confirm/plan.py, relays.py and requirements.txt. A change alters what was
         rehearsed, and needs a new rehearsal on main before the run.
+      - The tools that check, verify and archive that run: scripts/check_run/,
+        scripts/attempt_ops/ and scripts/beacon/. A defect there can pass a bad run or fail a good
+        one.
       - CI workflows, hooks and the gates they run: .github/workflows/, .pre-commit-config.yaml,
         scripts/hooks/ and scripts/audit/.
       - The GCP deploy path: docker/docker-compose.gcp.yml, .github/workflows/cd-gcp.yml,
