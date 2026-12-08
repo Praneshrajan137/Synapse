@@ -73,18 +73,30 @@ print('run checker:', 'PASSES IN FULL' if r['ok'] else 'DOES NOT PASS')
 for c in r['checks']: print(' ', 'ok ' if c['ok'] else 'NO ', c['name'], '|', c['detail'][:150])
 " "$ARCHIVE/report.json" || echo "the report could not be read as JSON: read $ARCHIVE/report.json"
 mkdir -p docs/truth/confirm/results
+# The results folder holds only this try's copies, since it is what gets committed: an earlier
+# try's copies are moved aside first, never left beside this try's (CodeRabbit's review of #142).
+for world in W W-d1; do
+  copy="docs/truth/confirm/results/$LABEL-$world.json"
+  if [ -f "$copy" ]; then
+    mkdir -p "docs/truth/confirm/results.earlier-$TRY"
+    mv "$copy" "docs/truth/confirm/results.earlier-$TRY/"
+    echo "an earlier try's $copy is kept in docs/truth/confirm/results.earlier-$TRY: never commit it"
+  fi
+done
 for world in W W-d1; do
   source="$ARCHIVE/results/$LABEL-$world.json"
   if [ -f "$source" ]; then
     cp "$source" "docs/truth/confirm/results/$LABEL-$world.json"
   else
     echo "no results file $source: the merge's artifact is not in the archive; read the report"
-    if [ -f "docs/truth/confirm/results/$LABEL-$world.json" ]; then
-      echo "docs/truth/confirm/results/$LABEL-$world.json is an earlier try's copy, not this try's"
-    fi
   fi
 done
 echo "files: $(find "$ARCHIVE" -type f | wc -l) in $ARCHIVE; results in docs/truth/confirm/results/"
-echo "next: read the report; commit the archive and results; open the results pull request;"
-echo "      before it merges, re-run the checker with --results docs/truth/confirm/results"
+if [ "$verdict" = 0 ]; then
+  echo "next: read the report; commit the archive and results; open the results pull request;"
+  echo "      before it merges, re-run the checker with --results docs/truth/confirm/results"
+else
+  echo "the run checker does not pass: read the report before anything else. Nothing here is ready to"
+  echo "commit; the plan says what to do (a re-run of failed jobs, or a deviation)."
+fi
 exit "$verdict"

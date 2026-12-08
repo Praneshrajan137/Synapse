@@ -182,7 +182,12 @@ else stop "the repository's runs could not be listed, three tries"; fi
 if carried=$(retry gh run list --workflow confirm.yml --limit 200 --json displayTitle \
     --jq "[.[] | select((.displayTitle | split(\" \") | map(select(. != \"\")) | join(\" \")) == \"confirm attempt $NONCE\")] | length"); then
   if [ "$carried" = "0" ]; then pass "no run has carried this nonce"
-  elif [[ "$carried" =~ ^[0-9]+$ ]]; then stop "$carried run(s) already carried this nonce: read the plan before anything else"
+  elif [[ "$carried" =~ ^[0-9]+$ ]]; then
+    # The plan job refuses a nonce only if another run carrying it started a part (#127, #138). A run
+    # refused before any part leaves the nonce usable, and the plan's recovery dispatches it again
+    # (CodeRabbit's review of #142). This check cannot tell the two apart without reading jobs, so
+    # it stops, and says what to read.
+    stop "$carried run(s) already carried this nonce. If no part job of any of them started, the plan job allows the nonce again: confirm that on GitHub, then run dispatch.sh. If one did, the nonce is spent. Read the plan before anything else"
   else stop "the runs that carried this nonce could not be counted (read: '$carried')"; fi
 else stop "the runs of confirm.yml could not be listed to look for this nonce, three tries"; fi
 
@@ -224,14 +229,11 @@ else stop "SHA256SUMS-BLIND or its proof is missing on main"; fi
 echo
 if [ "$failed" = 0 ]; then
   echo "Every check passes. Run this script again at T-5 (04:25Z), just before the dispatch."
-  echo "The one dispatch, after the operator's written yes. It dispatches main's head, which moves, so it"
-  echo "first checks that main's head is still the record's merge (CodeRabbit's review of #142):"
-  echo "  test \"\$(git ls-remote origin refs/heads/main | cut -f1)\" = $head && GH_TOKEN=\"\$(gh auth token --user $OWNER_LOGIN)\" gh workflow run confirm.yml --ref main -f mode=attempt -f nonce=$NONCE"
-  echo "Then list the runs at once, record the new run's id, and check that its head commit is ${head:0:7}"
-  echo "(gh run list --workflow confirm.yml --limit 3 --json databaseId,headSha). If it is not, read the plan before anything else."
-  echo "If the command errors, it may still have started a run (E-TP-27): list the runs of confirm.yml"
-  echo "created at or after the dispatch, again and again for two minutes, before any retry; dispatch"
-  echo "again only if none appears. (A second dispatch would queue, and its plan job refuse the nonce.)"
+  echo "The one dispatch, after the operator's written yes:"
+  echo "  bash scripts/attempt_ops/dispatch.sh $NONCE $head"
+  echo "It stops unless the owner's login gives a token and main's head, read from GitHub just before, is still"
+  echo "the record's merge. Then it finds the new run and checks its head commit (CodeRabbit's review of #142)."
+  echo "If the dispatch errors, it looks for the run for two minutes and never dispatches again itself (E-TP-27)."
   echo "Watch jobs' status only. If a job fails, re-run with: bash scripts/attempt_ops/rerun_failed.sh <run id>"
   echo "NEVER 'Re-run all jobs' (the first choice in GitHub's re-run menu): it deletes about half the run's artifacts (F-65)."
   echo "The moment the run completes: bash scripts/attempt_ops/after_run.sh <run id> $NONCE $DIGEST"

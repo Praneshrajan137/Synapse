@@ -26,6 +26,7 @@ case "$*" in "auth token"*) echo stand-in-token ;; *) echo "unexpected gh: $*" >
 """
 
 # The checker's stand-in. CHECKER: pass or fail (it checks, writes its archive last and says so),
+# noresults (it passes, but its archive holds no results files),
 # crash (it stops before writing anything, as an HTTP 502 left unretried would), partial (it
 # writes report.json, then stops before the rest and before saying it wrote the archive).
 # Every other call goes to the real Python: after_run.sh reads the report with `-I -c`.
@@ -35,16 +36,16 @@ if [ "$1" = "-m" ] && [ "$2" = "scripts.check_run" ]; then
   archive=""; prev=""
   for a in "$@"; do [ "$prev" = "--archive" ] && archive="$a"; prev="$a"; done
   case "$CHECKER" in
-    pass|fail)
+    pass|fail|noresults)
       ok=true; [ "$CHECKER" = fail ] && ok=false
       mkdir -p "$archive/results"
       printf '{"checks":[{"detail":"%s","name":"run","ok":%s}],"ok":%s}' "$TRY_LABEL" "$ok" "$ok" \\
         > "$archive/report.json"
-      for world in W W-d1; do
+      [ "$CHECKER" = noresults ] || for world in W W-d1; do
         printf '{"try":"%s"}' "$TRY_LABEL" > "$archive/results/dry-run-$world.json"
       done
       echo "archived 3 files under $archive" >&2
-      [ "$CHECKER" = pass ] ;;
+      [ "$CHECKER" != fail ] ;;
     crash) echo "RuntimeError: HTTP 502 from GitHub" >&2; exit 1 ;;
     partial)
       mkdir -p "$archive"
@@ -157,3 +158,25 @@ def test_a_partial_archive_is_kept_apart_and_never_taken_as_the_verdict(clone: P
         json.loads((kept[0] / "report.json").read_text(encoding="utf-8"))["checks"][0]["detail"]
         == "two"
     )
+
+
+@pytest.mark.skipif(BASH is None or GIT is None, reason="no bash or git")
+def test_a_failing_report_gives_no_instruction_to_commit(clone: Path) -> None:
+    failing = _try(clone, "fail", "one")
+    assert failing.returncode == 1
+    assert "DOES NOT PASS" in failing.stdout
+    assert "commit the archive and results" not in failing.stdout
+    assert "Nothing here is ready to" in failing.stdout
+
+
+@pytest.mark.skipif(BASH is None or GIT is None, reason="no bash or git")
+def test_the_results_folder_never_keeps_an_earlier_trys_copy(clone: Path) -> None:
+    """What is committed is the results folder, so an earlier try's copies are moved aside."""
+    assert _try(clone, "pass", "one").returncode == 0
+    later = _try(clone, "noresults", "two")
+    assert later.returncode == 0, later.stdout + later.stderr
+    results = clone / "docs" / "truth" / "confirm" / "results"
+    assert sorted(results.glob("*.json")) == []
+    kept = sorted((clone / "docs" / "truth" / "confirm").glob("results.earlier-*/dry-run-W.json"))
+    assert len(kept) == 1
+    assert json.loads(kept[0].read_text(encoding="utf-8")) == {"try": "one"}

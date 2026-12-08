@@ -24,7 +24,7 @@ BASH = shutil.which("bash")
 def test_every_script_is_here() -> None:
     names = {p.name for p in SHELL + PYTHON}
     assert names == {
-        "after_run.sh", "rerun_failed.sh", "t_minus_60.sh", "blind_sums.py",
+        "after_run.sh", "dispatch.sh", "rerun_failed.sh", "t_minus_60.sh", "blind_sums.py",
         "ots_stamp.py", "ots_upgrade.py", "ots_info.py", "btc_check.py",
     }  # fmt: skip
 
