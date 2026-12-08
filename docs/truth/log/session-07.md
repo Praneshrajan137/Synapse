@@ -99,7 +99,7 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     `15d226b`, among them `dispatch.sh`, the one dispatch; its fourth, three more, in `c67efc6`;
     its fifth, three more, in `e25daf5`.
   - Two open pull requests claim ADR-065 (F-68). This record keeps it.
-  - #143 merged as `85e87e5`; #142, synced with it, is re-running CI.
+  - #143 merged as `85e87e5`, and #142 as `7a1b94e` after five reviews.
   - Next:
     - #142 merges, then this record (#129), then #143 and #141, each synced first;
     - Dec 9 and Dec 10 as in "The attempt's plan, amended after the review", then the attempt at
@@ -1186,6 +1186,25 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
 
   Repaired in `e25daf5`: 2 of 2 caught after a control of 2 passed, and `pytest tests/attempt_ops`
   gives 58 passed (measured 2026-12-08). The findings per review ran 7, 9, 6, 3 and 3.
+- **The stopping rule (2026-12-08, 09:05Z).** The operator asked: "Are we going as per the highest,
+  topmost frontier plan, or are we distracted by this code rabbit?"
+  - Some of the review work belonged to the plan. #142's findings were failure modes of the hour
+    itself: a dispatch on a moved `main`, a re-run under another account, an unsound bound on the
+    blind words' block, an earlier run taken for the new one, a stale verdict.
+  - Some did not: the configuration's extras, and the later rounds' requests for tests of each
+    guard. Five rounds held #142, and #129 and #141 behind it, for about three hours.
+  - From here until the results are archived, a CodeRabbit finding is acted on only if it could make
+    the attempt fail, read the round outside the run, or lose evidence. Every other finding is
+    recorded and waits.
+- **#142 merged** (the hour's scripts) as **`7a1b94e`** at 2026-12-08T09:05:55Z: 27 checks passed and
+  5 were skipped; its head `e25daf5` contained `main` (`85e87e5`).
+  - CodeRabbit's sixth review (of `e25daf5`, 08:09:05Z) gave three findings. By the stopping rule
+    they wait until the results are archived:
+    - quote the virtual environment's path in the README's setup commands;
+    - T-60's exported token reaches the OpenTimestamps helpers' environment, though they make no
+      GitHub call;
+    - T-60's recovery message for a carried nonce should appear only when every other check
+      passed.
 
   The other two findings name `docs/truth/log/session-07.md` and
   `docs/adr/ADR-065-the-confirmatory-machinery.md`. This record adds both. It merges before
