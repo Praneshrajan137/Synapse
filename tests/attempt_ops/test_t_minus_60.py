@@ -1,10 +1,10 @@
 """t_minus_60.sh on a confirm.yml run that GitHub still shows queued (CodeRabbit's review of #142).
 
-A re-run requested minutes ago and a record stranded for days can look the same in their jobs:
-neither lists a job of its latest attempt that is not complete. The check reads the latest
-attempt's jobs, not every attempt's, and takes a run as a stale record only when GitHub has not
-updated it for a day. Before that review, a fresh re-run passed as stale, because every job of its
-earlier attempt was complete.
+A re-run requested minutes ago and a record stranded for days look the same in their jobs: neither
+lists a job that is not complete. So the check reads no jobs, and takes a run as a stale record
+only when GitHub has not updated it for a day. Before that review, a fresh re-run passed as stale,
+because every job of its earlier attempt was complete. Here every read of jobs fails, as a slow
+page does with HTTP 502, to show that the check does not depend on one.
 
 Nothing here reaches GitHub: the script runs in a clone of a local repository, with stand-ins for
 `gh` and `curl`. The clock check stops it before 2026-12-11, and the tests read only the lines about
@@ -30,14 +30,13 @@ NONCE = "0123456789abcdef0123456789abcdef"
 SUMS_C = "9a56c70c3f739cab6d8465fe8cb233481e64026a11f7f2f9c2a3b286f88ac6d6"
 WORKFLOW = b"name: Confirmatory run\n"
 
-# QUEUED is the one line the run listing answers: "<run id> <latest attempt> <updatedAt>".
+# QUEUED is the one line the run listing answers: "<run id> <updatedAt>". Every read of jobs fails.
 GH = """#!/usr/bin/env bash
 case "$*" in
   "auth token"*) echo stand-in-token ;;
   "run list --workflow confirm.yml --status completed"*) echo "" ;;
-  *"databaseId,status,attempt,updatedAt"*) echo "$QUEUED" ;;
-  *"runs/111/attempts/2/jobs"*) : ;;
-  *"runs/111/jobs?filter=all"*) printf 'completed\\ncompleted\\n' ;;
+  *"databaseId,status,updatedAt"*) echo "$QUEUED" ;;
+  *"/jobs"*) echo "gh: Server Error (HTTP 502)" >&2; exit 1 ;;
   *"status,workflowName"*) echo "" ;;
   *"displayTitle"*) echo 0 ;;
   *) echo "unexpected gh: $*" >&2; exit 2 ;;
@@ -123,7 +122,7 @@ def _t_minus_60(work: Path, updated: dt.datetime, **ots: str) -> str:
     env = {
         **os.environ,
         "PATH": f"{shim}{os.pathsep}{os.environ['PATH']}",
-        "QUEUED": f"111 2 {stamp}",
+        "QUEUED": f"111 {stamp}",
         "OTS_PY": (shim / "otspy").as_posix() if ots else "",
         **ots,
     }

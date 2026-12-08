@@ -32,10 +32,6 @@ retry() {
   done
   return 1
 }
-job_counts() {  # "<jobs> <not completed>" in attempt $2 of run $1: its latest, not every attempt
-  gh api --paginate "repos/{owner}/{repo}/actions/runs/$1/attempts/$2/jobs?per_page=100" \
-    --jq '.jobs[] | .status' | awk '{t++; if ($1 != "completed") o++} END {print t+0, o+0}'
-}
 
 now=$(date -u +%s)
 if [ "$now" -ge "$EARLIEST" ]; then pass "the clock reads $(date -u +%FT%TZ), past 2026-12-11T00:05:00Z"
@@ -131,27 +127,29 @@ else stop "the workflow on main is $workflow, not the rehearsed $DIGEST"; fi
 
 # A run GitHub still shows queued can be a stale record: the outage of 2026-12-02 stranded a re-run
 # request of dry run 46932691411, every job of which was complete, and a rehearse ran past it on
-# 2026-12-03, so it held no concurrency slot. Job states alone cannot tell such a record from a
-# re-run just requested: neither lists a job of its latest attempt that is not complete
-# (CodeRabbit's review of #142). GitHub ends a job that has been queued for 24 hours. So a run is a
-# stale record only if its latest attempt lists no job that is not complete, and GitHub has not
-# updated the run for 24 hours. Any other run that is not complete is live, and stops the dispatch.
-if rows=$(retry gh run list --workflow confirm.yml --limit 200 --json databaseId,status,attempt,updatedAt \
-    --jq '.[] | select(.status != "completed") | "\(.databaseId) \(.attempt) \(.updatedAt)"'); then
+# 2026-12-03, so it held no concurrency slot.
+# - Its jobs cannot tell it from a re-run requested minutes earlier: neither lists a job that is not
+#   complete (CodeRabbit's review of #142). So the jobs are not read at all. A slow page of jobs
+#   answers HTTP 502 (E-TP-26), and an unread page would stop the dispatch for nothing.
+# - The run's last update tells them apart. A run GitHub has not updated for a day has had no job
+#   start, finish or change in that day, and a job on GitHub's hosted runners runs at most 6 hours
+#   (GitHub's documented limit). Such a run is a stale record.
+# - Any other run that is not complete is live, and stops the dispatch.
+# - The stranded run was last updated at 2026-12-02T17:23:37Z, and all 102 jobs of its one attempt
+#   are complete (read 2026-12-08).
+if rows=$(retry gh run list --workflow confirm.yml --limit 200 --json databaseId,status,updatedAt \
+    --jq '.[] | select(.status != "completed") | "\(.databaseId) \(.updatedAt)"'); then
   live=""; stale=""; unread=""
   clock=$(date -u +%s)
-  while read -r id attempt updated; do
+  while read -r id updated; do
     [ -n "$id" ] || continue
-    if ! updated_at=$(date -u -d "$updated" +%s 2>/dev/null) || ! counts=$(retry job_counts "$id" "$attempt"); then
-      unread="$unread $id"; continue
-    fi
-    open=${counts#* }
-    if [ "$open" = 0 ] && [ $(( clock - updated_at )) -ge 86400 ]; then stale="$stale $id"; else live="$live $id"; fi
+    if ! updated_at=$(date -u -d "$updated" +%s 2>/dev/null); then unread="$unread $id"; continue; fi
+    if [ $(( clock - updated_at )) -ge 86400 ]; then stale="$stale $id"; else live="$live $id"; fi
   done <<< "$rows"
-  if [ -n "$unread" ]; then stop "the jobs of run(s)$unread could not be read, three tries each"; fi
+  if [ -n "$unread" ]; then stop "the last update of run(s)$unread could not be read"; fi
   if [ -n "$live" ]; then stop "run(s)$live of confirm.yml are queued or running"; fi
   if [ -z "$unread$live" ] && [ -z "$stale" ]; then pass "no run of confirm.yml is queued or running"
-  elif [ -z "$unread$live" ]; then pass "no live run of confirm.yml; stale record(s), no job open, untouched for a day:$stale"; fi
+  elif [ -z "$unread$live" ]; then pass "no live run of confirm.yml; stale record(s), untouched for a day:$stale"; fi
 else stop "the runs of confirm.yml could not be listed, three tries"; fi
 
 # Every workflow shares the account's ~20 concurrent hosted jobs. Scheduled ones start far from their
