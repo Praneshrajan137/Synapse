@@ -73,7 +73,8 @@ STAND_IN = """#!/usr/bin/env bash
 #   gone           every read of the run answers HTTP 404;
 #   garbled-first  the first read gives no number for the attempt;
 #   garbled-after  it answers HTTP 502, and the next read gives no number for the attempt;
-#   notoken        the owner's stored login gives no token.
+#   notoken        the owner's stored login gives no token;
+#   settling       it answers HTTP 502, and the next read shows the same attempt, queued.
 # Every re-run request is logged to calls, and every read of the run's state to reads.
 state="$SHIM_DIR/state"; [ -f "$state" ] || echo 3 > "$state"
 case "$*" in
@@ -83,6 +84,7 @@ case "$*" in
     if [ "$MODE" = gone ]; then echo "HTTP 404: Not Found" >&2; exit 1; fi
     if [ "$MODE" = blind ] && [ -f "$SHIM_DIR/requested" ]; then echo "HTTP 502" >&2; exit 1; fi
     if [ "$MODE" = garbled-first ]; then echo "null completed failure"; exit 0; fi
+    if [ "$MODE" = settling ] && [ -f "$SHIM_DIR/requested" ]; then echo "3 queued none"; exit 0; fi
     if [ "$MODE" = garbled-after ] && [ -f "$SHIM_DIR/requested" ]; then
       echo "x completed failure"; exit 0
     fi
@@ -203,4 +205,13 @@ def test_an_attempt_that_reads_as_no_number_after_an_error_is_not_asked_again(
 ) -> None:
     done, calls = _rerun("garbled-after", tmp_path)
     assert done.returncode == 1 and "STOP  the run's attempt read as 'x'" in done.stdout
+    assert len(calls) == 1
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash")
+def test_a_run_that_moved_on_without_a_new_attempt_is_not_asked_again(tmp_path: Path) -> None:
+    """The same attempt, now queued: a request may still be settling, so it stops."""
+    done, calls = _rerun("settling", tmp_path)
+    assert done.returncode == 1 and "may still be settling" in done.stdout
+    assert "asking once more" not in done.stdout
     assert len(calls) == 1

@@ -14,10 +14,10 @@
 #   connection), at most three times, after a Full Jitter wait (ADR-016). Any other answer, such as
 #   HTTP 404, is an answer.
 # - A failed request may have taken effect: `gh run rerun` answered HTTP 502 twice on 2026-12-03 and
-#   both re-runs had begun (E-TP-27). So after a transient error it reads the run's attempt before
-#   anything else, and asks again only if a read shows the attempt did not move. If no read
-#   succeeds, or the request was refused outright, it stops: an unread attempt is not an unmoved
-#   one (CodeRabbit's review of #142).
+#   both re-runs had begun (E-TP-27). So after a transient error it reads the run before anything
+#   else, and asks again only if a read shows the same attempt, still complete and unsuccessful.
+#   If no read succeeds, the run has moved on, or the request was refused outright, it stops: an
+#   unread attempt is not an unmoved one (CodeRabbit's review of #142).
 set -uo pipefail
 RUN="${1:?usage: rerun_failed.sh <run id>}"
 TRANSIENT='HTTP (5[0-9][0-9]|429)|[Tt]imed? ?out|deadline exceeded|[Cc]onnection (reset|refused)|forcibly closed|unexpected EOF|no such host|[Cc]ould not resolve'
@@ -81,15 +81,22 @@ else
     echo "      read the run on GitHub before anything else, and ask again only if its attempt is still $attempt"
     exit 1
   fi
-  read -r now_attempt _ _ <<< "$now"
+  read -r now_attempt now_status now_conclusion <<< "$now"
   if ! [[ "$now_attempt" =~ ^[0-9]+$ ]]; then
     echo "STOP  the run's attempt read as '$now_attempt': read the run on GitHub before anything else"
     exit 1
   fi
   if [ "$now_attempt" -gt "$attempt" ]; then
     echo "the re-run had begun anyway: attempt $now_attempt. Asking again would be refused."
+  elif [ "$now_status" != completed ] || [ "$now_conclusion" = success ]; then
+    # The same attempt, but no longer complete and failed: a request may still be settling. Asking
+    # again is safe only for a run that is still complete and unsuccessful (CodeRabbit's review of
+    # #142).
+    echo "STOP  the attempt did not move ($attempt), but the run is now $now_status, $now_conclusion: a request"
+    echo "      may still be settling. Read the run on GitHub before anything else."
+    exit 1
   else
-    echo "the attempt did not move ($attempt); asking once more"
+    echo "the attempt did not move ($attempt), and the run is still complete and unsuccessful; asking once more"
     gh run rerun "$RUN" --repo "$REPO" --failed || { echo "STOP  it errored again: read the run on GitHub before anything else"; exit 1; }
   fi
 fi

@@ -23,7 +23,8 @@ GIT = shutil.which("git")
 NONCE = "0123456789abcdef0123456789abcdef"
 
 # MODE: ok (the dispatch succeeds), errored (it answers HTTP 502 but starts the run), norun (no run
-# appears), notoken (the owner's login gives no token). Before the dispatch, the run listing gives
+# appears), notoken (the owner's login gives no token), listfail (the listing before the dispatch
+# fails). Before the dispatch, the run listing gives
 # EARLIER, the runs that already carry the nonce. After it, the first listing gives AFTER_FIRST if
 # set, and every listing then AFTER (default: the new run 555 on RUN_HEAD), one run per line.
 # Every call is logged to gh_calls.
@@ -36,6 +37,7 @@ case "$*" in
     if [ "$MODE" = errored ]; then echo "HTTP 502: Bad Gateway" >&2; exit 1; fi ;;
   "run list"*"--workflow confirm.yml"*)
     if [ ! -f "$SHIM_DIR/dispatches" ]; then
+      if [ "$MODE" = listfail ]; then echo "HTTP 502: Bad Gateway" >&2; exit 1; fi
       [ -n "${EARLIER:-}" ] && printf '%b\n' "$EARLIER"; exit 0
     fi
     [ "$MODE" = norun ] && exit 0
@@ -205,3 +207,11 @@ def test_every_actions_call_names_the_repository_it_checked(clone: Path) -> None
     logged = (clone.parent / "gh_calls").read_text(encoding="utf-8").splitlines()
     actions = [line for line in logged if not line.startswith("auth token")]
     assert actions and all("--repo " in line for line in actions), actions
+
+
+@skip
+def test_runs_that_cannot_be_listed_before_the_dispatch_dispatch_nothing(clone: Path) -> None:
+    """Without the runs that already carry the nonce, the new run could not be told from them."""
+    out, calls = _dispatch(clone, _git("rev-parse", "HEAD", cwd=clone), mode="listfail")
+    assert calls == 0
+    assert "STOP  the runs of confirm.yml could not be listed. Nothing was dispatched." in out
