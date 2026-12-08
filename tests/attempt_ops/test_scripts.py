@@ -65,17 +65,20 @@ def test_every_shell_script_reads_the_repository_from_origin(script: Path) -> No
 
 STAND_IN = """#!/usr/bin/env bash
 # A stand-in gh for rerun_failed.sh. MODE: accepted (the re-run answers 502 but begins), lost (it
-# answers 502 and does not), succeeded (the run succeeded). Every re-run request is logged.
+# answers 502 and does not), succeeded (the run succeeded), blind (it answers 502, and every read
+# of the run fails after it). Every re-run request is logged.
 state="$SHIM_DIR/state"; [ -f "$state" ] || echo 3 > "$state"
 case "$*" in
   "auth token"*) echo stand-in-token ;;
   "run view"*"attempt,status,conclusion"*)
+    if [ "$MODE" = blind ] && [ -f "$SHIM_DIR/requested" ]; then echo "HTTP 502" >&2; exit 1; fi
     a=$(cat "$state")
     if [ "$MODE" = succeeded ]; then echo "3 completed success"
     elif [ "$a" = 3 ]; then echo "3 completed failure"; else echo "$a in_progress none"; fi ;;
   "run view"*"jobs"*) echo "  failure  part W L 5/10" ;;
   "run rerun"*"--failed"*)
     echo "failed $*" >> "$SHIM_DIR/calls"
+    touch "$SHIM_DIR/requested"
     [ "$MODE" = accepted ] && echo 4 > "$state"
     echo "failed to rerun: HTTP 502: Server Error" >&2; exit 1 ;;
   "run rerun"*) echo "WHOLE $*" >> "$SHIM_DIR/calls"; exit 1 ;;
@@ -91,7 +94,7 @@ def _rerun(mode: str, tmp_path: Path) -> tuple[subprocess.CompletedProcess[str],
     gh.write_text(STAND_IN, encoding="utf-8", newline="\n")
     gh.chmod(0o755)
     env = {**os.environ, "PATH": f"{shim}{os.pathsep}{os.environ['PATH']}"}
-    env.update(SHIM_DIR=str(tmp_path), MODE=mode)
+    env.update(SHIM_DIR=str(tmp_path), MODE=mode, PAUSE_SCALE="0")
     done = subprocess.run(
         [str(BASH), str(OPS / "rerun_failed.sh"), "999"],
         capture_output=True, text=True, check=False, cwd=ROOT, env=env, timeout=120,
@@ -124,3 +127,16 @@ def test_a_run_that_succeeded_is_not_re_run_and_nothing_is_ever_re_run_whole(
     for mode in ("accepted", "lost"):
         _, made = _rerun(mode, tmp_path / mode)
         assert not any(c.startswith("WHOLE") for c in made)
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash")
+def test_a_rerun_whose_attempt_cannot_be_read_after_an_error_stops_and_never_asks_again(
+    tmp_path: Path,
+) -> None:
+    """An unread attempt is not an unmoved one: the request may have begun a re-run, so asking
+    again could start a second (CodeRabbit's review of #142)."""
+    done, calls = _rerun("blind", tmp_path)
+    assert done.returncode == 1
+    assert "STOP" in done.stdout and "could not be read after the error" in done.stdout
+    assert "asking once more" not in done.stdout
+    assert len(calls) == 1 and calls[0].startswith("failed")

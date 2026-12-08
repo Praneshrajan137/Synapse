@@ -18,7 +18,6 @@ PY="${PY:-python}"
 SLUG="$(git remote get-url origin)"; SLUG="${SLUG#*github.com[:/]}"; SLUG="${SLUG%.git}"
 OWNER_LOGIN="${SLUG%%/*}"
 EARLIEST=1796947500  # 2026-12-11T00:05:00Z: R_C's emission plus the plan job's margin
-ROUND_TIME="2026-12-11T00:00:00Z"
 failed=0
 pass() { echo "PASS  $1"; }
 warn() { echo "WARN  $1"; }
@@ -33,8 +32,8 @@ retry() {
   done
   return 1
 }
-job_counts() {  # "<jobs> <not completed>" over every attempt of run $1
-  gh api --paginate "repos/{owner}/{repo}/actions/runs/$1/jobs?filter=all&per_page=100" \
+job_counts() {  # "<jobs> <not completed>" in attempt $2 of run $1: its latest, not every attempt
+  gh api --paginate "repos/{owner}/{repo}/actions/runs/$1/attempts/$2/jobs?per_page=100" \
     --jq '.jobs[] | .status' | awk '{t++; if ($1 != "completed") o++} END {print t+0, o+0}'
 }
 
@@ -131,24 +130,28 @@ if [ "$workflow" = "$DIGEST" ]; then pass "the workflow on main is the rehearsed
 else stop "the workflow on main is $workflow, not the rehearsed $DIGEST"; fi
 
 # A run GitHub still shows queued can be a stale record: the outage of 2026-12-02 stranded a re-run
-# request of dry run 46932691411, which every job of was complete, and a rehearse ran past it on
-# 2026-12-03, so it held no concurrency slot. Such a record lists jobs, all complete. A live run
-# lists none yet, or some not complete, and stops the dispatch.
-if ids=$(retry gh run list --workflow confirm.yml --limit 200 --json databaseId,status \
-    --jq '.[] | select(.status != "completed") | .databaseId'); then
+# request of dry run 46932691411, every job of which was complete, and a rehearse ran past it on
+# 2026-12-03, so it held no concurrency slot. Job states alone cannot tell such a record from a
+# re-run just requested: neither lists a job of its latest attempt that is not complete
+# (CodeRabbit's review of #142). GitHub ends a job that has been queued for 24 hours. So a run is a
+# stale record only if its latest attempt lists no job that is not complete, and GitHub has not
+# updated the run for 24 hours. Any other run that is not complete is live, and stops the dispatch.
+if rows=$(retry gh run list --workflow confirm.yml --limit 200 --json databaseId,status,attempt,updatedAt \
+    --jq '.[] | select(.status != "completed") | "\(.databaseId) \(.attempt) \(.updatedAt)"'); then
   live=""; stale=""; unread=""
-  for id in $ids; do
-    if counts=$(retry job_counts "$id"); then
-      total=${counts% *}; open=${counts#* }
-      if [ "$total" -gt 0 ] && [ "$open" = 0 ]; then stale="$stale $id"; else live="$live $id"; fi
-    else
-      unread="$unread $id"
+  clock=$(date -u +%s)
+  while read -r id attempt updated; do
+    [ -n "$id" ] || continue
+    if ! updated_at=$(date -u -d "$updated" +%s 2>/dev/null) || ! counts=$(retry job_counts "$id" "$attempt"); then
+      unread="$unread $id"; continue
     fi
-  done
+    open=${counts#* }
+    if [ "$open" = 0 ] && [ $(( clock - updated_at )) -ge 86400 ]; then stale="$stale $id"; else live="$live $id"; fi
+  done <<< "$rows"
   if [ -n "$unread" ]; then stop "the jobs of run(s)$unread could not be read, three tries each"; fi
   if [ -n "$live" ]; then stop "run(s)$live of confirm.yml are queued or running"; fi
   if [ -z "$unread$live" ] && [ -z "$stale" ]; then pass "no run of confirm.yml is queued or running"
-  elif [ -z "$unread$live" ]; then pass "no live run of confirm.yml; stale record(s), every job complete:$stale"; fi
+  elif [ -z "$unread$live" ]; then pass "no live run of confirm.yml; stale record(s), no job open, untouched for a day:$stale"; fi
 else stop "the runs of confirm.yml could not be listed, three tries"; fi
 
 # Every workflow shares the account's ~20 concurrent hosted jobs. Scheduled ones start far from their
@@ -172,6 +175,11 @@ else stop "the runs of confirm.yml could not be listed to look for this nonce, t
 # witness; the Bitcoin block is a third witness. A copy of the proof is upgraded from the calendars
 # (the repository is not touched), then each attested block is checked on two explorers. Nothing at
 # T-60 can move that block, so a late or missing one warns and is recorded; it does not stop.
+# - The proof must commit to these very bytes first: an older proof beside changed sums would verify
+#   its own block (CodeRabbit's review of #142).
+# - That the block existed before the round is shown by the check run before the round
+#   (`btc_check.py --before`, on 2026-12-10, in the record). A block's header time is no bound, and
+#   at T-60 the explorers serve it after the round, so this check says only that it is in Bitcoin.
 work=$(mktemp -d)
 if MSYS_NO_PATHCONV=1 git show origin/main:docs/truth/proof/SHA256SUMS-BLIND > "$work/SHA256SUMS-BLIND" 2>/dev/null \
    && MSYS_NO_PATHCONV=1 git show origin/main:docs/truth/proof/SHA256SUMS-BLIND.ots > "$work/SHA256SUMS-BLIND.ots" 2>/dev/null; then
@@ -180,12 +188,19 @@ if MSYS_NO_PATHCONV=1 git show origin/main:docs/truth/proof/SHA256SUMS-BLIND > "
   OTSPY="${OTS_PY:-}"
   if [ -z "$OTSPY" ] || ! "$OTSPY" -I -c "import opentimestamps" 2> /dev/null; then
     warn "the blind words' stamp was not checked: set OTS_PY to a Python with opentimestamps 0.4.5 (scripts/attempt_ops/README.md)"
+  elif ! "$OTSPY" -I "$HERE/ots_info.py" "$work/SHA256SUMS-BLIND" "$work/SHA256SUMS-BLIND.ots" > "$work/info.txt" 2>&1; then
+    warn "the blind words' proof on main does not commit to SHA256SUMS-BLIND on main ($(grep -m1 '^File sha256' "$work/info.txt")): its block would witness other bytes; record it"
   else
     "$OTSPY" -I "$HERE/ots_upgrade.py" "$work/SHA256SUMS-BLIND" "$work/SHA256SUMS-BLIND.ots" > "$work/upgrade.txt" 2>&1
-    if "$OTSPY" -I "$HERE/btc_check.py" "$work/SHA256SUMS-BLIND.ots" --before "$ROUND_TIME" > "$work/btc.txt" 2>&1; then
-      pass "the blind words' stamp is in Bitcoin before the round: $(grep '^EARLIEST' "$work/btc.txt")"
+    upgraded=$?
+    if [ "$upgraded" != 0 ] && [ "$upgraded" != 2 ]; then
+      warn "the blind words' proof could not be upgraded (exit $upgraded: $(tail -1 "$work/upgrade.txt")): record it"
+    elif ! "$OTSPY" -I "$HERE/ots_info.py" "$work/SHA256SUMS-BLIND" "$work/SHA256SUMS-BLIND.ots" > "$work/info.txt" 2>&1; then
+      warn "the upgraded proof no longer commits to SHA256SUMS-BLIND on main: record it"
+    elif "$OTSPY" -I "$HERE/btc_check.py" "$work/SHA256SUMS-BLIND.ots" > "$work/btc.txt" 2>&1; then
+      pass "the blind words' stamp commits to SHA256SUMS-BLIND on main and is in Bitcoin: $(grep '^EARLIEST' "$work/btc.txt"). The record's check before the round shows it was there before the round"
     else
-      warn "the blind words' stamp is not shown in Bitcoin before the round ($(tail -1 "$work/btc.txt")): record it"
+      warn "the blind words' stamp is not shown in Bitcoin ($(tail -1 "$work/btc.txt")): record it"
     fi
   fi
 else stop "SHA256SUMS-BLIND or its proof is missing on main"; fi

@@ -10,8 +10,11 @@
 # MODE=dry-run with an empty nonce tests it on a past dry run; PY= names the Python that runs the
 # checker (the repository's .venv). Run from a clean worktree. It may be run again after a
 # transient failure (the checker met an HTTP 502 in #133): it reuses the results branch when it
-# exists, and the checker rewrites the archive in place (the second A7 review, finding 7). It
-# commits nothing. It prints the checker's verdict first, then copies the results, and leaves the
+# exists (the second A7 review, finding 7). Each try writes its archive into a folder of its own,
+# and only a complete one takes the archive's place. So an earlier try's report is never shown as
+# this try's verdict, and an earlier try's archive is never overwritten: it is kept beside the new
+# one, since it may hold parts that GitHub has deleted since (F-65; CodeRabbit's review of #142).
+# It commits nothing. It prints the checker's verdict first, then copies the results, and leaves the
 # archive and the results for the operator to read, commit and push.
 set -euo pipefail
 RUN="$1"; NONCE="$2"; DIGEST="$3"
@@ -35,18 +38,34 @@ else
   git switch -q -c "$BRANCH" origin/main; echo "created $BRANCH from origin/main"
 fi
 ARCHIVE="docs/truth/confirm/archive/$RUN"
+TRY="$(date -u +%Y%m%dT%H%M%SZ)-$$"
+STAGE="docs/truth/confirm/archive/.try-$RUN-$TRY"
 LOGS="$(mktemp -d)"
 echo "checking run $RUN ($MODE ${NONCE:-}) against the rehearsed workflow ${DIGEST:0:12}..."
 set +e
 "$PY" -m scripts.check_run --run "$RUN" --mode "$MODE" "${NONCE_ARGS[@]}" \
-  --workflow-sha256 "$DIGEST" --archive "$ARCHIVE" > "$LOGS/report.out" 2> "$LOGS/report.err"
+  --workflow-sha256 "$DIGEST" --archive "$STAGE" > "$LOGS/report.out" 2> "$LOGS/report.err"
 verdict=$?
 set -e
-if [ ! -f "$ARCHIVE/report.json" ]; then
-  echo "the checker wrote no archive (exit $verdict); its error:"; tail -5 "$LOGS/report.err"
+# The checker writes its archive last, from what it checked, and says so on its last line: without
+# that line this try's archive is missing or incomplete, whatever its exit status.
+if [ ! -f "$STAGE/report.json" ] || ! grep -q '^archived [0-9]* files under ' "$LOGS/report.err"; then
+  echo "this try wrote no complete archive (exit $verdict); its error:"; tail -5 "$LOGS/report.err"
+  if [ -d "$STAGE" ]; then
+    mv "$STAGE" "$ARCHIVE.incomplete-$TRY"
+    echo "its partial archive is kept at $ARCHIVE.incomplete-$TRY: never commit it"
+  fi
+  if [ -d "$ARCHIVE" ]; then
+    echo "$ARCHIVE is an earlier try's archive, left as it was: its report is not this try's verdict"
+  fi
   echo "a transient error (an HTTP 5xx, a timeout) is retried by running this script again"
   exit 1
 fi
+if [ -d "$ARCHIVE" ]; then
+  mv "$ARCHIVE" "$ARCHIVE.earlier-$TRY"
+  echo "an earlier try's archive is kept at $ARCHIVE.earlier-$TRY: compare it, and never commit it"
+fi
+mv "$STAGE" "$ARCHIVE"
 "$PY" -I -c "
 import json,sys
 r=json.load(open(sys.argv[1], encoding='utf-8'))
@@ -60,6 +79,9 @@ for world in W W-d1; do
     cp "$source" "docs/truth/confirm/results/$LABEL-$world.json"
   else
     echo "no results file $source: the merge's artifact is not in the archive; read the report"
+    if [ -f "docs/truth/confirm/results/$LABEL-$world.json" ]; then
+      echo "docs/truth/confirm/results/$LABEL-$world.json is an earlier try's copy, not this try's"
+    fi
   fi
 done
 echo "files: $(find "$ARCHIVE" -type f | wc -l) in $ARCHIVE; results in docs/truth/confirm/results/"

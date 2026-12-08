@@ -4,10 +4,21 @@ For each attested height, each explorer gives the block hash at that height and 
 header. The check recomputes the header's double SHA-256 (it must equal the hash), reads the
 merkle root out of the header (it must equal the attested message, byte for byte), checks the
 proof of work against the header's own target, and requires both explorers to name the same
-block. The block time bounds when the stamped file existed. Usage: python -I btc_check.py PROOF
+block.
+
+A block's header time does not bound when the block existed. Its miner sets it. Consensus bounds
+it from below, by the median time of the previous 11 blocks, and from above only against the clock
+of the node that accepts the block: at most two hours ahead. So a block can carry a time well before
+it was made (CodeRabbit's review of #142). The block being seen bounds it: each explorer's HTTP
+`Date` when it served the header, a clock that is not this machine's. With `--before T` the check
+passes only if every explorer served a verified block before T, so it can pass only when it runs
+before T.
+
+Usage: python -I btc_check.py PROOF [--before 2026-12-11T00:00:00Z]
 """
 
 import datetime as dt
+import email.utils
 import hashlib
 import sys
 import urllib.request
@@ -19,10 +30,23 @@ from opentimestamps.core.timestamp import DetachedTimestampFile
 EXPLORERS = ("https://mempool.space/api", "https://blockstream.info/api")
 
 
-def get_text(url: str) -> str:
+def fetch(url: str) -> tuple[str, dt.datetime | None]:
+    """The response's text, and the server's HTTP Date when it sent it (None if it sent none)."""
     req = urllib.request.Request(url, headers={"User-Agent": "ots-check"})
     with urllib.request.urlopen(req, timeout=20) as resp:
-        return resp.read(4096).decode("ascii").strip()
+        stamp = resp.headers.get("Date")
+        text = resp.read(4096).decode("ascii").strip()
+    try:
+        served = email.utils.parsedate_to_datetime(stamp) if stamp else None
+    except (TypeError, ValueError):
+        served = None
+    if served is not None and served.tzinfo is None:
+        served = None  # a Date with no zone cannot be placed against a UTC bound
+    return text, served
+
+
+def get_text(url: str) -> str:
+    return fetch(url)[0]
 
 
 def dsha256(data: bytes) -> bytes:
@@ -33,12 +57,13 @@ def target(bits: int) -> int:
     return (bits & 0xFFFFFF) << (8 * ((bits >> 24) - 3))
 
 
-def check(msg: bytes, height: int) -> tuple[bool, dt.datetime]:
-    """Whether both explorers verify the attested block, and the block's header time."""
-    names, ok = set(), True
+def check(msg: bytes, height: int) -> tuple[bool, dt.datetime, list[dt.datetime | None]]:
+    """Whether both explorers verify the attested block; its header time; when each served it."""
+    names, ok, served = set(), True, []
     for base in EXPLORERS:
         block_hash = get_text(f"{base}/block-height/{height}")
-        header = bytes.fromhex(get_text(f"{base}/block/{block_hash}/header"))
+        raw, seen = fetch(f"{base}/block/{block_hash}/header")
+        header = bytes.fromhex(raw)
         tip = int(get_text(f"{base}/blocks/tip/height"))
         own = dsha256(header)
         hash_ok = len(header) == 80 and own[::-1].hex() == block_hash
@@ -48,12 +73,31 @@ def check(msg: bytes, height: int) -> tuple[bool, dt.datetime]:
         print(
             f"  {base}: block {block_hash}; header hashes to it: {hash_ok}; merkle root is the"
             f" attested message: {root_ok}; work meets its target: {work_ok};"
-            f" block time {when.isoformat()}; confirmations {tip - height + 1}"
+            f" header time {when.isoformat()} (set by its miner);"
+            f" served {seen.isoformat() if seen else 'with no Date'};"
+            f" confirmations {tip - height + 1}"
         )
         ok = ok and hash_ok and root_ok and work_ok
         names.add(block_hash)
+        served.append(seen)
     print(f"  both explorers name the same block: {len(names) == 1}")
-    return ok and len(names) == 1, when
+    return ok and len(names) == 1, when, served
+
+
+def seen_before(
+    verified: list[tuple[int, list[dt.datetime | None]]], limit: dt.datetime
+) -> tuple[bool, str]:
+    """Whether a verified block was served by every explorer before ``limit``, and the line saying
+    so. ``verified`` holds each verified block's height and the times the explorers served it."""
+    bounds = [(height, max(served)) for height, served in verified if served and None not in served]
+    if not bounds:
+        return False, "SEEN: no verified block was served with a Date, so nothing here bounds it"
+    height, seen = min(bounds, key=lambda bound: bound[1])
+    early = seen < limit
+    return early, (
+        f"SEEN block {height} served by every explorer by {seen.isoformat()} (their HTTP Date);"
+        f" before {limit.isoformat()}: {early}"
+    )
 
 
 def main(proof: str, before: str | None = None) -> int:
@@ -73,23 +117,24 @@ def main(proof: str, before: str | None = None) -> int:
     for height, msg in found:
         print(f"height {height}, attested merkle root {msg[::-1].hex()}")
         results.append(check(msg, height))
-    verified = all(ok for ok, _ in results)
+    verified = all(ok for ok, _, _ in results)
     print("ALL VERIFIED" if verified else "NOT VERIFIED")
+    good = [
+        (height, when, served)
+        for (height, _), (ok, when, served) in zip(found, results, strict=True)
+        if ok
+    ]
+    if good:
+        height, when, _ = min(good, key=lambda item: item[1])
+        print(
+            f"EARLIEST verified block {height}, header time {when.isoformat()}: set by its miner,"
+            " so it does not bound when the block existed"
+        )
     if before is None:
         return 0 if verified else 1
-    # The earliest block bounds when the file existed. A header's time may run up to two hours
-    # ahead of the network's (Bitcoin's consensus rule), so the bound is taken two hours later.
     limit = dt.datetime.fromisoformat(before.replace("Z", "+00:00"))
-    height, when = min(
-        ((h, w) for (h, _), (ok, w) in zip(found, results, strict=True) if ok),
-        key=lambda pair: pair[1],
-        default=(None, None),
-    )
-    early = when is not None and when + dt.timedelta(hours=2) <= limit
-    print(
-        f"EARLIEST block {height} at {when.isoformat() if when else None};"
-        f" before {before} with two hours' tolerance: {early}"
-    )
+    early, line = seen_before([(height, served) for height, _, served in good], limit)
+    print(line)
     return 0 if verified and early else 1
 
 
