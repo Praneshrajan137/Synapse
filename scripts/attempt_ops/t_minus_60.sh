@@ -22,14 +22,27 @@ failed=0
 pass() { echo "PASS  $1"; }
 warn() { echo "WARN  $1"; }
 stop() { echo "STOP  $1"; failed=1; }
-# A read GitHub fails transiently (an HTTP 502 met here on 2026-12-03) is tried three times, five
-# seconds apart, before it stops; its output is kept only from the try that succeeded.
+# A read that fails transiently (an HTTP 502 met here on 2026-12-03, a 429, a timeout, a dropped
+# connection) is tried again, at most three times in all, after a Full Jitter wait (ADR-016). Any
+# other failure, such as HTTP 404, is an answer and is not tried again (CodeRabbit's review of
+# #142). Output is kept only from the try that succeeded.
+TRANSIENT='HTTP (5[0-9][0-9]|429)|returned error: (5[0-9][0-9]|429)|[Tt]imed? ?out|deadline exceeded|[Cc]onnection (reset|refused)|forcibly closed|unexpected EOF|no such host|[Cc]ould not resolve'
+# Full Jitter: a wait drawn from [0, min(60, 5 * 2^try)] seconds, scaled by PAUSE_SCALE (default
+# 1; the tests set 0).
+backoff() {
+  local ceiling=$(( 5 * (1 << $1) ))
+  [ "$ceiling" -gt 60 ] && ceiling=60
+  sleep "$(( (RANDOM % (ceiling + 1)) * ${PAUSE_SCALE:-1} ))"
+}
 retry() {
-  local n out
-  for n in 1 2 3; do
-    if out=$("$@" 2>/dev/null); then printf '%s' "$out"; return 0; fi
-    sleep 5
+  local n out err
+  err="$(mktemp)"
+  for n in 0 1 2; do
+    if out=$("$@" 2>"$err"); then rm -f "$err"; printf '%s' "$out"; return 0; fi
+    grep -Eq "$TRANSIENT" "$err" || break
+    [ "$n" -lt 2 ] && backoff "$n"
   done
+  rm -f "$err"
   return 1
 }
 
@@ -71,13 +84,18 @@ else stop "githubstatus.com's unresolved incidents could not be read"; fi
 # as the run checker will read the attempt: one page of 32 jobs, one job's log, one artifact's zip.
 # A read that fails three tries, or takes over 8 s, warns: the checker retries and pages, so this
 # predicts a slow hour, not a failed one.
-timed() {  # "<seconds> <ok|failed>" for the command, three tries
-  local start n
+timed() {  # "<seconds> <ok|failed>" for the command; a transient failure is tried again, as above
+  local start n err
+  err="$(mktemp)"
   start=$(date +%s%N)
-  for n in 1 2 3; do
-    if "$@" > /dev/null 2>&1; then echo "$(( ($(date +%s%N) - start) / 1000000000 )) ok"; return 0; fi
-    sleep 5
+  for n in 0 1 2; do
+    if "$@" > /dev/null 2>"$err"; then
+      rm -f "$err"; echo "$(( ($(date +%s%N) - start) / 1000000000 )) ok"; return 0
+    fi
+    grep -Eq "$TRANSIENT" "$err" || break
+    [ "$n" -lt 2 ] && backoff "$n"
   done
+  rm -f "$err"
   echo "$(( ($(date +%s%N) - start) / 1000000000 )) failed"
 }
 probe_run=$(retry gh run list --workflow confirm.yml --status completed --limit 30 \
@@ -206,9 +224,11 @@ else stop "SHA256SUMS-BLIND or its proof is missing on main"; fi
 echo
 if [ "$failed" = 0 ]; then
   echo "Every check passes. Run this script again at T-5 (04:25Z), just before the dispatch."
-  echo "The one dispatch, after the operator's written yes:"
-  echo "  GH_TOKEN=\"\$(gh auth token --user $OWNER_LOGIN)\" gh workflow run confirm.yml --ref main -f mode=attempt -f nonce=$NONCE"
-  echo "Then list the runs at once and record the new run's id."
+  echo "The one dispatch, after the operator's written yes. It dispatches main's head, which moves, so it"
+  echo "first checks that main's head is still the record's merge (CodeRabbit's review of #142):"
+  echo "  test \"\$(git ls-remote origin refs/heads/main | cut -f1)\" = $head && GH_TOKEN=\"\$(gh auth token --user $OWNER_LOGIN)\" gh workflow run confirm.yml --ref main -f mode=attempt -f nonce=$NONCE"
+  echo "Then list the runs at once, record the new run's id, and check that its head commit is ${head:0:7}"
+  echo "(gh run list --workflow confirm.yml --limit 3 --json databaseId,headSha). If it is not, read the plan before anything else."
   echo "If the command errors, it may still have started a run (E-TP-27): list the runs of confirm.yml"
   echo "created at or after the dispatch, again and again for two minutes, before any retry; dispatch"
   echo "again only if none appears. (A second dispatch would queue, and its plan job refuse the nonce.)"

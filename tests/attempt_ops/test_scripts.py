@@ -64,14 +64,28 @@ def test_every_shell_script_reads_the_repository_from_origin(script: Path) -> No
 
 
 STAND_IN = """#!/usr/bin/env bash
-# A stand-in gh for rerun_failed.sh. MODE: accepted (the re-run answers 502 but begins), lost (it
-# answers 502 and does not), succeeded (the run succeeded), blind (it answers 502, and every read
-# of the run fails after it). Every re-run request is logged.
+# A stand-in gh for rerun_failed.sh. MODE:
+#   accepted       the re-run answers HTTP 502 but begins;
+#   lost           it answers HTTP 502 and does not begin;
+#   succeeded      the run succeeded;
+#   blind          it answers HTTP 502, and every read of the run fails after it, transiently;
+#   refused        it answers HTTP 403: a refusal, not a lost request;
+#   gone           every read of the run answers HTTP 404;
+#   garbled-first  the first read gives no number for the attempt;
+#   garbled-after  it answers HTTP 502, and the next read gives no number for the attempt;
+#   notoken        the owner's stored login gives no token.
+# Every re-run request is logged to calls, and every read of the run's state to reads.
 state="$SHIM_DIR/state"; [ -f "$state" ] || echo 3 > "$state"
 case "$*" in
-  "auth token"*) echo stand-in-token ;;
+  "auth token"*) [ "$MODE" = notoken ] && exit 1; echo stand-in-token ;;
   "run view"*"attempt,status,conclusion"*)
+    echo read >> "$SHIM_DIR/reads"
+    if [ "$MODE" = gone ]; then echo "HTTP 404: Not Found" >&2; exit 1; fi
     if [ "$MODE" = blind ] && [ -f "$SHIM_DIR/requested" ]; then echo "HTTP 502" >&2; exit 1; fi
+    if [ "$MODE" = garbled-first ]; then echo "null completed failure"; exit 0; fi
+    if [ "$MODE" = garbled-after ] && [ -f "$SHIM_DIR/requested" ]; then
+      echo "x completed failure"; exit 0
+    fi
     a=$(cat "$state")
     if [ "$MODE" = succeeded ]; then echo "3 completed success"
     elif [ "$a" = 3 ]; then echo "3 completed failure"; else echo "$a in_progress none"; fi ;;
@@ -80,6 +94,9 @@ case "$*" in
     echo "failed $*" >> "$SHIM_DIR/calls"
     touch "$SHIM_DIR/requested"
     [ "$MODE" = accepted ] && echo 4 > "$state"
+    if [ "$MODE" = refused ]; then
+      echo "HTTP 403: Must have admin rights to Repository." >&2; exit 1
+    fi
     echo "failed to rerun: HTTP 502: Server Error" >&2; exit 1 ;;
   "run rerun"*) echo "WHOLE $*" >> "$SHIM_DIR/calls"; exit 1 ;;
   *) echo "unexpected: $*" >&2; exit 2 ;;
@@ -140,3 +157,50 @@ def test_a_rerun_whose_attempt_cannot_be_read_after_an_error_stops_and_never_ask
     assert "STOP" in done.stdout and "could not be read after the error" in done.stdout
     assert "asking once more" not in done.stdout
     assert len(calls) == 1 and calls[0].startswith("failed")
+
+
+def _reads(tmp_path: Path) -> int:
+    reads = tmp_path / "reads"
+    return len(reads.read_text(encoding="utf-8").splitlines()) if reads.exists() else 0
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash")
+def test_no_token_from_the_owners_login_stops_before_any_call(tmp_path: Path) -> None:
+    """Without the owner's token, gh would act through whichever account the CLI has active."""
+    done, calls = _rerun("notoken", tmp_path)
+    assert done.returncode == 1
+    assert "STOP  the owner's stored login gave no token" in done.stdout
+    assert calls == [] and _reads(tmp_path) == 0
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash")
+def test_a_run_github_does_not_find_is_read_once_not_three_times(tmp_path: Path) -> None:
+    """A 404 is an answer, and is not tried again."""
+    done, calls = _rerun("gone", tmp_path)
+    assert done.returncode == 1 and "STOP  the run's state could not be read" in done.stdout
+    assert _reads(tmp_path) == 1 and calls == []
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash")
+def test_a_refused_request_is_not_asked_again(tmp_path: Path) -> None:
+    """A refusal (HTTP 403) did not take effect and will not on a second try: it stops."""
+    done, calls = _rerun("refused", tmp_path)
+    assert done.returncode == 1 and "refused, not lost" in done.stdout
+    assert "asking once more" not in done.stdout
+    assert len(calls) == 1
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash")
+def test_an_attempt_that_reads_as_no_number_stops_before_any_request(tmp_path: Path) -> None:
+    done, calls = _rerun("garbled-first", tmp_path)
+    assert done.returncode == 1 and "STOP  the run's attempt read as 'null'" in done.stdout
+    assert calls == []
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash")
+def test_an_attempt_that_reads_as_no_number_after_an_error_is_not_asked_again(
+    tmp_path: Path,
+) -> None:
+    done, calls = _rerun("garbled-after", tmp_path)
+    assert done.returncode == 1 and "STOP  the run's attempt read as 'x'" in done.stdout
+    assert len(calls) == 1

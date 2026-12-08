@@ -26,8 +26,9 @@ case "$*" in "auth token"*) echo stand-in-token ;; *) echo "unexpected gh: $*" >
 """
 
 # The checker's stand-in. CHECKER: pass or fail (it checks, writes its archive last and says so),
-# crash (it stops before writing anything, as an HTTP 502 left unretried would). Every other call
-# goes to the real Python: after_run.sh reads the report with `-I -c`.
+# crash (it stops before writing anything, as an HTTP 502 left unretried would), partial (it
+# writes report.json, then stops before the rest and before saying it wrote the archive).
+# Every other call goes to the real Python: after_run.sh reads the report with `-I -c`.
 CHECKER = """#!/usr/bin/env bash
 if [ "$1" = "-I" ] && [ "$2" = "-c" ]; then exec "$REAL_PY" "$@"; fi
 if [ "$1" = "-m" ] && [ "$2" = "scripts.check_run" ]; then
@@ -45,6 +46,11 @@ if [ "$1" = "-m" ] && [ "$2" = "scripts.check_run" ]; then
       echo "archived 3 files under $archive" >&2
       [ "$CHECKER" = pass ] ;;
     crash) echo "RuntimeError: HTTP 502 from GitHub" >&2; exit 1 ;;
+    partial)
+      mkdir -p "$archive"
+      printf '{"checks":[{"detail":"%s","name":"run","ok":true}],"ok":true}' "$TRY_LABEL" \\
+        > "$archive/report.json"
+      echo "OSError: No space left on device" >&2; exit 1 ;;
   esac
   exit
 fi
@@ -134,3 +140,20 @@ def test_a_new_complete_archive_replaces_the_earlier_one_which_is_kept(clone: Pa
     assert not list(archives.glob(".try-*"))
     copied = clone / "docs" / "truth" / "confirm" / "results" / "dry-run-W.json"
     assert json.loads(copied.read_text(encoding="utf-8")) == {"try": "three"}
+
+
+@pytest.mark.skipif(BASH is None or GIT is None, reason="no bash or git")
+def test_a_partial_archive_is_kept_apart_and_never_taken_as_the_verdict(clone: Path) -> None:
+    """report.json alone does not make an archive: the checker writes it first, and says it wrote
+    the archive only after the last file."""
+    assert _try(clone, "pass", "one").returncode == 0
+    partial = _try(clone, "partial", "two")
+    assert partial.returncode == 1
+    assert "PASSES IN FULL" not in partial.stdout
+    assert _report(clone)["checks"] == [{"detail": "one", "name": "run", "ok": True}]
+    kept = sorted((clone / "docs" / "truth" / "confirm" / "archive").glob("999.incomplete-*"))
+    assert len(kept) == 1
+    assert (
+        json.loads((kept[0] / "report.json").read_text(encoding="utf-8"))["checks"][0]["detail"]
+        == "two"
+    )

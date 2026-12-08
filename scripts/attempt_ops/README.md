@@ -28,15 +28,16 @@ written to a file.
 
 The `ots_*` and `btc_check` helpers import `opentimestamps`, which is LGPL-3. Per E-TP-09 it is a
 tool, never a dependency of this repository. Install it into a separate virtual environment, at
-the pins sessions 6 and 7 used:
+the pins sessions 6 and 7 used, with Python 3.11 or later (`btc_check.py` uses `datetime.UTC`):
 
 ```
-python -m venv <dir>
+py -3.11 -m venv <dir>
 <dir>/Scripts/python -m pip install opentimestamps==0.4.5 python-bitcoinlib==0.12.2 pycryptodomex==3.24.2
 ```
 
-(`bin/python` in place of `Scripts/python` on Linux and macOS.) Run the helpers with that Python and
-`-I`. `t_minus_60.sh` finds it through `OTS_PY=<dir>/Scripts/python.exe`, and warns if it is unset.
+On Linux and macOS, use `python3.11 -m venv <dir>`, and `bin/python` in place of `Scripts/python`.
+Run the helpers with that Python and `-I`. `t_minus_60.sh` finds it through
+`OTS_PY=<dir>/Scripts/python.exe`, and warns if it is unset.
 The `ots` command-line tool is not used: on Windows it does not start (E-TP-09).
 
 ## The runner's environment, for the Dec 10 `check_attempt`

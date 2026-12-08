@@ -43,15 +43,20 @@ case "$*" in
 esac
 """
 
-# A stand-in for the Python that holds opentimestamps (OTS_PY). OTS_INFO is ots_info.py's exit
-# status (0: the proof commits to the file), OTS_UPGRADE ots_upgrade.py's (0 upgraded, 2 unchanged,
-# 1 refused); btc_check.py always verifies, as an older proof's own block would.
+# A stand-in for the Python that holds opentimestamps (OTS_PY). OTS_INFO lists ots_info.py's exit
+# status for each call in turn, the last repeating (0: the proof commits to the file); OTS_UPGRADE
+# is ots_upgrade.py's (0 upgraded, 2 unchanged, 1 refused). btc_check.py always verifies, as an
+# older proof's own block would, and logs each call to $OTS_DIR/btc.
 OTS = """#!/usr/bin/env bash
 case "$*" in
   *"import opentimestamps"*) exit 0 ;;
-  *ots_info.py*) echo "File sha256 hash: 00"; exit "$OTS_INFO" ;;
+  *ots_info.py*)
+    n=$(cat "$OTS_DIR/info" 2>/dev/null || echo 0); echo $((n + 1)) > "$OTS_DIR/info"
+    codes=($OTS_INFO); [ "$n" -lt "${#codes[@]}" ] || n=$(( ${#codes[@]} - 1 ))
+    echo "File sha256 hash: 00"; exit "${codes[$n]}" ;;
   *ots_upgrade.py*) echo "the proof does not commit, or nothing to upgrade"; exit "$OTS_UPGRADE" ;;
   *btc_check.py*)
+    echo btc >> "$OTS_DIR/btc"
     echo "ALL VERIFIED"
     echo "EARLIEST verified block 1, header time 2026-12-09T00:00:00+00:00: set by its miner" ;;
   *) echo "unexpected: $*" >&2; exit 2 ;;
@@ -66,7 +71,15 @@ case "$*" in
       '{"name":"Git Operations","status":"operational"},' \
       '{"name":"Webhooks","status":"operational"}]}' ;;
   *unresolved.json*) echo '{"incidents":[]}' ;;
-  *api.github.com/repos/*) echo '{"visibility":"public"}' ;;
+  *api.github.com/repos/*)
+    echo repo >> "$CURL_LOG"
+    calls=$(wc -l < "$CURL_LOG")
+    if [ "${CURL_REPO:-ok}" = 404 ]; then
+      echo "curl: (22) The requested URL returned error: 404" >&2; exit 22
+    elif [ "${CURL_REPO:-ok}" = 503 ] && [ "$calls" -lt 2 ]; then
+      echo "curl: (22) The requested URL returned error: 503" >&2; exit 22
+    fi
+    echo '{"visibility":"public"}' ;;
   *) echo "unexpected curl: $*" >&2; exit 2 ;;
 esac
 """
@@ -114,9 +127,10 @@ def clone(tmp_path: Path) -> Path:
     return tmp_path / "work"
 
 
-def _t_minus_60(work: Path, updated: dt.datetime, **ots: str) -> str:
+def _t_minus_60(work: Path, updated: dt.datetime, curl_repo: str = "ok", **ots: str) -> str:
     """Run T-60 in ``work``. With ``ots`` (OTS_INFO, OTS_UPGRADE), the OpenTimestamps step runs
-    through the stand-in; without, OTS_PY is unset and that step only warns."""
+    through the stand-in; without, OTS_PY is unset and that step only warns. ``curl_repo`` makes
+    the anonymous read of the repository answer 404, or 503 once and then succeed."""
     shim = work.parent / "bin"
     stamp = updated.strftime("%Y-%m-%dT%H:%M:%SZ")
     env = {
@@ -124,6 +138,10 @@ def _t_minus_60(work: Path, updated: dt.datetime, **ots: str) -> str:
         "PATH": f"{shim}{os.pathsep}{os.environ['PATH']}",
         "QUEUED": f"111 {stamp}",
         "OTS_PY": (shim / "otspy").as_posix() if ots else "",
+        "OTS_DIR": (work.parent / "bin").as_posix(),
+        "CURL_LOG": (work.parent / "curl.log").as_posix(),
+        "CURL_REPO": curl_repo,
+        "PAUSE_SCALE": "0",
         **ots,
     }
     env.pop("GH_TOKEN", None)
@@ -195,3 +213,31 @@ def test_a_bound_proof_already_upgraded_passes_without_claiming_before_the_round
     out = _t_minus_60(clone, dt.datetime.now(dt.UTC) - STALE, OTS_INFO="0", OTS_UPGRADE="2")
     assert BLIND_PASS in out, out
     assert "EARLIEST verified block 1" in out
+
+
+@pytest.mark.skipif(BASH is None or GIT is None, reason="no bash or git")
+def test_a_proof_that_stops_committing_after_its_upgrade_reports_no_block(clone: Path) -> None:
+    """The binding is checked again after the upgrade, and its block is not asked for then."""
+    out = _t_minus_60(clone, dt.datetime.now(dt.UTC) - STALE, OTS_INFO="0 1", OTS_UPGRADE="0")
+    assert "WARN  the upgraded proof no longer commits to SHA256SUMS-BLIND on main" in out, out
+    assert "PASS  the blind words' stamp" not in out
+    assert not (clone.parent / "bin" / "btc").exists()
+
+
+def _repo_reads(work: Path) -> int:
+    log = work.parent / "curl.log"
+    return len(log.read_text(encoding="utf-8").splitlines()) if log.exists() else 0
+
+
+@pytest.mark.skipif(BASH is None or GIT is None, reason="no bash or git")
+def test_a_404_is_an_answer_and_is_read_once(clone: Path) -> None:
+    out = _t_minus_60(clone, dt.datetime.now(dt.UTC) - STALE, curl_repo="404")
+    assert "STOP  the repository does not read anonymously" in out, out
+    assert _repo_reads(clone) == 1
+
+
+@pytest.mark.skipif(BASH is None or GIT is None, reason="no bash or git")
+def test_a_transient_503_is_read_again_and_passes(clone: Path) -> None:
+    out = _t_minus_60(clone, dt.datetime.now(dt.UTC) - STALE, curl_repo="503")
+    assert "PASS  the repository reads anonymously, and is public" in out, out
+    assert _repo_reads(clone) == 2
