@@ -1,0 +1,107 @@
+# CodeRabbit's review configuration, in its YAML version 3
+# (https://docs.coderabbit.ai/reference/configuration-v3).
+#
+# CodeRabbit reviews against the rules in CLAUDE.md, .claude/skills/ and .kiro/steering/, which it
+# reads as code guidelines. The documents in .coderabbit/instructions/ and
+# .coderabbit/pre-merge-checks/ name those rules and add only what a reviewer needs to apply them.
+# They never copy a rule: CLAUDE.md stays the single source of truth ("Documentation Discipline").
+#
+# Version 3 keeps some settings out of this file (early access, finishing touches). They live in
+# CodeRabbit's settings for this repository, and truth session 7's record lists them.
+version: 3
+language: en-US
+inheritance: false
+reviews:
+  behavior:
+    profile: assertive
+    path_filters:
+      # Records of runs, kept as their exact bytes and checked by digest; nothing in them is code.
+      - "!docs/truth/confirm/**/archive/**"
+      - "!docs/truth/confirm/results/**"
+      - "!**/*.json.gz"
+      # Generated files, rebuilt and compared byte for byte by their own gates.
+      - "!design-system/color/dist/**"
+      - "!docs/truth/proof/map/**"
+      - "!docs/state/GATE_SURFACE.md"
+      - "!tests/eval/golden_traces/**"
+      - "!infrastructure/sbom/**"
+    code_guidelines:
+      enabled: true
+      # A plain entry applies a guideline only under its own folder, so each of these names the
+      # code it governs. CLAUDE.md, at the root, already governs the whole repository.
+      filePatterns:
+        - files: ".claude/skills/**/*.md"
+          applyTo: "agents/**,orchestrator/**,packages/**,digital_twin/**,api/**,data_fabric/**"
+        - files: ".kiro/steering/engineering-learnings.md"
+          applyTo: "**"
+    merge_risk_instructions: |
+      Highest risk: a change to a sealed file, other than an upgraded OpenTimestamps proof (.ots)
+      of the same digest. A file is sealed if docs/truth/sealed/SHA256SUMS, SHA256SUMS-W,
+      SHA256SUMS-D1 or SHA256SUMS-C lists it. Such a change breaks a seal anchored in Bitcoin.
+      No intent makes it correct.
+
+      High risk:
+      - The confirmatory workflow and the helpers it runs: .github/workflows/confirm.yml and
+        .github/confirm/plan.py, relays.py and requirements.txt. A change alters what was
+        rehearsed, and needs a new rehearsal on main before the run.
+      - The tools that check, verify and archive that run: scripts/check_run/,
+        scripts/attempt_ops/ and scripts/beacon/. A defect there can pass a bad run or fail a good
+        one.
+      - CI workflows, hooks and the gates they run: .github/workflows/, .pre-commit-config.yaml,
+        scripts/hooks/ and scripts/audit/.
+      - The GCP deploy path: docker/docker-compose.gcp.yml, .github/workflows/cd-gcp.yml,
+        infrastructure/gcp/ and scripts/deploy/.
+      - The audit chain, the guardrails and the reward functions: orchestrator/audit/,
+        orchestrator/guardrails/ and agents/*/training/rewards.py.
+
+      Moderate risk: behaviour of the agents, orchestrator, digital twin and API; frontend
+      surfaces.
+
+      Low risk: tests that only add cases; documentation outside docs/truth/.
+
+      docs/truth/ is the evidence record. A change to a reported result, an identifier or an
+      operator's quoted decision is high risk. A new entry that adds evidence is low risk.
+    security_risk_instructions: |
+      The repository is public. Every committed byte is published, so a credential in any file is a
+      published credential. That includes a VITE_ variable, a compose default and an example env
+      file (ADR-057).
+      The deployed console runs in open preview. On GCP it is view-only, and sign-in stays dormant
+      until it is activated (ADR-057).
+      Workflows hold id-token: write only where they use OIDC:
+      - cd.yml and publish-audit-anchor.yml, for cosign keyless signing;
+      - cd-gcp.yml and live-truth.yml, for Workload Identity Federation;
+      - confirm.yml, for artifact attestations.
+      No workflow uses pull_request_target.
+      The VM starts only cosign-verified images.
+      The confirmatory workflow installs only hash-locked wheels (.github/confirm/requirements.txt).
+    status:
+      progress_updates: true
+      fail_on_error: false
+  auto_review:
+    enabled: true
+    drafts: false
+    incremental_review: true
+    pause_after_reviewed_commits: 10
+  output:
+    review_info: true
+    review_details: true
+    summary:
+      # In the walkthrough, so the pull request's own description is left as its author wrote it.
+      placement: walkthrough
+    metadata:
+      reviewers:
+        mode: "off"
+  tools:
+    # Ruff, with the repository's own configuration in pyproject.toml, is the Python linter here.
+    # Flake8 and Pylint have no configuration in the repository, so their defaults would flag code
+    # that the configured linter accepts.
+    flake8:
+      enabled: false
+    pylint:
+      enabled: false
+fun:
+  art: false
+  in_progress_fortune: false
+  tone_instructions: >-
+    Be literal and specific. Cite the file and line, the failure it causes and the evidence. No
+    praise, and no summaries of unchanged code. One precise finding beats several speculative ones.
