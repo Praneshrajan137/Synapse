@@ -5,7 +5,11 @@ bottom of each section. Labels as in [`../LOG.md`](../LOG.md) and session 6's re
 command run in this session; the command is given), **read**, **checked** (an outside page opened by
 the main session that day), **snippet** (a search result only), **reported** (a subagent's return,
 not re-checked), **recalled**, **inferred**, **hypothesis**, **unknown**. Identifiers: S7-M-nn
-measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
+measurements, S7-D-nn decisions, F-nn findings (continuing from F-60). Two kinds of entry carry
+their label by convention, since each is the same act every time. A merge note ("#N merged as X
+at T: K checks passed") is **read** from GitHub's API at the merge. A count of CodeRabbit's
+findings ("N findings, all held") is **reported** by CodeRabbit, and each "held" was checked
+against the code here before anything was changed.
 
 ## How to resume
 
@@ -67,7 +71,7 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     - #128 merges.
 - **2026-12-03, 11:00Z.**
   - #128 (A6), #131, #130 and #133 merged; `main` is `b26b883`. The run checker reads GitHub's
-    real listings of a re-run, and seven runs equal freeze C's records.
+    real listings of a re-run, and seven runs equal freeze C's records (S7-M-28).
   - The second fresh-context review, of everything changed since the first, is running.
   - #134 keeps the blind sums' bytes exact: an OpenTimestamps proof commits to exact bytes, and two
     Windows defaults rewrite them (S7-M-29).
@@ -104,6 +108,26 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     - #142 merges, then this record (#129), then #143 and #141, each synced first;
     - Dec 9 and Dec 10 as in "The attempt's plan, amended after the review", then the attempt at
       2026-12-11T04:30Z.
+- **2026-12-08, 11:22Z. The attempt record is written.**
+  - #129 (this record, ADR-065, E-TP-24 to 28) merged as `7a920b4` at 2026-12-08T09:40:25Z.
+  - #141 (the archives) merged as `3b44042` at 2026-12-08T11:21:37Z.
+  - `python -m scripts.confirm.attempt` ran on `confirm/attempt-record`, cut from `main` at
+    `3b44042`. It wrote, measured,
+    `docs/truth/confirm/attempts/8d6ae8ff07eee40ccbfe75eddd348ce4.json`:
+    - nonce `8d6ae8ff07eee40ccbfe75eddd348ce4`;
+    - created `2026-12-08T11:22:04Z`;
+    - freeze C's sums `9a56c70c...`;
+    - round 34714612.
+  - **S7-D-13 (2026-12-08).** The record is written a day ahead of the plan's Dec 9, on the
+    operator's words "Yes, do it today". The day is margin: for the stamp's block, and for any
+    repair that the record pull request's review asks of a file the blind sums list.
+  - Commit 1 holds the record and this entry. The blind sums and their stamp follow in commit 2.
+    From commit 1 this file is listed in the blind sums, so it changes no further until the
+    results.
+  - This commit also labels three results that CodeRabbit's last review of #129 found
+    unlabelled. It also states the label convention for merge notes and for CodeRabbit's
+    finding counts.
+  - Next: Dec 10, as in "The attempt's plan, amended after the review".
 
 ## Decisions of this session
 
@@ -477,7 +501,7 @@ measurements, S7-D-nn decisions, F-nn findings (continuing from F-60).
     - no run queued or running, and no run already carrying the nonce.
 
     At the end it prints the one dispatch command for the operator's yes, without running it.
-    Tested on 2026-12-02: it stopped on the clock, the outage, a placeholder record and the queued dry run,
+    Tested on 2026-12-02 (measured): it stopped on the clock, the outage, a placeholder record and the queued dry run,
     and passed the rest.
   - `after_run.sh <run id> <nonce> <digest>` checks and archives the run on a fresh results branch,
     places the results files, and prints the checker's verdict. It commits nothing.
