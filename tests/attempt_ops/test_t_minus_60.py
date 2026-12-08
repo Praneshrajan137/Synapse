@@ -44,6 +44,21 @@ case "$*" in
 esac
 """
 
+# A stand-in for the Python that holds opentimestamps (OTS_PY). OTS_INFO is ots_info.py's exit
+# status (0: the proof commits to the file), OTS_UPGRADE ots_upgrade.py's (0 upgraded, 2 unchanged,
+# 1 refused); btc_check.py always verifies, as an older proof's own block would.
+OTS = """#!/usr/bin/env bash
+case "$*" in
+  *"import opentimestamps"*) exit 0 ;;
+  *ots_info.py*) echo "File sha256 hash: 00"; exit "$OTS_INFO" ;;
+  *ots_upgrade.py*) echo "the proof does not commit, or nothing to upgrade"; exit "$OTS_UPGRADE" ;;
+  *btc_check.py*)
+    echo "ALL VERIFIED"
+    echo "EARLIEST verified block 1, header time 2026-12-09T00:00:00+00:00: set by its miner" ;;
+  *) echo "unexpected: $*" >&2; exit 2 ;;
+esac
+"""
+
 CURL = """#!/usr/bin/env bash
 case "$*" in
   *components.json*)
@@ -94,20 +109,23 @@ def clone(tmp_path: Path) -> Path:
     _git("clone", "-q", str(tmp_path / "origin.git"), str(tmp_path / "work"), cwd=tmp_path)
     shim = tmp_path / "bin"
     shim.mkdir()
-    for name, text in (("gh", GH), ("curl", CURL)):
+    for name, text in (("gh", GH), ("curl", CURL), ("otspy", OTS)):
         (shim / name).write_text(text, encoding="utf-8", newline="\n")
         (shim / name).chmod(0o755)
     return tmp_path / "work"
 
 
-def _t_minus_60(work: Path, updated: dt.datetime) -> str:
+def _t_minus_60(work: Path, updated: dt.datetime, **ots: str) -> str:
+    """Run T-60 in ``work``. With ``ots`` (OTS_INFO, OTS_UPGRADE), the OpenTimestamps step runs
+    through the stand-in; without, OTS_PY is unset and that step only warns."""
     shim = work.parent / "bin"
     stamp = updated.strftime("%Y-%m-%dT%H:%M:%SZ")
     env = {
         **os.environ,
         "PATH": f"{shim}{os.pathsep}{os.environ['PATH']}",
         "QUEUED": f"111 2 {stamp}",
-        "OTS_PY": "",
+        "OTS_PY": (shim / "otspy").as_posix() if ots else "",
+        **ots,
     }
     env.pop("GH_TOKEN", None)
     merge = _git("rev-parse", "HEAD", cwd=work)
@@ -147,3 +165,34 @@ def test_the_rest_of_the_checks_read_this_stand_in_world(clone: Path) -> None:
         "WARN  the blind words' stamp was not checked",
     ):
         assert line in out, (line, out)
+
+
+STALE = dt.timedelta(days=3)
+BLIND_PASS = "PASS  the blind words' stamp commits to SHA256SUMS-BLIND on main and is in Bitcoin"
+
+
+@pytest.mark.skipif(BASH is None or GIT is None, reason="no bash or git")
+def test_a_proof_that_does_not_commit_to_the_sums_on_main_never_reports_its_block(
+    clone: Path,
+) -> None:
+    """An older proof beside changed sums verifies its own block. Its block must not be reported as
+    the sums' (CodeRabbit's review of #142)."""
+    out = _t_minus_60(clone, dt.datetime.now(dt.UTC) - STALE, OTS_INFO="1", OTS_UPGRADE="1")
+    assert "does not commit to SHA256SUMS-BLIND on main" in out, out
+    assert "PASS  the blind words' stamp" not in out
+
+
+@pytest.mark.skipif(BASH is None or GIT is None, reason="no bash or git")
+def test_an_upgrade_that_fails_is_reported_not_passed_over(clone: Path) -> None:
+    out = _t_minus_60(clone, dt.datetime.now(dt.UTC) - STALE, OTS_INFO="0", OTS_UPGRADE="1")
+    assert "WARN  the blind words' proof could not be upgraded (exit 1" in out, out
+    assert "PASS  the blind words' stamp" not in out
+
+
+@pytest.mark.skipif(BASH is None or GIT is None, reason="no bash or git")
+def test_a_bound_proof_already_upgraded_passes_without_claiming_before_the_round(
+    clone: Path,
+) -> None:
+    out = _t_minus_60(clone, dt.datetime.now(dt.UTC) - STALE, OTS_INFO="0", OTS_UPGRADE="2")
+    assert BLIND_PASS in out, out
+    assert "EARLIEST verified block 1" in out
