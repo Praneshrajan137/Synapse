@@ -58,6 +58,16 @@ concurrency:
 
 env:
   PYTHONPATH: "."
+  # Every pytest this workflow starts (mutmut's baseline and each mutant's run included) skips
+  # langsmith's pytest plugin, which pytest otherwise auto-loads from the installed package. The
+  # installs here end on orchestrator/requirements.txt's pydantic==2.7.4, and the langsmith that
+  # agents/requirements-sprint3.txt resolves to (0.16.x) cannot build its models under it:
+  # pytest died at start-up with `NameError: name 'FeedbackConfigSchema' is not defined`, mutmut
+  # read that as "Tests don't run cleanly", and every scheduled sweep from 2026-10-11 to
+  # 2026-12-06 failed before mutating anything. No test here uses the plugin
+  # (synapse_common.langsmith_client imports langsmith lazily and is not the plugin).
+  # Reproduced with pydantic 2.7.4 + langsmith 0.16.8 + pytest 8.3.3 on 2026-12-11.
+  PYTEST_ADDOPTS: "-p no:langsmith_plugin"
 
 jobs:
   mutation:
@@ -102,6 +112,11 @@ jobs:
         run: |
           set -e
           AGENTS="demand_prophet routing_navigator inventory_sentinel pricing_oracle freshness_guardian disruption_shield supplier_trust sustainability_agent"
+          # Every agent is measured, then the step fails once if any is over its ceiling: a sweep
+          # that stopped at the first one over reported one number and hid the other seven
+          # (2026-12-11: demand_prophet 32.3% ended the sweep there). A mutmut crash still
+          # stops at once, below: a crash is not a measurement.
+          over=""
           for agent in $AGENTS; do
             REWARD_FILE="agents/${agent}/training/rewards.py"
             TEST_FILE="agents/${agent}/tests/test_reward.py"
@@ -125,15 +140,23 @@ jobs:
                 exit "${mutmut_status}"
               fi
               mutmut results
-              python scripts/check_mutation_threshold.py \
-                --threshold 15 --label "rewards/${agent}"
+              if ! python scripts/check_mutation_threshold.py \
+                --threshold 15 --label "rewards/${agent}"; then
+                over="${over} ${agent}"
+              fi
               mv .mutmut-cache ".mutmut-cache-${agent}"
             else
               echo "=== SKIP ${agent}: reward or test file missing ==="
             fi
           done
+          if [ -n "${over}" ]; then
+            echo "::error::reward survival over the 15% ceiling:${over}"
+            exit 1
+          fi
 
       - name: Run mutation tests — Guardrails (< 10% survival, CLAUDE.md gate)
+        # Measured even when an earlier ceiling failed; this step's own ceiling still fails the job.
+        if: ${{ !cancelled() }}
         run: |
           if [ -f "orchestrator/guardrails/rules.py" ]; then
             rm -rf .mutmut-cache
@@ -154,6 +177,8 @@ jobs:
           fi
 
       - name: Run mutation tests — Audit (< 10% survival, CLAUDE.md gate)
+        # Measured even when an earlier ceiling failed; this step's own ceiling still fails the job.
+        if: ${{ !cancelled() }}
         run: |
           if [ -f "orchestrator/audit/logger.py" ]; then
             rm -rf .mutmut-cache
@@ -174,6 +199,8 @@ jobs:
           fi
 
       - name: Run mutation tests — Audit chain walker (< 10% survival, CLAUDE.md gate)
+        # Measured even when an earlier ceiling failed; this step's own ceiling still fails the job.
+        if: ${{ !cancelled() }}
         # purpose-achievement-audit task 12.2. `orchestrator/audit/chain_walk.py` is the
         # pure decision procedure behind `python -m orchestrator.audit.cli verify`: it
         # recomputes each row's payload hash, compares stored `prev_hash` against the
