@@ -1819,7 +1819,9 @@ The gate's section 8 below stays as approved. Where the following differ from it
 - **Session 6's compute branches (S7-D-08, O12).** At 2026-12-11T07:26:50Z the five branches
   `compute/s6-{measure,tune,runs,confirm,launch}` were deleted on GitHub. First, each one's
   `archive/compute-<name>-<sha7>` tag was shown to peel to the branch's head (`git ls-remote`:
-  5 of 5 matched). After the deletion, 0 `compute/*` branches remain and 5 archive tags remain.
+  5 of 5 matched). After the deletion, 0 `compute/*` branches remain and 5 archive tags remain
+  (measured: `git ls-remote origin 'refs/heads/compute/*' | wc -l` gave 0, and `git ls-remote
+  origin 'refs/tags/archive/compute*' | grep -c '\^{}'` gave 5).
   Their local worktrees were left as they are.
 - **Pull requests of this continuation:**
   - #145, the archive and results;
@@ -1840,7 +1842,8 @@ The gate's section 8 below stays as approved. Where the following differ from it
     - the events list's limits and dates;
   - on #148: the recovery advice decided after every check.
 
-  Each repair cost a CI round of about 16 minutes. The lesson for the next record: label a claim's
+  Each repair cost a CI round of about 16 minutes. The slowest job, "Uplift fast shard 2/4", ran
+  from 07:23:19Z to 07:39:48Z on #147 (read: `gh pr view 147 --json statusCheckRollup`). The lesson for the next record: label a claim's
   source as it is written, not after review.
 
 #### The panel at the close (the gate's section 11 roles)
@@ -1885,7 +1888,7 @@ The gate's section 8 below stays as approved. Where the following differ from it
 |---|---|---|---|---|
 | P25 One-shot pre-registered analysis | Runner frozen; no confirmatory workflow; no written abort rules | One hand-dispatched workflow, three modes sharing every step; rehearsed on `main`; abort rules written before the round; **one dispatch**, the attempt record merged 64 h before | S7-M-37; the amended plan; #145 | **Level** with blind analysis and registered reports in design. Beyond the cited weakness ("the unblinding step rarely rehearsed on the real machinery or its log kept") is not claimed, because no measure of the field's practice was taken the same way |
 | P26 Provenance that outlives the platform | Evidence only on GitHub (90-day retention) | Every part and result attested (103 subjects); logs, metadata, bundles and parts committed to git; the blind words in Bitcoin 979279; SWH save #1 (and #2) | S7-M-37; save #1's SWHIDs | **Level** with SLSA provenance, Bitcoin timestamps and Software Heritage, all used as their practice intends |
-| P27 Beacon-seeded, verified twice | One verifier (py_ecc) | Three implementations (py_ecc in the run; noble 2.3.0; drand's kyber v1.3.3), each verifying the signature and all 2000 rows' seeds and the bootstrap seed; relays' raw answers committed | S7-M-38, S7-M-39 | **Level** with drand's own verifiers; two outside the runner, sharing no code |
+| P27 Beacon-seeded, verified twice | One verifier (py_ecc) | Three implementations verify the signature. Inside the run, the runner (py_ecc) checks every row's seed against the one the signature gives (`scripts/confirm/run.py`, lines 608 to 612) and derives the bootstrap seed from it (line 718). Outside it, noble 2.3.0 and drand's kyber v1.3.3 each re-derive all 2000 rows' seeds and the bootstrap seed and compare them with the stored values. The relays' raw answers are committed | S7-M-38, S7-M-39 | **Level** with drand's own verifiers; two outside the runner, sharing no code |
 | P28 Results-blind reporting | Expected verdicts only | Every outcome's sentence committed and stamped before the round; the page chose a null mechanically and printed it as written | `SHA256SUMS-BLIND`, block 979279; S7-M-40 | **Level** with registered reports' Stage 1 acceptance. Mechanically chosen words for every outcome had no found standard (unknown at the gate), so no verdict beyond level is claimed |
 | P29 Deviations reported, including none | `DEVIATIONS.md` | The page's table lists deviation 1 and "the confirmatory run itself departed from nothing sealed"; process facts (F-69) recorded and flagged for the site | PROOF.md; S7-M-42 | **Level** with Willroth and Atherton (2024) |
 | P30 One command, byte for byte, elsewhere | Analysis byte-identical on Windows and Linux | The map: one command, byte-identical on this laptop and Linux CI; macOS arm64 probe passed | S7-M-40 | **Level** with reproducible builds' practice of independent rebuilds compared bit for bit |
@@ -1916,7 +1919,7 @@ The gate's section 8 below stays as approved. Where the following differ from it
      CodeRabbit, each checked first;
    - #147: the map (only `map-inputs.json` and the generated map changed);
    - #148: `t_minus_60.sh` (the OpenTimestamps helpers run without the token; the nonce's
-     recovery waits for every other check), with three new tests; the README's quoted paths and
+     recovery waits for every other check), with four new tests; the README's quoted paths and
      its lessons; `.coderabbit.yaml` `inheritance: true`; CLAUDE.md's E-TP-29 and E-TP-30;
    - this close: the relays' raw answers and stages C to E;
    - outside the repository: five branches deleted on GitHub;
