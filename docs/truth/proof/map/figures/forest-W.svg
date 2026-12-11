@@ -6,21 +6,21 @@
 <text x="10" y="66">N (no shock)</text>
 <line x1="247.61" y1="52" x2="247.61" y2="72" stroke="currentColor" stroke-dasharray="3 3"/>
 <line x1="552.39" y1="52" x2="552.39" y2="72" stroke="currentColor" stroke-dasharray="3 3"/>
-<line x1="419.59" y1="62" x2="427.98" y2="62" stroke="currentColor" stroke-width="3"/>
-<circle cx="423.76" cy="62" r="4" fill="currentColor"/>
-<text x="624" y="66">+2.27 [+1.87, +2.67]</text>
+<line x1="422.06" y1="62" x2="429.62" y2="62" stroke="currentColor" stroke-width="3"/>
+<circle cx="425.73" cy="62" r="4" fill="currentColor"/>
+<text x="624" y="66">+2.45 [+2.10, +2.82]</text>
 <text x="10" y="112">L (shelf lives halved)</text>
 <line x1="247.61" y1="98" x2="247.61" y2="118" stroke="currentColor" stroke-dasharray="3 3"/>
 <line x1="552.39" y1="98" x2="552.39" y2="118" stroke="currentColor" stroke-dasharray="3 3"/>
-<line x1="399.96" y1="108" x2="400.01" y2="108" stroke="currentColor" stroke-width="3"/>
-<circle cx="399.99" cy="108" r="4" fill="currentColor"/>
-<text x="624" y="112">-0.001 [-0.004, +0.001]</text>
+<line x1="400.00" y1="108" x2="400.00" y2="108" stroke="currentColor" stroke-width="3"/>
+<circle cx="400.00" cy="108" r="4" fill="currentColor"/>
+<text x="624" y="112">+0.000 [-0.000, +0.000]</text>
 <text x="10" y="158">S1 (a demand surge)</text>
 <line x1="232.00" y1="144" x2="232.00" y2="164" stroke="currentColor" stroke-dasharray="3 3"/>
 <line x1="568.00" y1="144" x2="568.00" y2="164" stroke="currentColor" stroke-dasharray="3 3"/>
-<line x1="373.26" y1="154" x2="381.86" y2="154" stroke="currentColor" stroke-width="3"/>
-<circle cx="378.06" cy="154" r="4" fill="currentColor"/>
-<text x="624" y="158">-2.09 [-2.55, -1.73]</text>
+<line x1="381.07" y1="154" x2="388.06" y2="154" stroke="currentColor" stroke-width="3"/>
+<circle cx="384.97" cy="154" r="4" fill="currentColor"/>
+<text x="624" y="158">-1.43 [-1.80, -1.14]</text>
 <text x="10" y="204">S2 (a supplier's delay)</text>
 <line x1="247.61" y1="190" x2="247.61" y2="210" stroke="currentColor" stroke-dasharray="3 3"/>
 <line x1="552.39" y1="190" x2="552.39" y2="210" stroke="currentColor" stroke-dasharray="3 3"/>
