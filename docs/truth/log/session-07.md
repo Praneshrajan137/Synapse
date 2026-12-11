@@ -1568,10 +1568,13 @@ The gate's section 8 below stays as approved. Where the following differ from it
       and 5 push runs, all at 15:26:33Z on `main`. Those five are #144's own merge, 3 s earlier.
       So no push or pull request to any branch started a workflow until the results branch, at
       06:58:27Z. The runs list is in `.gl_scratch/session-7/freeze-window-runs.tsv` (git-ignored).
-    - **A push that started no workflow (read, partial):** the repository's events API shows no
-      push between `confirm/attempt-record` at 15:10Z on Dec 8 and this morning. GitHub does not
-      guarantee that list complete: it also omits four of the five branch deletions made at
-      07:26Z today. So it supports the claim but does not prove it.
+    - **A push that started no workflow (read, partial):** the repository's events API, queried
+      on 2026-12-11 at about 09:35Z, lists no push between `confirm/attempt-record` at
+      2026-12-08T15:10Z and that query. GitHub does not guarantee that list complete, and here it
+      is not: it omits pushes known to have happened (#144's merge into `main` at
+      2026-12-08T15:26:30Z, and the results branch at 2026-12-11T06:58:27Z), and four of the five
+      branch deletions made at 2026-12-11T07:26:50Z. So it cannot show that no other push
+      happened. The measured claim is the one above: no push started a workflow.
     - CodeRabbit's review of #146 asked for this separation.
   - **Stage B is accepted:**
     - results exist for both worlds;
