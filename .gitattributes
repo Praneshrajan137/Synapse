@@ -37,6 +37,9 @@ docs/truth/confirm/**/archive/** -text
 # bytes; no line-ending conversion of either, on any checkout.
 docs/truth/proof/map/** -text
 docs/truth/confirm/results/** -text
+# The relays' raw answers to R_C (truth session 7, stage C), kept exactly as served: their sha256s are
+# in requests.tsv beside them.
+docs/truth/confirm/relays/** -text
 
 # The blind sums (truth session 7, A7) and their OpenTimestamps proof. A proof commits to its file's
 # exact bytes, so no checkout may rewrite them (E-TP-24). tests/proof_map/test_stamps.py requires the

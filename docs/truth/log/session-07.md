@@ -13,6 +13,9 @@ against the code here before anything was changed.
 
 ## How to resume
 
+0. **Session 7 is closed (2026-12-11).** Its final account is under "D, E and the close" below,
+   and session 8 (the kernel in the browser) starts from its own prompt. What stays open is listed
+   in the final account's "Not achieved" and "Unknowns".
 1. Read "State" below, then the stage you are in under "Stages". Before anything near the round,
    read the gate's section 8 (the attempt's plan) together with "The attempt's plan, amended after
    the review" under A7, which supersedes it where they differ.
@@ -185,6 +188,18 @@ against the code here before anything was changed.
   - This commit announces stage C's relay reads (S7-D-17). They run only after it is on `main`.
   - Next: the relay reads; the map (stage D) on its own branch; the proof page's proxy read (E);
     the deferred follow-ups; the close.
+- **2026-12-11, about 10:30Z. Session 7 is closed.**
+  - #147 (the map) merged as `9bedf8b` at 07:46:08Z; #148 (the ops follow-ups) as `bcf63c3` at
+    08:04:05Z; #146 (the record through stage C and the relay announcement) as `89b9127` at
+    10:06:48Z.
+  - The relays were read after #146 merged, and all four agree with the committed signature
+    (S7-M-39).
+  - The map is on `main`, `--check` passes on this laptop and on Linux CI, and the macOS probe
+    passed (S7-M-40).
+  - The proxy reader is S7-M-41, CONSORT 2025 is S7-M-42, and Software Heritage save #2
+    succeeded.
+  - The close's measurements, the panel, the scorecard and the final account are under "D, E and
+    the close". The human cold read is unverified until the operator names a reader.
 
 ## Decisions of this session
 
@@ -1642,6 +1657,321 @@ The gate's section 8 below stays as approved. Where the following differ from it
     still hashes to `79440598...ae45`, the stamped digest. The command: for each line of the sums,
     `git cat-file blob origin/main:<path> | sha256sum` compared with the line. The close repeats
     it.
+
+### D, E and the close (2026-12-11)
+
+- **S7-M-39 The relays, read after the announcement (measured 2026-12-11).**
+  - #146, which announced the reads (S7-D-17), merged as `89b9127` at 10:06:48Z. The reads ran
+    from 10:07:01Z to 10:07:27Z, from this laptop, by `curl`, in the announced order, asking only
+    the announced paths.
+  - Every request answered HTTP 200 on its first try:
+    - `api3.drand.sh`, `api.drand.sh`, `api2.drand.sh` and `drand.cloudflare.com`;
+    - each for `/<chain hash>/public/34714612` and `/<chain hash>/info`.
+  - **Every relay serves round 34714612 with the signature committed in both results files**
+    (`a65678403be0de03...`).
+  - **Every `/info` equals PREREG-1's chain:** the public key, period 3, genesis 1692803367, the
+    chain hash and the scheme `bls-unchained-g1-rfc9380`, compared with
+    `docs/truth/sealed/prereg-1.json`.
+  - The three `drand.sh` relays served byte-identical bodies. Cloudflare's differ only in key order
+    and a trailing newline (sha256 in `requests.tsv`).
+  - The raw bodies, exactly as served, are in `docs/truth/confirm/relays/34714612/`, one file per
+    relay and path. `requests.tsv` holds each request's UTC time, path, status, `Date` header, body
+    sha256 and size. `.gitattributes` marks the folder `-text`, so no checkout rewrites the bytes.
+  - So the round the run read is the round every public relay serves, and it is the round
+    PREREG-1 named. Stage C is accepted:
+    - both verifications and the seed check are recorded with each implementation's name, version
+      and source (S7-M-38);
+    - the relays' answers are committed.
+- **S7-M-40 The map, from the attempt (measured 2026-12-11).**
+  - On `docs/confirm-map` off `main` at `cc5eef7`, `docs/truth/proof/map-inputs.json` was pointed
+    at the attempt:
+    - `kind` `attempt`, nonce `8d6ae8ff07eee40ccbfe75eddd348ce4`;
+    - `parts`, `report` and `results` under `docs/truth/confirm/archive/48728451916/`;
+    - `deviations` `[]` (S7-D-16, point 2).
+  - With the checker's `.venv` (CPython 3.11.15, NumPy 2.4.4), at 07:18Z:
+    - `python -m scripts.proof_map` wrote 8 files in 15 s;
+    - `python -m scripts.proof_map --check` printed "the map reproduces byte for byte: 8 files", in
+      8 s.
+
+    Only `map-inputs.json` and `docs/truth/proof/map/` changed.
+  - #147 merged as `9bedf8b` at 07:46:08Z. On it, `proof.yml`'s Linux job ("The map - recomputed
+    from the committed parts and reproduced byte for byte") passed in 36 s. So Linux CI and this
+    laptop give the same bytes. The macOS arm64 probe ("informational probe, a third OS and a
+    second architecture") also passed, in 29 s; it gates nothing (read from `gh pr checks 147`).
+  - **What the page says,** chosen by the computed verdicts from words stamped before the round:
+    "No. SYNAPSE was never materially worse than the rule (C1 holds), but it was not shown better
+    by the margin anywhere: not in the three shock cells (C2), and not in waste at equal fill
+    (C3)." The numbers, on W (the frozen world, primary):
+    - C1 holds in every cell. The closest is N: cost's upper bound +2.82, against a margin of 14.53.
+    - C2 in S1: a gain of 1.43 [1.14, 1.80], against a margin of 16.02.
+    - C2 in S2 and S3: no challenger acted, so SYNAPSE placed exactly the incumbent's orders, a
+      difference of 0.00 [0.00, 0.00].
+    - C3: waste cost 0.00 with upper bound 0.00, where below -14.53 was needed.
+
+    On W-d1, every claim and every named component has the same verdict. The ablations:
+    - the lane rule (Freshness Guardian) has a measured effect: removing it raises SYNAPSE's own
+      cost in L by 556.46 a store-day [90%: +549.82, +562.99];
+    - the surge response (Disruption Shield) has no measured effect by PREREG-1's rule.
+
+    This is the null the gate's panel expected (F-43, F-44), and the page carries it as
+    prominently as a win.
+  - **Stage D is accepted:**
+    - the map is committed;
+    - `--check` gives the same bytes on Linux CI and on this laptop;
+    - the macOS probe is recorded (it passed).
+
+    PLAN 9.1's acceptance for session 7, "controls pass and one command reproduces the map", holds.
+    So does PLAN 9.3's tripwire: the confirmatory map exists, so the release does not fall to
+    rung 0 on it.
+- **S7-M-41 The proxy reader (reported, 2026-12-11; labelled a proxy, not the cold reader).**
+  - A fresh-context subagent was told to read only `docs/truth/proof/map/PROOF.md`, with at most 3
+    tool calls, and used 1.
+  - **Its first answer:**
+    - claimed: C1 to C3, sealed in advance;
+    - found: "Only C1 held. SYNAPSE was never much worse, but it wasn't better by the required
+      margin anywhere";
+    - how to check: drand's public randomness at a time fixed in advance, the claims, code and
+      wording sealed in Bitcoin, two independent seed verifiers, attestations, and one Python
+      command.
+  - **Compared with the truth (read from the page and the map),** all three answers are right:
+    - the surge gain of "about 1.4" against "16 needed" matches 1.43 against 16.02;
+    - "copied the rule's orders exactly" in S2 and S3 matches;
+    - "no waste savings" matches C3's 0.00.
+  - **Its five confusions,** recorded for session 9's site. The page's words are blind and stay as
+    they are:
+    1. the title's "No" beside C1 holding;
+    2. "waste cost 0.00, upper bound 0.00" (difference or level?) and "upper bound -0.000" on W-d1;
+    3. the lane rule's 556.46, read as a SYNAPSE win when the rule switches to the incumbent's own
+       shelf-life rule;
+    4. S2 and S3's "no challenger acted" not flagged loudly;
+    5. jargon: Holm's level, "W-d1", "deviation 1's recalibrated world", and "C2's in the map" when
+       the map is not on the page.
+  - The human cold read is **unverified**: the operator names the reader (stage E's acceptance).
+- **S7-M-42 CONSORT 2025 against the proof page (read 2026-12-11).** The source: Hopewell et al.,
+  BMJ 2025;389:e081123, doi 10.1136/bmj-2024-081123, full text through PubMed Central
+  (PMC11995449). The checklist has 30 items, and its open-science section is items 2 to 5. A
+  simulation with no participants is not a randomised trial, so the checklist calibrates the
+  page's honesty and is not a standard the page claims.
+  - **Met by the page or the repository:**
+    - item 3, the protocol and analysis plan: PREREG-1 and freeze C, linked with their Bitcoin
+      blocks;
+    - item 4, data and code: the parts, the results, the archive and one command;
+    - item 10, changes after commencement with their reason: the deviations table, which lists
+      deviation 1 and the run's own (none), and says so;
+    - item 14, prespecified outcomes: C1 to C3 with their margins;
+    - item 17a, who generated the sequence and how: drand round 34714612 and PREREG-1's formula;
+    - item 18, concealment: the round did not exist before 00:00Z;
+    - item 26, effect sizes with their precision: every cell has its interval;
+    - item 28, ancillary analyses labelled: the ablations, by PREREG-1's own rule, and "What was
+      expected", labelled as recorded after the claims were sealed;
+    - item 30, limitations: "What this does not show".
+  - **To add on session 9's site, in its own layer** (the blind page stays):
+    - item 2's analogue, a registry: the page names Bitcoin and Software Heritage, but no trial
+      registry, and none applies;
+    - item 5, funding and conflicts: the operator built and tests their own system. The site
+      should say so in one line;
+    - item 10's process facts: F-69, the moved hour, belongs on the site beside the deviations
+      table, because it is not a PREREG deviation;
+    - item 22a's analogue, a flow line: 200 replicates per cell, all analysed, none lost.
+  - **Not applicable to a simulation:** items 8 (patient and public involvement), 12 (eligibility),
+    15 and 27 (harms to participants), 19 and 20 (blinding of people; the analysis was blind by
+    construction instead), 24 and 25 (delivery and baseline characteristics of participants).
+- **Software Heritage save #2 (O11, S7-D-07; measured through `archive.softwareheritage.org/api/1`).**
+  - Requested anonymously at 2026-12-11T07:15:22Z, right after the results merged: request 2749480,
+    accepted.
+  - It waited in Software Heritage's queue ("scheduled"), then succeeded with a full visit at
+    08:00:10Z. Save #1, on 2026-12-08, had visited within seconds.
+  - Snapshot `swh:1:snp:7efb0dc1b2ef30a7bc9e20179a8b29455570c2ab`. Its `refs/heads/main` is
+    `9bedf8b` (#147, the map), which contains the results' merge `cc5eef7`.
+  - Content SWHIDs, each answered HTTP 200 by the archive:
+    - the results of W: `swh:1:cnt:cebaabef074a9013412296dc6f34e0b40fe99fc5`;
+    - the results of W-d1: `swh:1:cnt:2298bba172e1901bf7eccf97531ef3bc9f3bac5a`;
+    - the proof page: `swh:1:cnt:6e608c2beb9daa36249d12c86301d97bbc60f3be`.
+  - Raw answers are in `.gl_scratch/session-7/swh/` (git-ignored): `save2-request.json`,
+    `save2-status.json`, `snapshot-main-save2.json` and `save2-contents.txt`.
+- **S7-M-43 The close, re-measured on `main` at `cc5eef7` (the results' merge), 07:26 to 07:42Z.**
+  - `python -m scripts.verdict`: "VERDICT: PASS (exit 0) in 27.0 s on 12 logical CPUs, Windows,
+    Python 3.11.15".
+  - The four sealed checkers, each with `-I`, each exit 0: `check_prereg.py` ("OK the seal agrees
+    with itself"), `check_freeze_w.py` ("OK freeze W holds"), `check_deviation_1.py` ("OK
+    deviation 1 holds") and `check_freeze_c.py` ("OK freeze C holds").
+  - `python -m scripts.kernel.bench`: the seven digests equal S7-M-02's: `92c52f4ef9a0dd09`; I1
+    `b222aeca8d9fddd5`, `8408c832097e4fa1`, `edc844739e5d5789`; I2 `7aa87417303e8111`,
+    `b496815faa973cf8`, `da366049425c3802`. A simulated day of I2 took 0.0027 s.
+  - `pytest` over the ten suites (`tests/kernel`, `verdict`, `hooks`, `confirm`, `confirm_seeds`,
+    `confirm_workflow`, `check_run`, `attempt_ops`, `proof_map`, `beacon`): 764 passed, 1 skipped,
+    in 14 min.
+  - The blind sums: all 34 listed files equal their sums at `cc5eef7`, and the sums file is the
+    stamped `79440598...ae45`. After #147, only `map-inputs.json` departs, as planned.
+  - Preservation by S7-M-03's recipe: `15f381d03b8eebcc`, unchanged. The stash still has 1 entry,
+    and the `frontend-gates` worktree still has 20 status lines.
+- **S7-M-44 The close, re-measured on the final `main`, `89b9127` (after #146, #147 and #148),
+  from 10:08 to 10:19Z on 2026-12-11.**
+  - **Blind sums:** 32 of the 34 listed files equal their sums. The two that depart are exactly the
+    planned ones, `docs/truth/log/session-07.md` and `docs/truth/proof/map-inputs.json`.
+    `SHA256SUMS-BLIND` is still `79440598...ae45`.
+  - **The verdict:** "VERDICT: PASS (exit 0) in 31.1 s". The four sealed checkers each exit 0.
+  - **The bench:** the seven digests are unchanged, as in S7-M-43.
+  - **`python -m scripts.proof_map --check`:** "the map reproduces byte for byte: 8 files".
+  - **`pytest` over the ten suites:** 768 passed, 1 skipped. The 4 more than S7-M-43 are #148's
+    new tests.
+  - **Preservation:** `15f381d03b8eebcc`, the stash 1 entry, `frontend-gates` 20 status lines.
+- **Session 6's compute branches (S7-D-08, O12).** At 2026-12-11T07:26:50Z the five branches
+  `compute/s6-{measure,tune,runs,confirm,launch}` were deleted on GitHub. First, each one's
+  `archive/compute-<name>-<sha7>` tag was shown to peel to the branch's head (`git ls-remote`:
+  5 of 5 matched). After the deletion, 0 `compute/*` branches remain and 5 archive tags remain
+  (measured: `git ls-remote origin 'refs/heads/compute/*' | wc -l` gave 0, and `git ls-remote
+  origin 'refs/tags/archive/compute*' | grep -c '\^{}'` gave 5).
+  Their local worktrees were left as they are.
+- **Pull requests of this continuation:**
+  - #145, the archive and results;
+  - #146, this record's entries through stage C and the relay announcement;
+  - #147, the map;
+  - #148, the ops follow-ups: CodeRabbit's sixth review of #142, its review of #148,
+    `inheritance: true`, and E-TP-29 and E-TP-30;
+  - this record's close.
+
+  Each was merged green on a head synced with `main` (S7-D-02). CodeRabbit gave seven findings on
+  #146 and one on #148, plus none on #145 (outside its path filters) and none on #147. All held
+  when checked in the code or the archive, and each was repaired:
+  - on #146:
+    - which code reads `results/`;
+    - the run's completion time;
+    - three claims that needed an "inferred" label;
+    - the freeze's evidence, split by source;
+    - the events list's limits and dates;
+  - on #148: the recovery advice decided after every check.
+  - on #149 (this close), three more: the branch counts' and CI time's sources, the runner's
+    bootstrap derivation told apart from the verifiers' check (P27), and #148's four tests.
+
+  Each repair cost a CI round of about 16 minutes. The slowest job, "Uplift fast shard 2/4", ran
+  from 07:23:19Z to 07:39:48Z on #147 (read: `gh pr view 147 --json statusCheckRollup`). The lesson for the next record: label a claim's
+  source as it is written, not after review.
+
+#### The panel at the close (the gate's section 11 roles)
+
+- **Domain Expert: passes.** The run is the one promised. The map says where SYNAPSE equals the
+  incumbent exactly (S2, S3), and says that the null on superiority was expected. That sentence is
+  as prominent as C1.
+- **Architect: passes.**
+  - One workflow, one checker, one map command, and two verifiers outside the runner.
+  - No new frozen code, and no kernel dependency added.
+- **Adversary: passes, with a note.**
+  - One run carried the nonce, and the checker lists every run.
+  - Attestations cover all 103 subjects.
+  - The blind words are byte-identical, anchored in block 979279 and in Software Heritage's
+    save #1.
+  - The note: two runner image versions served one run (91 and 11 jobs). The numbers' determinism
+    across hosts (S6-M-36) and the parts' attestations bound it.
+- **Verifier: passes.** Every check here ran against something that could fail it. The new T-60
+  tests fail on the old script.
+- **Operator at 3 a.m.: passes, with the F-69 lesson.**
+  - The run was archived within 17 minutes of completing (06:41:03Z to `after_run.sh`'s end at
+    06:57:46Z; committed and pushed by 06:58:27Z).
+  - The unattended hour failed silently, and E-TP-30 now makes a blocked start a reported stop.
+- **Release Engineer: passes.** The freeze held for 64 hours. Four pull requests followed, each
+  merged after syncing with `main`.
+- **Maintainer: passes.** The record, E-TP-29, E-TP-30 and the README carry every lesson. Session
+  8's prompt is written.
+- **Performance Engineer: passes.** The run took 13.5 minutes from creation to its last job, the checker 15, the map 15 s, and the
+  verifiers seconds.
+- **Craftsman: passes.**
+- **User, Store Manager, Stranger: not yet.** The proxy reader answered all three questions. The
+  human cold read waits on the operator.
+- **The skeptic who expects to be lied to: passes on the four things the gate named.**
+  - The record was on `main` before the round (merge time, block 979279, SWH save #1).
+  - Exactly one run carried its nonce.
+  - The seeds came from a round that did not exist before 2026-12-11.
+  - Every outcome's words were committed and stamped before the round.
+
+#### The scorecard (P25 to P31; rows from earlier sessions carry forward, cited, not repeated)
+
+| # | Start (2026-12-01) | End (2026-12-11) | Evidence | Verdict |
+|---|---|---|---|---|
+| P25 One-shot pre-registered analysis | Runner frozen; no confirmatory workflow; no written abort rules | One hand-dispatched workflow, three modes sharing every step; rehearsed on `main`; abort rules written before the round; **one dispatch**, the attempt record merged 64 h before | S7-M-37; the amended plan; #145 | **Level** with blind analysis and registered reports in design. Beyond the cited weakness ("the unblinding step rarely rehearsed on the real machinery or its log kept") is not claimed, because no measure of the field's practice was taken the same way |
+| P26 Provenance that outlives the platform | Evidence only on GitHub (90-day retention) | Every part and result attested (103 subjects); logs, metadata, bundles and parts committed to git; the blind words in Bitcoin 979279; SWH save #1 (and #2) | S7-M-37; save #1's SWHIDs | **Level** with SLSA provenance, Bitcoin timestamps and Software Heritage, all used as their practice intends |
+| P27 Beacon-seeded, verified twice | One verifier (py_ecc) | Three implementations verify the signature. Inside the run, the runner (py_ecc) checks every row's seed against the one the signature gives (`scripts/confirm/run.py`, lines 608 to 612) and derives the bootstrap seed from it (line 718). Outside it, noble 2.3.0 and drand's kyber v1.3.3 each re-derive all 2000 rows' seeds and the bootstrap seed and compare them with the stored values. The relays' raw answers are committed | S7-M-38, S7-M-39 | **Level** with drand's own verifiers; two outside the runner, sharing no code |
+| P28 Results-blind reporting | Expected verdicts only | Every outcome's sentence committed and stamped before the round; the page chose a null mechanically and printed it as written | `SHA256SUMS-BLIND`, block 979279; S7-M-40 | **Level** with registered reports' Stage 1 acceptance. Mechanically chosen words for every outcome had no found standard (unknown at the gate), so no verdict beyond level is claimed |
+| P29 Deviations reported, including none | `DEVIATIONS.md` | The page's table lists deviation 1 and "the confirmatory run itself departed from nothing sealed"; process facts (F-69) recorded and flagged for the site | PROOF.md; S7-M-42 | **Level** with Willroth and Atherton (2024) |
+| P30 One command, byte for byte, elsewhere | Analysis byte-identical on Windows and Linux | The map: one command, byte-identical on this laptop and Linux CI; macOS arm64 probe passed | S7-M-40 | **Level** with reproducible builds' practice of independent rebuilds compared bit for bit |
+| P31 A map a stranger reads in a minute | JSON records | Forest plots with every interval, W and W-d1; null and negative results as prominent as positive; a proxy reader answered all three questions; the human cold read pending | S7-M-40, S7-M-41 | **Behind** until the human cold read: the acceptance names a person, and a proxy does not count |
+
+#### The final account (for a reader who saw none of the work)
+
+1. **In plain words.**
+   - **Claimed:** before any result existed, SYNAPSE's operator sealed three claims about a
+     simulated grocery dark store (PREREG-1, 2026-11-19, anchored in Bitcoin):
+     - C1, SYNAPSE is never materially worse than a strong classical ordering rule;
+     - C2, it is materially better when shocks arrive unannounced;
+     - C3, it wastes less at equal fill when shelf lives are short.
+   - **Found:** on 2026-12-11 the frozen comparison ran once, on random seeds from a public lottery
+     number (drand round 34714612) that did not exist until that morning. C1 holds in every
+     situation. C2 and C3 were not shown: SYNAPSE's gain in a demand surge was about 1.4 a
+     store-day against the 16 required, and in supplier delays and outages it placed exactly the
+     rule's orders. The null was expected before the round, and it is published as prominently as
+     a win.
+   - **How to check:**
+     - the words for every outcome were committed and stamped in Bitcoin before the round;
+     - the run's every part is attested and archived in the repository;
+     - two independent programs verify the lottery number and every seed;
+     - one command, `python -m scripts.proof_map --check`, recomputes the map byte for byte.
+2. **Every change in this continuation:**
+   - #145: the archive (315 files) and the two results files;
+   - #146: this record through stage C, the relay announcement, and seven corrections from
+     CodeRabbit, each checked first;
+   - #147: the map (only `map-inputs.json` and the generated map changed);
+   - #148: `t_minus_60.sh` (the OpenTimestamps helpers run without the token; the nonce's
+     recovery waits for every other check), with four new tests; the README's quoted paths and
+     its lessons; `.coderabbit.yaml` `inheritance: true`; CLAUDE.md's E-TP-29 and E-TP-30;
+   - this close: the relays' raw answers and stages C to E;
+   - outside the repository: five branches deleted on GitHub;
+     Software Heritage save #2 completed (snapshot `swh:1:snp:7efb0dc1...`); the memory updated;
+     session 8's prompt written (git-ignored).
+3. **Not achieved, and why:**
+   - the human cold read: the operator names the reader;
+   - CONSORT's additions (items 2, 5, 10's process facts, 22a): they belong to session 9's site,
+     because the proof page's words are blind and stay.
+4. **Unknowns, and what would settle them:**
+   - whether Pyodide 314.x reproduces CPython 3.11 + NumPy 2.4.4's bytes: session 8 measures it;
+   - CodeRabbit's trial end date: read it in CodeRabbit's settings;
+   - the second Google Cloud trial's start date: only the operator can read it;
+   - whether a human reads the page right in a minute: one cold reader.
+5. **The return to Section 0: what the continuation prompt failed to ask.**
+   - **When the result counts as public.** The prompt tied "public" to the results on `main`. The
+     results branch was pushed to a public repository 17 minutes earlier, at 06:58Z. That nothing
+     read R_C outside the run is inferred either way (S7-M-37), but a future plan should name the
+     moment.
+   - **Whether a reader of the record can tell a measured "nothing happened" from an inferred one.**
+     CodeRabbit caught this (#146), and F-69's entry now separates them.
+   - **Which clock to record.** The run's own record (06:41:03Z) and the watcher's sight of it
+     (06:42:18Z) differ by 75 s. The record now cites the run's record and says which is which.
+   - **Whether the scheduled workflows' red runs matter to the release.** They are outside this
+     session's topic. They are ranked first among the follow-ups, because a red run nobody reads is
+     an alarm that has stopped working.
+6. **Follow-ups outside this session's topic, ranked (measured 2026-12-11 by `gh run list --event
+   schedule --limit 60` and `gh pr view`):**
+   1. **Scheduled workflows failing every run.** In the last 60 scheduled runs:
+      - "Publish daily audit anchor to Rekor": 17 of 17 failed;
+      - "SYNAPSE Integration": 18 of 18;
+      - "Required checks reconcile": 3 of 3;
+      - "SYNAPSE Mutation Testing": 2 of 2.
+
+      Alarms nobody reads protect nothing. A root-cause session ("03 · Root Cause Analysis") should
+      come first.
+   2. **ADR-065's renumbering** in drafts #122, #123 and #126 (F-68, E-TP-28), before any of them
+      merges.
+   3. **#114 and #132,** the Playwright runner pins, last updated 2026-11-25 and 2026-12-03, both
+      UNSTABLE.
+   4. **#89,** the frontend gates draft, last updated 2026-11-14.
+7. **What only the operator can do next:**
+   - name a cold reader for the proof page (stage E). Later, three for session 9's site and two
+     for session 10's write-up;
+   - decide whom to tell about the release, because the plan's first pre-mortem cause is "nobody
+     came";
+   - read the Google Cloud trials' end dates (the first is about 2027-01-24; the second's start is
+     unknown), needed only for the target rung;
+   - run "20 · Independent Verification" from the Notion library on this session, in a fresh
+     session.
 
 ## The gate (approved 2026-12-01)
 
