@@ -1841,6 +1841,8 @@ The gate's section 8 below stays as approved. Where the following differ from it
     - the freeze's evidence, split by source;
     - the events list's limits and dates;
   - on #148: the recovery advice decided after every check.
+  - on #149 (this close), three more: the branch counts' and CI time's sources, the runner's
+    bootstrap derivation told apart from the verifiers' check (P27), and #148's four tests.
 
   Each repair cost a CI round of about 16 minutes. The slowest job, "Uplift fast shard 2/4", ran
   from 07:23:19Z to 07:39:48Z on #147 (read: `gh pr view 147 --json statusCheckRollup`). The lesson for the next record: label a claim's
