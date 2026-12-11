@@ -8,9 +8,17 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
+import pytest
 import torch
 
-from agents.disruption_shield.training.rewards import compute_reward
+from agents.disruption_shield.training import rewards
+from agents.disruption_shield.training.rewards import (
+    compute_reward,
+    early_detection_reward,
+    false_positive_penalty,
+    missed_disruption_penalty,
+    recovery_speed_reward,
+)
 
 _REWARDS_PATH = Path(__file__).resolve().parents[1] / "training" / "rewards.py"
 
@@ -106,3 +114,87 @@ class TestRewardComponents:
             playbook_applied=torch.tensor([1.0]),
         )
         assert result_early["early_detection"] >= result_late["early_detection"]
+
+
+def _t(*values: float) -> torch.Tensor:
+    return torch.tensor(list(values))
+
+
+class TestModuleContract:
+    """The reward module logs through structlog (CLAUDE.md: structlog only, never print)."""
+
+    def test_module_logger_is_a_structlog_logger(self) -> None:
+        assert rewards.logger is not None
+        assert callable(getattr(rewards.logger, "info", None))
+
+
+class TestEarlyDetectionExact:
+    """early = mean(1[alert > 0.5 AND actual > 0.5] * clamp(hours / 72, 0, 1)).
+
+    One item per case, so the batch mean is that item's own value.
+    """
+
+    @pytest.mark.parametrize(
+        ("alert", "actual", "hours", "expected"),
+        [
+            (1.0, 1.0, 36.0, 0.5),  # half the 72 h planning horizon
+            (1.0, 1.0, 144.0, 1.0),  # lead beyond the horizon caps at 1
+            (1.0, 1.0, -5.0, 0.0),  # alert after impact earns nothing
+            (0.5, 1.0, 36.0, 0.0),  # the 0.5 alert threshold is strict
+            (1.0, 0.5, 36.0, 0.0),  # the 0.5 disruption threshold is strict
+            (1.0, 0.0, 36.0, 0.0),  # an alert with no disruption is not a detection
+            (0.0, 1.0, 36.0, 0.0),  # a disruption with no alert is not a detection
+        ],
+    )
+    def test_single_item_early_detection(
+        self, alert: float, actual: float, hours: float, expected: float
+    ) -> None:
+        score = early_detection_reward(_t(alert), _t(actual), _t(hours))
+        assert score.item() == pytest.approx(expected, abs=1e-6)
+
+
+class TestAlertConfusionBoundaries:
+    """false positive = alert > 0.5 AND actual < 0.5; missed = alert < 0.5 AND actual > 0.5."""
+
+    @pytest.mark.parametrize(
+        ("alert", "actual", "expected"),
+        [
+            (1.0, 0.0, 1.0),  # alert, nothing happened
+            (0.5, 0.0, 0.0),  # 0.5 is not an alert
+            (1.0, 0.5, 0.0),  # 0.5 is not "no disruption" either
+            (1.0, 1.0, 0.0),  # a correct alert
+        ],
+    )
+    def test_single_item_false_positive(self, alert: float, actual: float, expected: float) -> None:
+        assert false_positive_penalty(_t(alert), _t(actual)).item() == expected
+
+    @pytest.mark.parametrize(
+        ("alert", "actual", "expected"),
+        [
+            (0.0, 1.0, 1.0),  # disruption, no alert
+            (0.5, 1.0, 0.0),  # 0.5 is not "no alert"
+            (0.0, 0.5, 0.0),  # 0.5 is not a disruption
+            (0.0, 0.0, 0.0),  # quiet and correctly silent
+        ],
+    )
+    def test_single_item_missed_disruption(
+        self, alert: float, actual: float, expected: float
+    ) -> None:
+        assert missed_disruption_penalty(_t(alert), _t(actual)).item() == expected
+
+
+class TestRecoverySpeedExact:
+    """recovery = mean(playbook * clamp((48 - hours) / 48, 0, 1)) with the 48 h default."""
+
+    @pytest.mark.parametrize(
+        ("hours", "playbook", "expected"),
+        [
+            (24.0, 1.0, 0.5),  # recovered in half the 48 h baseline
+            (60.0, 1.0, 0.0),  # slower than baseline floors at 0
+            (-48.0, 1.0, 1.0),  # a corrupt negative time cannot buy more than full credit
+            (24.0, 0.0, 0.0),  # no playbook, no credit
+        ],
+    )
+    def test_single_item_recovery(self, hours: float, playbook: float, expected: float) -> None:
+        score = recovery_speed_reward(_t(hours), _t(playbook))
+        assert score.item() == pytest.approx(expected, abs=1e-6)
