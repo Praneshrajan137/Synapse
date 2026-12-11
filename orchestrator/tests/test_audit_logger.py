@@ -23,11 +23,14 @@ Mutation-survival targets per C30 (<10% survival on audit):
 
 from __future__ import annotations
 
+import json
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 from uuid import UUID, uuid4
 
+import deal
 import pytest
 from synapse_common.models import (
     AgentName,
@@ -36,6 +39,7 @@ from synapse_common.models import (
     DecisionTier,
 )
 
+from orchestrator.audit import logger as audit_logger_module
 from orchestrator.audit.hash_chain import GENESIS_HASH
 from orchestrator.audit.logger import AuditLogger
 
@@ -542,3 +546,161 @@ async def test_three_decisions_strict_chain_walk() -> None:
         assert row.prev_hash == expected_prev
         assert row.current_hash == expected_current
         expected_prev = expected_current
+
+
+# =============================================================================
+# Mutation killers (sweep run 48772743701 left 19 of 54 logger mutants alive).
+# Each test pins one documented behaviour the tests above could not see.
+# =============================================================================
+
+
+class _StatementRecorder(_SessionRecorder):
+    """A session that also keeps the statement the chain-head lookup executed."""
+
+    def __init__(self) -> None:
+        super().__init__(scalar_value=None)
+        self.statements: list[Any] = []
+
+    async def execute(self, stmt: Any) -> MagicMock:
+        self.statements.append(stmt)
+        return await super().execute(stmt)
+
+
+@pytest.mark.asyncio
+async def test_cold_start_head_query_is_the_newest_hashed_row() -> None:
+    """The cold-start lookup reads exactly ONE row: the newest one that carries a hash.
+
+    ``scalar_one_or_none`` raises on a second row, so a query without ``LIMIT 1`` breaks
+    the first insert after any restart once the table holds two hashed rows.
+    """
+    recorder = _StatementRecorder()
+
+    @asynccontextmanager
+    async def _cm() -> Any:
+        yield recorder
+
+    logger = AuditLogger(lambda: _cm())  # type: ignore[arg-type]
+    await logger.log_decision(_make_decision())
+
+    assert len(recorder.statements) == 1
+    sql = " ".join(
+        str(recorder.statements[0].compile(compile_kwargs={"literal_binds": True})).split()
+    )
+    assert sql == (
+        "SELECT audit_consensus.current_hash FROM audit_consensus "
+        "WHERE audit_consensus.current_hash IS NOT NULL "
+        "ORDER BY audit_consensus.created_at DESC, audit_consensus.id DESC LIMIT 1"
+    )
+
+
+@pytest.mark.asyncio
+async def test_precondition_refuses_a_decision_without_id() -> None:
+    """I-4 DbC: a decision with no ``decision_id`` is refused before anything is written."""
+    factory = _session_factory_returning(scalar_value=None)
+    logger = AuditLogger(factory)
+    with pytest.raises(deal.PreContractError) as excinfo:
+        await logger.log_decision(SimpleNamespace(decision_id=None))  # type: ignore[arg-type]
+    assert excinfo.value.message == "I-4: decision_id must be present"
+    assert factory.recorders == []
+
+
+@pytest.mark.asyncio
+async def test_postcondition_refuses_a_missing_audit_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    """I-4 DbC: the postcondition is wired and names I-4 when no row id comes back.
+
+    The real return is always a UUID, so the only way to reach the contract is to make the
+    final conversion yield nothing: this pins that the ``deal.post`` is attached and what
+    it says, not a reachable production path.
+    """
+    monkeypatch.setattr(audit_logger_module, "UUID", lambda _value: None)
+    factory = _session_factory_returning(scalar_value=None)
+    logger = AuditLogger(factory)
+    with pytest.raises(deal.PostContractError) as excinfo:
+        await logger.log_decision(_make_decision())
+    assert excinfo.value.message == "I-4: Audit row must be inserted"
+
+
+@pytest.mark.asyncio
+async def test_stored_proposals_and_context_are_json_native() -> None:
+    """The JSONB columns get ``model_dump(mode="json")`` output: strings, not UUID/datetime.
+
+    Python-mode dumps carry ``UUID`` and ``datetime`` objects, which the JSONB
+    serializer (``json.dumps``) cannot encode, so the insert itself would fail.
+    """
+    factory = _session_factory_returning(scalar_value=None)
+    logger = AuditLogger(factory)
+    decision = _make_decision_with(order_id="op-7")
+    await logger.log_decision(decision)
+    row = factory.recorders[-1].added_rows[0]
+
+    json.dumps(row.proposals)
+    json.dumps(row.context_messages)
+    assert row.proposals[0]["decision_id"] == str(decision.proposals[0].decision_id)
+    message = decision.context_messages[0]
+    assert row.context_messages[0]["message_id"] == str(message.message_id)
+    assert row.context_messages[0]["timestamp"] == message.model_dump(mode="json")["timestamp"]
+
+
+@pytest.mark.asyncio
+async def test_outbox_row_topic_and_decision_fields() -> None:
+    """The firehose envelope goes to ``synapse.orchestrator.decision`` with these keys."""
+    factory = _session_factory_returning(scalar_value=None)
+    logger = AuditLogger(factory)
+    decision = _make_decision(confidence=0.93)
+    await logger.log_decision(decision)
+    audit_row, outbox_row = factory.recorders[-1].added_rows
+    assert outbox_row.topic == "synapse.orchestrator.decision"
+    assert outbox_row.audit_id == audit_row.id
+    payload = outbox_row.payload
+    assert payload["decision_id"] == str(decision.decision_id)
+    assert payload["tier"] == "tier_1"
+    assert payload["confidence"] == 0.93
+    assert payload["phase_reached"] == decision.phase_reached
+    assert payload["escalated"] is False
+    assert payload["selected_action"] == {"action": "noop"}
+
+
+@pytest.mark.asyncio
+async def test_insert_count_and_gauge_track_every_insert() -> None:
+    from synapse_common.metrics import AUDIT_CHAIN_LENGTH
+
+    factory = _session_factory_returning(scalar_value=None)
+    logger = AuditLogger(factory)
+    for _ in range(3):
+        await logger.log_decision(_make_decision())
+    assert logger._insert_count == 3
+    assert AUDIT_CHAIN_LENGTH._value.get() == 3.0
+
+
+class _LogRecorder:
+    def __init__(self) -> None:
+        self.events: list[tuple[str, dict[str, Any]]] = []
+
+    def info(self, event: str, **fields: Any) -> None:
+        self.events.append((event, fields))
+
+
+@pytest.mark.asyncio
+async def test_logged_event_names_the_audit_row_and_12_char_chain_head(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    log = _LogRecorder()
+    monkeypatch.setattr(audit_logger_module, "logger", log)
+    factory = _session_factory_returning(scalar_value=None)
+    logger = AuditLogger(factory)
+    decision = _make_decision()
+    audit_id = await logger.log_decision(decision)
+    row = factory.recorders[-1].added_rows[0]
+
+    assert log.events == [
+        (
+            "audit_decision_logged",
+            {
+                "decision_id": str(decision.decision_id),
+                "audit_id": str(audit_id),
+                "tier": "tier_1",
+                "chain_head": row.current_hash[:12],
+            },
+        )
+    ]
+    assert len(log.events[0][1]["chain_head"]) == 12
