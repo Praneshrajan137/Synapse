@@ -169,7 +169,8 @@ against the code here before anything was changed.
     Its full account is S7-M-37, under B and C below:
     - `confirm.yml` was dispatched once at 06:27:37Z, as run 48728451916, after T-60 and T-5
       (13 PASS each) and the operator's written yes, "Yes, dispatch once";
-    - it completed at 06:42:18Z, with 102 of 102 jobs succeeding and no re-run;
+    - it completed at 06:41:03Z (the archived `run.json` and its last job; the 2-minute status
+      watch saw it at 06:42:18Z), with 102 of 102 jobs succeeding and no re-run;
     - the run checker passes in full, with and without `--results`.
   - #145 (the archive and the results, exactly) merged as `cc5eef7` at 2026-12-11T07:15:08Z. The
     freeze ended, and the results are public.
@@ -1473,8 +1474,18 @@ The gate's section 8 below stays as approved. Where the following differ from it
     (`.gl_scratch/session-7/attempt-hour-prompt.md`, git-ignored).
   - The app's auto-mode classifier blocked creating the scheduled task that would start it. The
     block was not worked around, and no other start was arranged.
-  - So 2026-12-11T00:05Z passed without a dispatch. On 2026-12-11 at 06:18Z (measured: `gh run
-    list --workflow confirm.yml`), no run carried the nonce, and nothing had read the round.
+  - So 2026-12-11T00:05Z passed without a dispatch. On 2026-12-11 at 06:18Z no run of
+    `confirm.yml` carried the nonce (measured: `gh run list --workflow confirm.yml`).
+  - That nothing had read the round is **inferred**, not measured. It rests on four things:
+    - the only code that reads R_C's signature for the comparison runs inside that workflow's
+      attempt mode, and no such run existed;
+    - no session on this laptop fetched a drand round between the record's merge and the results
+      (the hour's log, and this session's own commands);
+    - the operator said they had opened no drand page since 05:30 IST (S7-M-37);
+    - a read elsewhere, by anyone, cannot be excluded, but it could not select a result: the run
+      is deterministic from inputs fixed before 00:00Z.
+
+    CodeRabbit's review of #146 asked for this distinction.
   - The outcome cannot have changed. The round and every input were fixed before 00:00Z, the run
     is deterministic, and it ran from the record merged on 2026-12-08.
   - **Lesson (E-TP-30):** an irreversible step at a fixed hour needs its start confirmed in
