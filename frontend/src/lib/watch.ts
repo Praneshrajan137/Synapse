@@ -1,6 +1,6 @@
 import type { WsState } from "@transport/ws-multiplex";
 
-// The status line (ADR-065 3.9 and stage 3): one pure function turns what the console
+// The status line (ADR-066 3.9 and stage 3): one pure function turns what the console
 // knows about its own inputs into four slots, Feed, Health, Review and World. Each slot
 // is one sentence plus the state that colours it.
 //
@@ -17,7 +17,7 @@ export type SlotState = "quiet" | "blind" | "degraded" | "attention" | "simulate
 
 export interface Slot {
   readonly state: SlotState;
-  /** The slot's one sentence, in ADR-065 3.9's words. */
+  /** The slot's one sentence, in ADR-066 3.9's words. */
   readonly text: string;
 }
 

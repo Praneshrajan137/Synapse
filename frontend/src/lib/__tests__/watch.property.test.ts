@@ -18,7 +18,7 @@ import {
   worldSlot,
 } from "../watch";
 
-// ADR-065 stage 3, acceptance: the Feed slot is quiet only if the socket is open, an
+// ADR-066 stage 3, acceptance: the Feed slot is quiet only if the socket is open, an
 // event or pong arrived within its window, and the gateway has not said it has no event
 // stream; Health is quiet only on a fresh, healthy posture. Today's pill calls any open
 // socket "Live", and the example near the end is a case where that is false.
@@ -175,7 +175,7 @@ describe("Review slot", () => {
   });
 });
 
-describe("the sentences of ADR-065 3.9", () => {
+describe("the sentences of ADR-066 3.9", () => {
   const healthy: PostureReading = { degraded: false, openBreakers: [], brownoutCities: [] };
 
   it("words each state as the ADR does", () => {
