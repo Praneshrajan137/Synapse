@@ -104,7 +104,7 @@ export function demandHeatmapLayer(points: ReadonlyArray<DemandPoint>, palette: 
     intensity: 1.2,
     threshold: 0.05,
     // Demand is a quantity, not a fault: one neutral at rising opacity in place of
-    // deck.gl's default yellow-to-red range (ADR-065 3.7).
+    // deck.gl's default yellow-to-red range (ADR-066 3.7).
     colorRange: heatColorRange(palette),
   });
 }

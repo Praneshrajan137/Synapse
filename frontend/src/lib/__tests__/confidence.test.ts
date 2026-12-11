@@ -18,7 +18,7 @@ describe("tier SLAs", () => {
   });
 });
 
-// ADR-065 3.3: a confidence is read against the I-5 gates and nothing else.
+// ADR-066 3.3: a confidence is read against the I-5 gates and nothing else.
 describe("confidence bands are the I-5 zones", () => {
   it("bands every confidence exactly as its zone against the gates", () => {
     fc.assert(

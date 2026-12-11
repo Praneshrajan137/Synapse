@@ -4,7 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 
-// The chip is the I-5 policy made visible (ADR-065 3.3). Below the 0.80 gate a
+// The chip is the I-5 policy made visible (ADR-066 3.3). Below the 0.80 gate a
 // person decides, so the chip asks for attention; at or above it the system
 // acts alone and the chip is neutral, because no scored outcome has calibrated
 // the number. The number itself is always shown, and an unknown value is never

@@ -14,7 +14,7 @@ interface InitiatorBadgeProps {
  * (human-injected). This is the honest replacement for regexing an `order_id`
  * the UI never cleanly sees.
  *
- * Each origin is told apart by form and words, never by colour (ADR-065 3.9,
+ * Each origin is told apart by form and words, never by colour (ADR-066 3.9,
  * FE-INV-072):
  *   - autonomous: neutral text, a SOLID outline, ⟳ and "Self-initiated". It is
  *     not something the reader can act on, so it never takes the interactive

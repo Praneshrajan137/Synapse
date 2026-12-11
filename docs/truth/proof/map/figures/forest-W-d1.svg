@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="821" height="324" viewBox="0 0 821 324" role="img" font-family="sans-serif" font-size="13">
+<title>Cost difference, SYNAPSE minus the incumbent, by cell, on W-d1</title>
+<desc>Each row is a cell: the dot is the mean cost difference, SYNAPSE minus the incumbent, in money per store-day, and the line its two-sided 95% interval. The dashed marks are the cell's margin either way: an interval reaching the right mark fails C1; in the shock cells S1 to S3, C2 asks for a gain beyond the left mark.</desc>
+<text x="190" y="24" font-weight="bold">Cost difference, SYNAPSE minus the incumbent, by cell, on W-d1</text>
+<line x1="400.00" y1="42" x2="400.00" y2="272" stroke="currentColor" stroke-width="1"/>
+<text x="10" y="66">N (no shock)</text>
+<line x1="248.07" y1="52" x2="248.07" y2="72" stroke="currentColor" stroke-dasharray="3 3"/>
+<line x1="551.93" y1="52" x2="551.93" y2="72" stroke="currentColor" stroke-dasharray="3 3"/>
+<line x1="419.49" y1="62" x2="427.52" y2="62" stroke="currentColor" stroke-width="3"/>
+<circle cx="423.41" cy="62" r="4" fill="currentColor"/>
+<text x="624" y="66">+2.24 [+1.86, +2.63]</text>
+<text x="10" y="112">L (shelf lives halved)</text>
+<line x1="248.07" y1="98" x2="248.07" y2="118" stroke="currentColor" stroke-dasharray="3 3"/>
+<line x1="551.93" y1="98" x2="551.93" y2="118" stroke="currentColor" stroke-dasharray="3 3"/>
+<line x1="399.89" y1="108" x2="399.99" y2="108" stroke="currentColor" stroke-width="3"/>
+<circle cx="399.96" cy="108" r="4" fill="currentColor"/>
+<text x="624" y="112">-0.004 [-0.01, -0.001]</text>
+<text x="10" y="158">S1 (a demand surge)</text>
+<line x1="232.00" y1="144" x2="232.00" y2="164" stroke="currentColor" stroke-dasharray="3 3"/>
+<line x1="568.00" y1="144" x2="568.00" y2="164" stroke="currentColor" stroke-dasharray="3 3"/>
+<line x1="374.32" y1="154" x2="384.14" y2="154" stroke="currentColor" stroke-width="3"/>
+<circle cx="379.78" cy="154" r="4" fill="currentColor"/>
+<text x="624" y="158">-1.93 [-2.46, -1.52]</text>
+<text x="10" y="204">S2 (a supplier's delay)</text>
+<line x1="248.07" y1="190" x2="248.07" y2="210" stroke="currentColor" stroke-dasharray="3 3"/>
+<line x1="551.93" y1="190" x2="551.93" y2="210" stroke="currentColor" stroke-dasharray="3 3"/>
+<line x1="400.00" y1="200" x2="400.00" y2="200" stroke="currentColor" stroke-width="3"/>
+<circle cx="400.00" cy="200" r="4" fill="currentColor"/>
+<text x="624" y="204">0.00 [0.00, 0.00]</text>
+<text x="10" y="250">S3 (a supplier's outage)</text>
+<line x1="248.07" y1="236" x2="248.07" y2="256" stroke="currentColor" stroke-dasharray="3 3"/>
+<line x1="551.93" y1="236" x2="551.93" y2="256" stroke="currentColor" stroke-dasharray="3 3"/>
+<line x1="400.00" y1="246" x2="400.00" y2="246" stroke="currentColor" stroke-width="3"/>
+<circle cx="400.00" cy="246" r="4" fill="currentColor"/>
+<text x="624" y="250">0.00 [0.00, 0.00]</text>
+<text x="232.00" y="290" text-anchor="middle">-16.06</text>
+<text x="400.00" y="290" text-anchor="middle">0.00</text>
+<text x="568.00" y="290" text-anchor="middle">+16.06</text>
+<text x="400.00" y="308" text-anchor="middle">money per store-day; left is cheaper for SYNAPSE</text>
+</svg>

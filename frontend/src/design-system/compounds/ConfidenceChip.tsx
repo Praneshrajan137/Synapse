@@ -11,7 +11,7 @@ interface ConfidenceChipProps {
 
 type ConfidenceRole = ReturnType<typeof confidenceRole>;
 
-// Confidence colour is a STEP at the autonomy gate, never a gradient (ADR-065
+// Confidence colour is a STEP at the autonomy gate, never a gradient (ADR-066
 // 3.3): below CONFIDENCE_GATE.high a person decides, so the chip takes the
 // attention role; at or above it the chip is neutral. Nothing is green, because
 // no scored outcome has calibrated the number.

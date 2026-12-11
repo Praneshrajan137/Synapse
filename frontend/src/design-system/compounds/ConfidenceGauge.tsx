@@ -13,7 +13,7 @@ interface ConfidenceGaugeProps {
 
 type ConfidenceRole = ReturnType<typeof confidenceRole>;
 
-/** The two I-5 gates every confidence track draws (ADR-065 3.3, INV-CLR-007's replacement). */
+/** The two I-5 gates every confidence track draws (ADR-066 3.3, INV-CLR-007's replacement). */
 export const CONFIDENCE_GAUGE_TICKS = [CONFIDENCE_GATE.low, CONFIDENCE_GATE.high] as const;
 
 const TEXT_CLASS: Record<ConfidenceRole, string> = {
@@ -34,7 +34,7 @@ const PAD = 3;
 const REACH = 4;
 
 /**
- * Confidence as a position on a 0 to 1 track (ADR-065 3.3, 3.7). Position on a
+ * Confidence as a position on a 0 to 1 track (ADR-066 3.3, 3.7). Position on a
  * common scale is the most accurately read encoding, so the value is a marker
  * on the track, the 0.70 and 0.80 gates are ticks on the same track, and the
  * two-decimal number is printed above it. The export name is kept from the

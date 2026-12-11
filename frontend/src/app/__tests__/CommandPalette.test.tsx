@@ -70,7 +70,7 @@ describe("CommandPalette", () => {
     expect(options[0]).toHaveTextContent("Operations");
   });
 
-  // ADR-065 3.2: the palette offers exactly the theme choices the theme store
+  // ADR-066 3.2: the palette offers exactly the theme choices the theme store
   // declares (THEME_CHOICES), and the retired `hc` id is gone.
   it("offers one theme command per theme choice, each under the choice's own id", async () => {
     const user = userEvent.setup();

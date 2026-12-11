@@ -4,7 +4,7 @@ interface BrandMarkProps {
 
 /**
  * The SYNAPSE mark: two concentric rings around a centre dot. The brand is
- * neutral (ADR-065 3.1, rule 2), so the mark is drawn in the primary text role
+ * neutral (ADR-066 3.1, rule 2), so the mark is drawn in the primary text role
  * and never in a meaning colour. Decorative (aria-hidden); the wordmark beside
  * it carries the name.
  */

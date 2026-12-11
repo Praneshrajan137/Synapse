@@ -1,9 +1,9 @@
 {
-  "$description": "SYNAPSE Chromatic v3.0.0 (ADR-065) - primitive tokens, used only at build time and never emitted. Semantic tokens reference them.",
+  "$description": "SYNAPSE Chromatic v3.0.0 (ADR-066) - primitive tokens, used only at build time and never emitted. Semantic tokens reference them.",
   "ref": {
     "$type": "color",
     "neutral": {
-      "$description": "The one neutral ramp: near-achromatic at H 260, keyed by lightness x 1000, so a key is its L. Chroma is 0.004 between the ends, 0.002 at L 0.995 (the most sRGB allows there at H 260 is about 0.0023) and 0 at black and white. Surfaces, text, borders, tiers and the high-contrast focus ring all come from here (ADR-065 3.2: C <= 0.006 at H 260; tier C <= 0.01). Every entry is used by a semantic token.",
+      "$description": "The one neutral ramp: near-achromatic at H 260, keyed by lightness x 1000, so a key is its L. Chroma is 0.004 between the ends, 0.002 at L 0.995 (the most sRGB allows there at H 260 is about 0.0023) and 0 at black and white. Surfaces, text, borders, tiers and the high-contrast focus ring all come from here (ADR-066 3.2: C <= 0.006 at H 260; tier C <= 0.01). Every entry is used by a semantic token.",
       "0": { "$value": "oklch(0 0 260)" },
       "150": { "$value": "oklch(0.150 0.004 260)" },
       "180": { "$value": "oklch(0.180 0.004 260)" },

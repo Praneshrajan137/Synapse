@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BASEMAP_ROLE, buildBasemapStyle } from "../basemap";
 
 // The basemap style is coloured from the generated roles at the moment it is built
-// (ADR-065 3.2), because MapLibre's paint JSON cannot read CSS variables. jsdom loads
+// (ADR-066 3.2), because MapLibre's paint JSON cannot read CSS variables. jsdom loads
 // no stylesheet, so each test sets the roles on <html>, each to its own channels.
 // maplibre-gl itself is not needed to build a style object.
 vi.mock("maplibre-gl", () => ({

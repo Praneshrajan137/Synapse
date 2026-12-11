@@ -32,7 +32,7 @@ export function AutonomyPanel() {
   });
 
   if (view.kind === "loading") {
-    // A static placeholder: no shimmer, no pulse (ADR-065 3.5).
+    // A static placeholder: no shimmer, no pulse (ADR-066 3.5).
     return <div className="h-40 rounded-lg bg-surface-sunken" />;
   }
 

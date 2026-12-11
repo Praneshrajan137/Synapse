@@ -1,16 +1,17 @@
 // ============================================================================
 // Testing layer 1 - SDD. One describe per INV-CLR invariant in
-// color-system.spec.yml (Chromatic v3.0.0, ADR-065); every colour law runs over
+// color-system.spec.yml (Chromatic v3.0.0, ADR-066); every colour law runs over
 // the four governed themes. scripts/check-spec-coverage.mjs fails CI unless
 // every id names a runnable it() here or in another tests/*.test.mjs file.
 // The palette laws live in _checks.mjs, which the mutation layer reuses.
 // ============================================================================
 import { describe, it, expect } from "vitest";
 import fc from "fast-check";
-import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { converter, inGamut } from "culori";
 import {
   AGENTS,
@@ -116,7 +117,7 @@ describe("INV-CLR-001 - every token resolves in all four themes", () => {
 });
 
 describe("INV-CLR-002 - WCAG 2.2 AA for every contrast pair, in each theme it is drawn in", () => {
-  it("INV-CLR-002 the contrast set is the 33 pairs ADR-065 names, drawn 124 times across the themes", () => {
+  it("INV-CLR-002 the contrast set is the 33 pairs ADR-066 names, drawn 124 times across the themes", () => {
     // 12 text-on-surface + 15 foregrounds on surfaces + 2 on fills + 4 on subtle fills.
     expect(CONTRAST_PAIRS).toHaveLength(33);
     expect(pairThemes(CONTRAST_PAIRS)).toHaveLength(124);
@@ -151,7 +152,7 @@ describe("INV-CLR-006 - decision tiers are a neutral lightness ramp", () => {
   });
 });
 
-// INV-CLR-007 retired: ADR-065 decision 1 (confidence colour is a step at 0.80, INV-CLR-029).
+// INV-CLR-007 retired: ADR-066 decision 1 (confidence colour is a step at 0.80, INV-CLR-029).
 
 describe("INV-CLR-008 - sRGB gamut, and the painted value agrees with the coordinates", () => {
   const toRgb = converter("rgb");
@@ -363,6 +364,72 @@ describe("INV-CLR-010 - deterministic build, and the console file is the build's
     expect(consoleBytes.equals(readFileSync(DIST_CSS)), "tokens.generated.css == dist/tokens.css").toBe(true);
     expect(readGenerated(CONSOLE_CSS)).toBe(freshBuild().consoleFile);
   }, 60_000);
+
+  // From main (truth session 7, fix 5a64f97): the build builds when run, never when imported, and
+  // writes each artifact whole, so no reader of dist/ sees an empty or cut file.
+  const NAMES = ["tokens.css", "tokens.ts", "tailwind-preset.cjs", "tokens.json"];
+  const BUILD = join(ROOT, "build", "build.mjs");
+  // A checkout may hold the committed files with CRLF (core.autocrlf on Windows); the build writes LF.
+  const committed = (n) => readFileSync(join(ROOT, "dist", n), "utf8").replace(/\r\n/g, "\n");
+  const scratch = () => mkdtempSync(join(tmpdir(), "chromatic-build-"));
+
+  it("INV-CLR-010 importing the build writes nothing; running it builds", () => {
+    // The suite's files run in parallel and read dist/ as they load (tests/_load.mjs): a module
+    // that rebuilt dist/ on import raced them (SYNAPSE CI run 47050230364).
+    const watched = [...NAMES.map((n) => join(ROOT, "dist", n)), CONSOLE_CSS];
+    const before = watched.map((f) => statSync(f).mtimeMs);
+    const url = JSON.stringify(pathToFileURL(BUILD).href);
+    execFileSync(process.execPath, ["--input-type=module", "-e", `await import(${url});`]);
+    expect(watched.map((f) => statSync(f).mtimeMs)).toEqual(before);
+    const out = scratch();
+    try {
+      const said = execFileSync(process.execPath, [BUILD, "--out", out], { encoding: "utf8" });
+      expect(said).toContain("chromatic build OK");
+      NAMES.forEach((n) => expect(readFileSync(join(out, n), "utf8"), n).toBe(committed(n)));
+      // A build into another directory leaves the console's stylesheet alone.
+      expect(statSync(CONSOLE_CSS).mtimeMs).toBe(before[before.length - 1]);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("INV-CLR-010 a reader never sees part of an artifact while it is rebuilt", async () => {
+    // A child process rebuilds into a scratch directory for two seconds while this one parses
+    // tokens.json there, as tests/_load.mjs parses dist/. Measured with the old in-place writes:
+    // 421 of 11298 parses failed in 15 s (394 empty files, 27 cut at a write chunk).
+    const out = scratch();
+    try {
+      const url = JSON.stringify(pathToFileURL(BUILD).href);
+      execFileSync(process.execPath, [BUILD, "--out", out], { encoding: "utf8" });
+      const child = spawn(process.execPath, [
+        "--input-type=module",
+        "-e",
+        `const m = await import(${url}); const end = Date.now() + 2000;` +
+          ` while (Date.now() < end) m.build(${JSON.stringify(out)});`,
+      ]);
+      const exited = new Promise((done) => child.on("exit", done));
+      // A reader pauses about a millisecond between reads, as a real one does; the old in-place
+      // writes still left tokens.json empty or cut often enough to be seen (a plant shows it).
+      const pause = new Int32Array(new SharedArrayBuffer(4));
+      let reads = 0;
+      let failures = 0;
+      const end = Date.now() + 2200;
+      while (Date.now() < end) {
+        reads++;
+        try {
+          JSON.parse(readFileSync(join(out, "tokens.json"), "utf8"));
+        } catch {
+          failures++;
+        }
+        Atomics.wait(pause, 0, 0, 1);
+      }
+      expect(await exited).toBe(0);
+      expect(reads).toBeGreaterThan(100);
+      expect(failures).toBe(0);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  }, 20000);
 });
 
 describe("INV-CLR-011 - colour is never the sole channel", () => {
@@ -548,7 +615,7 @@ describe("INV-CLR-019 - the console file resolves every colour role in every the
   });
 });
 
-// INV-CLR-020's confidence-hue half retired: ADR-065 decision 1. The tier half stands.
+// INV-CLR-020's confidence-hue half retired: ADR-066 decision 1. The tier half stands.
 describe("INV-CLR-020 - tier ordering and neutrality, as a property", () => {
   const ALL = THEMES.flatMap((t) => [0, 1, 2].map((i) => [t, i]));
   it("INV-CLR-020 for every theme and adjacent tier pair, the lower tier is lighter and both are neutral", () => {

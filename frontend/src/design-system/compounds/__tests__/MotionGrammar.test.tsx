@@ -73,7 +73,7 @@ describe("FE-INV-040 — reduced-motion fallbacks preserve the information", () 
 
 // ─── ThemeToggle ────────────────────────────────────────────────────────────
 
-// ADR-065 3.2: the theme menu offers the five choices of THEME_CHOICES by label.
+// ADR-066 3.2: the theme menu offers the five choices of THEME_CHOICES by label.
 describe("ThemeToggle", () => {
   beforeEach(() => {
     useThemeStore.setState({ theme: "dark" });

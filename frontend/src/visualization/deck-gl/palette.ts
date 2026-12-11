@@ -7,7 +7,7 @@
 // Read it again after `onThemeChange` fires.
 //
 // Marks are neutral; attention and fault colour only values outside their limits
-// (ADR-065 3.7). A store at rest is quiet, never a cheerful green.
+// (ADR-066 3.7). A store at rest is quiet, never a cheerful green.
 
 import { type ColorRole, readRoleRgb } from "@lib/css-tokens";
 

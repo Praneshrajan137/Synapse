@@ -6,7 +6,7 @@ import { COLOR_ROLES } from "@lib/css-tokens";
 import { THEME_IDS } from "@state/theme.store";
 import { describe, expect, it } from "vitest";
 
-// The console binds to the generated token file and to nothing else (ADR-065 3.2).
+// The console binds to the generated token file and to nothing else (ADR-066 3.2).
 // The colour build writes `tokens.generated.css` and CI fails on a hand edit of it;
 // this test pins the other side of the seam: every role the code reads, every
 // variable the Tailwind config and global.css use, and every factor the colour
@@ -28,7 +28,7 @@ interface Declaration {
 function generatedCss(): string {
   if (!existsSync(GENERATED)) {
     throw new Error(
-      `${GENERATED} is absent: the colour build writes it (ADR-065 task 2.2), and the console binds to it`,
+      `${GENERATED} is absent: the colour build writes it (ADR-066 task 2.2), and the console binds to it`,
     );
   }
   return readFileSync(GENERATED, "utf8");

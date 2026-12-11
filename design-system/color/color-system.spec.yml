@@ -3,7 +3,7 @@
 #
 # Spec-first: this file is the single source of truth for the colour system's
 # laws. Every INV-CLR and MR-CLR id below names a runnable test in tests/,
-# enforced by scripts/check-spec-coverage.mjs. See ADR-025 and ADR-065.
+# enforced by scripts/check-spec-coverage.mjs. See ADR-025 and ADR-066.
 #
 # NOTE: filename is `.spec.yml` (not `spec.yaml`) so the repo's agent
 # `spec-validate` hook does NOT validate it against the agent schema
@@ -18,13 +18,13 @@ system_name: synapse-color
 version: "3.0.0"
 description: >
   Perceptual OKLCH design tokens for the SYNAPSE console and public site.
-  v3.0.0 (ADR-065, the perceptual language) supersedes ADR-048. Colour now
+  v3.0.0 (ADR-066, the perceptual language) supersedes ADR-048. Colour now
   means attention: four meaning roles earn it (attention, fault, verified,
   degraded), interactive marks what can be acted on, agent identity says who,
   and everything else is neutral, the brand included. The build resolves four
   governed themes (light, dark, light-hc, dark-hc) and writes the console's
   token file, so there is no hand copy. Confidence is a step at the 0.80 gate,
-  not a gradient (ADR-065 decision 1). Retired: surface.overlay, brand.*,
+  not a gradient (ADR-066 decision 1). Retired: surface.overlay, brand.*,
   state.*, confidence.*, hitl.*, the tier hue and the continuous confidence
   scale. The eight agent hues stay frozen.
 
@@ -34,7 +34,7 @@ principles:
       Orthogonal encoding: agent identity (nominal) maps to OKLCH hue, decision
       tier (ordinal) maps to lightness on a neutral ramp, and confidence maps to
       position on a gated track. Colour marks only the zone where a person
-      decides (ADR-065 decision 1).
+      decides (ADR-066 decision 1).
   - id: PR-CLR-002
     statement: >
       Colour means attention. A hue exists only for a meaning role (attention,
@@ -54,7 +54,7 @@ principles:
       that is not finite is unknown, never neutral (INV-CLR-029).
 
 thresholds:
-  # Contrast. WCAG 2.2 is normative; APCA is a second check (ADR-065 1.4).
+  # Contrast. WCAG 2.2 is normative; APCA is a second check (ADR-066 1.4).
   wcag_text_normal: 4.5
   wcag_text_hc: 7.0
   wcag_ui_component: 3.0
@@ -71,7 +71,7 @@ thresholds:
   semantic_min_deltaeok_cvd: 0.020
   # Tiers are neutral: lightness alone carries the order (I-8).
   tier_max_chroma: 0.01
-  # The I-5 gates. Colour changes at the high gate only (ADR-065 3.3).
+  # The I-5 gates. Colour changes at the high gate only (ADR-066 3.3).
   confidence_gate_low: 0.70
   confidence_gate_high: 0.80
   # Degraded is drained: visibly less saturated than every other meaning.
@@ -122,7 +122,7 @@ invariants:
     assertion: "for all themes: L(tier1) > L(tier2) > L(tier3) > L(tier4) and C(tier n) <= tier_max_chroma"
     severity: critical
 
-  # INV-CLR-007 retired: ADR-065 decision 1 (confidence colour is a step at 0.80, INV-CLR-029).
+  # INV-CLR-007 retired: ADR-066 decision 1 (confidence colour is a step at 0.80, INV-CLR-029).
 
   - id: "INV-CLR-008"
     description: "Every emitted colour is within the sRGB gamut in every theme, and its rgb255 and hex agree with its OKLCH value"
@@ -184,7 +184,7 @@ invariants:
     assertion: "for all themes m, for all colour tokens t: decl(block(m), cssVar(t)) == join(t[m].rgb255, ' '); the --color-* names of each block == the colour tokens of dist"
     severity: critical
 
-  # INV-CLR-020's confidence-hue half retired: ADR-065 decision 1. The tier half stands.
+  # INV-CLR-020's confidence-hue half retired: ADR-066 decision 1. The tier half stands.
   - id: "INV-CLR-020"
     description: "Property form of INV-CLR-006: for every theme and adjacent tier pair, the lower tier is lighter, and every tier is neutral (fast-check, at least 100 runs)"
     assertion: "for all themes, for all i in {1,2,3}: L(tier i) > L(tier i+1) and C(tier i) <= tier_max_chroma"
@@ -226,12 +226,12 @@ invariants:
     severity: critical
 
   - id: "INV-CLR-028"
-    description: "Agent hues are frozen: in every theme each agent's hue is within agent_max_hue_drift_deg of frozen_agent_hues. Lightness may move (ADR-065 3.2); hue may not"
+    description: "Agent hues are frozen: in every theme each agent's hue is within agent_max_hue_drift_deg of frozen_agent_hues. Lightness may move (ADR-066 3.2); hue may not"
     assertion: "for all agents a, for all themes: hue_distance(H(agent.a), frozen_agent_hues[a]) < agent_max_hue_drift_deg"
     severity: critical
 
   - id: "INV-CLR-029"
-    description: "Confidence colour is a step at the 0.80 gate (ADR-065 decision 1): confidenceRole returns attention on [0, 0.80), neutral on [0.80, 1] and unknown for NaN and +/-Infinity. Nothing about confidence is green"
+    description: "Confidence colour is a step at the 0.80 gate (ADR-066 decision 1): confidenceRole returns attention on [0, 0.80), neutral on [0.80, 1] and unknown for NaN and +/-Infinity. Nothing about confidence is green"
     assertion: "for all v in [0, confidence_gate_high): confidenceRole(v) == attention; for all v in [confidence_gate_high, 1]: neutral; for v in {NaN, +Infinity, -Infinity}: unknown (fast-check, at least 100 runs each)"
     severity: critical
 
@@ -260,7 +260,7 @@ metamorphic_relations:
     description: "Colour-vision-deficiency simulation preserves agent distinctness"
     transform: "apply deuteranopia, protanopia or tritanopia simulation to the agent palette of each of the four themes"
     expected: "agent colours remain mutually distinguishable (INV-CLR-005)"
-  # MR-CLR-003 retired: ADR-065 decision 1 (confidence has no hue axis to advance along).
+  # MR-CLR-003 retired: ADR-066 decision 1 (confidence has no hue axis to advance along).
   - id: "MR-CLR-004"
     description: "Degradation (chroma rationing) preserves identity"
     transform: "apply any factor.agentstate scalar f < 1 to an agent identity colour: (L, C, H) -> (L, C*f, H), in each of the four themes"
@@ -312,7 +312,7 @@ palettes:
     encoding: hue
     members: [demand-prophet, routing-navigator, inventory-sentinel, freshness-guardian, pricing-oracle, disruption-shield, supplier-trust, sustainability-agent, rest]
   confidence:
-    description: "Confidence has no colours of its own: below the 0.80 gate it takes the attention role, at or above it is neutral, and a value that is not finite is unknown (ADR-065 decision 1)"
+    description: "Confidence has no colours of its own: below the 0.80 gate it takes the attention role, at or above it is neutral, and a value that is not finite is unknown (ADR-066 decision 1)"
     encoding: step
     members: [attention, neutral, unknown]
   processstate:

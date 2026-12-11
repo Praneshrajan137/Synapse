@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
-// The theme choice and its resolution (ADR-065 3.2; the ids and labels are
+// The theme choice and its resolution (ADR-066 3.2; the ids and labels are
 // .kiro/specs/perceptual-language/tasks.md section 2.0).
 //
 // A reader chooses one of five options. `system` follows the OS through

@@ -1,5 +1,5 @@
 {
-  "$description": "SYNAPSE Chromatic v3.0.0 (ADR-065 section 3.2) - semantic roles, the only tokens components use. A value is one string for every theme, or an object with light and dark and optionally light-hc and dark-hc; a missing hc branch inherits light (light-hc) or dark (dark-hc). The build gamut-maps each value in sRGB, and the colour gates decide whether it is final.",
+  "$description": "SYNAPSE Chromatic v3.0.0 (ADR-066 section 3.2) - semantic roles, the only tokens components use. A value is one string for every theme, or an object with light and dark and optionally light-hc and dark-hc; a missing hc branch inherits light (light-hc) or dark (dark-hc). The build gamut-maps each value in sRGB, and the colour gates decide whether it is final.",
   "color": {
     "$type": "color",
     "surface": {
@@ -87,7 +87,7 @@
     "overlay": { "$type": "shadow", "$value": { "light": "0 8px 24px rgb(0 0 0 / 0.14)", "dark": "0 8px 24px rgb(0 0 0 / 0.5)", "light-hc": "none", "dark-hc": "none" } }
   },
   "motion": {
-    "$description": "Motion marks what changed or what needs a person, then stops (ADR-065 3.5). Under prefers-reduced-motion every duration is 0ms and attention-iterations is 0. attention is one pulse period: 3 iterations of 1500 ms run 4.5 s at 0.67 Hz.",
+    "$description": "Motion marks what changed or what needs a person, then stops (ADR-066 3.5). Under prefers-reduced-motion every duration is 0ms and attention-iterations is 0. attention is one pulse period: 3 iterations of 1500 ms run 4.5 s at 0.67 Hz.",
     "$type": "duration",
     "feedback": { "$value": "80ms" },
     "enter": { "$value": "160ms" },
@@ -112,7 +112,7 @@
     "lg": { "$value": "8px" }
   },
   "factor": {
-    "$description": "Agent process-state grammar (ADR-044): identity hue is FROZEN (INV-CLR-012); what an agent is DOING is encoded as chroma rationing - a scalar factor applied to the identity colour's chroma (the rationedAgentColor pattern). Strictly monotone with cognitive activity (INV-CLR-017): an interrupted agent is nearly achromatic, an acting agent burns at full identity. escalated stays at full chroma; v3.0.0 (ADR-065) carries the urgency in the attention role and the bounded attention pulse, not in a chroma change. The Atlas Console Elevation canonical Agent-State Model (Req 2.7, INV-CLR-017) extends this grammar to every observable lifecycle state; each factor is authored HERE (never invented in TS), and every factor is strictly > 0 so identity hue is never chroma-drained to neutral gray - including the interrupting/failing states (interrupting floor = 0.25).",
+    "$description": "Agent process-state grammar (ADR-044): identity hue is FROZEN (INV-CLR-012); what an agent is DOING is encoded as chroma rationing - a scalar factor applied to the identity colour's chroma (the rationedAgentColor pattern). Strictly monotone with cognitive activity (INV-CLR-017): an interrupted agent is nearly achromatic, an acting agent burns at full identity. escalated stays at full chroma; v3.0.0 (ADR-066) carries the urgency in the attention role and the bounded attention pulse, not in a chroma change. The Atlas Console Elevation canonical Agent-State Model (Req 2.7, INV-CLR-017) extends this grammar to every observable lifecycle state; each factor is authored HERE (never invented in TS), and every factor is strictly > 0 so identity hue is never chroma-drained to neutral gray - including the interrupting/failing states (interrupting floor = 0.25).",
     "agentstate": {
       "$type": "number",
       "interrupted": { "$value": 0.25 },

@@ -1,5 +1,5 @@
 {
-  "$description": "SYNAPSE Chromatic - agent identity registry (FROZEN, INV-CLR-012). One hue per agent: nominal data on the OKLCH hue axis. Lightness is staggered across the eight so they stay distinct under colour-vision-deficiency simulation (INV-CLR-005). light is the deep variant for light surfaces and dark the bright variant for dark surfaces; light-hc and dark-hc inherit them. v3.0.0 (ADR-065): an agent's lightness may move only to reach 3:1 against canvas and panel, and its hue never moves. Changing a hue needs a version bump and an ADR supersede note.",
+  "$description": "SYNAPSE Chromatic - agent identity registry (FROZEN, INV-CLR-012). One hue per agent: nominal data on the OKLCH hue axis. Lightness is staggered across the eight so they stay distinct under colour-vision-deficiency simulation (INV-CLR-005). light is the deep variant for light surfaces and dark the bright variant for dark surfaces; light-hc and dark-hc inherit them. v3.0.0 (ADR-066): an agent's lightness may move only to reach 3:1 against canvas and panel, and its hue never moves. Changing a hue needs a version bump and an ADR supersede note.",
   "ref": {
     "$type": "color",
     "agent": {
@@ -20,7 +20,7 @@
         "$value": { "light": "oklch(0.56 0.155 145)", "dark": "oklch(0.790 0.160 145)" }
       },
       "pricing_oracle": {
-        "$description": "Economic value - deep blue-violet (re-hued off amber-gold in v2.0.0, ADR-048). Placed in the wide H248..H292 gap with a strongly staggered lightness so it stays >= 20 deg and CVD-distinct from routing_navigator (azure H248) and demand_prophet (indigo-violet H292). v3.0.0 (ADR-065): dark L 0.50 -> 0.54 so the mark reaches 3:1 on the dark panel; hue and chroma unchanged.",
+        "$description": "Economic value - deep blue-violet (re-hued off amber-gold in v2.0.0, ADR-048). Placed in the wide H248..H292 gap with a strongly staggered lightness so it stays >= 20 deg and CVD-distinct from routing_navigator (azure H248) and demand_prophet (indigo-violet H292). v3.0.0 (ADR-066): dark L 0.50 -> 0.54 so the mark reaches 3:1 on the dark panel; hue and chroma unchanged.",
         "$value": { "light": "oklch(0.37 0.200 270)", "dark": "oklch(0.540 0.190 270)" }
       },
       "disruption_shield": {

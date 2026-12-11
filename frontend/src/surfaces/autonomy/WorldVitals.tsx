@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
  *   - an unreachable world says so, never a fabricated snapshot;
  *   - the world is ALWAYS labeled synthetic (it is a simulation, not commerce).
  *
- * ADR-065 3.7: a vital outside its limit is attention; every other vital is
+ * ADR-066 3.7: a vital outside its limit is attention; every other vital is
  * neutral. A stalled or unreachable world runs on reduced information, so it is
  * degraded and marked ▲.
  */

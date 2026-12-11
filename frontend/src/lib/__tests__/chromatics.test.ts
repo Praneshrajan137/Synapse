@@ -11,7 +11,7 @@ import {
   rationedAgentColor,
 } from "../chromatics";
 
-// ADR-065 3.3: the I-5 policy is a step function, so confidence colour is a step
+// ADR-066 3.3: the I-5 policy is a step function, so confidence colour is a step
 // at the 0.80 gate and never a gradient. Agent identity is rationed toward the
 // quiet `agent-rest` role, and every colour these helpers return is a role
 // reference (INV-CLR-009).

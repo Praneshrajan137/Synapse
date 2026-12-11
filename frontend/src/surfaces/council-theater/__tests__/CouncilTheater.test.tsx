@@ -79,7 +79,7 @@ describe("CouncilTheater surface", () => {
     expect(alert).toHaveTextContent(/not found/);
   });
 
-  // ADR-065 3.9: a failed load is a fault; being offline is "not receiving",
+  // ADR-066 3.9: a failed load is a fault; being offline is "not receiving",
   // which is neutral, so the two never share the fault colour.
   it("draws a failed load as a fault and being offline as neutral", () => {
     queryState.value = { isLoading: false, isError: true, error: new Error("not found") };

@@ -71,7 +71,7 @@ invariants:
       one-click route to the audit row. The TierBadge is a neutral badge
       whose pip carries the tier on the neutral lightness ramp (I-8). The
       ConfidenceChip always shows the two-decimal number and takes the
-      attention role only below the 0.80 gate, never green (ADR-065 3.3).
+      attention role only below the 0.80 gate, never green (ADR-066 3.3).
       Enforced via visual-regression and a11y label probes.
     implementations:
       - frontend/src/surfaces/decision-theater/DecisionTheater.tsx
@@ -112,7 +112,7 @@ invariants:
     mirrors: I-5
     description: >
       When confidence is below the 0.70 gate, where an approval also needs
-      a reason (ADR-065 3.3), Reject receives default keyboard focus in the
+      a reason (ADR-066 3.3), Reject receives default keyboard focus in the
       escalation card's action bar, so a reflexive Enter cannot approve; at
       or above that gate Approve does. An unknown confidence counts as below
       the gate (isBelowThreshold).
@@ -592,7 +592,7 @@ invariants:
       generator's "synthetic-" order prefix, owned by
       packages/synapse_common/synthetic.py) always renders the
       SyntheticBadge: a dashed outline, the glyph ◌ and a text label, in
-      neutral text. No colour carries it (ADR-065 decision 2 retired the
+      neutral text. No colour carries it (ADR-066 decision 2 retired the
       synthetic hue), so demo traffic is distinguishable from real commerce
       under CVD, grayscale, or print.
     implementations:
@@ -665,7 +665,7 @@ invariants:
     mirrors: INV-CLR-011, INV-CLR-013, ADR-044
     description: >
       Motion marks a change or a need for a person, then stops: nothing
-      loops (ADR-065 3.5). A row or overlay that arrives plays motion.enter
+      loops (ADR-066 3.5). A row or overlay that arrives plays motion.enter
       once, and a pending review item plays the bounded attention pulse
       (three 1,500 ms iterations, 4.5 s in all). Every state keeps its
       information when prefers-reduced-motion zeroes the motion tokens:
@@ -677,7 +677,7 @@ invariants:
       class names and the attention pulse's iterations. framer-motion's two
       remaining uses (ConsensusChoreography, ProposalConstellation) set
       their own timing and honour reduced motion through useReducedMotion
-      until stage 5 removes the library (ADR-065 decision 8). The no-animate
+      until stage 5 removes the library (ADR-066 decision 8). The no-animate
       exclusion set - prose being read (.syn-prose / [data-reading]) and the
       keyboard focus target (:focus-visible) - is declared and honoured in
       global.css so those elements never animate regardless of preference.
@@ -1320,7 +1320,7 @@ invariants:
       (INV-CLR-011): autonomous is a SOLID neutral outline with the glyph
       ⟳ and "Self-initiated", synthetic is the dashed SyntheticBadge, and
       an operator decision carries no badge. Neither badge takes a colour
-      (ADR-065 decision 2 retired the synthetic hue and the brand token).
+      (ADR-066 decision 2 retired the synthetic hue and the brand token).
       Conflating "the system decided on its own" with "staged traffic" is
       the exact lie this prevents.
     implementations:

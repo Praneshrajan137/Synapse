@@ -17,7 +17,7 @@ import {
   storeFillColor,
 } from "../palette";
 
-// The map's WebGL palette is read from the generated colour roles (ADR-065 3.2) and
+// The map's WebGL palette is read from the generated colour roles (ADR-066 3.2) and
 // holds no colour of its own. jsdom loads no stylesheet, so each test sets the roles
 // on <html>, each to its own channels, so a mark read from the wrong role shows.
 

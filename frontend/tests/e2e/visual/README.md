@@ -16,7 +16,7 @@ already in the stack. **No paid visual-diffing SaaS is used** (Req 14.6, 20.2).
 | decision-theater  | `/decisions`  | light-hc   |
 | audit-vault       | `/audit`      | dark-hc    |
 
-Each of the four themes (ADR-065 3.2) is captured on at least one Surface, so
+Each of the four themes (ADR-066 3.2) is captured on at least one Surface, so
 a colour-role regression in any theme is caught (Req 14.5). Mission Control is
 not captured yet: against the backendless preview its live regions never reach
 a stable frame (see the RATCHET note on `VISUAL_TARGETS`).

@@ -1,6 +1,6 @@
 // Feature: atlas-console-elevation, Property 27: Motion is never the sole information channel
 //
-// Property 27 (Validates: Requirements 6.2, 6.3), under ADR-065's motion grammar (3.5):
+// Property 27 (Validates: Requirements 6.2, 6.3), under ADR-066's motion grammar (3.5):
 // motion says what changed or what needs a person, and then stops. Nothing loops.
 //
 // The four states Req 6.3 names, and what carries each:
@@ -35,7 +35,7 @@ import "@i18n/index";
 
 type AnimatedState = "acting-pulse" | "synthetic-pulse" | "escalation-beacon" | "decision-arrival";
 
-/** The motion each state may carry; `null` means none at all (ADR-065 3.5). */
+/** The motion each state may carry; `null` means none at all (ADR-066 3.5). */
 const ANIMATION_CLASS: Record<AnimatedState, string | null> = {
   "acting-pulse": null,
   "synthetic-pulse": null,

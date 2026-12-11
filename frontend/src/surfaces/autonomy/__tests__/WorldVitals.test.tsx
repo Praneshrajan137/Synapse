@@ -41,7 +41,7 @@ describe("WorldVitals", () => {
     expect(screen.getByText(/world unreachable/i)).toBeInTheDocument();
   });
 
-  // ADR-065 3.7: only a value outside its limit takes a meaning colour, and a
+  // ADR-066 3.7: only a value outside its limit takes a meaning colour, and a
   // world that cannot be read is degraded (reduced information), not a fault.
   it("colours only a vital outside its limit, as attention", () => {
     render(<WorldVitals worlds={[vital({ fillRate: 0.85 })]} />);

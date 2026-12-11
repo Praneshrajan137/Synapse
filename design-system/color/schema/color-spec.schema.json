@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://synapse.local/schema/color-spec.schema.json",
   "title": "SYNAPSE Chromatic System Specification",
-  "description": "Schema for color-system.spec.yml (SDD layer), Chromatic v3.0.0 (ADR-065). Distinct from the agent spec.yaml schema by design - see ADR-025.",
+  "description": "Schema for color-system.spec.yml (SDD layer), Chromatic v3.0.0 (ADR-066). Distinct from the agent spec.yaml schema by design - see ADR-025.",
   "type": "object",
   "required": ["system_name", "version", "description", "invariants", "thresholds", "frozen_agent_hues", "palettes"],
   "additionalProperties": false,

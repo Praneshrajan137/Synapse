@@ -2,7 +2,7 @@ import { Pulse } from "@ds/compounds/Pulse";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-describe("Pulse holds still (ADR-065 3.5)", () => {
+describe("Pulse holds still (ADR-066 3.5)", () => {
   it("carries no animation: nothing in the dial loops or breathes", () => {
     const { container } = render(
       <Pulse rate={60} confidence={0.88} tierMix={{ tier_1: 3, tier_4: 1 }} />,
@@ -21,7 +21,7 @@ describe("Pulse holds still (ADR-065 3.5)", () => {
   });
 });
 
-describe("Pulse confidence colour is a step at the 0.80 gate (ADR-065 3.3)", () => {
+describe("Pulse confidence colour is a step at the 0.80 gate (ADR-066 3.3)", () => {
   it("is attention below the gate, neutral at or above it, unknown with no signal", () => {
     const role = (confidence: number | null): string | null =>
       render(<Pulse rate={1} confidence={confidence} />)

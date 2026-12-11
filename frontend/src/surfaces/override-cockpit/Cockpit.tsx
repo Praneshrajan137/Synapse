@@ -143,7 +143,7 @@ export function Cockpit() {
         <div className="flex items-center gap-2">
           <ConnectionPill state={ws.state} />
           {/* A pending escalation means a person is needed: attention while
-              any wait, neutral at zero (ADR-065 3.1). */}
+              any wait, neutral at zero (ADR-066 3.1). */}
           <Badge
             tone={pending.length > 0 ? "attention" : "neutral"}
             aria-label={`${pending.length} pending escalations`}

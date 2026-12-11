@@ -76,7 +76,7 @@ const SIGNAL_READ: Record<CalibrationSummary["signal"], string> = {
 
 // The read is the operator's own pattern against the machine's own estimate,
 // never against scored outcomes, so "calibrated" is neutral, not verified
-// (ADR-065 3.1: green only for evidence). The two watches ask the operator to
+// (ADR-066 3.1: green only for evidence). The two watches ask the operator to
 // look again, which is attention.
 const SIGNAL_TONE: Record<CalibrationSummary["signal"], string> = {
   calibrated: "text-ink-muted",

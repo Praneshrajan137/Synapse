@@ -7,12 +7,12 @@ import { useMemo } from "react";
  * Pulse - the decision rate, the agents' aggregate confidence and the tier mix, as one
  * dial.
  *
- * ADR-065 3.5: motion says what changed or what needs a person, and then stops. This
+ * ADR-066 3.5: motion says what changed or what needs a person, and then stops. This
  * dial used to breathe forever, even at "no signal", so a still system looked busy. It
  * is static now: the numerals and the zone word carry the state, and the ring shows the
  * tier mix.
  *
- * ADR-065 3.3: confidence colour is a step, not a gradient. Below the 0.80 gate the
+ * ADR-066 3.3: confidence colour is a step, not a gradient. Below the 0.80 gate the
  * ring takes the attention colour, because a person decides there. At or above the gate
  * it is neutral, because an agent's own estimate is not assurance. With no signal it is
  * the unknown border. Nothing is green.
@@ -35,7 +35,7 @@ const ZONE_WORD = {
   autonomous: "autonomous",
 } as const;
 
-/** The ring's colour by confidence role (ADR-065 3.3). */
+/** The ring's colour by confidence role (ADR-066 3.3). */
 const ROLE_STROKE = {
   attention: "rgb(var(--color-attention-base))",
   neutral: "rgb(var(--color-text-secondary))",

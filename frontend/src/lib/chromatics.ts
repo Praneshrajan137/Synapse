@@ -1,4 +1,4 @@
-// Confidence and agent identity, as colour roles (ADR-065 3.2 and 3.3).
+// Confidence and agent identity, as colour roles (ADR-066 3.2 and 3.3).
 //
 // Confidence colour is a STEP at the I-5 autonomy gate, never a gradient. The
 // system treats the values either side of the gate in opposite ways, so a

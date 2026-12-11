@@ -7,7 +7,7 @@
 // refuses rather than guesses: a role that is missing or malformed throws a typed
 // `TokenUnavailableError`, and no colour is ever invented here (I-7).
 //
-// The roles are the colour variables of `src/styles/tokens.generated.css` (ADR-065
+// The roles are the colour variables of `src/styles/tokens.generated.css` (ADR-066
 // 3.2). Each holds sRGB channels "R G B"; CSS uses it as rgb(var(--color-surface-canvas)).
 
 /** Every colour role the generated token file declares in each theme block. */

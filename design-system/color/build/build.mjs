@@ -4,13 +4,21 @@
 // Compiles the DTCG token JSON (the domain model) into four delivery
 // artifacts in dist/, and writes the console's token stylesheet,
 // frontend/src/styles/tokens.generated.css, with the same bytes as
-// dist/tokens.css (ADR-065 3.2: no hand copy). Deterministic: the same JSON
+// dist/tokens.css (ADR-066 3.2: no hand copy). Deterministic: the same JSON
 // in gives byte-identical files out (INV-CLR-010). Run via `npm run build`
 // or `make tokens-build`.
+//
+// It builds when run, never when imported, and each artifact is written
+// whole: to a temporary file beside it, then renamed over it. A reader of
+// dist/ sees the old file or the new one, never a part. Before, importing this
+// module rebuilt dist/ with writeFileSync (truncate, then write), and the test
+// suite's files run in parallel: tests/_load.mjs read an empty tokens.json once
+// in CI ("Unexpected end of JSON input", SYNAPSE CI run 47050230364), and a
+// reader racing the build failed 421 of 11298 parses in 15 s (truth session 7).
 // ============================================================================
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, renameSync, rmSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { loadTokens, resolveAll, THEMES } from "./resolve.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -152,7 +160,7 @@ function emitCss(m) {
   const ringWidth = requireThemed(m, "focus.ring-width");
 
   return `${banner}
-/* SYNAPSE Chromatic System v${VERSION} (ADR-065).
+/* SYNAPSE Chromatic System v${VERSION} (ADR-066).
  * Each colour is an sRGB channel triple "R G B": write
  * rgb(var(--color-surface-panel)), or rgb(var(--color-surface-panel) / 0.4)
  * for alpha. Themes are set as <html data-theme>: light, dark, light-hc or
@@ -224,7 +232,7 @@ function emitTs(m) {
   const themes = THEMES.map((t) => JSON.stringify(t)).join(", ");
 
   return `${banner}
-// SYNAPSE Chromatic System v${VERSION} (ADR-065) - typed token API.
+// SYNAPSE Chromatic System v${VERSION} (ADR-066) - typed token API.
 // Each colour carries css (oklch), hex and rgb per theme. The CSS variables
 // hold sRGB channels, so a style names a role as rgb(var(--color-...)).
 
@@ -286,7 +294,7 @@ export function confidenceZone(value: number): "low" | "escalation" | "autonomou
 export type ConfidenceRole = "attention" | "neutral" | "unknown";
 
 /**
- * Colour role of a confidence value (ADR-065 3.3): attention below the 0.80
+ * Colour role of a confidence value (ADR-066 3.3): attention below the 0.80
  * gate, where a person decides; neutral at or above it, never green; unknown
  * when the value is not a finite number.
  */
@@ -325,7 +333,7 @@ function emitTailwind(m) {
     },
   };
   return `${banner}
-// SYNAPSE Chromatic System v${VERSION} (ADR-065) - Tailwind preset.
+// SYNAPSE Chromatic System v${VERSION} (ADR-066) - Tailwind preset.
 // Colours bind to the channel variables, so opacity modifiers work:
 // bg-attention-subtle/50 is rgb(var(--color-attention-subtle) / 0.5).
 module.exports = ${JSON.stringify(preset, null, 2)};
@@ -358,26 +366,79 @@ function emitJson(m) {
   return JSON.stringify(doc, null, 2) + "\n";
 }
 
-/** Write every artifact; returns the absolute paths written. */
-function build() {
+/** How many times a rename over an artifact is tried before its error is thrown. */
+const RENAME_TRIES = 20;
+
+/** Sleep `ms` milliseconds, synchronously: the build is synchronous. */
+const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/** Rename `temporary` over `path`. Windows refuses (EPERM, EACCES, EBUSY) while another process has
+ * `path` open, as a reader of dist/ may (measured: the first version of this build crashed so, in a
+ * reader's race, on Windows), so the rename is tried again with Full Jitter (ADR-016),
+ * random(0, min(50, 2 * 2^attempt)) ms. POSIX never refuses. */
+function renameOver(temporary, path) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(temporary, path);
+      return;
+    } catch (error) {
+      const locked = ["EPERM", "EACCES", "EBUSY"].includes(error.code);
+      if (!locked || attempt >= RENAME_TRIES - 1) throw error;
+      sleepSync(Math.random() * Math.min(50, 2 * 2 ** attempt));
+    }
+  }
+}
+
+/** Write `content` to `path` whole: a temporary file in the same directory, renamed over it. */
+function writeWhole(path, content) {
+  const temporary = `${path}.${process.pid}.tmp`;
+  try {
+    writeFileSync(temporary, content, "utf8");
+    renameOver(temporary, path);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
+
+/** Write every artifact; returns the absolute paths written. The four dist artifacts go to `outDir`
+ * (dist/ by default). The console's token stylesheet is written only by a build into dist/: a build
+ * into another directory (`--out`, or a test's scratch directory) leaves the frontend tree alone. */
+function build(outDir = DIST) {
   const m = model();
   const css = emitCss(m);
   const artifacts = [
-    [join(DIST, "tokens.css"), css],
-    [join(DIST, "tokens.ts"), emitTs(m)],
-    [join(DIST, "tailwind-preset.cjs"), emitTailwind(m)],
-    [join(DIST, "tokens.json"), emitJson(m)],
-    [CONSOLE_CSS, css],
+    [join(outDir, "tokens.css"), css],
+    [join(outDir, "tokens.ts"), emitTs(m)],
+    [join(outDir, "tailwind-preset.cjs"), emitTailwind(m)],
+    [join(outDir, "tokens.json"), emitJson(m)],
   ];
+  if (resolve(outDir) === resolve(DIST)) artifacts.push([CONSOLE_CSS, css]);
   for (const [file, content] of artifacts) {
     mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, content, "utf8");
+    writeWhole(file, content);
   }
   return artifacts.map(([file]) => file);
 }
 
-const written = build();
-const shown = written.map((f) => relative(REPO, f).replace(/\\/g, "/"));
-process.stdout.write(`chromatic build OK - ${shown.join(", ")}\n`);
+/** Whether this module is the script node was asked to run, compared by real path, so a link or
+ * junction in the path cannot turn `npm run build` into a silent no-op. */
+function isEntryScript() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
+  } catch {
+    return false;
+  }
+}
+
+// Only when run (`node build/build.mjs [--out <dir>]`), never on import.
+if (isEntryScript()) {
+  const args = process.argv.slice(2);
+  const at = args.indexOf("--out");
+  const outDir = at >= 0 && args[at + 1] ? resolve(args[at + 1]) : DIST;
+  const written = build(outDir);
+  const shown = written.map((f) => relative(REPO, f).replace(/\\/g, "/"));
+  process.stdout.write(`chromatic build OK - ${shown.join(", ")}\n`);
+}
 
 export { build, model, DIST, CONSOLE_CSS };

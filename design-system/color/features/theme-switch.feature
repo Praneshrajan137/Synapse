@@ -1,4 +1,4 @@
-# Behaviour spec, Chromatic v3.0.0 (ADR-065 3.2). Verified by
+# Behaviour spec, Chromatic v3.0.0 (ADR-066 3.2). Verified by
 # tests/invariants.test.mjs (INV-CLR-001, INV-CLR-002, INV-CLR-003,
 # INV-CLR-010, INV-CLR-013, INV-CLR-019, INV-CLR-026) and
 # tests/metamorphic.test.mjs (MR-CLR-001). Applying the theme before first

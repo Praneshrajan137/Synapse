@@ -1,6 +1,6 @@
-# Tasks: the console's perceptual language (ADR-065)
+# Tasks: the console's perceptual language (ADR-066)
 
-The design lives in `docs/adr/ADR-065-the-perceptual-language.md`. This file is the ledger: each task's body, its acceptance check, and its state.
+The design lives in `docs/adr/ADR-066-the-perceptual-language.md`. This file is the ledger: each task's body, its acceptance check, and its state.
 
 **Rules**
 - A task is discharged (`[x]`) only when the CI check it names has passed on a pushed commit. Authored but not discharged is `[~]`; `[~]` counts zero.
@@ -26,7 +26,7 @@ The design lives in `docs/adr/ADR-065-the-perceptual-language.md`. This file is 
     - A posture with open breakers (the DegradedBanner) is not seedable with today's harness. The 503 cell shows data degradation, not posture degradation.
   - *Discharged* by run 46831296457: all 12 state cells passed, and each Overview fault cell fails unless its universal state renders.
 - [x] 1.3 **CI job.** Add the `perceptual-grid` job and a `workflow_dispatch` trigger to `.github/workflows/frontend.yml`. Declare its blocking steps where the repository requires it, and regenerate `docs/state/GATE_SURFACE.md`.
-  - *Authored.* The job has no `needs`, so it runs even when unit tests are red. Its two run steps are declared blocking in `blocking-steps.yaml` (requirement ADR-065), and `GATE_SURFACE.md` is regenerated.
+  - *Authored.* The job has no `needs`, so it runs even when unit tests are red. Its two run steps are declared blocking in `blocking-steps.yaml` (requirement ADR-066), and `GATE_SURFACE.md` is regenerated.
   - Local results: `actionlint` clean; `workflow_shape_truth` and `gate_surface --check` pass; `required_checks_truth`, `command_path_truth`, `task_claim_truth` and `ratchet_truth` pass.
   - *Discharged:* the job ran on PR #122 (runs 46807953676, 46818923908 and 46831296457) and failed the PR when its comparator failed. It is pinned to `ubuntu-24.04`, as PR #114 pins the others, because Playwright does not support chromium on `ubuntu-latest` (26.04).
 - [x] 1.4 **The check can fail.** A self-test cell renders planted low-contrast text, and the run fails unless axe reports it.
@@ -39,7 +39,7 @@ The design lives in `docs/adr/ADR-065-the-perceptual-language.md`. This file is 
   - Procedure 3's first run (46840348141) still disagreed with the earlier runs by one looping animation on one cell, because a queue row's state depended on wall-clock time. Procedure 4 fixes the page clock at one instant and waits for every finite animation to end before the motion sample. Its first run, 46842823739, is committed as the baseline: `axeNodes` 1369, `smallText` 8024, `smallTargets` 453, `reflowRegions` 45, `infiniteAnimations` 397, `idleMovers` 397. 1.5 discharges when the next run on unchanged code passes against it.
   - *Discharged:* run 46844217587, on a commit that changed only this file, the ADR and the baseline, measured all six totals equal to the baseline and printed "OK: no total rose". The comparator failing a rise was shown by run 46818923908.
 - [x] 1.6 **Eyes used.** The main session downloads the artifact and reads the screenshots. It records the start column of the ADR's calibration table from the measured totals.
-  - *Discharged:* the screenshots of run 46807953676 were read. The offline-state cell shows "Firehose live" and every agent "LIVE" in green while the browser is offline, which renders ADR claims 3 to 5. The measured start is the table after ADR-065 section 2's calibration table, from run 46831296457.
+  - *Discharged:* the screenshots of run 46807953676 were read. The offline-state cell shows "Firehose live" and every agent "LIVE" in green while the browser is offline, which renders ADR claims 3 to 5. The measured start is the table after ADR-066 section 2's calibration table, from run 46831296457.
 
 ## Stage 2: Foundation (branch `feat/perceptual-foundation`, stacked on stage 1, PR 2)
 
@@ -224,7 +224,7 @@ The resulting scale is `xs` 12/16, `sm` 14/20, `base` 16/24, `xl` 20/28, `2xl` 2
 ### 2.1 to 2.8
 
 - [x] 2.1 **Colour system v3** (`design-system/color/**` and the chromatic job in `ci.yml`). Includes:
-  - roles and values from ADR-065 section 3.2;
+  - roles and values from ADR-066 section 3.2;
   - four resolved themes;
   - the generated console file;
   - invariants changed as the ADR's table says;
@@ -233,7 +233,7 @@ The resulting scale is `xs` 12/16, `sm` 14/20, `base` 16/24, `xl` 20/28, `2xl` 2
   - the CI artifact of generated files.
 
   Demo: the chromatic job runs every listed invariant over four themes.
-  - *Discharged:* the colour suite passed 101 of 101 in CI runs 46819319126 and 46835038531 (chromatic job, version 3.0.0), and `lint-hex` over `frontend/src` printed "OK: no colour literals" in the second. The lightness values the gates moved from the ADR's targets are listed in ADR-065 3.2.
+  - *Discharged:* the colour suite passed 101 of 101 in CI runs 46819319126 and 46835038531 (chromatic job, version 3.0.0), and `lint-hex` over `frontend/src` printed "OK: no colour literals" in the second. The lightness values the gates moved from the ADR's targets are listed in ADR-066 3.2.
 - [x] 2.2 **Generated files committed** from the chromatic job's artifact, after which `git diff --exit-code` passes on `dist/` and on `frontend/src/styles/tokens.generated.css`.
   - *Discharged:* committed unedited from run 46819319126's `chromatic-generated` artifact; the freshness step passed in run 46835038531.
 - [x] 2.3 **Frontend foundation.** Covers:
@@ -270,7 +270,7 @@ Not measured: type-checking and the tests. Both are CI-only (I-0). Resume 2.4 an
   - Ship their licence with them.
   - Check in CI that tabular figures are present and that first-render font bytes are 120 KB or less.
   - If either check fails, keep Inter and record why in the ADR.
-  - *Discharged:* every check passed, so Atkinson ships (ADR-065 3.4 records the measurements). `fonts.test.ts` passed in run 46835038785.
+  - *Discharged:* every check passed, so Atkinson ships (ADR-066 3.4 records the measurements). `fonts.test.ts` passed in run 46835038785.
 - [x] 2.8 **Close the stage.**
   - The three visual baselines are regenerated through the bot path and inspected.
   - CLAUDE.md's Chromatic System Rules are reworded under decision 1.
@@ -310,4 +310,4 @@ The scope and acceptance checks are ADR-065 section 8, stage 3. Each task's Demo
 
 ## Stages 4 to 6
 
-Their scope and acceptance checks are in ADR-065 section 8. Each stage's task bodies are written here when the stage opens.
+Their scope and acceptance checks are in ADR-066 section 8. Each stage's task bodies are written here when the stage opens.

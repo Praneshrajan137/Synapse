@@ -31,7 +31,7 @@ export function AuditPreview({ message, pendingAction, pendingReason }: AuditPre
       <header className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-semibold text-ink">Audit preview</h2>
         {/* A preview of a row not yet written: neutral. Only a recorded row
-            earns verified (ADR-065 3.9). */}
+            earns verified (ADR-066 3.9). */}
         <span className="text-xs text-ink-muted">Will INSERT</span>
       </header>
       <dl className="space-y-1.5 text-xs">

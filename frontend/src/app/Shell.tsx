@@ -36,7 +36,7 @@ export function Shell() {
   );
   return (
     <div className="flex h-screen flex-col bg-canvas text-ink">
-      {/* ADR-065: a flat panel bar with a hairline bottom border; the active
+      {/* ADR-066: a flat panel bar with a hairline bottom border; the active
           nav item carries the interactive underline rail, and the pending
           count is attention (a person is needed), never fault.
           Below `lg` the bar wraps instead of running past the viewport

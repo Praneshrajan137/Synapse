@@ -3,7 +3,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// ADR-065 stage 2 (task 2.6): no retired token, class or helper remains. Tailwind
+// ADR-066 stage 2 (task 2.6): no retired token, class or helper remains. Tailwind
 // generates nothing for a class it does not know, so a retired class fails silently
 // in the browser; this test makes it fail loudly here instead. The replacements are
 // the tables of section 2.0 in .kiro/specs/perceptual-language/tasks.md.

@@ -1079,7 +1079,7 @@ jobs:
         # `git status --porcelain` rather than `git diff`: a diff cannot see an untracked file, so
         # the first build of frontend/src/styles/tokens.generated.css would pass unseen. Any line
         # printed here (modified, deleted or untracked) means a committed generated file is not
-        # what the build writes, a hand edit included (ADR-065 stage 2). The repair is to commit
+        # what the build writes, a hand edit included (ADR-066 stage 2). The repair is to commit
         # the files of this run's `chromatic-generated` artifact.
         run: |
           stale="$(git status --porcelain -- design-system/color/dist frontend/src/styles/tokens.generated.css)"

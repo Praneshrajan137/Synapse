@@ -1,4 +1,4 @@
-/* Self-hosted faces (ADR-065 3.4; sources, hashes and OFL licensing in public/fonts/FONTS.md).
+/* Self-hosted faces (ADR-066 3.4; sources, hashes and OFL licensing in public/fonts/FONTS.md).
    One text face and one mono face, each a single variable file of the latin subset, 51,748
    bytes together; src/styles/__tests__/fonts.test.ts holds them to 120 KB and checks their
    figures and zeros. font-display: swap - a fallback paints first and the real face swaps in.
@@ -50,7 +50,7 @@
   line-gap-override: 0%;
 }
 
-/* Ids, hashes and code only (ADR-065 3.4). It swaps late by design: data surfaces sit
+/* Ids, hashes and code only (ADR-066 3.4). It swaps late by design: data surfaces sit
    below the fold, and a monospace fallback keeps every column the same width meanwhile. */
 @font-face {
   font-family: "Atkinson Hyperlegible Mono";

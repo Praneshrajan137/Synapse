@@ -33,14 +33,14 @@ const COPY: Record<SyntheticBadgeVariant, { label: string; aria: string; title: 
 
 /**
  * Marks synthetic provenance so simulated data is never mistaken for real
- * commerce (FE-INV-036, R4.3). Form says how a thing is known (ADR-065 3.1,
+ * commerce (FE-INV-036, R4.3). Form says how a thing is known (ADR-066 3.1,
  * rule 3): demo traffic is generated rather than observed, so the mark is a
  * DASHED outline with the glyph ◌ and the words, in neutral text. No colour
  * carries it, so it reads the same under colour-vision deficiency, greyscale
  * and print.
  *
  * It never moves. A settled audit row is not an arriving event, and a demo
- * mark that pulsed would claim activity it does not have (ADR-065 1.2, claim 11).
+ * mark that pulsed would claim activity it does not have (ADR-066 1.2, claim 11).
  */
 export function SyntheticBadge({ variant = "decision", className }: SyntheticBadgeProps) {
   const { t } = useTranslation("common");

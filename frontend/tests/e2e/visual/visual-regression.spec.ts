@@ -32,7 +32,7 @@ import { expect, test } from "@playwright/test";
  *   - Req 14.5 — the target matrix covers at least one Surface per Theme_Mode
  *     (light and light-hc via Decision Theater, dark via Override Cockpit,
  *     dark-hc via Audit Vault) so a colour-role regression in ANY of the four
- *     themes is caught (ADR-065 3.2). (Mission Control is a tracked ratchet;
+ *     themes is caught (ADR-066 3.2). (Mission Control is a tracked ratchet;
  *     see VISUAL_TARGETS.)
  *
  * Graceful-skip convention: harness-seeded fixtures are optional. When the
@@ -42,7 +42,7 @@ import { expect, test } from "@playwright/test";
  * (see firehose-stress.resilience.spec.ts / spatial-visualization.spec.ts).
  */
 
-/** The four resolved themes `<html data-theme>` carries (`THEME_IDS`, ADR-065 3.2). */
+/** The four resolved themes `<html data-theme>` carries (`THEME_IDS`, ADR-066 3.2). */
 type ThemeMode = "light" | "dark" | "light-hc" | "dark-hc";
 
 interface VisualTarget {

@@ -11,7 +11,7 @@ import {
   roleVariable,
 } from "../css-tokens";
 
-// The bridge from the generated roles to WebGL and MapLibre (ADR-065 3.2). jsdom
+// The bridge from the generated roles to WebGL and MapLibre (ADR-066 3.2). jsdom
 // loads no stylesheet, so each test sets the role variables on <html> itself, the
 // same place the generated theme blocks set them in a browser.
 

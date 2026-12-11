@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
  * its own? The self-initiated count is the honest headline of the autonomy
  * story. Renders "autonomy unknown" on a failed read — never a healthy lie.
  *
- * ADR-065: a running sensor is a normal state, so it is neutral and still (the
+ * ADR-066: a running sensor is a normal state, so it is neutral and still (the
  * ⟳ glyph and the word carry it); a stopped sensor or a degraded read runs on
  * reduced information, so it is degraded and marked ▲.
  */
@@ -24,7 +24,7 @@ export function AutonomyStrip({ className }: { readonly className?: string }) {
   });
 
   if (view.kind === "loading") {
-    // A static placeholder: no shimmer, no pulse (ADR-065 3.5).
+    // A static placeholder: no shimmer, no pulse (ADR-066 3.5).
     return <div className={cn("h-6 w-40 rounded bg-surface-sunken", className)} />;
   }
 

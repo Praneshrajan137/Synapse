@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { brotliDecompressSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 
-// ADR-065 3.4 and 3.12 (task 2.7): the console's two faces, checked from the very files
+// ADR-066 3.4 and 3.12 (task 2.7): the console's two faces, checked from the very files
 // it serves rather than from anyone's description of them. A WOFF2 file is a table
 // directory followed by one brotli stream, so node's own zlib can open it.
 //
@@ -17,7 +17,7 @@ const FRONTEND = join(dirname(SELF), "..", "..", "..");
 const FONTS = join(FRONTEND, "public", "fonts");
 const FONTS_CSS = join(FRONTEND, "src", "styles", "fonts.css");
 
-/** ADR-065 3.12: at most 120 KB of fonts on first render. Every declared face counts. */
+/** ADR-066 3.12: at most 120 KB of fonts on first render. Every declared face counts. */
 const FIRST_RENDER_BUDGET_BYTES = 120_000;
 
 const TEXT_FACE = "AtkinsonHyperlegibleNext-wght.woff2";
@@ -235,7 +235,7 @@ function declaredFiles(): Set<string> {
 const text = readWoff2(join(FONTS, TEXT_FACE));
 const mono = readWoff2(join(FONTS, MONO_FACE));
 
-describe("the console's typefaces (ADR-065 3.4)", () => {
+describe("the console's typefaces (ADR-066 3.4)", () => {
   it("declares exactly the font files it serves, so no face is shipped unused or missing", () => {
     const served = readdirSync(FONTS).filter((name) => /\.(?:woff2?|ttf|otf)$/.test(name));
     expect([...declaredFiles()].sort()).toEqual(served.sort());

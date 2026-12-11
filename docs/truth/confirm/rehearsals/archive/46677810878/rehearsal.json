@@ -1,0 +1,32 @@
+{
+ "environment": {
+  "github": {
+   "GITHUB_JOB": "plan",
+   "GITHUB_REPOSITORY": "Praneshrajan137/Synapse",
+   "GITHUB_RUN_ATTEMPT": "1",
+   "GITHUB_RUN_ID": "46677810878",
+   "GITHUB_SHA": "761b61bcbf44046b112ff0f88fb3b21e5669af77",
+   "RUNNER_ARCH": "X64",
+   "RUNNER_NAME": "GitHub Actions 1000015092",
+   "RUNNER_OS": "Linux"
+  },
+  "imports": "7b03ab1ed5a473791e0351d79f660e94b5e2aea0b6399b1785903e35a5a75fdc",
+  "launched_frozen": true,
+  "numpy": "2.4.4",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
+  "python": "3.11.18",
+  "utc": "2026-12-01T15:21:19Z"
+ },
+ "git": {
+  "fetch": "ok",
+  "freeze_c_on_main": "9a56c70c3f739cab6d8465fe8cb233481e64026a11f7f2f9c2a3b286f88ac6d6",
+  "head_on_main": true,
+  "results_on_main": []
+ },
+ "relays": {
+  "https://api.drand.sh": "verified",
+  "https://api2.drand.sh": "verified",
+  "https://drand.cloudflare.com": "verified"
+ },
+ "round": 34052212
+}

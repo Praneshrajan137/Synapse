@@ -3,7 +3,7 @@
 The colour core for the SYNAPSE console and the public site: OKLCH design tokens
 for four themes, compiled into CSS, TypeScript, JSON and a Tailwind preset.
 Version 3.0.0 is governed by
-[ADR-065](../../docs/adr/ADR-065-the-perceptual-language.md) (section 3.2 for
+[ADR-066](../../docs/adr/ADR-066-the-perceptual-language.md) (section 3.2 for
 roles, 3.3 for confidence, 3.5 for motion), which supersedes ADR-048. The OKLCH
 method itself is [ADR-025](../../docs/adr/ADR-025-oklch-perceptual-color-system.md).
 

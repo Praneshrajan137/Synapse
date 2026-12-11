@@ -3,7 +3,7 @@ import type { ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 /**
- * The theme menu in the Shell (ADR-065 3.2): the five choices of `THEME_CHOICES`,
+ * The theme menu in the Shell (ADR-066 3.2): the five choices of `THEME_CHOICES`,
  * "Match system" first. A native select names the current choice in words, works
  * with the keyboard and under forced colours, and takes the width of one label
  * however many choices exist. Choosing applies the theme at once; `providers.tsx`

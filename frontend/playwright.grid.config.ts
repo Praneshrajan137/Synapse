@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * The perceptual grid (ADR-065 section 3.13): every surface, theme, width, state and
+ * The perceptual grid (ADR-066 section 3.13): every surface, theme, width, state and
  * emulation in `tests/grid/cells.ts`, rendered and measured. It runs against the
  * seeded e2e-mode build (`dist-e2e/`, served by `pnpm preview:e2e`), whose MSW
  * worker and scripted sockets make every cell reproducible with no live network

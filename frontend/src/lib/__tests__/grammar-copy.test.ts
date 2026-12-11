@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-// ADR-065 3.8 (task 2.6): internal identifiers (FE-INV ids, invariant numbers such
+// ADR-066 3.8 (task 2.6): internal identifiers (FE-INV ids, invariant numbers such
 // as I-4, endpoint paths, INV-* ids) belong in an "Engineering details" disclosure,
 // not in the copy a reader sees. This counts them in what the reader sees:
 //   - every string value of the en catalogs (src/i18n/en/*.json);

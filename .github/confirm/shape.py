@@ -14,8 +14,14 @@ here"):
 - every part and the merge started with exactly ``python -I -u scripts/confirm/launch.py`` and the
   runner's arguments; no other step runs the repository's Python but the checker and the workflow's
   own helpers;
-- in a part and the merge, the outputs attested before they are uploaded, and the same paths both;
-- the modes share every step: no step of a part or the merge has a condition;
+- in every job, the output attested before it is uploaded, one path for both;
+- in every job, one guard (``plan.py held <artifact>``, its step's id ``held``) before the
+  attestation and the upload, and in a part and the merge before the launcher. No step up to the
+  guard has a condition, and every step after it has exactly ``steps.held.outputs.uploaded ==
+  'false'``: a job whose artifact this run already holds does nothing after its guard, so no re-run
+  of a job that had uploaded reads the round twice, and no re-run can leave the run unable to
+  finish;
+- the modes share every step: no condition reads the mode;
 - the matrix covers both worlds, the five cells and ten slices;
 - the lock pins exactly the run's thirteen packages, each with hashes, numpy at freeze C's 2.4.4.
 """
@@ -46,6 +52,17 @@ COMMANDS = {
         f"{LAUNCH} ${{{{ needs.plan.outputs.mode-args }}}} --merge ${{{{ runner.temp }}}}/parts"
     ),
 }
+GUARDS = {
+    "plan": 'python -I .github/confirm/plan.py held rehearsal >> "$GITHUB_OUTPUT"',
+    "part": (
+        "python -I .github/confirm/plan.py held "
+        'part-${{ matrix.world }}-${{ matrix.cell }}-${{ matrix.slice }} >> "$GITHUB_OUTPUT"'
+    ),
+    "merge": 'python -I .github/confirm/plan.py held results >> "$GITHUB_OUTPUT"',
+}
+#: The one condition a step may carry, on every step after its job's guard: this run does not yet
+#: hold the job's artifact. It reads the run's artifacts, never the mode.
+HELD = "steps.held.outputs.uploaded == 'false'"
 HELPERS = (
     "python -I .github/confirm/plan.py",
     "python -I .github/confirm/relays.py",
@@ -162,7 +179,7 @@ def _job_problems(name: str, job: dict[str, Any]) -> list[str]:  # noqa: C901, P
         if strategy.get("matrix") != MATRIX or strategy.get("fail-fast") is not False:
             out.append(f"{where}: the matrix or fail-fast is not the run's")
     steps = job.get("steps") or []
-    checker_at = launch_at = -1
+    checker_at = launch_at = guard_at = -1
     attest: list[tuple[int, str]] = []
     upload: list[tuple[int, str]] = []
     for index, step in enumerate(steps):
@@ -187,14 +204,14 @@ def _job_problems(name: str, job: dict[str, Any]) -> list[str]:  # noqa: C901, P
                     or settings.get("if-no-files-found") != "error"
                 ):
                     out.append(f"{where}: an upload is not kept 90 days or tolerates no file")
-        if name in ("part", "merge") and "if" in step:
-            out.append(f"{where}: step {index} has a condition; the modes must share every step")
         if step.get("continue-on-error"):
             out.append(f"{where}: step {index} continues on error")
         run = str(step.get("run") or "")
         for line in _python_runs(run):
             if line == CHECKER:
                 checker_at = index if checker_at < 0 else checker_at
+            elif line == GUARDS.get(name):
+                guard_at = index if guard_at < 0 else guard_at
             elif "scripts/confirm" in line or "scripts.confirm" in line:
                 # Any start of the launcher is judged against the fixed command, so a dropped -I or
                 # an added option reads as what it is.
@@ -209,9 +226,33 @@ def _job_problems(name: str, job: dict[str, Any]) -> list[str]:  # noqa: C901, P
         out.append(f"{where}: freeze C's checker does not run before the launcher")
     if not any(_python_runs(str(s.get("run") or "")) == [INSTALL] for s in steps):
         out.append(f"{where}: the hash-locked install is missing")
-    if name in ("part", "merge"):
-        if len(attest) != 1 or len(upload) != 1:
-            out.append(f"{where}: one attestation and one upload expected")
-        elif attest[0][0] > upload[0][0] or attest[0][1] != upload[0][1]:
-            out.append(f"{where}: the upload precedes its attestation, or they name other paths")
+    out += _guard_problems(name, steps)
+    if name in ("part", "merge") and (guard_at < 0 or (launch_at >= 0 and guard_at > launch_at)):
+        out.append(f"{where}: the guard against a second read does not run before the launcher")
+    if len(attest) != 1 or len(upload) != 1:
+        out.append(f"{where}: one attestation and one upload expected")
+    elif attest[0][0] > upload[0][0] or attest[0][1] != upload[0][1]:
+        out.append(f"{where}: the upload precedes its attestation, or they name other paths")
+    elif guard_at < 0 or attest[0][0] < guard_at:
+        out.append(f"{where}: the guard does not run before the attestation and the upload")
+    return out
+
+
+def _guard_problems(name: str, steps: list[dict[str, Any]]) -> list[str]:
+    """One guard, its step's id ``held``; no condition up to it, exactly :data:`HELD` after it. With
+    no single guard, no step may have a condition at all."""
+    where = f"job {name}"
+    out: list[str] = []
+    guards = [i for i, s in enumerate(steps) if str(s.get("run") or "").strip() == GUARDS.get(name)]
+    held = [i for i, s in enumerate(steps) if s.get("id") == "held"]
+    if len(guards) != 1 or held != guards:
+        out.append(f"{where}: not exactly one guard against a second read, its step's id held")
+    after = guards[0] if len(guards) == 1 else len(steps)
+    for index, step in enumerate(steps):
+        want = HELD if index > after else None
+        if step.get("if") != want:
+            out.append(
+                f"{where}: step {index}'s condition is {step.get('if')!r}, not {want!r}; the "
+                "modes share every step, and only the guard decides what runs after it"
+            )
     return out

@@ -3,7 +3,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// ADR-065 3.5 and 3.11 (task 2.6): motion says what changed or what needs a person,
+// ADR-066 3.5 and 3.11 (task 2.6): motion says what changed or what needs a person,
 // and then stops. Nothing loops. This walks src the way
 // src/theme/__tests__/no-legacy-js.test.ts walks src/theme, and reads every .ts,
 // .tsx and .css file and the Tailwind config, comments included. It skips only
@@ -14,7 +14,7 @@ const SRC = join(dirname(SELF), "..", "..");
 const FRONTEND = join(SRC, "..");
 const TAILWIND_CONFIG = join(FRONTEND, "tailwind.config.ts");
 
-/** The looping and decorative animation utilities ADR-065 retired. */
+/** The looping and decorative animation utilities ADR-066 retired. */
 const RETIRED_ANIMATIONS = [
   "pulse",
   "spin",

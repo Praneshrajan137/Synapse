@@ -75,7 +75,7 @@ export function CouncilTheater() {
         </Link>
       </PageHeader>
 
-      {/* Offline is "not receiving", which is neutral (ADR-065 3.9); a load
+      {/* Offline is "not receiving", which is neutral (ADR-066 3.9); a load
           that failed or found nothing is a fault. */}
       {state === "offline" && (
         <div role="alert" className="text-sm text-ink-muted">

@@ -32,7 +32,7 @@ export function DecisionFirehoseTail() {
           </li>
         )}
         {decisions.map((d) => (
-          // ADR-065 3.5: an arriving row is marked once (motion.enter) and
+          // ADR-066 3.5: an arriving row is marked once (motion.enter) and
           // then holds still; its id, tier and confidence carry it after.
           <li key={d.decision_id} className="animate-enter">
             <Link

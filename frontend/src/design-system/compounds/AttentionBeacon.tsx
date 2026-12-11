@@ -11,7 +11,7 @@ import { useNavigate } from "react-router-dom";
 // human-in-the-loop signal the loudest thing on EVERY surface — fixing the old
 // inversion where a pending escalation was a number on one page.
 
-// What an item IS decides its colour (ADR-065 3.1, 3.9); its severity only ranks it and
+// What an item IS decides its colour (ADR-066 3.1, 3.9); its severity only ranks it and
 // decides whether the dot pulses. A decision waiting for review is attention, never
 // fault, even when a critical guardrail made it the most severe item. A lost connection
 // is neutral: the console is blind, not alarmed. Degradation is the degraded role.
