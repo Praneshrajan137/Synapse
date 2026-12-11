@@ -34,13 +34,13 @@ the same pair.
 
 ## Summary
 
-Parsed 27 workflow file(s), 84 job(s), 556 step(s).
+Parsed 27 workflow file(s), 85 job(s), 565 step(s).
 
 | Trigger | Jobs executing | Jobs conditional | Jobs NOT EXECUTED | Steps blocking | Steps advisory | Steps conditional |
 |---|---|---|---|---|---|---|
-| push:main | 6 | 41 | 37 | 44 | 0 | 240 |
-| pull_request | 19 | 43 | 22 | 120 | 4 | 261 |
-| tag:v* | 3 | 3 | 78 | 18 | 0 | 29 |
+| push:main | 6 | 41 | 38 | 44 | 0 | 240 |
+| pull_request | 19 | 44 | 22 | 120 | 4 | 270 |
+| tag:v* | 3 | 3 | 79 | 18 | 0 | 29 |
 
 ## Job selection
 
@@ -92,6 +92,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/frontend.yml::mutation | NOT EXECUTED | if: false in push:main |
 | push:main | .github/workflows/frontend.yml::sbom | CONDITIONAL | path-filtered (paths: frontend/**, proto/domain/**, .github/workflows/frontend.yml) |
 | push:main | .github/workflows/frontend.yml::audit-supply | CONDITIONAL | path-filtered (paths: frontend/**, proto/domain/**, .github/workflows/frontend.yml) |
+| push:main | .github/workflows/frontend.yml::perceptual-grid | NOT EXECUTED | if: false in push:main |
 | push:main | .github/workflows/hooks.yml::hooks | EXECUTES | - |
 | push:main | .github/workflows/integration.yml::schemathesis | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/integration.yml::contracts | NOT EXECUTED | workflow on: has no push trigger |
@@ -176,6 +177,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/frontend.yml::mutation | CONDITIONAL | path-filtered (paths: frontend/**, proto/domain/**, .github/workflows/frontend.yml); needs 'quality', which is conditional |
 | pull_request | .github/workflows/frontend.yml::sbom | CONDITIONAL | path-filtered (paths: frontend/**, proto/domain/**, .github/workflows/frontend.yml) |
 | pull_request | .github/workflows/frontend.yml::audit-supply | CONDITIONAL | path-filtered (paths: frontend/**, proto/domain/**, .github/workflows/frontend.yml) |
+| pull_request | .github/workflows/frontend.yml::perceptual-grid | CONDITIONAL | path-filtered (paths: frontend/**, proto/domain/**, .github/workflows/frontend.yml) |
 | pull_request | .github/workflows/hooks.yml::hooks | EXECUTES | - |
 | pull_request | .github/workflows/integration.yml::schemathesis | EXECUTES | - |
 | pull_request | .github/workflows/integration.yml::contracts | EXECUTES | - |
@@ -260,6 +262,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | tag:v* | .github/workflows/frontend.yml::mutation | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/frontend.yml::sbom | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/frontend.yml::audit-supply | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/frontend.yml::perceptual-grid | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/hooks.yml::hooks | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/integration.yml::schemathesis | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/integration.yml::contracts | NOT EXECUTED | workflow on: has no push trigger |
@@ -496,6 +499,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/frontend.yml::audit-supply | run: pnpm install --frozen-lockfile=false | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/frontend.yml::audit-supply | pnpm audit (high+ severity, production tree only) | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/frontend.yml::audit-supply | pnpm-lock supply-chain check (HTTPS + registry.npmjs.org only) | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/frontend.yml::perceptual-grid | - | NOT EXECUTED | if: false in push:main |
 | push:main | .github/workflows/hooks.yml::hooks | uses: actions/checkout@v4 | yes | blocking |
 | push:main | .github/workflows/hooks.yml::hooks | Set up Python 3.11 | yes | blocking |
 | push:main | .github/workflows/hooks.yml::hooks | Install pre-commit and the hooks' test runner | yes | blocking |
@@ -838,6 +842,15 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/frontend.yml::audit-supply | run: pnpm install --frozen-lockfile=false | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/frontend.yml::audit-supply | pnpm audit (high+ severity, production tree only) | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/frontend.yml::audit-supply | pnpm-lock supply-chain check (HTTPS + registry.npmjs.org only) | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/frontend.yml::perceptual-grid | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/frontend.yml::perceptual-grid | uses: pnpm/action-setup@v4 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/frontend.yml::perceptual-grid | uses: actions/setup-node@v4 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/frontend.yml::perceptual-grid | run: pnpm install --frozen-lockfile=false | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/frontend.yml::perceptual-grid | run: pnpm exec playwright install --with-deps chromium | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/frontend.yml::perceptual-grid | Build the e2e-mode bundle (seeded harness, no live network) | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/frontend.yml::perceptual-grid | Render and measure every grid cell | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/frontend.yml::perceptual-grid | Grid totals against the committed baseline (G5 partition, ratchet) | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/frontend.yml::perceptual-grid | Upload grid screenshots and measurements | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/hooks.yml::hooks | uses: actions/checkout@v4 | yes | blocking |
 | pull_request | .github/workflows/hooks.yml::hooks | Set up Python 3.11 | yes | blocking |
 | pull_request | .github/workflows/hooks.yml::hooks | Install pre-commit and the hooks' test runner | yes | blocking |
@@ -1118,6 +1131,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | tag:v* | .github/workflows/frontend.yml::mutation | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/frontend.yml::sbom | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/frontend.yml::audit-supply | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/frontend.yml::perceptual-grid | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/hooks.yml::hooks | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/integration.yml::schemathesis | - | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/integration.yml::contracts | - | NOT EXECUTED | workflow on: has no push trigger |
@@ -1161,7 +1175,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 
 ## Declared-blocking anchors (R11.8)
 
-Every step `infrastructure/quality/blocking-steps.yaml` declares blocking, annotated with the command it runs so a governance claim can be pinned to a row. Source: 27 declared-blocking entries from infrastructure/quality/blocking-steps.yaml.
+Every step `infrastructure/quality/blocking-steps.yaml` declares blocking, annotated with the command it runs so a governance claim can be pinned to a row. Source: 28 declared-blocking entries from infrastructure/quality/blocking-steps.yaml.
 
 | Trigger | Job | Step | Propagates | Note |
 |---|---|---|---|---|
@@ -1239,6 +1253,8 @@ Every step `infrastructure/quality/blocking-steps.yaml` declares blocking, annot
 | push:main | .github/workflows/frontend.yml::effectiveness-ratchet | Effectiveness ratchet (fresh scorecard vs committed baseline) | NOT EXECUTED | declared blocking (R8.9) - if: false in push:main |
 | push:main | .github/workflows/frontend.yml::effectiveness-ratchet | Effectiveness baseline is a measurement, not a ceiling (R8.10) | NOT EXECUTED | declared blocking (R8.9) - if: false in push:main |
 | push:main | .github/workflows/frontend.yml::effectiveness-ratchet | Upload measured baseline candidate (commit this to clear R8.10) | NOT EXECUTED | declared blocking (R8.9) - if: false in push:main |
+| push:main | .github/workflows/frontend.yml::perceptual-grid | Render and measure every grid cell | NOT EXECUTED | declared blocking (ADR-066) - if: false in push:main |
+| push:main | .github/workflows/frontend.yml::perceptual-grid | Grid totals against the committed baseline (G5 partition, ratchet) | NOT EXECUTED | declared blocking (ADR-066) - if: false in push:main |
 | push:main | .github/workflows/mutation.yml::mutation-fast-plan | Resolve the mutation partition [pytest /training/rewards.py] | CONDITIONAL | declared blocking (R11.5) - conditional (path-filtered (paths: agents/*/training/rewards.py, orchestrator/guardrails/rules.py, orchestrator/audit/logger.py, packages/synapse_common/audit_chain.py, +1 more)) |
 | push:main | .github/workflows/mutation.yml::mutation-fast-target | Install project dependencies [chain_walk.py] | CONDITIONAL | declared blocking (R11.5) - conditional (path-filtered (paths: agents/*/training/rewards.py, orchestrator/guardrails/rules.py, orchestrator/audit/logger.py, packages/synapse_common/audit_chain.py, +1 more); needs 'mutation-fast-plan', which is conditional) |
 | push:main | .github/workflows/mutation.yml::mutation-fast-target | Run mutmut on this target | CONDITIONAL | declared blocking (R11.5) - conditional (path-filtered (paths: agents/*/training/rewards.py, orchestrator/guardrails/rules.py, orchestrator/audit/logger.py, packages/synapse_common/audit_chain.py, +1 more); needs 'mutation-fast-plan', which is conditional) |
@@ -1375,6 +1391,8 @@ Every step `infrastructure/quality/blocking-steps.yaml` declares blocking, annot
 | pull_request | .github/workflows/frontend.yml::effectiveness-ratchet | Effectiveness ratchet (fresh scorecard vs committed baseline) | CONDITIONAL | declared blocking (R8.9) - conditional (path-filtered (paths: frontend/**, proto/domain/**, .github/workflows/frontend.yml); needs 'e2e-harness', which is conditional) |
 | pull_request | .github/workflows/frontend.yml::effectiveness-ratchet | Effectiveness baseline is a measurement, not a ceiling (R8.10) | CONDITIONAL | declared blocking (R8.9) - conditional (path-filtered (paths: frontend/**, proto/domain/**, .github/workflows/frontend.yml); needs 'e2e-harness', which is conditional) |
 | pull_request | .github/workflows/frontend.yml::effectiveness-ratchet | Upload measured baseline candidate (commit this to clear R8.10) | CONDITIONAL | declared blocking (R8.9) - conditional (path-filtered (paths: frontend/**, proto/domain/**, .github/workflows/frontend.yml); needs 'e2e-harness', which is conditional) |
+| pull_request | .github/workflows/frontend.yml::perceptual-grid | Render and measure every grid cell | CONDITIONAL | declared blocking (ADR-066) - conditional (path-filtered (paths: frontend/**, proto/domain/**, .github/workflows/frontend.yml)) |
+| pull_request | .github/workflows/frontend.yml::perceptual-grid | Grid totals against the committed baseline (G5 partition, ratchet) | CONDITIONAL | declared blocking (ADR-066) - conditional (path-filtered (paths: frontend/**, proto/domain/**, .github/workflows/frontend.yml)) |
 | pull_request | .github/workflows/mutation.yml::mutation-fast-plan | Resolve the mutation partition [pytest /training/rewards.py] | CONDITIONAL | declared blocking (R11.5) - conditional (path-filtered (paths: agents/*/training/rewards.py, orchestrator/guardrails/rules.py, orchestrator/audit/logger.py, packages/synapse_common/audit_chain.py, +1 more)) |
 | pull_request | .github/workflows/mutation.yml::mutation-fast-target | Install project dependencies [chain_walk.py] | CONDITIONAL | declared blocking (R11.5) - conditional (path-filtered (paths: agents/*/training/rewards.py, orchestrator/guardrails/rules.py, orchestrator/audit/logger.py, packages/synapse_common/audit_chain.py, +1 more); needs 'mutation-fast-plan', which is conditional) |
 | pull_request | .github/workflows/mutation.yml::mutation-fast-target | Run mutmut on this target | CONDITIONAL | declared blocking (R11.5) - conditional (path-filtered (paths: agents/*/training/rewards.py, orchestrator/guardrails/rules.py, orchestrator/audit/logger.py, packages/synapse_common/audit_chain.py, +1 more); needs 'mutation-fast-plan', which is conditional) |
@@ -1511,6 +1529,8 @@ Every step `infrastructure/quality/blocking-steps.yaml` declares blocking, annot
 | tag:v* | .github/workflows/frontend.yml::effectiveness-ratchet | Effectiveness ratchet (fresh scorecard vs committed baseline) | NOT EXECUTED | declared blocking (R8.9) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/frontend.yml::effectiveness-ratchet | Effectiveness baseline is a measurement, not a ceiling (R8.10) | NOT EXECUTED | declared blocking (R8.9) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/frontend.yml::effectiveness-ratchet | Upload measured baseline candidate (commit this to clear R8.10) | NOT EXECUTED | declared blocking (R8.9) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/frontend.yml::perceptual-grid | Render and measure every grid cell | NOT EXECUTED | declared blocking (ADR-066) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/frontend.yml::perceptual-grid | Grid totals against the committed baseline (G5 partition, ratchet) | NOT EXECUTED | declared blocking (ADR-066) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/mutation.yml::mutation-fast-plan | Resolve the mutation partition [pytest /training/rewards.py] | NOT EXECUTED | declared blocking (R11.5) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/mutation.yml::mutation-fast-target | Install project dependencies [chain_walk.py] | NOT EXECUTED | declared blocking (R11.5) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/mutation.yml::mutation-fast-target | Run mutmut on this target | NOT EXECUTED | declared blocking (R11.5) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
