@@ -75,6 +75,12 @@ jobs:
           # and stderr are handed to the gate, which decides. This step therefore ends
           # on a successful `printf`, and the run's conclusion is produced by the
           # reconcile step below -- never by a swallowed error here.
+          # GitHub runs this step as `bash -e {0}`, and `set -uo pipefail` does not clear
+          # `-e`: without the `set +e` below, a refused read (HTTP 403 to the workflow's
+          # own token) ended the step before `read_exit_code` was written, so the gate
+          # never ran (every scheduled run, 2026-11-02 to 2026-12-07).
+          # tests/verify/test_required_checks_reconcile_read.py runs this script that way.
+          set +e
           set -uo pipefail
           read_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           printf 'read_at=%s\n' "$read_at" >> "$GITHUB_OUTPUT"
