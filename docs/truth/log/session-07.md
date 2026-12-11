@@ -1551,9 +1551,21 @@ The gate's section 8 below stays as approved. Where the following differ from it
     (`scripts/check_run/checks.py`, lines 623 to 628). Re-archiving left the committed archive
     unchanged (0 status lines).
   - **The merge.** #145 merged as `cc5eef7` at 07:15:08Z, with 23 checks passing and 4 skipped.
-    CodeRabbit skipped the review on its own. The freeze held from 2026-12-08T15:26:30Z to
-    2026-12-11T07:15:08Z (measured: `cc5eef7`'s first parent is `3c2756c`, and `git log
-    --first-parent 3c2756c..cc5eef7` lists only that merge).
+    CodeRabbit skipped the review on its own.
+  - **The freeze, from 2026-12-08T15:26:30Z to 2026-12-11T07:15:08Z,** by what each source shows:
+    - **`main` (measured):** `cc5eef7`'s first parent is `3c2756c`, and `git log --first-parent
+      3c2756c..cc5eef7` lists only that merge. Nothing else merged into `main`.
+    - **Every branch with CI (measured):** GitHub's Actions runs API
+      (`repos/<repo>/actions/runs?created=2026-12-08T15:26:31Z..2026-12-11T06:58:26Z`) lists 13
+      runs in the window: 6 scheduled, 1 `CD Recovery` (`workflow_run`), the attempt's dispatch,
+      and 5 push runs, all at 15:26:33Z on `main`. Those five are #144's own merge, 3 s earlier.
+      So no push or pull request to any branch started a workflow until the results branch, at
+      06:58:27Z. The runs list is in `.gl_scratch/session-7/freeze-window-runs.tsv` (git-ignored).
+    - **A push that started no workflow (read, partial):** the repository's events API shows no
+      push between `confirm/attempt-record` at 15:10Z on Dec 8 and this morning. GitHub does not
+      guarantee that list complete: it also omits four of the five branch deletions made at
+      07:26Z today. So it supports the claim but does not prove it.
+    - CodeRabbit's review of #146 asked for this separation.
   - **Stage B is accepted:**
     - results exist for both worlds;
     - every part's sha256 matches the committed parts;
