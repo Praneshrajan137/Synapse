@@ -1,295 +1,337 @@
 # ============================================================================
-# SYNAPSE Chromatic System — Formal Specification (SDD layer)
+# SYNAPSE Chromatic System - Formal Specification (SDD layer)
 #
-# Spec-first: this file is the single source of truth for the color system.
-# Every INV-CLR invariant below has a matching test in tests/ — enforced by
-# scripts/check-spec-coverage.mjs. See ADR-025.
+# Spec-first: this file is the single source of truth for the colour system's
+# laws. Every INV-CLR and MR-CLR id below names a runnable test in tests/,
+# enforced by scripts/check-spec-coverage.mjs. See ADR-025 and ADR-066.
 #
 # NOTE: filename is `.spec.yml` (not `spec.yaml`) so the repo's agent
-# `spec-validate` pre-commit hook does NOT validate it against the agent
-# schema. The `color-spec-validate` hook validates it against
+# `spec-validate` hook does NOT validate it against the agent schema
+# (E-CLR-03). The `color-spec-validate` hook validates it against
 # schema/color-spec.schema.json instead.
+#
+# tests/_load.mjs reads `thresholds`, `frozen_agent_hues` and `palettes` with
+# line patterns: keep one `key: number` per line, comments indented inside a
+# block, and each palette's members on one line.
 # ============================================================================
 system_name: synapse-color
-version: "2.0.0"
+version: "3.0.0"
 description: >
-  Perceptual OKLCH design-token color system for the SYNAPSE multi-agent
-  quick-commerce platform. Encodes agent identity, decision tier, and
-  confidence as orthogonal perceptual dimensions; dual-theme; governed by
-  contrast and color-vision-deficiency invariants. v1.1.0 (ADR-044, additive
-  — frozen agent hues untouched) adds the honesty states (degraded,
-  synthetic), the agent process-state chroma-rationing grammar, and the
-  urgency/arrival motion vocabulary. v2.0.0 (ADR-048) is the cobalt reversal:
-  the foundation moves from warm graphite to a cool blue-graphite (H250), the
-  brand/focus/tier signature moves from warm brass (H65) to royal cobalt
-  (H250), the pricing_oracle agent identity is re-hued off amber-gold to
-  deep blue-violet (H80 -> H270, under the INV-CLR-012 version-bump clause),
-  and warning + the confidence caution band move off gold to orange (H50/H55)
-  so the cool cobalt chrome owns the blue band while warm caution stays the
-  complementary pop.
+  Perceptual OKLCH design tokens for the SYNAPSE console and public site.
+  v3.0.0 (ADR-066, the perceptual language) supersedes ADR-048. Colour now
+  means attention: four meaning roles earn it (attention, fault, verified,
+  degraded), interactive marks what can be acted on, agent identity says who,
+  and everything else is neutral, the brand included. The build resolves four
+  governed themes (light, dark, light-hc, dark-hc) and writes the console's
+  token file, so there is no hand copy. Confidence is a step at the 0.80 gate,
+  not a gradient (ADR-066 decision 1). Retired: surface.overlay, brand.*,
+  state.*, confidence.*, hitl.*, the tier hue and the continuous confidence
+  scale. The eight agent hues stay frozen.
 
 principles:
   - id: PR-CLR-001
     statement: >
-      Orthogonal Encoding — nominal data (agent identity) maps to OKLCH Hue;
-      ordinal data (decision tier) maps to OKLCH Lightness; continuous data
-      (confidence) maps to a diverging scale interpolated in OKLab. Each data
-      type uses the perceptual dimension that natively fits it.
+      Orthogonal encoding: agent identity (nominal) maps to OKLCH hue, decision
+      tier (ordinal) maps to lightness on a neutral ramp, and confidence maps to
+      position on a gated track. Colour marks only the zone where a person
+      decides (ADR-066 decision 1).
   - id: PR-CLR-002
     statement: >
-      Every hue is earned — a color exists only as the encoding of one domain
-      concept. No decorative or arbitrary color. Enforced by INV-CLR-009.
+      Colour means attention. A hue exists only for a meaning role (attention,
+      fault, verified, degraded), for interactive affordances, or for an agent
+      identity. Everything else is neutral. Enforced by INV-CLR-009.
   - id: PR-CLR-003
     statement: >
-      Color is an enhancement, never the sole carrier of meaning. Every
-      color-coded state is mirrored by text, icon, or shape (INV-CLR-011).
+      Colour is an enhancement, never the sole carrier of meaning. Every
+      colour-coded state is mirrored by text, a glyph or form (INV-CLR-011).
   - id: PR-CLR-004
     statement: >
       Author in OKLCH, deliver gamut-mapped. Authored chroma may exceed sRGB;
       the build maps every emitted value into gamut (INV-CLR-008).
+  - id: PR-CLR-005
+    statement: >
+      A signal is never more reassuring than its evidence. A confidence value
+      that is not finite is unknown, never neutral (INV-CLR-029).
 
 thresholds:
+  # Contrast. WCAG 2.2 is normative; APCA is a second check (ADR-066 1.4).
   wcag_text_normal: 4.5
-  wcag_text_large: 3.0
+  wcag_text_hc: 7.0
   wcag_ui_component: 3.0
   apca_primary_lc: 75.0
   apca_secondary_lc: 60.0
   apca_tertiary_lc: 45.0
+  # Agent identity.
   agent_pair_min_hue_deg: 20.0
   agent_pair_min_deltaeok: 0.090
   agent_pair_min_deltaeok_cvd: 0.020
+  agent_max_hue_drift_deg: 2.0
+  # Meaning roles (interactive, attention, fault, verified, degraded, neutral).
   semantic_min_deltaeok: 0.080
   semantic_min_deltaeok_cvd: 0.020
+  # Tiers are neutral: lightness alone carries the order (I-8).
+  tier_max_chroma: 0.01
+  # The I-5 gates. Colour changes at the high gate only (ADR-066 3.3).
   confidence_gate_low: 0.70
   confidence_gate_high: 0.80
-  # v1.1.0 (ADR-044) — honesty states + interaction recipes.
-  # degraded_max_chroma: the degraded state is DRAINED — running on reduced
-  # information must read as visibly less saturated than every full state.
+  # Degraded is drained: visibly less saturated than every other meaning.
   degraded_max_chroma: 0.08
   degraded_min_chroma_gap: 0.05
-  # Interaction tints are color-mix() recipes in component CSS (the vars hold
-  # full oklch() colours, not channels — see build.mjs banner). The recipe
-  # constants are specified HERE so the contrast invariant (INV-CLR-018) can
-  # pin them; the FE must use these exact mix percentages.
-  interaction_hover_alpha_light: 0.06
-  interaction_hover_alpha_dark: 0.08
-  interaction_selected_alpha_light: 0.14
-  interaction_selected_alpha_dark: 0.18
-  interaction_disabled_alpha: 0.38
-  # v1.2.0 (ADR-045) — Obsidian depth recipes. Elevation is surface-step +
-  # top-edge highlight + ambient shadow; borders are reserved for interactive
-  # and alert states (dark theme; light keeps hairlines; hc keeps strong
-  # borders). The glow is a NEUTRAL brand-tinted constant — ADR-044 rejected
-  # posture-driven ambience; degradation is a marker, never a mood.
-  surface_highlight_alpha_dark: 0.04
-  ambient_glow_alpha: 0.04
+
+# The frozen agent hues in degrees, read from agents.tokens.json at v2.0.0
+# (INV-CLR-012, INV-CLR-028). Lightness may move; hue may not. Changing one
+# needs a major version bump and an ADR supersede note.
+frozen_agent_hues:
+  demand-prophet: 292
+  routing-navigator: 248
+  inventory-sentinel: 330
+  freshness-guardian: 145
+  pricing-oracle: 270
+  disruption-shield: 30
+  supplier-trust: 207
+  sustainability-agent: 168
 
 invariants:
   - id: "INV-CLR-001"
-    description: "Every semantic token resolves to a concrete value in both light and dark themes"
-    assertion: "for all t in semantic_tokens: t.resolved('light') is not None and t.resolved('dark') is not None"
+    description: "Every colour token resolves in all four themes (light, dark, light-hc, dark-hc), and every per-theme scalar has a value in each"
+    assertion: "dist.themes == [light, dark, light-hc, dark-hc]; for all colour tokens t, for all themes m: t[m] carries oklch, css, hex and rgb255; every other token has one value or a value for each of the four themes"
     severity: critical
 
   - id: "INV-CLR-002"
-    description: "Every text-on-surface pair meets WCAG 2.1 AA contrast in both themes"
-    assertion: "wcag(text, surface) >= 4.5 for body text and >= 3.0 for large text, both themes"
+    description: "Every pair in the contrast set clears WCAG 2.2 AA in each theme it is drawn in: text roles on the four surfaces, interactive and meaning foregrounds on canvas, panel and sunken, inverse text on the filled controls, and each meaning foreground on its own subtle fill (light and dark)"
+    assertion: "for all (text, surface, themes) in CONTRAST_PAIRS, for all m in themes: wcag(rendered(text, m), rendered(surface, m)) >= wcag_text_normal"
     severity: critical
 
   - id: "INV-CLR-003"
-    description: "Every text-on-surface pair meets its APCA Lc target for its emphasis tier, both themes"
-    assertion: "abs(apca(text,surface)) >= apca_primary_lc for primary, >= apca_secondary_lc for secondary, >= apca_tertiary_lc for tertiary"
+    description: "Every pair in the contrast set clears the APCA Lc target of its emphasis tier in each theme it is drawn in (a second check; WCAG 2.2 is normative)"
+    assertion: "for all (text, surface, tier, themes) in CONTRAST_PAIRS, for all m in themes: abs(apca(text, surface)) >= apca_{tier}_lc"
     severity: high
 
   - id: "INV-CLR-004"
-    description: "All 28 agent-identity color pairs are perceptually distinct under normal vision"
-    assertion: "for all pairs (a,b): hue_distance(a,b) >= agent_pair_min_hue_deg and deltaEOK(a,b) >= agent_pair_min_deltaeok, both themes"
+    description: "All 28 agent-identity pairs are perceptually distinct under normal vision in every theme"
+    assertion: "for all agent pairs (a, b), for all themes: hue_distance(a, b) >= agent_pair_min_hue_deg and deltaEOK(a, b) >= agent_pair_min_deltaeok"
     severity: critical
 
   - id: "INV-CLR-005"
-    description: "The 8 agent colors remain mutually distinguishable under deuteranopia, protanopia, and tritanopia simulation"
-    assertion: "for each cvd in {deuter,protan,trit}: min pairwise deltaEOK(cvd(a),cvd(b)) >= agent_pair_min_deltaeok_cvd"
+    description: "The 8 agent colours stay mutually distinguishable under deuteranopia, protanopia and tritanopia simulation in every theme"
+    assertion: "for all themes, for each cvd in {deuteranopia, protanopia, tritanopia}: min pairwise deltaEOK(cvd(a), cvd(b)) >= agent_pair_min_deltaeok_cvd"
     severity: critical
 
   - id: "INV-CLR-006"
-    description: "Decision-tier colors are strictly monotonic in OKLCH lightness, encoding tier order (I-8)"
-    assertion: "L(tier1) > L(tier2) > L(tier3) > L(tier4)"
+    description: "Decision-tier colours are neutral and strictly monotonic in OKLCH lightness, encoding tier order (I-8), in every theme"
+    assertion: "for all themes: L(tier1) > L(tier2) > L(tier3) > L(tier4) and C(tier n) <= tier_max_chroma"
     severity: critical
 
-  - id: "INV-CLR-007"
-    description: "Confidence color map is continuous and traverses red->amber->green->teal; stops anchored exactly at the I-5 gates"
-    assertion: "confidence stops at positions {0.00,0.70,0.80,1.00}; hue strictly increasing across stops; confidenceColor continuous on [0,1]"
-    severity: critical
+  # INV-CLR-007 retired: ADR-066 decision 1 (confidence colour is a step at 0.80, INV-CLR-029).
 
   - id: "INV-CLR-008"
-    description: "Every emitted color value is within sRGB gamut"
-    assertion: "for all emitted tokens: inGamut('rgb', token.value) is True"
+    description: "Every emitted colour is within the sRGB gamut in every theme, and its rgb255 and hex agree with its OKLCH value"
+    assertion: "for all colour tokens, for all themes: inGamut('rgb', oklch) and rgb255 and hex are within one 8-bit step of the sRGB conversion of oklch"
     severity: high
 
   - id: "INV-CLR-009"
-    description: "No raw hex/rgb/hsl color literal appears in frontend component source — color only via tokens"
-    assertion: "grep for #rrggbb / rgb( / hsl( in frontend/src/**/*.{jsx,js} returns nothing outside generated files"
+    description: "No colour literal appears in frontend source (.js, .jsx, .ts, .tsx, .css): no hex; no rgb, hsl, hwb, lab, lch, oklab, oklch or color() that does not wrap a token variable; no color-mix() with a literal argument; no quoted or declared named colour (white, black, red, green, blue, gray, grey, orange, yellow, purple). Generated files are exempt; a line marked chromatic-allow is an audited exception"
+    assertion: "lint-hex.mjs frontend/src finds nothing; its fixtures fail for every pattern above and pass for token use"
     severity: critical
 
   - id: "INV-CLR-010"
-    description: "The token build is deterministic — rebuilding yields byte-identical dist artifacts"
-    assertion: "sha256(build()) == sha256(build()) for tokens.css, tokens.ts, tailwind-preset.cjs, tokens.json"
-    severity: high
+    description: "The token build is deterministic and the console has no hand copy: a fresh build reproduces every committed dist artifact byte for byte, and frontend/src/styles/tokens.generated.css is byte-identical to dist/tokens.css"
+    assertion: "build() in a sandbox == dist/* byte for byte; bytes(frontend/src/styles/tokens.generated.css) == bytes(dist/tokens.css) == the sandbox's console file"
+    severity: critical
 
   - id: "INV-CLR-011"
-    description: "Color is never the sole information channel — every color-coded state also carries text, icon, or shape"
-    assertion: "every status/tier/confidence/agent affordance in frontend exposes a non-color signal"
+    description: "Colour is never the sole channel: every confidence value has a text zone label and a named role, and every agent has a text key"
+    assertion: "confidenceZone gives low below 0.70, escalation below 0.80, autonomous at or above it; confidenceRole gives attention, neutral or unknown; AGENTS lists the 8 text keys"
     severity: high
 
   - id: "INV-CLR-012"
-    description: "The agent-to-hue assignment is frozen; changing it requires a version bump and a supersede note"
-    assertion: "agent hue map matches the frozen registry; the 8 agent keys are exactly the SYNAPSE agent set"
+    description: "The agent identity registry is frozen: exactly the 8 SYNAPSE agents have identity colours; agent.rest is the neutral an identity rations toward and is not an identity"
+    assertion: "the keys of color.agent.* minus rest are exactly the 8 SYNAPSE agents, and color.agent.rest exists"
     severity: high
 
   - id: "INV-CLR-013"
-    description: "prefers-reduced-motion, prefers-contrast, and forced-colors each have a defined fallback in tokens.css"
-    assertion: "tokens.css contains @media blocks for prefers-reduced-motion, prefers-contrast, and forced-colors"
+    description: "Both dist/tokens.css and the console file define the OS-preference and accessibility fallbacks: @media blocks for prefers-color-scheme, prefers-contrast: more, prefers-reduced-motion: reduce and forced-colors: active, each non-empty, and the two preference blocks set colour roles"
+    assertion: "for each file in {dist/tokens.css, tokens.generated.css}: each of the four media features has an @media block with at least one declaration; the prefers-color-scheme and prefers-contrast blocks declare --color-* variables"
     severity: high
 
   - id: "INV-CLR-014"
-    description: "The 5 semantic state colors are mutually distinguishable in both themes and under CVD simulation. (Agent/semantic hue families intentionally overlap — risk is red, value is gold — and are kept apart by disjoint UI roles, not hue distance; see ADR-025.)"
-    assertion: "for all semantic pairs (s1,s2): deltaEOK >= semantic_min_deltaeok normal and >= semantic_min_deltaeok_cvd under each CVD"
+    description: "The meaning roles are mutually distinct under normal vision in every theme: interactive, attention, fault, verified and degraded (each .base) and neutral (text.tertiary)"
+    assertion: "for all pairs over {interactive.base, attention.base, fault.base, verified.base, degraded.base, text.tertiary}, for all themes: deltaEOK >= semantic_min_deltaeok"
     severity: high
 
   - id: "INV-CLR-015"
-    description: "v1.1.0: the distinctness matrix extends to all 7 semantic states (5 + degraded + synthetic) — mutually distinguishable in both themes and under CVD simulation"
-    assertion: "for all pairs over {success,warning,danger,info,neutral,degraded,synthetic}: deltaEOK >= semantic_min_deltaeok normal and >= semantic_min_deltaeok_cvd under each CVD, both themes"
+    description: "The meaning roles stay mutually distinct under deuteranopia, protanopia and tritanopia simulation in every theme"
+    assertion: "for all pairs over the INV-CLR-014 roles, for all themes, for each cvd: deltaEOK(cvd(a), cvd(b)) >= semantic_min_deltaeok_cvd"
     severity: high
 
   - id: "INV-CLR-016"
-    description: "The degraded state is chroma-drained: running on reduced information must read as visibly less saturated than every full-saturation state (the VSUP philosophy as a state token)"
-    assertion: "C(degraded) <= degraded_max_chroma in both themes AND C(degraded) <= min(C(success),C(warning),C(danger),C(info)) - degraded_min_chroma_gap"
+    description: "Degraded stays drained: degraded.base chroma is at most degraded_max_chroma and at least degraded_min_chroma_gap below the chroma of every other meaning base (interactive, attention, fault, verified), in every theme"
+    assertion: "for all themes: C(degraded.base) <= degraded_max_chroma and C(degraded.base) <= min(C(interactive.base), C(attention.base), C(fault.base), C(verified.base)) - degraded_min_chroma_gap"
     severity: high
 
   - id: "INV-CLR-017"
-    description: "Agent process-state chroma factors are strictly monotone with cognitive activity and never zero — identity must remain legible even when interrupted"
-    assertion: "0 < interrupted < waiting < thinking < debating < acting == 1.0; escalated == 1.0 (escalated composes with the danger ring, not a colour change)"
+    description: "Agent process-state chroma factors are strictly monotone with cognitive activity and never zero, so identity stays legible even when interrupted"
+    assertion: "0 < interrupted < waiting < thinking < debating < acting == 1.0; escalated == 1.0 (escalation composes with form and text, not a colour change)"
     severity: high
 
   - id: "INV-CLR-018"
-    description: "Text over interaction-tinted surfaces still passes the contrast invariants — hover and selected tints (the color-mix recipes pinned in thresholds) never push body text below WCAG AA / APCA primary; disabled (interaction_disabled_alpha) is the one documented exemption"
-    assertion: "for each theme: wcag(text.primary, mix(text.primary,a_hover,surface)) >= wcag_text_normal and abs(apca) >= apca_primary_lc; same for mix(brand.base,a_selected,surface)"
+    description: "Text over an interaction background still passes: text.primary on each surface tinted by the theme's interaction.hover-alpha (mixed in OKLab or composited in sRGB) and on interactive.subtle (selected) clears WCAG AA and APCA primary in every theme. Disabled controls are exempt (WCAG 1.4.3)"
+    assertion: "for all themes m, a = interaction.hover-alpha[m], for all surfaces s: wcag(text.primary, hover(s, a)) >= wcag_text_normal and abs(apca) >= apca_primary_lc, for both hover models; the same for text.primary on interactive.subtle"
     severity: high
 
   - id: "INV-CLR-019"
-    description: "atlas-console-elevation Property 20: every semantic colour token resolves to a concrete, non-empty value in EVERY Theme_Mode (light, dark, hc). hc is the [data-theme=\"hc\"] override layered over the :root/dark defaults in frontend/src/styles/tokens.css; a token not overridden by hc inherits the base value. An unresolved/empty/`initial` token fails the check naming the specific token and Theme_Mode, never substituting a raw colour literal (Req 5.2, 5.3)."
-    assertion: "for all semantic colour tokens t, for all mode in {light,dark,hc}: resolve(t, mode) is a concrete non-empty value (override-or-base cascade), never empty/initial; a miss fails naming (token, mode)"
+    description: "The generated console file resolves every colour role in every theme: each --color-* variable is declared, non-empty, in the light, dark, light-hc and dark-hc blocks of frontend/src/styles/tokens.generated.css as the R G B channels dist records, and no other --color-* variable is declared there"
+    assertion: "for all themes m, for all colour tokens t: decl(block(m), cssVar(t)) == join(t[m].rgb255, ' '); the --color-* names of each block == the colour tokens of dist"
     severity: critical
 
+  # INV-CLR-020's confidence-hue half retired: ADR-066 decision 1. The tier half stands.
   - id: "INV-CLR-020"
-    description: "atlas-console-elevation Property 21: decision-tier lightness is strictly monotone (L(tier1) > L(tier2) > L(tier3) > L(tier4)) and the confidence diverging scale has non-decreasing OKLCH hue as confidence increases, in every theme — the ordinal (Lightness) and continuous (diverging) encodings never invert (Req 5.4)."
-    assertion: "for all themes: L(tier1) > L(tier2) > L(tier3) > L(tier4); and for all v1 <= v2 in [0,1]: hue(confidenceColor(v2)) >= hue(confidenceColor(v1))"
+    description: "Property form of INV-CLR-006: for every theme and adjacent tier pair, the lower tier is lighter, and every tier is neutral (fast-check, at least 100 runs)"
+    assertion: "for all themes, for all i in {1,2,3}: L(tier i) > L(tier i+1) and C(tier i) <= tier_max_chroma"
     severity: critical
 
   - id: "INV-CLR-021"
-    description: "atlas-console-elevation Property 22: WCAG 2.1 AA contrast holds for every text/component-on-surface pair in every theme (>= 4.5:1 body text, >= 3.0:1 large text and UI components) (Req 5.6)."
-    assertion: "for all contrast pairs (text,surface), for all themes: wcag(text, surface) >= wcag_text_normal (and >= wcag_ui_component)"
+    description: "Property form of INV-CLR-002 over every (contrast pair, theme) (fast-check, every combination as an example)"
+    assertion: "for all (pair, theme): wcag(text, surface) >= wcag_text_normal"
     severity: critical
 
   - id: "INV-CLR-022"
-    description: "atlas-console-elevation Property 23: absolute APCA Lc meets its emphasis-tier target (primary >= 75, secondary >= 60, tertiary >= 45) for every text-on-surface pair in every theme (Req 5.7)."
-    assertion: "for all contrast pairs (text,surface,tier), for all themes: abs(apca(text,surface)) >= apca_{tier}_lc"
+    description: "Property form of INV-CLR-003 over every (contrast pair, theme) (fast-check, every combination as an example)"
+    assertion: "for all (pair, theme): abs(apca(text, surface)) >= apca_{tier}_lc"
     severity: high
 
   - id: "INV-CLR-023"
-    description: "atlas-console-elevation Property 24: all 28 unordered agent-colour pairs differ by at least the minimum pairwise deltaEOK under deuteranopia, protanopia, and tritanopia simulation in every theme (Req 5.8)."
-    assertion: "for all agent pairs (a,b), for all themes, for all cvd in {deuter,protan,trit}: deltaEOK(cvd(a),cvd(b)) >= agent_pair_min_deltaeok_cvd"
+    description: "Property form of INV-CLR-005 over every (agent pair, theme, deficiency) (fast-check, every combination as an example)"
+    assertion: "for all agent pairs, themes and cvd types: deltaEOK(cvd(a), cvd(b)) >= agent_pair_min_deltaeok_cvd"
     severity: critical
 
   - id: "INV-CLR-024"
-    description: "atlas-console-elevation Property 25: the degraded state chroma is at/below degraded_max_chroma AND at least degraded_min_chroma_gap below the chroma of every full-saturation semantic state, in every theme (Req 5.9)."
-    assertion: "for all themes, for all full states s in {success,warning,danger,info}: C(degraded) <= degraded_max_chroma and C(degraded) <= C(s) - degraded_min_chroma_gap"
+    description: "Property form of INV-CLR-014 and INV-CLR-015 over every (role pair, theme, vision) (fast-check, every combination as an example)"
+    assertion: "for all role pairs, themes and visions in {normal, deuteranopia, protanopia, tritanopia}: deltaEOK >= semantic_min_deltaeok (normal) or semantic_min_deltaeok_cvd (cvd)"
     severity: high
 
   - id: "INV-CLR-025"
-    description: "atlas-console-elevation Property 26: colour is never the sole channel — every confidence value maps to a textual zone label and every agent affordance carries a stable textual key plus a token reference, so colour-coded affordances always retain a non-colour (text/icon/shape) signal (Req 5.10)."
-    assertion: "for all v in [0,1]: confidenceZone(v) in {low,escalation,autonomous}; and for all agents a: a is a non-empty text key and agentVar(a) is a var(--color-agent-*) token reference"
+    description: "Property form of INV-CLR-011: every confidence value in [0,1] has a zone label and a role, the two agree (autonomous exactly when neutral), and agentVar routes every agent through rgb(var(--color-agent-*))"
+    assertion: "for all v in [0,1]: confidenceZone(v) in {low, escalation, autonomous}, confidenceRole(v) in {attention, neutral}, and zone == autonomous iff role == neutral; for all agents a: agentVar(a) == rgb(var(--color-agent-a))"
     severity: high
+
+  - id: "INV-CLR-026"
+    description: "In both high-contrast themes every text role (primary, secondary, tertiary) is at least 7:1 on every surface"
+    assertion: "for m in {light-hc, dark-hc}, for all text roles t, for all surfaces s: wcag(t, s) >= wcag_text_hc"
+    severity: critical
+
+  - id: "INV-CLR-027"
+    description: "Every non-text mark is at least 3:1 (WCAG 1.4.11) against canvas and panel in every theme: border.strong, focus.ring, each meaning .base and each agent identity colour"
+    assertion: "for all (mark, surface) in NON_TEXT_PAIRS, for all themes: wcag(mark, surface) >= wcag_ui_component"
+    severity: critical
+
+  - id: "INV-CLR-028"
+    description: "Agent hues are frozen: in every theme each agent's hue is within agent_max_hue_drift_deg of frozen_agent_hues. Lightness may move (ADR-066 3.2); hue may not"
+    assertion: "for all agents a, for all themes: hue_distance(H(agent.a), frozen_agent_hues[a]) < agent_max_hue_drift_deg"
+    severity: critical
+
+  - id: "INV-CLR-029"
+    description: "Confidence colour is a step at the 0.80 gate (ADR-066 decision 1): confidenceRole returns attention on [0, 0.80), neutral on [0.80, 1] and unknown for NaN and +/-Infinity. Nothing about confidence is green"
+    assertion: "for all v in [0, confidence_gate_high): confidenceRole(v) == attention; for all v in [confidence_gate_high, 1]: neutral; for v in {NaN, +Infinity, -Infinity}: unknown (fast-check, at least 100 runs each)"
+    severity: critical
 
 preconditions:
   - id: "PRE-CLR-001"
     description: "All token JSON files validate against the DTCG token schema"
-    check: "jsonschema.validate(token_file, dtcg_tokens_schema) passes for every file in tokens/"
+    check: "every $value is a string, a number, a number array or a theme object keyed by light and dark, optionally light-hc and dark-hc (tests/contract.test.mjs)"
   - id: "PRE-CLR-002"
     description: "Every {reference} in the token graph resolves to a defined token"
-    check: "no dangling references after resolution"
+    check: "no dangling or circular references after resolution (tests/dbc.test.mjs)"
 
 postconditions:
   - id: "POST-CLR-001"
-    description: "Every color in dist/tokens.json is sRGB in-gamut and has a valid hex fallback"
-    check: "inGamut('rgb', value) and /^#[0-9a-f]{6}$/.test(hexFallback)"
+    description: "Every colour in dist/tokens.json is sRGB in-gamut in all four themes, and its rgb255 and hex agree with its OKLCH value"
+    check: "INV-CLR-008"
   - id: "POST-CLR-002"
-    description: "dist artifacts are committed and match a fresh build"
-    check: "git diff --exit-code design-system/color/dist/ is empty after build"
+    description: "dist artifacts and the console token file are committed and match a fresh build"
+    check: "git diff --exit-code design-system/color/dist/ frontend/src/styles/tokens.generated.css is empty after build"
 
 metamorphic_relations:
   - id: "MR-CLR-001"
     description: "Theme inversion preserves legibility"
-    transform: "switch every surface/text pair from light theme to dark theme"
-    expected: "WCAG and APCA contrast invariants (INV-CLR-002/003) hold in both themes"
+    transform: "swap each theme for its opposite polarity: light <-> dark, light-hc <-> dark-hc"
+    expected: "every contrast pair drawn in both themes clears WCAG AA and its APCA tier in both"
   - id: "MR-CLR-002"
-    description: "Color-vision-deficiency simulation preserves agent distinctness"
-    transform: "apply deuteranopia / protanopia / tritanopia simulation to the agent palette"
-    expected: "agent colors remain mutually distinguishable (INV-CLR-005)"
-  - id: "MR-CLR-003"
-    description: "Increasing confidence advances along the red->teal axis"
-    transform: "increase a confidence value in [0,1]"
-    expected: "the mapped color's OKLCH hue coordinate is non-decreasing"
+    description: "Colour-vision-deficiency simulation preserves agent distinctness"
+    transform: "apply deuteranopia, protanopia or tritanopia simulation to the agent palette of each of the four themes"
+    expected: "agent colours remain mutually distinguishable (INV-CLR-005)"
+  # MR-CLR-003 retired: ADR-066 decision 1 (confidence has no hue axis to advance along).
   - id: "MR-CLR-004"
     description: "Degradation (chroma rationing) preserves identity"
-    transform: "apply any factor.agentstate scalar f < 1 to an agent identity color: (L, C, H) -> (L, C*f, H)"
-    expected: "chroma strictly decreases, lightness is unchanged, hue is unchanged (|dH| < 2 deg) — state never masquerades as a different agent"
+    transform: "apply any factor.agentstate scalar f < 1 to an agent identity colour: (L, C, H) -> (L, C*f, H), in each of the four themes"
+    expected: "chroma strictly decreases, lightness is unchanged, hue is unchanged (|dH| < 2 deg): state never masquerades as a different agent"
 
 palettes:
   surface:
-    description: "Elevation ramp — hue-tinted neutrals, canvas to overlay"
+    description: "Neutral grounds: page, regions, overlays only, and inputs, code and table heads"
     encoding: neutral
-    members: [canvas, panel, raised, overlay, border-subtle, border-strong]
-  agent:
-    description: "8 agent identities — categorical, encoded on the Hue axis"
-    encoding: hue
-    members:
-      - demand_prophet
-      - routing_navigator
-      - inventory_sentinel
-      - freshness_guardian
-      - pricing_oracle
-      - disruption_shield
-      - supplier_trust
-      - sustainability_agent
+    members: [canvas, panel, raised, sunken]
+  text:
+    description: "Neutral text roles; inverse is text on filled controls"
+    encoding: neutral
+    members: [primary, secondary, tertiary, inverse]
+  border:
+    description: "Dividers (subtle, decorative) and the edges of inputs and focusable controls (strong, at least 3:1)"
+    encoding: neutral
+    members: [subtle, strong]
   tier:
-    description: "4 decision tiers — ordinal, encoded on the Lightness axis (I-8)"
+    description: "4 decision tiers, ordinal, encoded on lightness alone (I-8); neutral"
     encoding: lightness
-    members: [tier-1, tier-2, tier-3, tier-4]
-  confidence:
-    description: "Confidence — continuous diverging scale, gated at 0.70/0.80 (I-5)"
-    encoding: diverging
-    members: [low, escalation-band, autonomous]
-  semantic:
-    description: "State feedback — success, warning, danger, info, neutral, plus the v1.1.0 honesty states degraded (fallback-path output, chroma-drained) and synthetic (traffic-generator decisions)"
+    members: ["1", "2", "3", "4"]
+  interactive:
+    description: "What can be acted on: links, the primary action, selection (subtle)"
     encoding: categorical
-    members: [success, warning, danger, info, neutral, degraded, synthetic]
+    members: [base, subtle]
+  focus:
+    description: "The focus ring"
+    encoding: categorical
+    members: [ring]
+  attention:
+    description: "A person is needed"
+    encoding: categorical
+    members: [fg, base, subtle]
+  fault:
+    description: "Something failed or is wrong"
+    encoding: categorical
+    members: [fg, base, subtle]
+  verified:
+    description: "Checked against evidence"
+    encoding: categorical
+    members: [fg, base, subtle]
+  degraded:
+    description: "Running on reduced information; drained of chroma (INV-CLR-016)"
+    encoding: categorical
+    members: [fg, base, subtle]
+  agent:
+    description: "8 agent identities on frozen hues (INV-CLR-012, INV-CLR-028), plus rest, the neutral an identity rations toward"
+    encoding: hue
+    members: [demand-prophet, routing-navigator, inventory-sentinel, freshness-guardian, pricing-oracle, disruption-shield, supplier-trust, sustainability-agent, rest]
+  confidence:
+    description: "Confidence has no colours of its own: below the 0.80 gate it takes the attention role, at or above it is neutral, and a value that is not finite is unknown (ADR-066 decision 1)"
+    encoding: step
+    members: [attention, neutral, unknown]
   processstate:
-    description: "Agent process states — chroma-rationing factors over the frozen identity hue (interrupted/waiting/thinking/debating/acting/escalated); not colours of their own"
+    description: "Agent process states: chroma-rationing factors over the frozen identity hue, not colours of their own"
     encoding: chroma-factor
     members: [interrupted, waiting, thinking, debating, acting, escalated]
 
 testing_layers:
   - layer: "1-SDD"
-    applies: "Every INV-CLR has a test; check-spec-coverage.mjs blocks gaps"
+    applies: "Every INV-CLR id names a runnable test; check-spec-coverage.mjs blocks gaps, and a comment or a todo stub is not a test"
   - layer: "2-Fuzz"
-    applies: "Random OKLCH inputs and random confidence in [0,1] never crash the resolver and always yield in-gamut output"
+    applies: "Random OKLCH inputs never escape the gamut; confidenceRole and confidenceZone are total over every double"
   - layer: "3-Contract"
-    applies: "Token JSON validates against dtcg-tokens.schema.json; tokens.ts exposes a typed API"
+    applies: "Token JSON is four-theme DTCG; dist emits exactly the spec's palette roles in four themes; tokens.ts exposes the gated confidence API and no confidenceColor"
   - layer: "4-Metamorphic"
-    applies: "Theme inversion and CVD simulation as metamorphic transforms (MR-CLR-001/002/003)"
+    applies: "Theme inversion, CVD simulation and chroma rationing as transforms over four themes (MR-CLR-001/002/004)"
   - layer: "5-DbC"
-    applies: "Pre/postconditions on resolveToken, interpolateConfidence, gamutMap"
+    applies: "Pre/postconditions on parseOklch, gamutMap and four-theme reference resolution"
   - layer: "6-Oracle"
-    applies: "Independently-computed reference WCAG/APCA values as the oracle for contrast.mjs"
+    applies: "Independently published WCAG and APCA values as the oracle for contrast.mjs"
   - layer: "7-Mutation"
-    applies: "Mutating token values (swap two agent hues, shift a tier lightness) must fail the suite"
+    applies: "The suite's own checks fail on a swapped agent hue, a shifted tier lightness, text.tertiary lowered by 0.05 L, a saturated degraded role, and a confidence role gated at 0.70 or calling NaN neutral"

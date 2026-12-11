@@ -22,12 +22,13 @@ export function LivingMap({ stores }: LivingMapProps) {
   return (
     <div>
       {/* The spatial canvas: a boundary catches a failed chunk/render (error +
-          retry, never a blank canvas — Req 7.5); Suspense covers loading. */}
+          retry, never a blank canvas — Req 7.5); Suspense covers loading with
+          a static placeholder and words, never a shimmer (ADR-066 3.5). */}
       <SpatialErrorBoundary label="living map" height={460}>
         <Suspense
           fallback={
             <div
-              className="syn-card syn-skeleton flex h-[460px] items-center justify-center text-sm text-ink-muted"
+              className="syn-card flex h-[460px] items-center justify-center text-sm text-ink-muted"
               aria-busy="true"
             >
               Loading map…

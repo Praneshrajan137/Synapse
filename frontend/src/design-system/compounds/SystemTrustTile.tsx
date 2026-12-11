@@ -15,16 +15,16 @@ const I5_HIGH_GATE = 0.8; // autonomous-action gate
 
 type TrustTone = "ok" | "warn" | "risk" | "neutral";
 const TONE: Record<TrustTone, { rail: string; text: string; dot: string }> = {
-  ok: { rail: "border-confidence-ok/70", text: "text-confidence-ok", dot: "bg-confidence-ok" },
+  ok: { rail: "border-border-strong", text: "text-ink", dot: "bg-ink" },
   warn: {
-    rail: "border-confidence-warn/70",
-    text: "text-confidence-warn",
-    dot: "bg-confidence-warn",
+    rail: "border-attention/70",
+    text: "text-attention-fg",
+    dot: "bg-attention",
   },
   risk: {
-    rail: "border-confidence-risk/80",
-    text: "text-confidence-risk",
-    dot: "bg-confidence-risk",
+    rail: "border-degraded/80",
+    text: "text-degraded-fg",
+    dot: "bg-degraded",
   },
   neutral: { rail: "border-border", text: "text-ink-muted", dot: "bg-ink-subtle" },
 };
@@ -94,20 +94,11 @@ export function SystemTrustTile() {
     <section aria-label="System trust" className={cn("syn-card border-l-2 px-4 py-3", tone.rail)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div className="flex items-center gap-2">
-          <span
-            aria-hidden
-            className={cn(
-              "h-2 w-2 rounded-full",
-              tone.dot,
-              verdict.tone === "risk" && "animate-pulse-confidence",
-            )}
-          />
-          <span className="text-2xs uppercase tracking-[0.14em] text-ink-subtle">System trust</span>
-          <span className={cn("font-display text-lg font-semibold", tone.text)}>
-            {verdict.word}
-          </span>
+          <span aria-hidden className={cn("h-2 w-2 rounded-full", tone.dot)} />
+          <span className="text-xs text-ink-subtle">System trust</span>
+          <span className={cn("text-xl font-semibold", tone.text)}>{verdict.word}</span>
         </div>
-        <dl className="flex items-baseline gap-4 font-mono text-2xs tabular-nums text-ink-muted">
+        <dl className="flex items-baseline gap-4 font-mono text-xs tabular-nums text-ink-muted">
           <div className="flex items-baseline gap-1">
             <dt className="text-ink-subtle">Autonomy</dt>
             <dd className="text-ink">{pct(verdict.autonomyRate)}</dd>

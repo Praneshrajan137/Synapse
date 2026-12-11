@@ -133,7 +133,7 @@ export function Cockpit() {
     <section className="flex h-full flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
-          <h1 className="font-display text-display-md font-semibold text-ink">Override Cockpit</h1>
+          <h1 className="text-2xl font-semibold text-ink">Override Cockpit</h1>
           <p className="text-sm text-ink-muted">
             Confidence-gated escalations stream in via{" "}
             <code className="font-mono text-ink">/ws/escalation</code>. Acting commits an immutable
@@ -142,7 +142,12 @@ export function Cockpit() {
         </div>
         <div className="flex items-center gap-2">
           <ConnectionPill state={ws.state} />
-          <Badge tone="neutral" aria-label={`${pending.length} pending escalations`}>
+          {/* A pending escalation means a person is needed: attention while
+              any wait, neutral at zero (ADR-066 3.1). */}
+          <Badge
+            tone={pending.length > 0 ? "attention" : "neutral"}
+            aria-label={`${pending.length} pending escalations`}
+          >
             {pending.length} pending
           </Badge>
           <output aria-live="polite" className="sr-only">

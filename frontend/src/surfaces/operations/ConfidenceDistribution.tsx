@@ -57,10 +57,10 @@ export function ConfidenceDistribution({ city }: { city: City }) {
           onClick={() => setIncludeSynthetic((s) => !s)}
           aria-pressed={includeSynthetic}
           className={cn(
-            "rounded-md border px-2 py-1 text-2xs font-medium transition-colors duration-fast",
-            "focus-visible:outline-none focus-visible:shadow-focus",
+            "rounded-md border px-2 py-1 text-xs font-semibold transition-colors duration-feedback",
+            "",
             includeSynthetic
-              ? "border-state-synthetic/50 text-state-synthetic"
+              ? "border-dashed border-border-strong text-ink-muted"
               : "border-border text-ink-muted hover:text-ink",
           )}
         >
@@ -82,13 +82,13 @@ export function ConfidenceDistribution({ city }: { city: City }) {
       ) : (
         // An unanswered read has no distribution. Drawing the band on an empty
         // sample set would present a load failure as a measured distribution.
-        <p className="py-8 text-center text-xs text-state-degraded">
+        <p className="py-8 text-center text-xs text-ink-subtle">
           <span aria-hidden>▲ </span>
           No distribution — the recent-decisions read did not answer.
         </p>
       )}
 
-      <p className="text-2xs text-ink-subtle">
+      <p className="text-xs text-ink-subtle">
         {known ? samples.length : NO_VALUE_MARKER} decisions · gate {HITL_GATE} ·{" "}
         {known ? syntheticCount : NO_VALUE_MARKER} synthetic in window
         {known && !includeSynthetic && syntheticCount > 0 && " (excluded)"}

@@ -3,7 +3,7 @@ import { fuzzyFilter } from "@lib/fuzzy";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useCityStore } from "@state/city.store";
 import { useFirehoseStore } from "@state/firehose.store";
-import { applyTheme, useThemeStore } from "@state/theme.store";
+import { THEME_CHOICES, type ThemeChoice, applyTheme, useThemeStore } from "@state/theme.store";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -62,7 +62,7 @@ export function CommandPalette() {
       setCity(city);
       setOpen(false);
     };
-    const setThemeCmd = (theme: "dark" | "light" | "hc") => () => {
+    const setThemeCmd = (theme: ThemeChoice) => () => {
       setTheme(theme);
       applyTheme(theme);
       setOpen(false);
@@ -76,6 +76,17 @@ export function CommandPalette() {
       group: t(c.groupKey),
       ...(c.keywords ? { keywords: c.keywords } : {}),
       run: go(c.path),
+    }));
+
+    // One command per theme choice, derived from the theme store's registry
+    // (ADR-066 3.2), so the palette offers exactly the declared choices.
+    const themeGroup = t("command.group.theme");
+    const themes: Command[] = THEME_CHOICES.map((choice) => ({
+      id: `theme-${choice.id}`,
+      title: `${themeGroup}: ${choice.label}`,
+      group: themeGroup,
+      ...(choice.id.endsWith("-hc") ? { keywords: "accessibility" } : {}),
+      run: setThemeCmd(choice.id),
     }));
 
     return [
@@ -105,25 +116,7 @@ export function CommandPalette() {
         group: t("command.group.city"),
         run: setCityCmd("mumbai"),
       },
-      {
-        id: "theme-dark",
-        title: t("command.theme.dark"),
-        group: t("command.group.theme"),
-        run: setThemeCmd("dark"),
-      },
-      {
-        id: "theme-light",
-        title: t("command.theme.light"),
-        group: t("command.group.theme"),
-        run: setThemeCmd("light"),
-      },
-      {
-        id: "theme-hc",
-        title: t("command.theme.hc"),
-        group: t("command.group.theme"),
-        keywords: "accessibility",
-        run: setThemeCmd("hc"),
-      },
+      ...themes,
     ];
   }, [navigate, setCity, setTheme, t]);
 
@@ -164,7 +157,7 @@ export function CommandPalette() {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-canvas/70 backdrop-blur-sm" />
         <Dialog.Content
-          className="fixed left-1/2 top-[18%] z-50 w-[min(560px,92vw)] -translate-x-1/2 overflow-hidden rounded-lg border border-border bg-surface shadow-e4"
+          className="fixed left-1/2 top-[18%] z-50 w-[min(560px,92vw)] -translate-x-1/2 overflow-hidden rounded-lg border border-border bg-surface-raised shadow-overlay"
           aria-describedby={undefined}
         >
           <Dialog.Title className="sr-only">{t("command.title")}</Dialog.Title>
@@ -179,7 +172,7 @@ export function CommandPalette() {
             aria-expanded
             aria-controls="command-palette-list"
             aria-activedescendant={filtered[active] ? `cmd-${filtered[active].id}` : undefined}
-            className="w-full border-b border-border bg-transparent px-4 py-3 text-sm text-ink outline-none placeholder:text-ink-subtle"
+            className="w-full border-b border-border bg-transparent px-4 py-3 text-sm text-ink placeholder:text-ink-subtle"
           />
           {/* Canonical ARIA combobox-popup: focus stays on the input and moves
               virtually via aria-activedescendant, so the listbox/options carry
@@ -212,19 +205,17 @@ export function CommandPalette() {
                       cmd.run();
                     }
                   }}
-                  className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left text-sm transition-colors duration-fast ${
-                    i === active ? "bg-surface-raised text-ink" : "text-ink-muted"
+                  className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2 text-left text-sm transition-colors duration-feedback ${
+                    i === active ? "bg-interactive-subtle text-ink" : "text-ink-muted"
                   }`}
                 >
                   <span>{cmd.title}</span>
-                  <span className="text-2xs uppercase tracking-wide text-ink-subtle">
-                    {cmd.group}
-                  </span>
+                  <span className="text-xs text-ink-subtle">{cmd.group}</span>
                 </div>
               ))
             )}
           </div>
-          <footer className="flex items-center gap-3 border-t border-border px-4 py-2 text-2xs text-ink-subtle">
+          <footer className="flex items-center gap-3 border-t border-border px-4 py-2 text-xs text-ink-subtle">
             <span>↑↓ {t("command.hint.navigate")}</span>
             <span>⏎ {t("command.hint.run")}</span>
             <span>esc {t("command.hint.close")}</span>

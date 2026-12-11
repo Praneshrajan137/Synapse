@@ -329,10 +329,8 @@ export function OversightControls({
       className={cn("syn-card flex flex-col gap-4 p-4", className)}
     >
       <header className="flex items-center justify-between gap-3">
-        <h2 className="font-display text-sm font-semibold uppercase tracking-[0.14em] text-ink-subtle">
-          Oversight
-        </h2>
-        <span className="font-mono text-2xs tabular-nums text-ink-muted">
+        <h2 className="text-sm font-semibold text-ink-subtle">Oversight</h2>
+        <span className="font-mono text-xs tabular-nums text-ink-muted">
           conf {decisionConfidence.toFixed(2)}
         </span>
       </header>
@@ -355,7 +353,7 @@ export function OversightControls({
         disabled={overrideDisabled}
         aria-describedby={roleActionable ? undefined : "oversight-role-restriction"}
       >
-        <legend className="text-2xs uppercase tracking-wide text-ink-subtle">Override</legend>
+        <legend className="text-xs text-ink-subtle">Override</legend>
         <div className="flex flex-wrap gap-2">
           <OverrideButton
             ref={approveRef}
@@ -394,7 +392,7 @@ export function OversightControls({
             0.80 gate, else the sub-gate confidence that demoted focus (Req 3.2). */}
         {reviewFocus.escalated && (
           <p
-            className="flex items-start gap-1 text-2xs text-ink-muted"
+            className="flex items-start gap-1 text-xs text-ink-muted"
             data-review-reason={reviewFocus.reason}
           >
             <span aria-hidden="true" className="font-mono">
@@ -409,7 +407,7 @@ export function OversightControls({
             does not expose are named as unavailable — never fabricated. */}
         {reviewFocus.degraded && (
           <p
-            className="text-2xs text-ink-subtle"
+            className="text-xs text-ink-subtle"
             data-review-degraded="true"
             data-fields-unavailable={reviewFocus.fieldsUnavailable.join(",")}
           >
@@ -417,7 +415,7 @@ export function OversightControls({
           </p>
         )}
         {normalizedViolations.length > 0 && (
-          <p className="text-2xs text-ink-muted">
+          <p className="text-xs text-ink-muted">
             {normalizedViolations.length} guardrail violation
             {normalizedViolations.length === 1 ? "" : "s"} on this decision.
           </p>
@@ -426,10 +424,7 @@ export function OversightControls({
 
       {/* Steer — audit-row-first + clamp/sanitize (Req 3.6, 3.7). */}
       <div className="flex flex-col gap-1">
-        <label
-          htmlFor="oversight-steer"
-          className="text-2xs uppercase tracking-wide text-ink-subtle"
-        >
+        <label htmlFor="oversight-steer" className="text-xs text-ink-subtle">
           Steer · {STEERING_LABEL[steeringTarget]} weight
         </label>
         <div className="flex items-center gap-3">
@@ -444,14 +439,14 @@ export function OversightControls({
             aria-keyshortcuts="S"
             aria-describedby={roleActionable ? undefined : "oversight-role-restriction"}
             onChange={(e) => commitSteering(Number(e.target.value))}
-            className="h-1 flex-1 accent-accent disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-1 flex-1 accent-interactive disabled:cursor-not-allowed disabled:opacity-50"
           />
-          <span className="w-10 text-right font-mono text-2xs tabular-nums text-ink">
+          <span className="w-10 text-right font-mono text-xs tabular-nums text-ink">
             {paretoWeights[steeringTarget].toFixed(2)}
           </span>
         </div>
         {steeringError && (
-          <p role="alert" className="text-2xs text-signal-danger">
+          <p role="alert" className="text-xs text-fault-fg">
             Steering change not applied — {steeringError}
           </p>
         )}
@@ -529,7 +524,7 @@ const OverrideButton = forwardRef<HTMLButtonElement, OverrideButtonProps>(
       onClick={onActivate}
     >
       {label}
-      <kbd className="ml-1 font-mono text-2xs opacity-70">{keyboardKey}</kbd>
+      <kbd className="ml-1 font-mono text-xs opacity-70">{keyboardKey}</kbd>
     </Button>
   ),
 );
@@ -577,7 +572,7 @@ function CapabilityButton({ capability, role, label, variant, onActivate }: Capa
       onClick={() => onActivate?.()}
     >
       {label}
-      <kbd className="ml-1 font-mono text-2xs opacity-70">{capability.keyboardKey}</kbd>
+      <kbd className="ml-1 font-mono text-xs opacity-70">{capability.keyboardKey}</kbd>
     </Button>
   );
 }

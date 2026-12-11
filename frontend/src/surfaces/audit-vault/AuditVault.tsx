@@ -111,12 +111,12 @@ export function AuditVault() {
               placeholder="Search…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-9 w-64 rounded-md border border-border bg-surface px-3 text-sm text-ink placeholder:text-ink-subtle focus-visible:shadow-focus focus-visible:outline-none"
+              className="h-9 w-64 rounded-md border border-border-strong bg-surface-sunken px-3 text-sm text-ink placeholder:text-ink-subtle"
             />
             <button
               type="button"
               onClick={exportCsv}
-              className="h-9 rounded-md border border-border bg-surface-raised px-3 text-sm font-medium text-ink hover:bg-surface focus-visible:outline-none focus-visible:shadow-focus"
+              className="syn-hover h-9 rounded-md border border-border-strong bg-surface px-3 text-sm font-semibold text-ink"
             >
               Export CSV
             </button>
@@ -126,7 +126,10 @@ export function AuditVault() {
 
       <div ref={scrollRef} className="syn-card max-h-[70vh] overflow-auto">
         <table className="w-full text-left text-sm">
-          <thead className="sticky top-0 z-10 bg-surface-raised text-2xs uppercase tracking-wide text-ink-muted shadow-[inset_0_-1px_0_rgb(var(--syn-border))]">
+          {/* The head is a sunken surface step. Its hairline is an inset 1 px
+              line, because a border on a sticky head scrolls away under the
+              collapsed table border model; it is a divider, not depth. */}
+          <thead className="sticky top-0 z-10 bg-surface-sunken text-xs text-ink-muted shadow-[inset_0_-1px_0_rgb(var(--color-border-subtle))]">
             <tr>
               <th className="px-3 py-1.5">Audit</th>
               <th className="px-3 py-1.5">Decision</th>
@@ -171,12 +174,10 @@ export function AuditVault() {
                       key={r.audit_id}
                       data-index={vr.index}
                       ref={rowVirtualizer.measureElement}
-                      className="hover:bg-surface-raised/50"
+                      className="syn-hover"
                     >
-                      <td className="px-3 py-1.5 font-mono text-2xs text-ink-muted">
-                        {r.audit_id}
-                      </td>
-                      <td className="px-3 py-1.5 font-mono text-2xs text-ink">
+                      <td className="px-3 py-1.5 font-mono text-xs text-ink-muted">{r.audit_id}</td>
+                      <td className="px-3 py-1.5 font-mono text-xs text-ink">
                         {fmt.shortId(r.decision_id)}
                       </td>
                       <td className="px-3 py-1.5">
@@ -187,14 +188,15 @@ export function AuditVault() {
                       </td>
                       <td className="px-3 py-1.5">
                         <span className="inline-flex items-center gap-1">
+                          {/* Escalated means a person was needed: attention. */}
                           {r.escalated ? (
-                            <Badge tone="warning">esc.</Badge>
+                            <Badge tone="attention">Esc.</Badge>
                           ) : (
-                            <Badge tone="neutral">auto</Badge>
+                            <Badge tone="neutral">Auto</Badge>
                           )}
                           {r.degraded && (
                             <span
-                              className="text-state-degraded"
+                              className="text-degraded-fg"
                               role="img"
                               aria-label={t("provenance.degraded")}
                               title={t("provenance.degraded")}
@@ -205,14 +207,14 @@ export function AuditVault() {
                           {r.is_synthetic && <SyntheticBadge />}
                         </span>
                       </td>
-                      <td className="px-3 py-1.5 text-2xs text-ink-muted">{r.city ?? city}</td>
-                      <td className="px-3 py-1.5 text-2xs text-ink-muted">
+                      <td className="px-3 py-1.5 text-xs text-ink-muted">{r.city ?? city}</td>
+                      <td className="px-3 py-1.5 text-xs text-ink-muted">
                         {fmt.relativeTime(r.created_at ?? new Date().toISOString())}
                       </td>
                       <td className="px-3 py-1.5 text-right">
                         <Link
                           to={`/decisions/${r.decision_id}`}
-                          className="text-2xs font-medium text-accent hover:underline"
+                          className="text-xs font-semibold text-interactive hover:underline"
                         >
                           Open →
                         </Link>

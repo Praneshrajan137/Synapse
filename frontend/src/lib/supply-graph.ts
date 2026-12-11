@@ -1,3 +1,4 @@
+import { type ColorRole, hexColor, hexColorWithAlpha, readRoleRgb } from "@lib/css-tokens";
 import type { TopologyEdge, TopologyNode } from "@surfaces/twin-lab/useTopology";
 import Graph from "graphology";
 import louvain from "graphology-communities-louvain";
@@ -15,22 +16,39 @@ import forceAtlas2 from "graphology-layout-forceatlas2";
  * Deterministic by construction (seed positions hashed from node id) so renders
  * are reproducible (FE-INV-009).
  *
- * Colours are literal colour strings because WebGL cannot resolve CSS custom
- * properties; they mirror the chromatic tokens (tracked for migration like the
- * deck.gl palette).
+ * Colours come from the generated colour roles, read when the graph is built.
+ * Sigma's WebGL programs parse colour strings, not CSS variables, so each role is
+ * written as hex. Build the graph again after `onThemeChange` fires. A role that
+ * cannot be read throws `TokenUnavailableError` rather than painting an invented
+ * colour (I-7).
  */
 
-// chromatic-allow: Sigma/WebGL consumes literal colour strings (INV-CLR-009).
-export const NODE_TYPE_COLOR: Record<string, string> = {
-  Warehouse: "rgb(56 189 248)", // chromatic-allow
-  DarkStore: "rgb(34 197 94)", // chromatic-allow
-  Supplier: "rgb(251 191 36)", // chromatic-allow
-  Rider: "rgb(129 140 248)", // chromatic-allow
+/** The node types the topology names, in supply-chain order. */
+export const SUPPLY_NODE_TYPES = ["Supplier", "Warehouse", "DarkStore", "Rider"] as const;
+export type SupplyNodeType = (typeof SUPPLY_NODE_TYPES)[number];
+
+/**
+ * Node types take the neutral tier ramp in supply-chain order, so the type reads as
+ * a lightness step and no node claims a meaning colour (ADR-066 3.7: marks are
+ * neutral).
+ */
+export const NODE_TYPE_ROLE: Readonly<Record<SupplyNodeType, ColorRole>> = {
+  Supplier: "tier-1",
+  Warehouse: "tier-2",
+  DarkStore: "tier-3",
+  Rider: "tier-4",
 };
-// chromatic-allow: fallback node colour (INV-CLR-009).
-const NODE_FALLBACK_COLOR = "rgb(148 163 184)"; // chromatic-allow
-// chromatic-allow: edge colour (INV-CLR-009).
-const EDGE_COLOR = "rgba(148, 163, 184, 0.35)"; // chromatic-allow
+
+/** A node whose type the topology does not name: the tertiary role, which marks unknown. */
+export const UNKNOWN_NODE_ROLE: ColorRole = "text-tertiary";
+
+/** Links: the strong border role, at the opacity the graph has always drawn them. */
+export const EDGE_ROLE: ColorRole = "border-strong";
+export const EDGE_OPACITY = 0.35;
+
+function isSupplyNodeType(type: string): type is SupplyNodeType {
+  return SUPPLY_NODE_TYPES.some((known) => known === type);
+}
 
 /** Deterministic [x,y] seed on the unit circle from a node id + index. */
 function seedPosition(id: string, index: number, total: number): { x: number; y: number } {
@@ -51,6 +69,15 @@ export function buildSupplyGraph(
   nodes: ReadonlyArray<TopologyNode>,
   edges: ReadonlyArray<TopologyEdge>,
 ): SupplyGraphResult {
+  const nodeColor: Record<SupplyNodeType, string> = {
+    Supplier: hexColor(readRoleRgb(NODE_TYPE_ROLE.Supplier)),
+    Warehouse: hexColor(readRoleRgb(NODE_TYPE_ROLE.Warehouse)),
+    DarkStore: hexColor(readRoleRgb(NODE_TYPE_ROLE.DarkStore)),
+    Rider: hexColor(readRoleRgb(NODE_TYPE_ROLE.Rider)),
+  };
+  const unknownNodeColor = hexColor(readRoleRgb(UNKNOWN_NODE_ROLE));
+  const edgeColor = hexColorWithAlpha(readRoleRgb(EDGE_ROLE), EDGE_OPACITY);
+
   const graph = new Graph({ type: "directed", multi: true, allowSelfLoops: false });
 
   nodes.forEach((n, i) => {
@@ -59,7 +86,7 @@ export function buildSupplyGraph(
     graph.addNode(n.id, {
       label: n.id,
       nodeType: n.type,
-      color: NODE_TYPE_COLOR[n.type] ?? NODE_FALLBACK_COLOR,
+      color: isSupplyNodeType(n.type) ? nodeColor[n.type] : unknownNodeColor,
       size: 4,
       x: pos.x,
       y: pos.y,
@@ -72,7 +99,7 @@ export function buildSupplyGraph(
     graph.addDirectedEdge(e.src, e.dst, {
       weight: e.weight ?? 1,
       edgeType: e.type,
-      color: EDGE_COLOR,
+      color: edgeColor,
       size: 0.6,
     });
   }

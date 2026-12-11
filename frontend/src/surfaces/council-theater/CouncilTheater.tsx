@@ -62,24 +62,26 @@ export function CouncilTheater() {
         title="Council Theater"
         subtitle="Watch the eight-agent council deliberate — a narrated reconstruction of one recorded decision, phase by phase."
         status={
-          <span className="rounded-sm bg-surface-raised px-2 py-0.5 text-2xs uppercase tracking-wide text-ink-muted">
+          <span className="rounded-sm bg-surface-sunken px-2 py-0.5 text-xs text-ink-muted">
             Recorded reconstruction
           </span>
         }
       >
         <Link
           to={id ? `/decisions/${id}` : "/decisions"}
-          className="text-2xs text-ink-muted hover:text-ink"
+          className="text-xs text-ink-muted hover:text-ink"
         >
           ← Decision detail
         </Link>
       </PageHeader>
 
+      {/* Offline is "not receiving", which is neutral (ADR-066 3.9); a load
+          that failed or found nothing is a fault. */}
       {state === "offline" && (
-        <div role="alert" className="text-sm text-confidence-risk">
+        <div role="alert" className="text-sm text-ink-muted">
           You're offline — the recorded deliberation can't be loaded right now.
           <div className="mt-2">
-            <Link to="/decisions" className="text-2xs text-accent underline">
+            <Link to="/decisions" className="text-xs text-interactive underline">
               Back to Decision Theater
             </Link>
           </div>
@@ -89,10 +91,10 @@ export function CouncilTheater() {
       {state === "loading" && <p className="text-sm text-ink-muted">Loading deliberation…</p>}
 
       {(state === "error" || state === "empty") && (
-        <div role="alert" className="text-sm text-confidence-risk">
+        <div role="alert" className="text-sm text-fault-fg">
           Decision unavailable: {(query.error as Error | undefined)?.message ?? "not found"}
           <div className="mt-2">
-            <Link to="/decisions" className="text-2xs text-accent underline">
+            <Link to="/decisions" className="text-xs text-interactive underline">
               Back to Decision Theater
             </Link>
           </div>

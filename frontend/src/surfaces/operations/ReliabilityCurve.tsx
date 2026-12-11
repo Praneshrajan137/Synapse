@@ -99,19 +99,19 @@ export function ReliabilityCurve({
           y1={M.top}
           x2={px(0.7)}
           y2={M.top + innerH}
-          className="stroke-signal-warning"
+          className="stroke-border-strong"
           strokeOpacity={0.4}
           strokeDasharray="2 3"
         />
         {/* observed curve */}
-        <path d={linePath} fill="none" className="stroke-accent" strokeWidth={1.5} />
+        <path d={linePath} fill="none" className="stroke-ink-muted" strokeWidth={1.5} />
         {points.map((p) => (
           <circle
             key={`${p.x}-${p.y}`}
             cx={px(p.x)}
             cy={py(p.y)}
             r={rFor(p.n)}
-            className="fill-accent"
+            className="fill-ink-muted"
             fillOpacity={0.85}
           >
             <title>{`conf ${p.x.toFixed(2)} → observed ${(p.y * 100).toFixed(0)}% (n=${p.n})`}</title>
@@ -124,7 +124,7 @@ export function ReliabilityCurve({
             x={px(t)}
             y={height - 8}
             textAnchor="middle"
-            className="fill-ink-subtle text-[8px] tabular-nums"
+            className="fill-ink-subtle text-xs tabular-nums"
           >
             {t}
           </text>
@@ -135,13 +135,13 @@ export function ReliabilityCurve({
             x={M.left - 6}
             y={py(t) + 3}
             textAnchor="end"
-            className="fill-ink-subtle text-[8px] tabular-nums"
+            className="fill-ink-subtle text-xs tabular-nums"
           >
             {t}
           </text>
         ))}
       </svg>
-      <figcaption className="flex justify-between text-2xs text-ink-muted">
+      <figcaption className="flex justify-between text-xs text-ink-muted">
         <span>predicted confidence →</span>
         <span>↑ observed correct</span>
       </figcaption>

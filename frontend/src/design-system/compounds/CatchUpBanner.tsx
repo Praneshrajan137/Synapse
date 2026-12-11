@@ -71,7 +71,7 @@ export function CatchUpBanner() {
       {digest.escalations > 0 && (
         <Link
           to="/cockpit"
-          className="font-medium text-accent hover:underline focus-visible:shadow-focus focus-visible:outline-none"
+          className="font-semibold text-interactive hover:underline"
           onClick={() => setDigest(null)}
         >
           Review →
@@ -80,7 +80,7 @@ export function CatchUpBanner() {
       <button
         type="button"
         onClick={() => setDigest(null)}
-        className="ml-auto rounded px-1.5 text-ink-subtle hover:text-ink focus-visible:shadow-focus focus-visible:outline-none"
+        className="ml-auto rounded px-1.5 text-ink-subtle hover:text-ink"
         aria-label="Dismiss catch-up"
       >
         ✕

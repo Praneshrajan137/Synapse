@@ -32,16 +32,14 @@ export function AutonomyPanel() {
   });
 
   if (view.kind === "loading") {
-    return <div className="h-40 animate-pulse rounded-lg bg-surface-raised" />;
+    // A static placeholder: no shimmer, no pulse (ADR-066 3.5).
+    return <div className="h-40 rounded-lg bg-surface-sunken" />;
   }
 
   if (view.kind === "unknown") {
     return (
       <div className="syn-card px-4 py-6 text-center">
-        <p
-          className="flex items-center justify-center gap-1.5 text-sm font-medium"
-          style={{ color: "var(--syn-state-degraded)" }}
-        >
+        <p className="flex items-center justify-center gap-1.5 text-sm font-semibold text-degraded-fg">
           <span aria-hidden>▲</span>
           {t("autonomy.unknown")}
         </p>

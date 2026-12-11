@@ -36,9 +36,9 @@ export function Shell() {
   );
   return (
     <div className="flex h-screen flex-col bg-canvas text-ink">
-      {/* Obsidian chrome (ADR-045): panel-step bar with an inset bottom
-          hairline instead of a border; the BrandMark pulse-ring glyph;
-          nav active = brand underline rail.
+      {/* ADR-066: a flat panel bar with a hairline bottom border; the active
+          nav item carries the interactive underline rail, and the pending
+          count is attention (a person is needed), never fault.
           Below `lg` the bar wraps instead of running past the viewport
           (Req 15.3 at 360px): brand + the scrollable nav share the first row,
           the controls take a full-width row of their own. Below `md` the
@@ -47,18 +47,11 @@ export function Shell() {
           shift the page (CLS, Req 15.4), and its dropdown anchors to the row's
           right edge, inside the viewport. From `lg` up every class here
           resolves to the single desktop row unchanged. */}
-      <header
-        className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-surface px-3 py-2 sm:px-6 lg:flex-nowrap lg:gap-6"
-        style={{ boxShadow: "inset 0 -1px 0 rgb(var(--syn-border) / 0.6)" }}
-      >
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border bg-surface px-3 py-2 sm:px-6 lg:flex-nowrap lg:gap-6">
         <div className="flex items-center gap-2.5">
           <BrandMark />
-          <span className="font-display text-sm font-semibold tracking-[0.08em] text-ink">
-            SYNAPSE
-          </span>
-          <span className="hidden text-2xs uppercase tracking-[0.2em] text-ink-subtle md:inline">
-            Console
-          </span>
+          <span className="text-sm font-semibold text-ink">SYNAPSE</span>
+          <span className="hidden text-xs text-ink-subtle md:inline">Console</span>
         </div>
         <nav aria-label="Primary" className="flex flex-1 items-center gap-0.5 overflow-x-auto">
           {PRIMARY_SURFACES.map((item, i) => (
@@ -73,19 +66,18 @@ export function Shell() {
                 title={`${t(`nav.group.${item.group}`)} · ${t(item.labelKey)}`}
                 className={({ isActive }) =>
                   cn(
-                    "relative whitespace-nowrap rounded px-3 py-2 text-xs font-medium transition-colors duration-fast ease-standard",
-                    "focus-visible:outline-none focus-visible:shadow-focus",
-                    "after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:rounded-full after:transition-colors after:duration-fast",
+                    "relative whitespace-nowrap rounded px-3 py-2 text-xs font-semibold transition-colors duration-feedback ease-standard",
+                    "after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:rounded-full after:transition-colors after:duration-feedback",
                     isActive
-                      ? "text-ink after:bg-brand"
-                      : "text-ink-muted after:bg-transparent hover:bg-surface-raised/60 hover:text-ink",
+                      ? "text-ink after:bg-interactive"
+                      : "syn-hover text-ink-muted after:bg-transparent hover:text-ink",
                   )
                 }
               >
                 {t(item.labelKey)}
                 {item.path === "/cockpit" && pendingEscalations > 0 && (
                   <span
-                    className="ml-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-signal-danger/20 px-1 text-2xs font-semibold tabular-nums text-signal-danger"
+                    className="ml-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-attention-subtle px-1 text-xs font-semibold tabular-nums text-attention-fg"
                     aria-label={`${pendingEscalations} awaiting decision`}
                   >
                     {pendingEscalations}

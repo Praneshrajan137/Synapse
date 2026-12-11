@@ -11,9 +11,9 @@ import { expect, test } from "@playwright/test";
  *
  *   - Req 10.1 — each Spatial_Visualization initializes its WebGL context and
  *     renders WITHOUT throwing an uncaught error (a WebGL smoke check).
- *   - Req 10.2 — the visualization encodes agent/tier/confidence with the SAME
- *     Chromatic_Token values as the rest of the Console, verified against the
- *     resolved `--syn-*` custom-property values in the browser (not jsdom).
+ *   - Req 10.2 - the colour roles the map's marks read at runtime resolve in
+ *     the browser (not jsdom) to the sRGB channels `@lib/css-tokens` accepts,
+ *     and the marks outside their limits differ from the marks at rest.
  *   - Req 10.3 — on a WebGL init failure the Console renders the error
  *     Universal_State with a retry affordance, NEVER a blank canvas.
  *   - Req 10.4 — while loading it renders the loading Universal_State AND
@@ -77,20 +77,23 @@ const SPATIAL_SURFACES: readonly SpatialSurface[] = [
 ];
 
 /**
- * The Chromatic_Tokens the living map's WebGL layers mirror (deck.gl palette),
- * each pinned to the dark-theme rgb255 the layer paints with. The check
- * resolves the `--syn-*` custom property in the real browser and asserts it
- * equals this tuple — proving the map encodes with the SAME resolved token the
- * rest of the Console uses (Req 10.2). Mirrors
- * `spec/effectiveness/scenarios/spatial-visualization.ts` and
- * `visualization/deck-gl/palette.ts`.
+ * The colour roles the living map's WebGL marks read at runtime (`DECK_MARKS` in
+ * `visualization/deck-gl/palette.ts`). The palette holds no colour of its own,
+ * so the map draws with the same values as the rest of the Console by
+ * construction; what a real browser can still get wrong is a role that does not
+ * resolve, which makes the map refuse to draw (`TokenUnavailableError`). Mirrors
+ * `spec/effectiveness/scenarios/spatial-visualization.ts`.
  */
-const CHROMATIC_ENCODINGS: readonly { cssVar: string; rgb: readonly [number, number, number] }[] = [
-  { cssVar: "--syn-signal-info", rgb: [102, 180, 252] },
-  { cssVar: "--syn-signal-warning", rgb: [245, 116, 0] },
-  { cssVar: "--syn-signal-danger", rgb: [235, 68, 65] },
-  { cssVar: "--syn-confidence-risk", rgb: [233, 80, 72] },
+const CHROMATIC_ENCODINGS: readonly { cssVar: string; state: "rest" | "outside-limits" }[] = [
+  { cssVar: "--color-text-tertiary", state: "rest" },
+  { cssVar: "--color-text-secondary", state: "rest" },
+  { cssVar: "--color-attention-base", state: "outside-limits" },
+  { cssVar: "--color-fault-base", state: "outside-limits" },
+  { cssVar: "--color-fault-fg", state: "outside-limits" },
 ];
+
+/** "R G B", each channel 0 to 255: the form `readRoleRgb` accepts. */
+const CHANNELS = /^\d{1,3}(?:\.\d+)? \d{1,3}(?:\.\d+)? \d{1,3}(?:\.\d+)?$/;
 
 test.beforeEach(async ({ page }) => {
   // Req 10 verifies a REAL WebGL context + resolved tokens + a WebGL-failure
@@ -221,10 +224,9 @@ test.describe("Spatial visualization correctness (Req 10)", () => {
         }
         await expect(page.locator("main")).toBeVisible();
 
-        // Resolve each token's custom-property value in the REAL browser (jsdom
-        // cannot resolve these) and assert it equals the rgb255 the spatial
-        // WebGL layer paints with — so the map/graph encodes agent/tier/
-        // confidence with the SAME token the rest of the Console renders with.
+        // Resolve each role in the REAL browser (jsdom loads no stylesheet). A
+        // role that is missing or malformed is a failure, never a skip: the map
+        // would refuse to draw (I-7).
         const resolved = await page.evaluate((vars: string[]) => {
           const cs = getComputedStyle(document.documentElement);
           const out: Record<string, string> = {};
@@ -232,22 +234,22 @@ test.describe("Spatial visualization correctness (Req 10)", () => {
           return out;
         }, CHROMATIC_ENCODINGS.map((e) => e.cssVar));
 
-        // Skip cleanly if the token stylesheet has not resolved (nothing to
-        // compare against) rather than reporting a false negative.
-        const anyResolved = Object.values(resolved).some((v) => v.length > 0);
-        if (!anyResolved) {
-          test.skip(true, "design tokens did not resolve in this environment");
-        }
-
         for (const enc of CHROMATIC_ENCODINGS) {
           const raw = resolved[enc.cssVar] ?? "";
-          if (raw.length === 0) continue; // token absent — nothing to assert
-          // Tokens are stored as space-separated rgb channels ("102 180 252").
-          const channels = raw.split(/[\s,]+/).map((n) => Number.parseInt(n, 10));
+          expect(raw, `${enc.cssVar} must resolve to "R G B"`).toMatch(CHANNELS);
+          const channels = raw.split(" ").map(Number);
           expect(
-            channels.slice(0, 3),
-            `resolved ${enc.cssVar} must equal the spatial layer's encoding`,
-          ).toEqual([...enc.rgb]);
+            channels.every((c) => c >= 0 && c <= 255),
+            `${enc.cssVar} channels must lie in 0 to 255`,
+          ).toBe(true);
+        }
+
+        // A value outside its limits must not look like a value at rest.
+        const rest = new Set(
+          CHROMATIC_ENCODINGS.filter((e) => e.state === "rest").map((e) => resolved[e.cssVar]),
+        );
+        for (const enc of CHROMATIC_ENCODINGS.filter((e) => e.state === "outside-limits")) {
+          expect(rest.has(resolved[enc.cssVar]), `${enc.cssVar} matches a rest role`).toBe(false);
         }
       });
 

@@ -2,24 +2,31 @@ import { cn } from "@lib/cn";
 import { type VariantProps, cva } from "class-variance-authority";
 import { type ButtonHTMLAttributes, forwardRef } from "react";
 
+// A neutral control: a strong edge (border.strong reaches 3:1) on the panel.
+const NEUTRAL = "border border-border-strong bg-surface text-ink syn-hover";
+
 const button = cva(
   [
     "inline-flex items-center justify-center gap-2 select-none",
-    "font-medium whitespace-nowrap rounded-md",
-    "transition-colors duration-fast ease-standard",
+    "font-semibold whitespace-nowrap rounded-md",
+    "transition-colors duration-feedback ease-standard",
     "disabled:cursor-not-allowed disabled:opacity-50",
-    "focus-visible:outline-none focus-visible:shadow-focus",
   ],
   {
     variants: {
       variant: {
-        primary: "bg-accent text-ink-inverse hover:opacity-90",
-        secondary: "bg-surface-raised text-ink hover:bg-surface",
-        success: "bg-signal-success text-ink-inverse hover:opacity-90",
-        danger: "bg-signal-danger text-ink-inverse hover:opacity-90",
-        warning: "bg-signal-warning text-ink-inverse hover:opacity-90",
-        ghost: "bg-transparent text-ink hover:bg-surface-raised",
-        outline: "bg-transparent border border-border text-ink hover:border-border-strong",
+        // The interactive role: the one filled, blue control (ADR-066 3.1, rule 2).
+        primary: "bg-interactive text-ink-inverse hover:opacity-90",
+        secondary: NEUTRAL,
+        // `success`, `danger` and `warning` no longer colour the verb. An approve,
+        // reject or modify action is not verified evidence, a fault or a need for
+        // attention, so each renders as the neutral control and its label carries
+        // the meaning. The names stay for existing call sites.
+        success: NEUTRAL,
+        danger: NEUTRAL,
+        warning: NEUTRAL,
+        ghost: "bg-transparent text-ink syn-hover",
+        outline: "border border-border-strong bg-transparent text-ink syn-hover",
       },
       size: {
         sm: "h-8 px-3 text-sm",

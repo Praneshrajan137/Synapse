@@ -20,7 +20,7 @@ export { AGENT_NAMES, type AgentName };
  * Fixed angular placement so operators learn the layout: agents stay in
  * the same screen positions across every decision, every render. Node
  * size tracks utility score (0..1 → 38..64 px diameter); node ring colour
- * is the agent's chromatic identity from `--syn-agent-*` (INV-CLR-012,
+ * is the agent's chromatic identity from `--color-agent-*` (INV-CLR-012,
  * mirroring `design-system/color/tokens/agents.tokens.json`).
  *
  * Revealed nodes spring in with a small per-agent stiffness variation —
@@ -153,7 +153,6 @@ export function ProposalConstellation({
                 stroke={AGENT_COLOR_VAR[node.agent]}
                 strokeWidth={0.5}
                 strokeLinecap="round"
-                className={debating && !reduced ? "animate-pulse-confidence" : undefined}
                 strokeOpacity={debating ? 0.7 : 0}
               />
             </g>
@@ -163,7 +162,7 @@ export function ProposalConstellation({
 
       {/* Orchestrator core */}
       <div
-        className="absolute flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border-strong bg-surface-raised text-2xs font-mono font-semibold uppercase tracking-wider text-ink"
+        className="absolute flex size-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border-strong bg-surface-raised text-xs font-mono font-semibold text-ink"
         style={{ left: "50%", top: "50%" }}
         aria-hidden="true"
       >
@@ -190,8 +189,8 @@ export function ProposalConstellation({
             onClick={interactive ? () => onSelectAgent?.(node.agent) : undefined}
             className={cn(
               "absolute flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full",
-              "border bg-surface transition-colors duration-fast ease-standard",
-              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+              "border bg-surface transition-colors duration-feedback ease-standard",
+              "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus",
               interactive ? "cursor-pointer" : "cursor-default",
             )}
             style={{
@@ -218,16 +217,12 @@ export function ProposalConstellation({
             aria-label={label}
             aria-pressed={selected}
           >
-            <span
-              className="font-mono text-2xs font-semibold uppercase tracking-wide"
-              style={{ color }}
-              aria-hidden="true"
-            >
+            <span className="font-mono text-xs font-semibold" style={{ color }} aria-hidden="true">
               {AGENT_INITIALS[node.agent]}
             </span>
             {node.proposal && revealedNow && (
               <span
-                className="absolute -bottom-4 font-mono text-2xs tabular-nums"
+                className="absolute -bottom-4 font-mono text-xs tabular-nums"
                 style={{ color }}
                 aria-hidden="true"
               >
