@@ -16,6 +16,7 @@ import re
 import shutil
 import sys
 import zipfile
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -47,10 +48,24 @@ PART_ARTIFACT = re.compile(r"part-(W|W-d1)-(N|L|S1|S2|S3)-(\d)")
 PART_FILE = re.compile(r"part-(W|W-d1)-(N|L|S1|S2|S3)-(\d)of10\.json")
 INTERPRETER = re.compile(r"(?:^|[\s;&|(`'\"])python[0-9.]*(?=[\s'\"]|$)")
 
+#: The workflow's helpers and its lock, by the sha256 of the bytes git stores (LF): what the plan
+#: job, every guard and every install ran, pinned beside the workflow (the second review's finding
+#: 9a). A change to any of them changes this table in the same pull request; a test holds them
+#: equal to the tree's files.
+HELPER_SHA256 = {
+    ".github/confirm/plan.py": "6e629dfee6f8e45c8c18fac18f23a4550d35c5a53e55ec6e4d18e7b11724d12f",
+    ".github/confirm/relays.py": "036a69a831cdae5cce8c2bccaf5aef8daa91a699ccffd27d6bc9bc12d5c4cb04",
+    ".github/confirm/requirements.txt": (
+        "de9d0a09c215ebf41997aa40b8bda7209c4ee416c5876ba7687a0b9237be4e7e"
+    ),
+}
+
 #: Each check's name, as the report and the tests read it.
 IDENTITY = "run: the confirmatory workflow, dispatched by hand on main, complete"
-WORKFLOW_CHECK = "workflow: every invariant at the run's commit; freeze C's sums anchored"
-JOBS = "jobs: every one complete; a re-run only after a failure before its upload"
+WORKFLOW_CHECK = (
+    "workflow: every invariant at the run's commit; its helpers pinned; freeze C's sums anchored"
+)
+JOBS = "jobs: every one complete; each artifact uploaded once, nothing launched after it"
 COMMANDS = "commands: the fixed one in every job, after freeze C's checker"
 ARTIFACTS = "artifacts: each zip as GitHub recorded it, holding what its name says"
 PARTS = "parts: this attempt's, launched frozen, exactly the results' record of them"
@@ -109,6 +124,8 @@ class Report:
     run: dict[str, Any] = field(default_factory=dict)
     jobs: list[dict[str, Any]] = field(default_factory=list)
     logs: dict[int, str] = field(default_factory=dict)
+    #: Started jobs whose log GitHub did not serve, after the source's retries: job id -> why.
+    unread_logs: dict[int, str] = field(default_factory=dict)
     artifacts: list[dict[str, Any]] = field(default_factory=list)
     zips: dict[str, bytes] = field(default_factory=dict)
     parts: dict[str, bytes] = field(default_factory=dict)
@@ -199,45 +216,141 @@ def job_kind(name: str) -> tuple[str, str, str, str]:
     return "other", "", "", ""
 
 
+def started(job: dict[str, Any]) -> bool:
+    """Whether a job record ran anything. GitHub lists a skipped job, and one cancelled while
+    still queued, with no steps; and after a re-run it can list ghost records of a job, still
+    "queued" in a completed run, beside the record that ran (measured on run 47030019669).
+    None of these has a log or a command."""
+    return (
+        job.get("status") == "completed"
+        and job.get("conclusion") != "skipped"
+        and bool(job.get("steps"))
+    )
+
+
 def ran(report: Report) -> list[dict[str, Any]]:
-    """The job attempts that ran. A rehearsal skips its part and merge jobs by design: GitHub
-    then lists the part matrix once, under its unexpanded name. In any other mode a skipped job
-    is kept, and fails the checks."""
-    if report.expect.mode != "rehearse":
-        return list(report.jobs)
-    return [job for job in report.jobs if job.get("conclusion") != "skipped"]
+    """The job attempts that ran. A job that never started (:func:`started`) ran nothing. GitHub
+    lists such jobs in two faithful cases, and both are dropped here:
+
+    - a rehearsal skips its part and merge jobs by design, listing the part matrix once, under
+      its unexpanded name;
+    - a later attempt of the run superseded it. Re-running failed parts lists the earlier
+      attempt's skipped merge, and re-running a failed plan job lists the part matrix it
+      skipped, unexpanded; a cancelled run lists its queued jobs cancelled, with no steps.
+
+    A record that never started is also dropped when the same job has a record that started in
+    the same or a later attempt: GitHub's ghost records beside the one that ran. Outside a
+    rehearsal, a job with no record that started in the run's last attempt is kept: the run is
+    incomplete, and the checks fail."""
+    last = int(report.run.get("run_attempt") or 1)
+    latest_start: dict[str, int] = {}
+    for job in report.jobs:
+        if started(job):
+            name, attempt = str(job.get("name")), int(job.get("run_attempt") or 1)
+            latest_start[name] = max(latest_start.get(name, 0), attempt)
+    kept = []
+    for job in report.jobs:
+        attempt = int(job.get("run_attempt") or 1)
+        superseded = (
+            report.expect.mode == "rehearse"
+            or attempt < last
+            or latest_start.get(str(job.get("name")), 0) >= attempt
+        )
+        if started(job) or not superseded:
+            kept.append(job)
+    return kept
 
 
-def check_commands(report: Report) -> None:
-    """Every job, every attempt: the launcher exactly as fixed, freeze C's checker before it, and no
-    other Python but the hash-locked install and the workflow's helpers."""
+def executions(jobs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each job's distinct executions. A re-run attempt lists every job that had succeeded as a
+    new record, with a new id but the start time, steps and log of the execution it copies
+    (measured on run 47030019669). Such a copy is collapsed into the earliest record of that
+    execution, so a faithful re-run is not read as a second run of every part; a genuine
+    re-run starts later, and stays."""
+    kept: dict[tuple[str, str, str], dict[str, Any]] = {}
+    for job in sorted(jobs, key=lambda j: int(j.get("run_attempt") or 1)):
+        moment = str(job.get("started_at")) if started(job) else f"never {job.get('id')}"
+        kept.setdefault((str(job.get("name")), moment, str(job.get("conclusion"))), job)
+    return list(kept.values())
+
+
+def guard_line(kind: str, world: str, cell: str, index: str) -> str:
+    """The guard a job runs before its attestation and upload, and a part or the merge before its
+    launcher, as its log shows it (``.github/confirm/plan.py held``)."""
+    name = {"plan": "rehearsal", "merge": "results"}.get(kind, f"part-{world}-{cell}-{index}")
+    return f'python -I .github/confirm/plan.py held {name} >> "$GITHUB_OUTPUT"'
+
+
+def uploaded(job: dict[str, Any]) -> bool:
+    """Whether the job's upload step succeeded, as GitHub lists the job's steps."""
+    return any(
+        "upload-artifact" in str(step.get("name")) and step.get("conclusion") == "success"
+        for step in job.get("steps") or []
+    )
+
+
+def launches(report: Report, job: dict[str, Any]) -> list[str]:
+    """Each start of the launcher the job's log shows. A job that never started has none."""
+    if not started(job):
+        return []
+    log = logs.parse(report.logs.get(int(job["id"]), ""))
+    return [
+        line
+        for step in log.steps
+        for line in _python_lines(step)
+        if "scripts/confirm" in line or "scripts.confirm" in line
+    ]
+
+
+def check_commands(report: Report) -> None:  # noqa: C901 - one rule per branch
+    """Every execution of every job: the launcher at most once, exactly as fixed, after freeze C's
+    checker and, in a part or the merge, after the guard; the guard in every execution that
+    succeeded, so one that launched nothing did so because the run already held its artifact; the
+    run's image wherever the launcher ran; and no other Python but the hash-locked install and the
+    workflow's helpers."""
     problems: list[str] = []
     launched = 0
-    jobs = ran(report)
+    jobs = executions(ran(report))
     for job in jobs:
+        if not started(job):
+            continue  # it ran nothing; check_jobs names one left in the last attempt
         kind, world, cell, index = job_kind(str(job.get("name")))
+        if kind == "other":
+            problems.append(f"an unexpected job {job.get('name')!r}")
+            continue
+        if int(job["id"]) in report.unread_logs:
+            reason = report.unread_logs[int(job["id"])]
+            problems.append(
+                f"{job.get('name')} (job {job['id']}): its log could not be read ({reason})"
+            )
+            continue
         log = logs.parse(report.logs.get(int(job["id"]), ""))
         image = f"{log.image or '?'} {log.image_version or '?'}"
         report.images[image] = report.images.get(image, 0) + 1
-        if log.image != IMAGE:
-            problems.append(f"{job['name']} (attempt {job.get('run_attempt')}): image {log.image}")
-        checker_at, launches = -1, []
+        checker_at, guard_at, starts = -1, -1, []
+        guard = guard_line(kind, world, cell, index)
         for at, step in enumerate(log.steps):
             for line in _python_lines(step):
                 if line == shape.CHECKER:
                     checker_at = at if checker_at < 0 else checker_at
+                elif line == guard:
+                    guard_at = at if guard_at < 0 else guard_at
                 elif "scripts/confirm" in line or "scripts.confirm" in line:
-                    launches.append((at, line))
+                    starts.append((at, line))
                 elif line != shape.INSTALL and not line.startswith(shape.HELPERS):
                     problems.append(f"{job['name']}: an unexpected Python command {line!r}")
         succeeded = job.get("conclusion") == "success"
-        if kind == "other":
-            problems.append(f"an unexpected job {job.get('name')!r}")
-            continue
-        if succeeded and len(launches) != 1:
-            problems.append(f"{job['name']}: {len(launches)} launcher commands, not one")
+        if len(starts) > 1:
+            problems.append(f"{job['name']}: {len(starts)} launcher commands, not one")
+        if succeeded and kind == "plan" and not starts:
+            problems.append(f"{job['name']}: the preflight did not run")
+        if succeeded and guard_at < 0:
+            problems.append(f"{job['name']}: its log shows no guard ({guard})")
+        # An execution that launched nothing ran nothing of the run's, wherever it ran.
+        if starts and log.image != IMAGE:
+            problems.append(f"{job['name']} (attempt {job.get('run_attempt')}): image {log.image}")
         pattern = command_pattern(kind, report.expect, world, cell, index)
-        for at, line in launches:
+        for at, line in starts:
             launched += 1
             if pattern.fullmatch(line) is None:
                 problems.append(
@@ -246,6 +359,12 @@ def check_commands(report: Report) -> None:
             if checker_at < 0 or checker_at > at:
                 problems.append(
                     f"{job['name']}: freeze C's checker did not run before the launcher"
+                )
+            # The plan job's launcher reads only the past round of the preflight: no guard.
+            if kind in ("part", "merge") and (guard_at < 0 or guard_at > at):
+                problems.append(
+                    f"{job['name']}: the guard against a second read did not run before "
+                    "the launcher"
                 )
     report.add(
         COMMANDS,
@@ -256,10 +375,13 @@ def check_commands(report: Report) -> None:
 
 
 def check_jobs(report: Report) -> None:
-    """Each job's last attempt succeeded, and an earlier attempt was re-run only if it failed
-    before its upload (freeze C: a part whose job fails before writing may be re-run)."""
+    """Each job's last execution succeeded, and no job uploaded in two executions. A part or the
+    merge launched, and launched in no execution after the one that uploaded it: a re-run before
+    the upload starts the launcher again (freeze C: a part whose job fails before its upload may be
+    re-run), and a re-run after it launches nothing, as its guard decides (``plan.py held``). An
+    execution that launched and succeeded uploaded."""
     by_name: dict[str, list[dict[str, Any]]] = {}
-    for job in ran(report):
+    for job in executions(ran(report)):
         by_name.setdefault(str(job["name"]), []).append(job)
     expected = {"plan"} if report.expect.mode == "rehearse" else {"plan", "merge", "part"}
     kinds = {job_kind(name)[0] for name in by_name}
@@ -267,25 +389,42 @@ def check_jobs(report: Report) -> None:
     parts = [name for name in by_name if job_kind(name)[0] == "part"]
     if report.expect.mode != "rehearse" and len(parts) != len(WORLDS) * len(CELLS) * SLICES:
         problems.append(f"{len(parts)} part jobs, not {len(WORLDS) * len(CELLS) * SLICES}")
-    reruns = 0
-    for name, attempts in sorted(by_name.items()):
-        attempts.sort(key=lambda job: int(job.get("run_attempt") or 1))
-        if attempts[-1].get("conclusion") != "success":
-            problems.append(f"{name}: its last attempt is {attempts[-1].get('conclusion')}")
-        for earlier in attempts[:-1]:
-            reruns += 1
-            uploaded = any(
-                "upload-artifact" in str(step.get("name")) and step.get("conclusion") == "success"
-                for step in earlier.get("steps") or []
+    reruns = idle = 0
+    for name, runs in sorted(by_name.items()):
+        runs.sort(key=lambda job: int(job.get("run_attempt") or 1))
+        if runs[-1].get("conclusion") != "success":
+            problems.append(f"{name}: its last execution is {runs[-1].get('conclusion')}")
+        reruns += len(runs) - 1
+        uploads = [at for at, job in enumerate(runs) if uploaded(job)]
+        if len(uploads) > 1:
+            problems.append(f"{name}: uploaded in {len(uploads)} executions")
+        if job_kind(name)[0] not in ("part", "merge"):
+            continue  # the plan job's launcher reads only the preflight's past round
+        unread = [job for job in runs if int(job["id"]) in report.unread_logs]
+        if unread:
+            ids = ", ".join(str(job["id"]) for job in unread)
+            problems.append(
+                f"{name}: the log of job {ids} could not be read, so whether it launched is unknown"
             )
-            if earlier.get("conclusion") == "success" or uploaded:
-                problems.append(
-                    f"{name}: attempt {earlier.get('run_attempt')} was re-run after it had uploaded"
-                )
+        # An unread execution is neither launched nor idle: its launch status is unknown, and says
+        # nothing for or against "no execution launched it" (CodeRabbit's review of #140).
+        launched = [
+            at
+            for at, job in enumerate(runs)
+            if int(job["id"]) not in report.unread_logs and launches(report, job)
+        ]
+        idle += len(runs) - len(launched) - len(unread)
+        if not launched and not unread:
+            problems.append(f"{name}: no execution launched it")
+        if uploads and any(at > uploads[0] for at in launched):
+            problems.append(f"{name}: launched again after its upload")
+        if any(runs[at].get("conclusion") == "success" and at not in uploads for at in launched):
+            problems.append(f"{name}: an execution launched and succeeded without uploading")
     report.add(
         JOBS,
         not problems,
-        "; ".join(problems[:8]) or f"{len(by_name)} jobs, {reruns} earlier attempt(s) re-run",
+        "; ".join(problems[:8])
+        or f"{len(by_name)} jobs; {reruns} re-run execution(s), {idle} of them launching nothing",
     )
 
 
@@ -331,6 +470,10 @@ def check_workflow(report: Report, source: Source) -> dict[str, bytes]:
         problems += [
             f"shape: {p}" for p in shape.problems(yaml.safe_load(text), lock.decode("utf-8"))
         ]
+    for path, digest in sorted(HELPER_SHA256.items()):
+        helper = source.file_at(sha, path)
+        if helper is None or lf_sha256(helper) != digest:
+            problems.append(f"{path} at the run's commit is not the pinned one")
     sums = {name: source.file_at(sha, f"docs/truth/sealed/{name}") for name in SUMS}
     if any(value is None for value in sums.values()):
         problems.append("freeze C's chained sums are missing at the run's commit")
@@ -354,12 +497,21 @@ def check_artifacts(report: Report, source: Source) -> None:
         }
     found = {str(a["name"]): a for a in report.artifacts}
     problems = []
+    doubled = sorted(
+        name for name, n in Counter(str(a["name"]) for a in report.artifacts).items() if n > 1
+    )
+    if doubled:
+        problems.append(f"artifacts named more than once: {doubled[:4]}")
     if set(found) != names:
         missing, extra = sorted(names - set(found)), sorted(set(found) - names)
         problems.append(f"artifacts missing {missing[:4]} extra {extra[:4]}")
     for name in sorted(set(found) & names):
         artifact = found[name]
-        data = source.artifact_zip(int(artifact["id"]))
+        try:
+            data = source.artifact_zip(int(artifact["id"]))
+        except RuntimeError as error:
+            problems.append(f"{name}: its zip could not be downloaded ({error})")
+            continue
         report.zips[name] = data
         recorded = str(artifact.get("digest") or "")
         if recorded != "sha256:" + hashlib.sha256(data).hexdigest():
@@ -572,6 +724,21 @@ def check_nonce_unique(report: Report, source: Source) -> None:
     )
 
 
+def read_logs(report: Report, source: Source) -> None:
+    """Every started job's log (GitHub answers 404 for the log of a job that never started). A log
+    GitHub does not serve, after the source's retries, goes in ``report.unread_logs`` and is named
+    by every check that needs it, and the rest of the run is still read, checked and archived. One
+    record GitHub cannot serve must not cost the archive of all the others: on 2026-12-07 one
+    artifact of run 47155482777 answered HTTP 500 to every download, and the whole check, archive
+    included, ended on it (truth session 7, F-67)."""
+    for job in report.jobs:
+        if started(job):
+            try:
+                report.logs[int(job["id"])] = source.log(int(job["id"]))
+            except RuntimeError as error:
+                report.unread_logs[int(job["id"])] = str(error)
+
+
 def gather_only(source: Source, run_id: int) -> Report:
     """Archive-only: a run of another workflow (session 6's dry run), gathered without the
     confirmatory workflow's checks. Every zip is still checked against GitHub's digest of it, and
@@ -579,15 +746,21 @@ def gather_only(source: Source, run_id: int) -> Report:
     report = Report(run_id, Expect(mode="archive-only"))
     report.run = source.run(run_id)
     report.jobs = source.jobs(run_id)
-    for job in report.jobs:
-        report.logs[int(job["id"])] = source.log(int(job["id"]))
+    read_logs(report, source)
     report.artifacts = source.artifacts(run_id)
     report.workflow_text = source.file_at(
         str(report.run.get("head_sha")), str(report.run.get("path"))
     )
-    problems = []
+    problems = [
+        f"the log of job {job_id} could not be read ({why})"
+        for job_id, why in sorted(report.unread_logs.items())
+    ]
     for artifact in sorted(report.artifacts, key=lambda a: str(a["name"])):
-        data = source.artifact_zip(int(artifact["id"]))
+        try:
+            data = source.artifact_zip(int(artifact["id"]))
+        except RuntimeError as error:
+            problems.append(f"{artifact['name']}: its zip could not be downloaded ({error})")
+            continue
         report.zips[str(artifact["name"])] = data
         if str(artifact.get("digest") or "") != "sha256:" + hashlib.sha256(data).hexdigest():
             problems.append(f"{artifact['name']}: the zip's sha256 is not GitHub's digest")
@@ -611,9 +784,7 @@ def check_run(source: Source, run_id: int, expect: Expect, scratch: Path) -> Rep
     report = Report(run_id, expect)
     report.run = source.run(run_id)
     report.jobs = source.jobs(run_id)
-    for job in report.jobs:
-        if job.get("conclusion") != "skipped":  # a skipped job has no log
-            report.logs[int(job["id"])] = source.log(int(job["id"]))
+    read_logs(report, source)
     report.artifacts = source.artifacts(run_id)
     check_identity(report, source)
     sums = check_workflow(report, source)

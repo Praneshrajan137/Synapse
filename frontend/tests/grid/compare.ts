@@ -1,5 +1,5 @@
 /**
- * The perceptual grid's comparator (ADR-065 section 3.13; tasks 1.1 and 1.5).
+ * The perceptual grid's comparator (ADR-066 section 3.13; tasks 1.1 and 1.5).
  *
  *     pnpm grid:compare        (from frontend/, after pnpm test:grid)
  *

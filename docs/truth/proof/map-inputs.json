@@ -1,0 +1,9 @@
+{
+  "kind": "attempt",
+  "label": "the confirmatory attempt: run 48728451916, through the confirmatory workflow, on PREREG-1's confirmatory seeds from drand quicknet round 34714612",
+  "deviations": [],
+  "nonce": "8d6ae8ff07eee40ccbfe75eddd348ce4",
+  "parts": "docs/truth/confirm/archive/48728451916/parts",
+  "report": "docs/truth/confirm/archive/48728451916/report.json",
+  "results": "docs/truth/confirm/archive/48728451916/results"
+}
