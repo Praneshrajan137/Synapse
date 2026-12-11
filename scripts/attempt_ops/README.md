@@ -25,6 +25,12 @@ written to a file.
 | `rerun_failed.sh <run id>` | If a job fails | Issues only `gh run rerun <id> --failed`, never a whole re-run, which deletes about half of a run's artifacts (E-TP-25). After an error, it reads the run's attempt before asking again, and stops if no read succeeds (E-TP-27). |
 | `after_run.sh <run id> <nonce> <digest>` | The moment the run completes | Runs `python -m scripts.check_run` with `--archive` on a results branch, prints the verdict, and copies the results files. It may be run again after a transient failure. Each try archives into a folder of its own, and an earlier try's archive is kept beside the new one, never overwritten. |
 
+The hour itself needs someone, or something proven, to start it. On 2026-12-11 an unattended start at
+00:05Z was planned through a scheduled task that the app refused to create, and nothing else started
+it (F-69, E-TP-30): the attempt ran at 06:27Z with the operator present. Arrange the start, and see
+it fire on a harmless dry start, before the hour; a refused scheduler is a stop to report that day.
+In Git Bash, `git show <rev>:<path>` needs `MSYS_NO_PATHCONV=1` (E-TP-29).
+
 ## The OpenTimestamps environment
 
 The `ots_*` and `btc_check` helpers import `opentimestamps`, which is LGPL-3. Per E-TP-09 it is a
@@ -32,8 +38,8 @@ tool, never a dependency of this repository. Install it into a separate virtual 
 the pins sessions 6 and 7 used, with Python 3.11 or later (`btc_check.py` uses `datetime.UTC`):
 
 ```
-py -3.11 -m venv <dir>
-<dir>/Scripts/python -m pip install opentimestamps==0.4.5 python-bitcoinlib==0.12.2 pycryptodomex==3.24.2
+py -3.11 -m venv "<dir>"
+"<dir>/Scripts/python" -m pip install opentimestamps==0.4.5 python-bitcoinlib==0.12.2 pycryptodomex==3.24.2
 ```
 
 On Linux and macOS, use `python3.11 -m venv <dir>`, and `bin/python` in place of `Scripts/python`.
