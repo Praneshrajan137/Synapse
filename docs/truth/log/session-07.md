@@ -1486,8 +1486,9 @@ The gate's section 8 below stays as approved. Where the following differ from it
       is deterministic from inputs fixed before 00:00Z.
 
     CodeRabbit's review of #146 asked for this distinction.
-  - The outcome cannot have changed. The round and every input were fixed before 00:00Z, the run
-    is deterministic, and it ran from the record merged on 2026-12-08.
+  - That the outcome cannot have changed is **inferred**, from the run's determinism (S6-M-36,
+    S7-M-26): the round and every input were fixed before 00:00Z, and the run ran from the record
+    merged on 2026-12-08.
   - **Lesson (E-TP-30):** an irreversible step at a fixed hour needs its start confirmed in
     advance, not left as an open question. A blocked scheduler is a stop to report on the day it
     is blocked.
@@ -1550,14 +1551,18 @@ The gate's section 8 below stays as approved. Where the following differ from it
     (`scripts/check_run/checks.py`, lines 623 to 628). Re-archiving left the committed archive
     unchanged (0 status lines).
   - **The merge.** #145 merged as `cc5eef7` at 07:15:08Z, with 23 checks passing and 4 skipped.
-    CodeRabbit skipped the review on its own. `main` was `3c2756c` until that merge, so the freeze
-    held from 2026-12-08T15:26:30Z to 2026-12-11T07:15:08Z.
+    CodeRabbit skipped the review on its own. The freeze held from 2026-12-08T15:26:30Z to
+    2026-12-11T07:15:08Z (measured: `cc5eef7`'s first parent is `3c2756c`, and `git log
+    --first-parent 3c2756c..cc5eef7` lists only that merge).
   - **Stage B is accepted:**
     - results exist for both worlds;
     - every part's sha256 matches the committed parts;
     - the checker passes in full, with and without `--results`;
-    - no execution read the signature outside the run (the operator's answer above; this
-      session asked no relay and opened no drand page before 07:15:08Z);
+    - no execution read the signature outside the run: **inferred**, not measured. The
+      evidence is the operator's answer above, and that this session asked no relay and opened
+      no drand page before 07:15:08Z. The limit is as in F-69: a read by another person or
+      process before publication cannot be excluded, but it could not select a result, since the
+      run is deterministic from inputs fixed before 00:00Z (CodeRabbit's review of #146);
     - the archive is committed.
 - **S7-M-38 The round, verified twice from the committed results, with no relay (measured
   2026-12-11, at `cc5eef7`).**
