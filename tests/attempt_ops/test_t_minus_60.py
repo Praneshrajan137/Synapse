@@ -38,7 +38,7 @@ case "$*" in
   *"databaseId,status,updatedAt"*) echo "$QUEUED" ;;
   *"/jobs"*) echo "gh: Server Error (HTTP 502)" >&2; exit 1 ;;
   *"status,workflowName"*) echo "" ;;
-  *"displayTitle"*) echo 0 ;;
+  *"displayTitle"*) echo "${CARRIED:-0}" ;;
   *) echo "unexpected gh: $*" >&2; exit 2 ;;
 esac
 """
@@ -48,6 +48,7 @@ esac
 # is ots_upgrade.py's (0 upgraded, 2 unchanged, 1 refused). btc_check.py always verifies, as an
 # older proof's own block would, and logs each call to $OTS_DIR/btc.
 OTS = """#!/usr/bin/env bash
+echo "${GH_TOKEN:-unset}" >> "$OTS_DIR/token"
 case "$*" in
   *"import opentimestamps"*) exit 0 ;;
   *ots_info.py*)
@@ -127,7 +128,9 @@ def clone(tmp_path: Path) -> Path:
     return tmp_path / "work"
 
 
-def _t_minus_60(work: Path, updated: dt.datetime, curl_repo: str = "ok", **ots: str) -> str:
+def _t_minus_60(
+    work: Path, updated: dt.datetime, curl_repo: str = "ok", carried: str = "0", **ots: str
+) -> str:
     """Run T-60 in ``work``. With ``ots`` (OTS_INFO, OTS_UPGRADE), the OpenTimestamps step runs
     through the stand-in; without, OTS_PY is unset and that step only warns. ``curl_repo`` makes
     the anonymous read of the repository answer 404, or 503 once and then succeed."""
@@ -141,6 +144,7 @@ def _t_minus_60(work: Path, updated: dt.datetime, curl_repo: str = "ok", **ots: 
         "OTS_DIR": (work.parent / "bin").as_posix(),
         "CURL_LOG": (work.parent / "curl.log").as_posix(),
         "CURL_REPO": curl_repo,
+        "CARRIED": carried,
         "PAUSE_SCALE": "0",
         **ots,
     }
@@ -241,3 +245,37 @@ def test_a_transient_503_is_read_again_and_passes(clone: Path) -> None:
     out = _t_minus_60(clone, dt.datetime.now(dt.UTC) - STALE, curl_repo="503")
     assert "PASS  the repository reads anonymously, and is public" in out, out
     assert _repo_reads(clone) == 2
+
+
+@pytest.mark.skipif(BASH is None or GIT is None, reason="no bash or git")
+def test_the_opentimestamps_helpers_never_see_the_owners_token(clone: Path) -> None:
+    """T-60 exports the owner's token for gh. The helpers reach calendars and explorers only, so
+    each runs without it (CodeRabbit's sixth review of #142)."""
+    out = _t_minus_60(clone, dt.datetime.now(dt.UTC) - STALE, OTS_INFO="0", OTS_UPGRADE="2")
+    assert BLIND_PASS in out, out
+    seen = (clone.parent / "bin" / "token").read_text(encoding="utf-8").split()
+    assert len(seen) >= 4, seen
+    assert set(seen) == {"unset"}, seen
+
+
+CARRIED_STOP = "STOP  1 run(s) already carried this nonce"
+
+
+@pytest.mark.skipif(BASH is None or GIT is None, reason="no bash or git")
+def test_a_carried_nonce_offers_its_recovery_when_every_other_check_passes(clone: Path) -> None:
+    out = _t_minus_60(clone, dt.datetime.now(dt.UTC) - STALE, carried="1")
+    line = next((x for x in out.splitlines() if x.startswith(CARRIED_STOP)), "")
+    assert "then run dispatch.sh" in line, out
+
+
+@pytest.mark.skipif(BASH is None or GIT is None, reason="no bash or git")
+def test_a_carried_nonce_offers_no_dispatch_while_another_check_stops(clone: Path) -> None:
+    """A run queued minutes ago stops the dispatch, and the nonce's recovery must not invite one
+    past that stop: dispatch.sh does not look for a live run again (CodeRabbit's sixth review of
+    #142)."""
+    out = _t_minus_60(clone, dt.datetime.now(dt.UTC) - dt.timedelta(minutes=5), carried="1")
+    assert "STOP  run(s) 111 of confirm.yml are queued or running" in out, out
+    line = next((x for x in out.splitlines() if x.startswith(CARRIED_STOP)), "")
+    assert line, out
+    assert "dispatch.sh" not in line, line
+    assert "another check above stopped too" in line, line

@@ -10,7 +10,7 @@
 # CodeRabbit's settings for this repository, and truth session 7's record lists them.
 version: 3
 language: en-US
-inheritance: false
+inheritance: true
 reviews:
   behavior:
     profile: assertive
