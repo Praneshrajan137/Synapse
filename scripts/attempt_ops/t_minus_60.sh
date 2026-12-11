@@ -189,7 +189,8 @@ if carried=$(retry gh run list --repo "$SLUG" --workflow confirm.yml --limit 200
     # refused before any part leaves the nonce usable, and the plan's recovery dispatches it again
     # (CodeRabbit's review of #142). This check cannot tell the two apart without reading jobs, so
     # it stops, and says what to read.
-    stop "$carried run(s) already carried this nonce. If no part job of any of them started, the plan job allows the nonce again: confirm that on GitHub, then run dispatch.sh. If one did, the nonce is spent. Read the plan before anything else"
+    # What it says is decided at the end, once every other check has run (below).
+    carried_runs="$carried"
   else stop "the runs that carried this nonce could not be counted (read: '$carried')"; fi
 else stop "the runs of confirm.yml could not be listed to look for this nonce, three tries"; fi
 
@@ -209,24 +210,40 @@ if MSYS_NO_PATHCONV=1 git show origin/main:docs/truth/proof/SHA256SUMS-BLIND > "
   # OTS_PY: a Python with opentimestamps 0.4.5, in its own environment, never a dependency of
   # the repository (E-TP-09; scripts/attempt_ops/README.md).
   OTSPY="${OTS_PY:-}"
-  if [ -z "$OTSPY" ] || ! "$OTSPY" -I -c "import opentimestamps" 2> /dev/null; then
+  # The helpers reach calendars and block explorers, never GitHub, so they run without the owner's
+  # token: it is exported above for gh, and a child inherits it otherwise (CodeRabbit's sixth
+  # review of #142).
+  otspy() { env -u GH_TOKEN "$OTSPY" -I "$@"; }
+  if [ -z "$OTSPY" ] || ! otspy -c "import opentimestamps" 2> /dev/null; then
     warn "the blind words' stamp was not checked: set OTS_PY to a Python with opentimestamps 0.4.5 (scripts/attempt_ops/README.md)"
-  elif ! "$OTSPY" -I "$HERE/ots_info.py" "$work/SHA256SUMS-BLIND" "$work/SHA256SUMS-BLIND.ots" > "$work/info.txt" 2>&1; then
+  elif ! otspy "$HERE/ots_info.py" "$work/SHA256SUMS-BLIND" "$work/SHA256SUMS-BLIND.ots" > "$work/info.txt" 2>&1; then
     warn "the blind words' proof on main does not commit to SHA256SUMS-BLIND on main ($(grep -m1 '^File sha256' "$work/info.txt")): its block would witness other bytes; record it"
   else
-    "$OTSPY" -I "$HERE/ots_upgrade.py" "$work/SHA256SUMS-BLIND" "$work/SHA256SUMS-BLIND.ots" > "$work/upgrade.txt" 2>&1
+    otspy "$HERE/ots_upgrade.py" "$work/SHA256SUMS-BLIND" "$work/SHA256SUMS-BLIND.ots" > "$work/upgrade.txt" 2>&1
     upgraded=$?
     if [ "$upgraded" != 0 ] && [ "$upgraded" != 2 ]; then
       warn "the blind words' proof could not be upgraded (exit $upgraded: $(tail -1 "$work/upgrade.txt")): record it"
-    elif ! "$OTSPY" -I "$HERE/ots_info.py" "$work/SHA256SUMS-BLIND" "$work/SHA256SUMS-BLIND.ots" > "$work/info.txt" 2>&1; then
+    elif ! otspy "$HERE/ots_info.py" "$work/SHA256SUMS-BLIND" "$work/SHA256SUMS-BLIND.ots" > "$work/info.txt" 2>&1; then
       warn "the upgraded proof no longer commits to SHA256SUMS-BLIND on main: record it"
-    elif "$OTSPY" -I "$HERE/btc_check.py" "$work/SHA256SUMS-BLIND.ots" > "$work/btc.txt" 2>&1; then
+    elif otspy "$HERE/btc_check.py" "$work/SHA256SUMS-BLIND.ots" > "$work/btc.txt" 2>&1; then
       pass "the blind words' stamp commits to SHA256SUMS-BLIND on main and is in Bitcoin: $(grep '^EARLIEST' "$work/btc.txt"). The record's check before the round shows it was there before the round"
     else
       warn "the blind words' stamp is not shown in Bitcoin ($(tail -1 "$work/btc.txt")): record it"
     fi
   fi
 else stop "SHA256SUMS-BLIND or its proof is missing on main"; fi
+
+# A carried nonce's recovery is offered only when every other check passed, this one excepted, the
+# blind words' block included: dispatch.sh looks for neither a live run nor the proof again, so a
+# nonce left usable by a refused run must never invite a dispatch past another check's stop
+# (CodeRabbit's sixth review of #142, and its review of #148).
+if [ -n "${carried_runs:-}" ]; then
+  if [ "$failed" = 0 ]; then
+    stop "$carried_runs run(s) already carried this nonce. If no part job of any of them started, the plan job allows the nonce again: confirm that on GitHub, then run dispatch.sh. If one did, the nonce is spent. Read the plan before anything else"
+  else
+    stop "$carried_runs run(s) already carried this nonce, and another check stopped too. Clear that check first: whether the nonce is still usable is weighed only when every other check passes. Read the plan before anything else"
+  fi
+fi
 
 echo
 if [ "$failed" = 0 ]; then
