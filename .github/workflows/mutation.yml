@@ -156,6 +156,15 @@ jobs:
 
       - name: Run mutation tests — Guardrails (< 10% survival, CLAUDE.md gate)
         # Measured even when an earlier ceiling failed; this step's own ceiling still fails the job.
+        #
+        # The cache is moved to its labelled name BEFORE the ceiling is checked, and the
+        # check reads it there (`--cache`). The step runs as `bash -e`, so a check placed
+        # before the move ended the step on a failing ceiling, the next step's
+        # `rm -rf .mutmut-cache` deleted the cache, and the uploaded `mutation-results`
+        # lacked the survivors of exactly the target that failed: sweep run 48772743701
+        # (2026-12-11) failed the audit ceiling at 19/54 and uploaded no
+        # `.mutmut-cache-audit`. The Audit and Audit chain walker steps do the same;
+        # `tests/verify/test_mutation_sweep_keeps_every_cache.py` runs each step's script.
         if: ${{ !cancelled() }}
         run: |
           if [ -f "orchestrator/guardrails/rules.py" ]; then
@@ -171,13 +180,14 @@ jobs:
               exit "${mutmut_status}"
             fi
             mutmut results
-            python scripts/check_mutation_threshold.py \
-              --threshold 10 --label "guardrails"
             mv .mutmut-cache .mutmut-cache-guardrails
+            python scripts/check_mutation_threshold.py --cache .mutmut-cache-guardrails \
+              --threshold 10 --label "guardrails"
           fi
 
       - name: Run mutation tests — Audit (< 10% survival, CLAUDE.md gate)
         # Measured even when an earlier ceiling failed; this step's own ceiling still fails the job.
+        # The cache is moved before the ceiling is checked, for the reason the Guardrails step gives.
         if: ${{ !cancelled() }}
         run: |
           if [ -f "orchestrator/audit/logger.py" ]; then
@@ -193,13 +203,14 @@ jobs:
               exit "${mutmut_status}"
             fi
             mutmut results
-            python scripts/check_mutation_threshold.py \
-              --threshold 10 --label "audit"
             mv .mutmut-cache .mutmut-cache-audit
+            python scripts/check_mutation_threshold.py --cache .mutmut-cache-audit \
+              --threshold 10 --label "audit"
           fi
 
       - name: Run mutation tests — Audit chain walker (< 10% survival, CLAUDE.md gate)
         # Measured even when an earlier ceiling failed; this step's own ceiling still fails the job.
+        # The cache is moved before the ceiling is checked, for the reason the Guardrails step gives.
         if: ${{ !cancelled() }}
         # purpose-achievement-audit task 12.2. `orchestrator/audit/chain_walk.py` is the
         # pure decision procedure behind `python -m orchestrator.audit.cli verify`: it
@@ -248,9 +259,9 @@ jobs:
               exit "${mutmut_status}"
             fi
             mutmut results
-            python scripts/check_mutation_threshold.py \
-              --threshold 10 --label "audit/chain-walk"
             mv .mutmut-cache .mutmut-cache-audit-chain-walk
+            python scripts/check_mutation_threshold.py --cache .mutmut-cache-audit-chain-walk \
+              --threshold 10 --label "audit/chain-walk"
           fi
 
       - name: Upload mutation results
