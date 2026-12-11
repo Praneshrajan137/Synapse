@@ -26,3 +26,22 @@ docs/truth/sealed/* -text
 # The confirmatory round's Go verifier (truth session 7, A5): gofmt and go.sum read LF, so every
 # checkout keeps LF, Windows included.
 scripts/beacon/go/** text eol=lf
+
+# The confirmatory runs' archives (truth session 7, A3/A4): each file is a record of a run, kept as
+# its exact bytes (results, logs, attestation bundles) so that sha256s and attestations check on every
+# checkout; no line-ending conversion.
+docs/truth/confirm/**/archive/** -text
+
+# The map and the proof page's content (truth session 7, A6) are compared byte for byte by
+# `python -m scripts.proof_map --check`, and a confirmatory run's results files are attested by their exact
+# bytes; no line-ending conversion of either, on any checkout.
+docs/truth/proof/map/** -text
+docs/truth/confirm/results/** -text
+# The relays' raw answers to R_C (truth session 7, stage C), kept exactly as served: their sha256s are
+# in requests.tsv beside them.
+docs/truth/confirm/relays/** -text
+
+# The blind sums (truth session 7, A7) and their OpenTimestamps proof. A proof commits to its file's
+# exact bytes, so no checkout may rewrite them (E-TP-24). tests/proof_map/test_stamps.py requires the
+# same of every stamped file and its proof, the sealed sums included.
+docs/truth/proof/SHA256SUMS-BLIND* -text
