@@ -133,7 +133,10 @@ against the code here before anything was changed.
   - Next: Dec 10, as in "The attempt's plan, amended after the review".
 - **2026-12-08, after 11:22Z.** Written on 2026-12-11, after the results were public, because this
   file is listed in the blind sums (see "The changes against the blind sums" under B and C below).
-  - **S7-D-14 (2026-12-08).** The operator's written approval, verbatim: "I fully, entirely
+  These entries were measured on 2026-12-08 by the conversation that ran stages P and A. Here they
+  are **read** from that day's outputs, each named, or **recalled** where only that conversation's
+  continuation prompt and the session memory record them.
+  - **S7-D-14 (2026-12-08; recalled, as the continuation prompt quotes it).** The operator's written approval, verbatim: "I fully, entirely
     approve and give you all the access to do the following and finish it, wisely." It covered
     four things:
     1. upgrading the stamp and running `btc_check --before`, committed to #144;
@@ -144,12 +147,13 @@ against the code here before anything was changed.
   - The blind sums' proof was upgraded from the alice and bob calendars to Bitcoin block 979279
     (`000000000000000000000465931ed1741fab1261438e8dfcfa898213e616423b`). The catallaxy and finney
     attestations stayed pending. `btc_check.py --before 2026-12-11T00:00:00Z` passed: both explorers
-    served the verified block by 2026-12-08T15:09:34Z, by their own HTTP `Date`. Measured; the
-    output is verbatim in the message of commit `8d0f16d`.
+    served the verified block by 2026-12-08T15:09:34Z, by their own HTTP `Date` (read: the output,
+    verbatim, in the message of commit `8d0f16d`).
   - #144 (the attempt record, the blind sums and their proof) merged as `3c2756c` at
     2026-12-08T15:26:30Z. The freeze began then.
   - Software Heritage save #1 (O11, S7-D-07), anonymous, through
-    `archive.softwareheritage.org/api/1` (measured):
+    `archive.softwareheritage.org/api/1` (read: `.gl_scratch/session-7/swh/save1-summary.txt` and
+    the raw answers beside it, git-ignored):
     - requested at 2026-12-08T15:26:52Z, request 2742171;
     - full visit at 15:26:56Z;
     - snapshot `swh:1:snp:f62db721335054bd36ba4e9c94701eddbc6fc61f`, whose `main` is `3c2756c`;
@@ -158,10 +162,12 @@ against the code here before anything was changed.
       `79440598...ae45`, the stamped digest.
   - `check_attempt('8d6ae8ff07eee40ccbfe75eddd348ce4')`, on a fresh clone of `main`, printed "OK
     freeze C holds" and the record: commit `3b44042`, created 2026-12-08T11:22:04Z, freeze C's
-    sums `9a56c70c...`, round 34714612 (measured).
-  - The T-60 rehearsal at 15:28Z (measured): the clock was the only STOP, and one allowed WARN
+    sums `9a56c70c...`, round 34714612 (read: `.gl_scratch/session-7/check_attempt.out`).
+  - The T-60 rehearsal at 15:28Z (read: `.gl_scratch/session-7/t60-rehearsal-2026-12-08.txt`):
+    the clock was the only STOP, and one allowed WARN
     (other workflows running) stood beside a PASS on every other line.
-  - **S7-D-15 (2026-12-08).** The operator moved the attempt from 04:30Z to the earliest moment,
+  - **S7-D-15 (2026-12-08; recalled, as the continuation prompt and the memory record it).** The
+    operator moved the attempt from 04:30Z to the earliest moment,
     2026-12-11T00:05Z (05:35 IST). Their words: "Dec 11 (05:35 IST)".
   - The unattended start at 00:05Z was never arranged: F-69, under B and C below.
 - **2026-12-11, 07:20Z. The attempt ran, and its results are on `main`.**
@@ -1473,7 +1479,8 @@ The gate's section 8 below stays as approved. Where the following differ from it
   - After S7-D-15, a hand-off for running the hour unattended was written
     (`.gl_scratch/session-7/attempt-hour-prompt.md`, git-ignored).
   - The app's auto-mode classifier blocked creating the scheduled task that would start it. The
-    block was not worked around, and no other start was arranged.
+    block was not worked around, and no other start was arranged (recalled: the continuation
+    prompt and the session memory record it; no scheduled task existed on 2026-12-11).
   - So 2026-12-11T00:05Z passed without a dispatch. On 2026-12-11 at 06:18Z no run of
     `confirm.yml` carried the nonce (measured: `gh run list --workflow confirm.yml`).
   - That nothing had read the round is **inferred**, not measured. It rests on four things:
@@ -1603,11 +1610,12 @@ The gate's section 8 below stays as approved. Where the following differ from it
     mismatch, bootstrap seed ok.
   - So the signature in the results verifies against PREREG-1's sealed key in two implementations
     that share no code, and every replicate's seed and the bootstrap seed are the ones the
-    signature gives. With the runner's own `py_ecc` check inside the run, that makes three
-    implementations.
+    signature gives. With the runner's own `py_ecc` check inside the run (read:
+    `scripts/beacon/README.md`), that makes three implementations.
 - **S7-D-17 The relay reads, announced before they run (PREREG-1 section 5: each read of R_C is an
   attempt, logged publicly before its output is opened).** Once this commit is on `main`:
-  - **Which relays, in this order:** `https://api3.drand.sh` (the runner never used it), then
+  - **Which relays, in this order:** `https://api3.drand.sh` (the runner never used it: read, the
+    gate's stage C), then
     `https://api.drand.sh`, `https://api2.drand.sh` and `https://drand.cloudflare.com`.
   - **What is asked of each:**
     `/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/34714612` and
