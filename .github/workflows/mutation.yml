@@ -58,6 +58,16 @@ concurrency:
 
 env:
   PYTHONPATH: "."
+  # Every pytest this workflow starts (mutmut's baseline and each mutant's run included) skips
+  # langsmith's pytest plugin, which pytest otherwise auto-loads from the installed package. The
+  # installs here end on orchestrator/requirements.txt's pydantic==2.7.4, and the langsmith that
+  # agents/requirements-sprint3.txt resolves to (0.16.x) cannot build its models under it:
+  # pytest died at start-up with `NameError: name 'FeedbackConfigSchema' is not defined`, mutmut
+  # read that as "Tests don't run cleanly", and every scheduled sweep from 2026-10-11 to
+  # 2026-12-06 failed before mutating anything. No test here uses the plugin
+  # (synapse_common.langsmith_client imports langsmith lazily and is not the plugin).
+  # Reproduced with pydantic 2.7.4 + langsmith 0.16.8 + pytest 8.3.3 on 2026-12-11.
+  PYTEST_ADDOPTS: "-p no:langsmith_plugin"
 
 jobs:
   mutation:
