@@ -19,11 +19,14 @@ against the code here before anything was changed.
 2. Re-check the preservation snapshot (S7-M-03) before changing anything, by the recipe recorded
    there.
 3. Outside actions are approved as listed in the gate, section 9, with the operator's answers
-   S7-D-01 to S7-D-08. The attempt record's merge (O9) and the attempt itself (O10, at
-   2026-12-11T04:30Z) are confirmed with the operator at the time, in writing.
-4. **Never read R_C's signature outside the attempt's workflow run.** Never fetch round 34714612 or
-   later before the results are public, and never call a relay's `latest` near
-   2026-12-11T00:00Z. Know the round is emitted from the clock.
+   S7-D-01 to S7-D-08. The attempt record's merge (O9) and the attempt itself (O10) were each
+   confirmed with the operator at the time, in writing. **Both are done:** the record merged on
+   2026-12-08 (#144), and the attempt ran on 2026-12-11 at 06:27Z, not at the 04:30Z this item
+   first named (S7-D-15 moved it, F-69 records why it ran later still): run 48728451916, archived
+   and merged with its results (#145). Resume from "State" and from stage C onwards.
+4. **Never read R_C's signature outside the attempt's workflow run before the results are
+   public.** They became public when #145 merged, at 2026-12-11T07:15:08Z. A relay read after that
+   is still an attempt under PREREG-1 section 5, so it is announced on `main` first (stage C).
 5. Subagents: at most two or three at a time, each with a cap on calls, this file written first.
    The plan's five-hour usage limit stopped two research subagents on 2026-12-01, and the second
    review on 2026-12-03; each was resumed from its transcript.
@@ -128,6 +131,53 @@ against the code here before anything was changed.
     unlabelled. It also states the label convention for merge notes and for CodeRabbit's
     finding counts.
   - Next: Dec 10, as in "The attempt's plan, amended after the review".
+- **2026-12-08, after 11:22Z.** Written on 2026-12-11, after the results were public, because this
+  file is listed in the blind sums (see "The changes against the blind sums" under B and C below).
+  - **S7-D-14 (2026-12-08).** The operator's written approval, verbatim: "I fully, entirely
+    approve and give you all the access to do the following and finish it, wisely." It covered
+    four things:
+    1. upgrading the stamp and running `btc_check --before`, committed to #144;
+    2. merging #144, after which nothing is pushed to any branch with CI until the results are
+       archived;
+    3. Software Heritage save #1, and `check_attempt` on a fresh clone of `main`;
+    4. the attempt.
+  - The blind sums' proof was upgraded from the alice and bob calendars to Bitcoin block 979279
+    (`000000000000000000000465931ed1741fab1261438e8dfcfa898213e616423b`). The catallaxy and finney
+    attestations stayed pending. `btc_check.py --before 2026-12-11T00:00:00Z` passed: both explorers
+    served the verified block by 2026-12-08T15:09:34Z, by their own HTTP `Date`. Measured; the
+    output is verbatim in the message of commit `8d0f16d`.
+  - #144 (the attempt record, the blind sums and their proof) merged as `3c2756c` at
+    2026-12-08T15:26:30Z. The freeze began then.
+  - Software Heritage save #1 (O11, S7-D-07), anonymous, through
+    `archive.softwareheritage.org/api/1` (measured):
+    - requested at 2026-12-08T15:26:52Z, request 2742171;
+    - full visit at 15:26:56Z;
+    - snapshot `swh:1:snp:f62db721335054bd36ba4e9c94701eddbc6fc61f`, whose `main` is `3c2756c`;
+    - revision `swh:1:rev:3c2756cab3ed4c5b9fc4541f0e71348d5121d978`;
+    - the blind sums `swh:1:cnt:faef25d566111afb0fa48374ffce1564b967c103`: 3297 bytes, sha256
+      `79440598...ae45`, the stamped digest.
+  - `check_attempt('8d6ae8ff07eee40ccbfe75eddd348ce4')`, on a fresh clone of `main`, printed "OK
+    freeze C holds" and the record: commit `3b44042`, created 2026-12-08T11:22:04Z, freeze C's
+    sums `9a56c70c...`, round 34714612 (measured).
+  - The T-60 rehearsal at 15:28Z (measured): the clock was the only STOP, and one allowed WARN
+    (other workflows running) stood beside a PASS on every other line.
+  - **S7-D-15 (2026-12-08).** The operator moved the attempt from 04:30Z to the earliest moment,
+    2026-12-11T00:05Z (05:35 IST). Their words: "Dec 11 (05:35 IST)".
+  - The unattended start at 00:05Z was never arranged: F-69, under B and C below.
+- **2026-12-11, 07:20Z. The attempt ran, and its results are on `main`.**
+  - The attempt ran with the operator present, under this session's continuation prompt (S7-D-16).
+    Its full account is S7-M-37, under B and C below:
+    - `confirm.yml` was dispatched once at 06:27:37Z, as run 48728451916, after T-60 and T-5
+      (13 PASS each) and the operator's written yes, "Yes, dispatch once";
+    - it completed at 06:42:18Z, with 102 of 102 jobs succeeding and no re-run;
+    - the run checker passes in full, with and without `--results`.
+  - #145 (the archive and the results, exactly) merged as `cc5eef7` at 2026-12-11T07:15:08Z. The
+    freeze ended, and the results are public.
+  - Software Heritage save #2 was requested at 07:15:22Z (request 2749480).
+  - Both verifiers pass on the committed results (S7-M-38).
+  - This commit announces stage C's relay reads (S7-D-17). They run only after it is on `main`.
+  - Next: the relay reads; the map (stage D) on its own branch; the proof page's proxy read (E);
+    the deferred follow-ups; the close.
 
 ## Decisions of this session
 
@@ -1395,6 +1445,161 @@ The gate's section 8 below stays as approved. Where the following differ from it
     - Software Heritage's save #1 (O11), its SWHID recorded;
     - `check_attempt(<nonce>)` on a fresh clone of `main`, by the command above.
   - From that merge until the results are archived, nothing is pushed to any branch with CI.
+
+### B and C. The attempt, and the round verified twice (2026-12-11)
+
+- **S7-D-16 (2026-12-11, about 06:20Z). The continuation, approved in plan mode.** The operator
+  gave the continuation prompt (git-ignored, like every session prompt), and approved its plan
+  through plan mode. The approval covered four points the plan raised:
+  1. Two files in the blind sums change after the round, as the plan written before the round
+     already said: this file (its entries "after the results") and
+     `docs/truth/proof/map-inputs.json` ("the map's inputs after the round name the archived
+     report.json"). Each is reported as a change against the blind sums. Any other change to a
+     blind-listed or sealed file stops for the operator.
+  2. No PREREG-1 deviation is expected. PREREG-1 seals R_C and "one run, logged before it is
+     opened", not the hour of the run. So the moved hour and F-69 are process facts, recorded
+     here and not in `deviations`.
+  3. The relays' raw answers go in `docs/truth/confirm/relays/34714612/`, apart from `results/`.
+     The plan job reads `results/` as its "used" folder (`.github/confirm/plan.py`, `RESULTS_DIR`),
+     so nothing there may be anything but a result.
+  4. F-69 is recorded with its lesson as E-TP-30, and Git Bash's argument rewriting as E-TP-29.
+
+  Approving the plan was stated not to be the dispatch's yes, which was asked separately (S7-M-37).
+- **F-69 The unattended hour did not start (proven, 2026-12-11).**
+  - After S7-D-15, a hand-off for running the hour unattended was written
+    (`.gl_scratch/session-7/attempt-hour-prompt.md`, git-ignored).
+  - The app's auto-mode classifier blocked creating the scheduled task that would start it. The
+    block was not worked around, and no other start was arranged.
+  - So 2026-12-11T00:05Z passed without a dispatch. On 2026-12-11 at 06:18Z (measured: `gh run
+    list --workflow confirm.yml`), no run carried the nonce, and nothing had read the round.
+  - The outcome cannot have changed. The round and every input were fixed before 00:00Z, the run
+    is deterministic, and it ran from the record merged on 2026-12-08.
+  - **Lesson (E-TP-30):** an irreversible step at a fixed hour needs its start confirmed in
+    advance, not left as an open question. A blocked scheduler is a stop to report on the day it
+    is blocked.
+- **S7-M-37 The attempt (measured 2026-12-11; every command and its output is in the hour's log,
+  `.gl_scratch/session-7/attempt-hour.log`, git-ignored).**
+  - **06:18Z, re-measured:**
+    - `origin/main` was `3c2756c`;
+    - no run of `confirm.yml` carried the nonce, and the stale record 46932691411 was still
+      "queued";
+    - `git config --show-origin user.name` named the global file;
+    - preservation by S7-M-03's recipe was `15f381d03b8eebcc`, unchanged.
+  - **The browser question.** The operator was asked, before the dispatch, whether they had
+    opened any drand page or anything showing drand's latest round since 05:30 IST. Their answer:
+    "No, none opened".
+  - **The worktree.** `.claude/worktrees/s7-hour`, detached at `origin/main`: HEAD `3c2756c`,
+    with 0 status lines.
+  - **T-60 (06:25:01Z) and T-5 (06:25:58Z),** by `bash scripts/attempt_ops/t_minus_60.sh <nonce>
+    3c2756c... b2b5a907...` with `OTS_PY` set: each exited 0, with **13 PASS, 0 WARN and 0
+    STOP**. Among the PASS lines:
+    - GitHub's four components were operational, and no incident was open;
+    - the hour's reads each answered in 8 s or less;
+    - the repository is public;
+    - `main` was the record's merge;
+    - the workflow was the rehearsed one;
+    - no other workflow was running;
+    - no run had carried the nonce;
+    - the blind words' stamp is in Bitcoin, block 979279.
+  - **The dispatch line,** asked exactly: "Dispatch `confirm.yml` on `main` in attempt mode, nonce
+    `8d6ae8ff07eee40ccbfe75eddd348ce4`, once." The operator's written answer, verbatim: "Yes,
+    dispatch once".
+  - **`dispatch.sh`, 06:27:29Z to 06:27:37Z:** exit 0. It gave run **48728451916**, on the
+    record's merge `3c2756c`, created at 06:27:34Z.
+  - **The run** (read from the archived `jobs.json` and `run.json`; watched by status only, every
+    2 minutes):
+    - the plan job ran from 06:27:39Z to 06:28:08Z;
+    - the 100 parts ran from 06:28:11Z to 06:39:57Z, each taking 86 to 175 s (median 121 s);
+    - the merge ran from 06:40:00Z to 06:41:03Z;
+    - every job succeeded in attempt 1, with no re-run;
+    - from dispatch to the last job took 14 minutes.
+  - **`after_run.sh`, 06:42:29Z to 06:57:46Z:** exit 0. The run checker **passes in full**, 8 of 8
+    checks:
+    - run;
+    - workflow (sha256 `b2b5a907...`);
+    - jobs: 102, with 0 re-run executions;
+    - commands: 102 launcher commands in 102 job attempts, on runner images
+      `ubuntu-26.04 20261129.15.1` (91 jobs) and `ubuntu-26.04 20261207.23.1` (11 jobs);
+    - artifacts: 102;
+    - parts: 100 parts and 2 results files;
+    - attestations: 103 subjects verified;
+    - nonce: no other run carried it, and no part started outside this run.
+
+    The archive holds 315 files. Two runner image versions in one run are allowed: the checker
+    records them, and the numbers are deterministic across hosts (S6-M-36).
+  - **The commit.** `e74e2e5` holds exactly `docs/truth/confirm/archive/48728451916` and the two
+    results files: 317 files, with no `.earlier-*` or `.incomplete-*` folder. It was pushed as the
+    one branch the freeze allowed, and opened as #145.
+  - **Before the merge (B7), 06:58:51Z to 07:14:20Z:** the checker with `--results
+    docs/truth/confirm/results` exited 0, `"ok": true`, 8 of 8. With `--results`, the parts check
+    also compares each committed results file with the run's own
+    (`scripts/check_run/checks.py`, lines 623 to 628). Re-archiving left the committed archive
+    unchanged (0 status lines).
+  - **The merge.** #145 merged as `cc5eef7` at 07:15:08Z, with 23 checks passing and 4 skipped.
+    CodeRabbit skipped the review on its own. `main` was `3c2756c` until that merge, so the freeze
+    held from 2026-12-08T15:26:30Z to 2026-12-11T07:15:08Z.
+  - **Stage B is accepted:**
+    - results exist for both worlds;
+    - every part's sha256 matches the committed parts;
+    - the checker passes in full, with and without `--results`;
+    - no execution read the signature outside the run (the operator's answer above; this
+      session asked no relay and opened no drand page before 07:15:08Z);
+    - the archive is committed.
+- **S7-M-38 The round, verified twice from the committed results, with no relay (measured
+  2026-12-11, at `cc5eef7`).**
+  - **JavaScript**, in `scripts/beacon/` at 07:15:33Z, with Node 24.11.0 and npm 11.6.1:
+    - `npm ci --ignore-scripts`;
+    - `node --test`: 8 tests, 8 passed;
+    - `node verify_confirm.mjs --results ../../docs/truth/confirm/results/<nonce>-W.json
+      ../../docs/truth/confirm/results/<nonce>-W-d1.json`: exit 0.
+
+    It reported implementation "@noble/curves 2.3.0 with @noble/hashes 2.3.0" (from the npm
+    registry, pinned by sha512 in `package-lock.json`), and: round 34714612, 2 documents,
+    `"verified": true`, 2000 rows checked, no seed mismatch, bootstrap seed ok.
+  - **Go**, in `scripts/beacon/go/` at 07:15:42Z, with Go 1.27.4 (from go.dev, sha256 in the
+    README) and `GOTOOLCHAIN=local`:
+    - `go mod verify`: "all modules verified";
+    - `go test ./...`: ok;
+    - `go version -m` of the built binary lists the five modules the README names:
+      `github.com/drand/kyber` v1.3.3, `github.com/drand/kyber-bls12381` v0.3.5,
+      `github.com/kilic/bls12-381` v0.1.0, `golang.org/x/crypto` v0.57.0 and `golang.org/x/sys`
+      v0.48.0;
+    - `go run . -results ... -results ...`: exit 0.
+
+    It reported implementation "github.com/drand/kyber v1.3.3 sign/tbls +
+    github.com/drand/kyber-bls12381 v0.3.5, assembled as drand v2.1.8 builds
+    bls-unchained-g1-rfc9380", and: round 34714612, `"verified": true`, 2000 rows checked, no seed
+    mismatch, bootstrap seed ok.
+  - So the signature in the results verifies against PREREG-1's sealed key in two implementations
+    that share no code, and every replicate's seed and the bootstrap seed are the ones the
+    signature gives. With the runner's own `py_ecc` check inside the run, that makes three
+    implementations.
+- **S7-D-17 The relay reads, announced before they run (PREREG-1 section 5: each read of R_C is an
+  attempt, logged publicly before its output is opened).** Once this commit is on `main`:
+  - **Which relays, in this order:** `https://api3.drand.sh` (the runner never used it), then
+    `https://api.drand.sh`, `https://api2.drand.sh` and `https://drand.cloudflare.com`.
+  - **What is asked of each:**
+    `/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/34714612` and
+    `/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/info`. Nothing else is
+    asked: no `latest`, and no other round.
+  - **Where the answers go:** `docs/truth/confirm/relays/34714612/`, in a later pull request. Each
+    relay's raw body is kept as served, with its HTTP status, its `Date` header and the UTC time
+    of the request.
+  - **What is compared:** each relay's `signature` must equal the one in both results files, and
+    each `/info`'s public key, period, genesis time and scheme must equal PREREG-1's. A relay that
+    is down or errs is recorded as such. Nothing is retried beyond one more try a minute later.
+- **The changes against the blind sums.** `docs/truth/proof/SHA256SUMS-BLIND` lists this file.
+  - This commit changes it: the State entries, "How to resume" items 3 and 4, and this section.
+    The reason is the plan before the round: "The stamp's block and the merge are written into
+    this file after the results", under S7-D-16.
+  - Nothing above the new entries is rewritten, apart from "How to resume" items 3 and 4, which
+    named the old hour and the rule before publication.
+  - The only other planned change is `docs/truth/proof/map-inputs.json` (stage D). Every other
+    file the blind sums list stays byte-identical. Measured at `cc5eef7`, after the results
+    merged: all 34 listed files' git blobs hash to their sums, and `SHA256SUMS-BLIND` itself
+    still hashes to `79440598...ae45`, the stamped digest. The command: for each line of the sums,
+    `git cat-file blob origin/main:<path> | sha256sum` compared with the line. The close repeats
+    it.
 
 ## The gate (approved 2026-12-01)
 
