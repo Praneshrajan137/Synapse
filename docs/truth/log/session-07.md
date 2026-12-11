@@ -1460,8 +1460,11 @@ The gate's section 8 below stays as approved. Where the following differ from it
      opened", not the hour of the run. So the moved hour and F-69 are process facts, recorded
      here and not in `deviations`.
   3. The relays' raw answers go in `docs/truth/confirm/relays/34714612/`, apart from `results/`.
-     The plan job reads `results/` as its "used" folder (`.github/confirm/plan.py`, `RESULTS_DIR`),
-     so nothing there may be anything but a result.
+     The frozen runner's "used" rule parses every `*.json` in `results/` and lists the names
+     under it on `origin/main` (`scripts/confirm/run.py`, lines 311 to 317), and the plan job
+     names its results files there (`.github/confirm/plan.py`, `RESULTS_DIR`). So nothing there
+     may be anything but a result. CodeRabbit's review of #146 corrected an earlier wording that
+     named only the plan job.
   4. F-69 is recorded with its lesson as E-TP-30, and Git Bash's argument rewriting as E-TP-29.
 
   Approving the plan was stated not to be the dispatch's yes, which was asked separately (S7-M-37).
