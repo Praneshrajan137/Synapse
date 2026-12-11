@@ -1,5 +1,5 @@
 /**
- * The perceptual grid's measurements (ADR-065 section 3.13).
+ * The perceptual grid's measurements (ADR-066 section 3.13).
  *
  * Each runs in the rendered page and reports a count together with the evidence
  * behind it. None fails a test: the comparator judges the totals. A check that

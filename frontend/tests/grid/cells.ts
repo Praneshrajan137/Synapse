@@ -1,5 +1,5 @@
 /**
- * The perceptual grid's cell matrix (ADR-065 section 3.13; tasks 1.1 and 1.2).
+ * The perceptual grid's cell matrix (ADR-066 section 3.13; tasks 1.1 and 1.2).
  *
  * This file is the SINGLE source of the matrix. The spec runs one test per cell, and
  * the comparator (`compare.ts`) derives the planned count from the same list. It then
@@ -11,7 +11,7 @@
  * That file imports only a TYPE from the app's aliases, which Playwright's and
  * tsx's transforms erase, so this relative import pulls no app module graph in.
  *
- * Stage 2 (ADR-065 decision 3) changes the theme ids to light, dark, light-hc and
+ * Stage 2 (ADR-066 decision 3) changes the theme ids to light, dark, light-hc and
  * dark-hc, and bumps the persisted store version. THEMES, THEME_STORE_KEY and
  * THEME_STORE_VERSION below are the only lines that change then.
  */

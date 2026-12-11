@@ -13,7 +13,7 @@ on:
       - "frontend/**"
       - "proto/domain/**"
       - ".github/workflows/frontend.yml"
-  # ADR-065 task 1.3: lets the perceptual grid be run on any branch by hand. The jobs
+  # ADR-066 task 1.3: lets the perceptual grid be run on any branch by hand. The jobs
   # gated on `pull_request` stay skipped on a dispatch; the ungated ones run.
   workflow_dispatch:
 
@@ -822,7 +822,7 @@ jobs:
         run: node scripts/check-supply-chain.mjs
 
   perceptual-grid:
-    name: Perceptual grid (ADR-065) - every surface, theme, width and state, rendered and measured
+    name: Perceptual grid (ADR-066) - every surface, theme, width and state, rendered and measured
     # Pinned for the same reason as branch fix/playwright-ubuntu-pin (56ae02d):
     # ubuntu-latest became Ubuntu 26.04, where the locked Playwright (1.60.0) refuses to
     # install chromium ("Playwright does not support chromium on ubuntu26.04-x64";
@@ -830,7 +830,7 @@ jobs:
     # supports 26.04. The grid baseline was made on this image, so move them together.
     runs-on: ubuntu-24.04
     timeout-minutes: 35
-    # ADR-065 section 3.13. CI is the console's only pair of eyes: no browser runs on
+    # ADR-066 section 3.13. CI is the console's only pair of eyes: no browser runs on
     # the laptop (I-0). The job renders every cell of frontend/tests/grid/cells.ts
     # with the seeded e2e build (MSW plus scripted sockets, no live network,
     # FE-INV-054), and records axe at WCAG 2.2 AA, rendered text sizes, target sizes,

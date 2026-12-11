@@ -1,5 +1,5 @@
 /**
- * The perceptual grid (ADR-065 section 3.13; tasks 1.1 to 1.4): every cell of
+ * The perceptual grid (ADR-066 section 3.13; tasks 1.1 to 1.4): every cell of
  * `cells.ts`, rendered by the seeded e2e build and measured. Run in CI only, by
  * `.github/workflows/frontend.yml::perceptual-grid` (I-0: no browser on the laptop).
  *
@@ -42,7 +42,7 @@ import { shotPath, writeRecord } from "./record";
 const SETTLE_MS = 1_200;
 /** The idle window for the motion sample. */
 const MOTION_SAMPLE_MS = 800;
-/** WCAG has no minimum text size; ADR-065 3.4 sets 12 px as the floor. */
+/** WCAG has no minimum text size; ADR-066 3.4 sets 12 px as the floor. */
 const MIN_TEXT_PX = 12;
 /** The tallest capture: room for every surface's content, bounded for artifact size. */
 const MAX_CAPTURE_HEIGHT = 8_000;
@@ -92,7 +92,7 @@ async function waitForStableDom(page: Page): Promise<number> {
 /**
  * Wait until every finite animation has finished, so the motion sample sees only what
  * moves at rest. A bounded entrance or the 4.5 s attention pulse is motion with a cause
- * (ADR-065 3.5); counting it as idle made the count depend on how long the cell took to
+ * (ADR-066 3.5); counting it as idle made the count depend on how long the cell took to
  * settle. Returns the milliseconds waited, or -1 when one was still playing at the
  * deadline, which the record then shows.
  */

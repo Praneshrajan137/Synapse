@@ -1,8 +1,10 @@
-# ADR-065: The console's perceptual language: quiet when verified normal, never quiet when blind, and every mark says how it is known (Chromatic v3.0.0)
+# ADR-066: The console's perceptual language: quiet when verified normal, never quiet when blind, and every mark says how it is known (Chromatic v3.0.0)
 
 ## Status
 
 **Proposed on 2026-12-01; accepted on 2026-12-02.** The operator approved the proposal and all eight decisions in section 10 as written ("approve"). The stages and their acceptance checks are tracked in `.kiro/specs/perceptual-language/tasks.md`.
+
+**Numbering.** This ADR was drafted as ADR-065 and renumbered ADR-066 on 2026-12-11, before it merged. ADR-065 is `ADR-065-the-confirmatory-machinery.md` (#129), which `docs/truth/proof/SHA256SUMS-BLIND` lists by path, so that number cannot move (truth log F-68, CLAUDE.md E-TP-28). Commit messages and CI run logs on these branches from before that date say ADR-065 and mean this ADR.
 
 On acceptance it supersedes ADR-048 in full. It also supersedes three parts of ADR-045: the depth model, the three typefaces and the hand-copied frontend mirror. ADR-046 was already superseded by ADR-048. It changes CLAUDE.md's Chromatic System Rules only through decision 1 in section 10. That needs the operator's yes, because CLAUDE.md outranks an ADR.
 
