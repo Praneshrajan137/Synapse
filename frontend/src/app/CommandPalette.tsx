@@ -79,7 +79,7 @@ export function CommandPalette() {
     }));
 
     // One command per theme choice, derived from the theme store's registry
-    // (ADR-065 3.2), so the palette offers exactly the declared choices.
+    // (ADR-066 3.2), so the palette offers exactly the declared choices.
     const themeGroup = t("command.group.theme");
     const themes: Command[] = THEME_CHOICES.map((choice) => ({
       id: `theme-${choice.id}`,

@@ -102,7 +102,7 @@ describe("Cockpit — escalation-arrival live region (Req 9.3)", () => {
   });
 });
 
-// ─── The pending count's colour (ADR-065 3.1) ───────────────────────────────
+// ─── The pending count's colour (ADR-066 3.1) ───────────────────────────────
 
 describe("Cockpit — the pending count says a person is needed", () => {
   // The badge's markup (class or data attribute) names its role, so the

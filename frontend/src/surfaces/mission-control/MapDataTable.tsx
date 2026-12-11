@@ -22,7 +22,7 @@ interface MapDataTableProps {
  * tables. It lives inside a `<details>` disclosure so it is always in the DOM
  * (SR-reachable, keyboard-operable via the `<summary>`) without crowding the
  * spatial view. Never color-only: every row is text. Identifiers are set in the
- * mono face; numbers in the text face with tabular figures (ADR-065 3.4).
+ * mono face; numbers in the text face with tabular figures (ADR-066 3.4).
  */
 export function MapDataTable({ stores, routes, demand }: MapDataTableProps) {
   return (

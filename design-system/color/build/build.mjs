@@ -4,7 +4,7 @@
 // Compiles the DTCG token JSON (the domain model) into four delivery
 // artifacts in dist/, and writes the console's token stylesheet,
 // frontend/src/styles/tokens.generated.css, with the same bytes as
-// dist/tokens.css (ADR-065 3.2: no hand copy). Deterministic: the same JSON
+// dist/tokens.css (ADR-066 3.2: no hand copy). Deterministic: the same JSON
 // in gives byte-identical files out (INV-CLR-010). Run via `npm run build`
 // or `make tokens-build`.
 //
@@ -160,7 +160,7 @@ function emitCss(m) {
   const ringWidth = requireThemed(m, "focus.ring-width");
 
   return `${banner}
-/* SYNAPSE Chromatic System v${VERSION} (ADR-065).
+/* SYNAPSE Chromatic System v${VERSION} (ADR-066).
  * Each colour is an sRGB channel triple "R G B": write
  * rgb(var(--color-surface-panel)), or rgb(var(--color-surface-panel) / 0.4)
  * for alpha. Themes are set as <html data-theme>: light, dark, light-hc or
@@ -232,7 +232,7 @@ function emitTs(m) {
   const themes = THEMES.map((t) => JSON.stringify(t)).join(", ");
 
   return `${banner}
-// SYNAPSE Chromatic System v${VERSION} (ADR-065) - typed token API.
+// SYNAPSE Chromatic System v${VERSION} (ADR-066) - typed token API.
 // Each colour carries css (oklch), hex and rgb per theme. The CSS variables
 // hold sRGB channels, so a style names a role as rgb(var(--color-...)).
 
@@ -294,7 +294,7 @@ export function confidenceZone(value: number): "low" | "escalation" | "autonomou
 export type ConfidenceRole = "attention" | "neutral" | "unknown";
 
 /**
- * Colour role of a confidence value (ADR-065 3.3): attention below the 0.80
+ * Colour role of a confidence value (ADR-066 3.3): attention below the 0.80
  * gate, where a person decides; neutral at or above it, never green; unknown
  * when the value is not a finite number.
  */
@@ -333,7 +333,7 @@ function emitTailwind(m) {
     },
   };
   return `${banner}
-// SYNAPSE Chromatic System v${VERSION} (ADR-065) - Tailwind preset.
+// SYNAPSE Chromatic System v${VERSION} (ADR-066) - Tailwind preset.
 // Colours bind to the channel variables, so opacity modifiers work:
 // bg-attention-subtle/50 is rgb(var(--color-attention-subtle) / 0.5).
 module.exports = ${JSON.stringify(preset, null, 2)};

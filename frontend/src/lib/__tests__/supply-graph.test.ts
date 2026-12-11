@@ -19,7 +19,7 @@ import type { TopologyEdge, TopologyNode } from "@surfaces/twin-lab/useTopology"
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 // Node and link colours come from the generated roles, read when the graph is built
-// (ADR-065 3.2, 3.7). jsdom loads no stylesheet, so the roles are set on <html>, each
+// (ADR-066 3.2, 3.7). jsdom loads no stylesheet, so the roles are set on <html>, each
 // to its own channels, so a colour read from the wrong role shows.
 
 const root = document.documentElement;

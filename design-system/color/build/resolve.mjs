@@ -11,7 +11,7 @@ import { oklch, clampChroma, formatHex, inGamut, converter } from "culori";
 const toRgb = converter("rgb");
 const isInGamut = inGamut("rgb");
 
-/** The four themes, in emit order (ADR-065 3.2). */
+/** The four themes, in emit order (ADR-066 3.2). */
 export const THEMES = Object.freeze(["light", "dark", "light-hc", "dark-hc"]);
 
 /** A high-contrast theme with no branch of its own takes this theme's branch. */

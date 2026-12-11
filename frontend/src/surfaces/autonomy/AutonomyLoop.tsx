@@ -17,7 +17,7 @@ interface AutonomyLoopProps {
  * "Learn" carries no fabricated number — the realized-outcome scoring lives on
  * the decision surfaces (ADR-047); here it is the closing edge of the cycle.
  *
- * Nothing moves (ADR-065 3.5: no loops). The arrows and labels carry the
+ * Nothing moves (ADR-066 3.5: no loops). The arrows and labels carry the
  * direction, and a running sensor marks the perceive step with a neutral rail:
  * a running sensor is a normal state, so it earns no meaning colour.
  */

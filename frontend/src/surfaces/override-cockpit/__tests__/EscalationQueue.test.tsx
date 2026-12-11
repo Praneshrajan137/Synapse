@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import "@i18n/index";
 import { EscalationQueue } from "../EscalationQueue";
 
-// ADR-065 3.1 and 3.5: a pending escalation means a person is needed. Its mark
+// ADR-066 3.1 and 3.5: a pending escalation means a person is needed. Its mark
 // is attention (never fault), it pulses a bounded three times on arrival
 // (`animate-attention`), and nothing in the queue loops. A case already acted
 // on needs no one, so it carries no mark at all.

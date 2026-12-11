@@ -14,7 +14,7 @@
          never makes the first paint wait for it (styles/fonts.css). Mono swaps late by design. -->
     <title>SYNAPSE Console</title>
     <script>
-      // No-flash theme (ADR-065 3.2): set <html data-theme> before first paint.
+      // No-flash theme (ADR-066 3.2): set <html data-theme> before first paint.
       // This repeats src/state/theme.store.ts, which the app applies on mount:
       // the persisted choice (localStorage["synapse.theme"], zustand's JSON envelope)
       // is one of system, light, dark, light-hc and dark-hc; the version-0 value

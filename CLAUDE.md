@@ -76,11 +76,11 @@
 - `.github/workflows/live-truth.yml` is the staleness watchdog (C48): 2x/day it asserts deployed `/version` == main HEAD + container truth, and auto-opens a `sev1` issue. Its cron MUST stay inside the VM's REAL auto-stop window — the attached policy is `synapse-3hr-window` (start 04:30 / stop 07:30 UTC = 10:00–13:00 IST; verified via `gcloud compute operations list` 2026-06-10). The "09:00–23:00 IST" in older ADR-036 notes is STALE — always verify the live policy before touching the cron
 - The `traffic-generator` service keeps the live UI fed (one real decision every ~4–5 min, tagged `synthetic-` in `order_id`). Do not remove it without replacing the demo-liveness story
 
-### Chromatic System Rules (ADR-025, ADR-065)
+### Chromatic System Rules (ADR-025, ADR-066)
 - Frontend colour comes ONLY from the colour roles - NEVER a raw hex/`rgb()`/`hsl()`/`oklch()` literal, a literal `color-mix()` argument or a colour name in `frontend/src/**`. CI's chromatic job blocks it (`design-system/color/scripts/lint-hex.mjs`, INV-CLR-009), and the `no-raw-hex` hook runs that same step before a commit
 - Colour tokens are authored in OKLCH in `design-system/color/tokens/*.tokens.json` (W3C DTCG format). After ANY token edit, regenerate `dist/` and the console's `frontend/src/styles/tokens.generated.css` (`npm run build` in `design-system/color/`, or the chromatic job's `chromatic-generated` artifact committed unedited) and commit both
 - `dist/` and `tokens.generated.css` are deterministic and committed - a hand edit or a stale file fails CI (INV-CLR-010). The console reads colour only through the `--color-*` roles; the `--syn-*` names are retired
-- Orthogonal Encoding Principle: agent identity → Hue, decision tier → Lightness, confidence → position on a gated track; colour marks only the zone where a person decides (attention below 0.80, neutral at or above, never green; ADR-065 3.3). NEVER cross these axes
+- Orthogonal Encoding Principle: agent identity → Hue, decision tier → Lightness, confidence → position on a gated track; colour marks only the zone where a person decides (attention below 0.80, neutral at or above, never green; ADR-066 3.3). NEVER cross these axes
 - The 8 agent→hue assignments are FROZEN (INV-CLR-012) - changing one needs a version bump + an ADR supersede note. An agent's lightness may move only to reach 3:1 against canvas and panel
 - Every `INV-CLR` invariant in `design-system/color/color-system.spec.yml` MUST have a test - `npm run spec:coverage` enforces it
 - Validate colour against BOTH WCAG 2.1 AA and APCA in all four themes (`light`, `dark`, `light-hc`, `dark-hc`); APCA targets are tiered by emphasis (primary 75 / secondary 60 / tertiary 45)
@@ -194,7 +194,7 @@
 - E-CLR-05: Agent hues may overlap semantic-state hues (disruption≈danger red) — separation is by disjoint UI role, not hue distance. (Pre-v2.0.0 the second example was pricing≈warning gold; ADR-048 re-hued pricing_oracle to blue-violet H270 and moved warning/escalation off gold to orange, so that overlap no longer exists.)
 - E-CLR-06: Agent palette lightness MUST be staggered, not held equal — equal-lightness categorical colours collapse under CVD simulation (INV-CLR-005)
 - E-CLR-07: After editing any token JSON, rerun `npm run build` and commit `dist/` — CI's determinism gate fails on a stale `dist/`
-- E-CLR-08: (Superseded by ADR-065.) The console no longer imports `design-system/color/dist` through a `@chromatic` Vite alias, so no `server.fs.allow` entry is needed. The colour build writes `frontend/src/styles/tokens.generated.css`, the console's one colour source, and INV-CLR-010 fails CI on a hand edit or a stale copy
+- E-CLR-08: (Superseded by ADR-066.) The console no longer imports `design-system/color/dist` through a `@chromatic` Vite alias, so no `server.fs.allow` entry is needed. The colour build writes `frontend/src/styles/tokens.generated.css`, the console's one colour source, and INV-CLR-010 fails CI on a hand edit or a stale copy
 
 ### decision-quality-proof Session 12 Error Patterns
 The lessons behind these entries, with their evidence, are in `.kiro/steering/engineering-learnings.md`; each finding's body is in `.kiro/specs/decision-quality-proof/tasks.md`.

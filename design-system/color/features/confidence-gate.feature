@@ -1,4 +1,4 @@
-# Behaviour spec, Chromatic v3.0.0 (ADR-065 decision 1). Verified by
+# Behaviour spec, Chromatic v3.0.0 (ADR-066 decision 1). Verified by
 # tests/invariants.test.mjs (INV-CLR-011, INV-CLR-025, INV-CLR-029),
 # tests/fuzz.test.mjs and tests/mutation.test.mjs. The track's gate ticks are
 # drawn by the console, not by this package, and are not verified here.

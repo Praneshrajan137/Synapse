@@ -1,8 +1,8 @@
 // ============================================================================
 // Testing layer 4 - Metamorphic. Theme inversion, colour-vision-deficiency
 // simulation and chroma rationing are transforms a property must survive,
-// over the four governed themes (Chromatic v3.0.0, ADR-065).
-// MR-CLR-003 retired: ADR-065 decision 1 (confidence has no hue axis to advance along).
+// over the four governed themes (Chromatic v3.0.0, ADR-066).
+// MR-CLR-003 retired: ADR-066 decision 1 (confidence has no hue axis to advance along).
 // ============================================================================
 import { describe, it, expect } from "vitest";
 import { AGENTS, CONTRAST_PAIRS, INVERSE_THEME, THEMES, THRESHOLDS, TOKENS, color, rendered } from "./_load.mjs";

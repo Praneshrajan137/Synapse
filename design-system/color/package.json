@@ -2,7 +2,7 @@
   "name": "@synapse/color",
   "version": "3.0.0",
   "private": true,
-  "description": "SYNAPSE Chromatic System (ADR-065) - perceptual OKLCH design tokens for four themes, portable core",
+  "description": "SYNAPSE Chromatic System (ADR-066) - perceptual OKLCH design tokens for four themes, portable core",
   "type": "module",
   "license": "Apache-2.0",
   "exports": {

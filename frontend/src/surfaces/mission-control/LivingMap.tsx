@@ -23,7 +23,7 @@ export function LivingMap({ stores }: LivingMapProps) {
     <div>
       {/* The spatial canvas: a boundary catches a failed chunk/render (error +
           retry, never a blank canvas — Req 7.5); Suspense covers loading with
-          a static placeholder and words, never a shimmer (ADR-065 3.5). */}
+          a static placeholder and words, never a shimmer (ADR-066 3.5). */}
       <SpatialErrorBoundary label="living map" height={460}>
         <Suspense
           fallback={

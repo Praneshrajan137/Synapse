@@ -4,7 +4,7 @@ import { type HTMLAttributes, forwardRef } from "react";
 
 const BASE = "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-xs font-semibold";
 
-// A tone is a meaning, never decoration (ADR-065 3.1, rule 2). Four meanings earn
+// A tone is a meaning, never decoration (ADR-066 3.1, rule 2). Four meanings earn
 // colour, `interactive` marks what can be acted on, and everything else is
 // `neutral`. `verified` is only for state checked against evidence: a chain
 // verified, an outcome confirmed, an audit row recorded. "Live", "up" and

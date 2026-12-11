@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { formatConfidence } from "../logic";
 
 // Feature: atlas-console-elevation
-// Property 13, restated by ADR-065 decision 1: a decision's confidence is two-decimal
+// Property 13, restated by ADR-066 decision 1: a decision's confidence is two-decimal
 // text, its colour is a STEP at the 0.80 autonomy gate, and an unknown confidence reads
 // as unknown, never as a number.
 //
@@ -13,7 +13,7 @@ import { formatConfidence } from "../logic";
 // red-to-teal scale told readers that 0.79 and 0.81 were nearly the same, when the
 // system treats them in opposite ways.
 //
-// **Validates: Requirements 4.1, 4.2 (as amended by ADR-065 3.3)**
+// **Validates: Requirements 4.1, 4.2 (as amended by ADR-066 3.3)**
 
 const TWO_DECIMAL = /^[01]\.\d{2}$/;
 const UNKNOWN = "\u2014";

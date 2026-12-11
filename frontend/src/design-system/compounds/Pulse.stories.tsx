@@ -10,7 +10,7 @@ const meta: Meta<typeof Pulse> = {
       description: {
         component:
           "The decision rate, the agents' aggregate confidence and the tier mix as one " +
-          "static dial (ADR-065). Rate and confidence are text; the ring is attention " +
+          "static dial (ADR-066). Rate and confidence are text; the ring is attention " +
           "below the 0.80 gate, neutral at or above it, and the unknown border with no " +
           "signal. Nothing moves.",
       },

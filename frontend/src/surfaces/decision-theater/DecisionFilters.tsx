@@ -22,7 +22,7 @@ const TIERS: Array<{ id: Tier; label: string }> = [
 ];
 
 // A pressed filter is a selection, so every pressed toggle is drawn on the
-// interactive role (ADR-065 3.2). That includes "Escalated only": pressing it
+// interactive role (ADR-066 3.2). That includes "Escalated only": pressing it
 // selects a filter; it does not mean a person is needed.
 export function DecisionFilters({ value, onChange }: DecisionFiltersProps) {
   return (

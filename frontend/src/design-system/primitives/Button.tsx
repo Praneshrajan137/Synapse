@@ -15,7 +15,7 @@ const button = cva(
   {
     variants: {
       variant: {
-        // The interactive role: the one filled, blue control (ADR-065 3.1, rule 2).
+        // The interactive role: the one filled, blue control (ADR-066 3.1, rule 2).
         primary: "bg-interactive text-ink-inverse hover:opacity-90",
         secondary: NEUTRAL,
         // `success`, `danger` and `warning` no longer colour the verb. An approve,

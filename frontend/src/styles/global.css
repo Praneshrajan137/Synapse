@@ -1,5 +1,5 @@
 @import "./fonts.css";
-/* Every variable used below comes from the generated tokens (ADR-065 3.2): the colour
+/* Every variable used below comes from the generated tokens (ADR-066 3.2): the colour
    build writes this file, one block per theme, and CI fails on a hand edit. */
 @import "./tokens.generated.css";
 
@@ -14,7 +14,7 @@
     height: 100%;
   }
 
-  /* Flat canvas, primary text, tabular figures for every number (ADR-065 3.4): the text
+  /* Flat canvas, primary text, tabular figures for every number (ADR-066 3.4): the text
      face's `tnum` feature, which src/styles/__tests__/fonts.test.ts checks is present. */
   body {
     @apply bg-canvas font-sans text-ink antialiased;
@@ -29,7 +29,7 @@
   }
 
   /* One focus style for every element: 2 px, or 3 px in the high-contrast themes,
-     with a 2 px offset (ADR-065 3.2). Components never draw their own. */
+     with a 2 px offset (ADR-066 3.2). Components never draw their own. */
   *:focus-visible {
     outline: var(--focus-ring-width) solid rgb(var(--color-focus-ring));
     outline-offset: 2px;
@@ -64,7 +64,7 @@
     transition: none !important;
   }
 
-  /* High contrast (ADR-065 3.2): a border.strong outline stands in for each subtle
+  /* High contrast (ADR-066 3.2): a border.strong outline stands in for each subtle
      fill, so a tinted state keeps a visible edge. A focused element keeps its focus
      outline instead. */
   [data-theme="light-hc"] .bg-attention-subtle:not(:focus-visible),
@@ -103,12 +103,12 @@
 }
 
 @layer components {
-  /* A panel: flat, with a 1 px subtle border. Only overlays have depth (ADR-065 3.6). */
+  /* A panel: flat, with a 1 px subtle border. Only overlays have depth (ADR-066 3.6). */
   .syn-card {
     @apply rounded-md border border-border bg-surface;
   }
 
-  /* A static placeholder while content loads (ADR-065 3.5: waiting never moves). */
+  /* A static placeholder while content loads (ADR-066 3.5: waiting never moves). */
   .syn-skeleton {
     @apply rounded-sm bg-surface-sunken;
   }

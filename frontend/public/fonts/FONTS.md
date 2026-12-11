@@ -20,7 +20,7 @@ the stack.
 ## What was checked, and where
 
 `src/styles/__tests__/fonts.test.ts` reads these files and fails CI if any of
-these stops holding (ADR-065 3.4, task 2.7):
+these stops holding (ADR-066 3.4, task 2.7):
 
 - every `@font-face` in `fonts.css` names a file here, and every font file here
   is declared;
@@ -38,9 +38,9 @@ at the commits above) draw the ten default digits of the text face at ten widths
 (407 to 648 units) and at one width, 632, under `tnum`; the retired Inter drew
 its default zero with 2 contours, the same as its O.
 
-## Roles (ADR-065 3.4)
+## Roles (ADR-066 3.4)
 
 Atkinson Hyperlegible Next is the one text face, at weights 400 and 600.
 Atkinson Hyperlegible Mono is for ids, hashes and code only; numbers use the
 text face with tabular figures. Inter, Space Grotesk and JetBrains Mono are
-retired (ADR-065 decision 4).
+retired (ADR-066 decision 4).

@@ -1,6 +1,6 @@
 import type { Config } from "tailwindcss";
 
-// Tailwind bound to the console's perceptual language (ADR-065; the class table is
+// Tailwind bound to the console's perceptual language (ADR-066; the class table is
 // section 2.0 of .kiro/specs/perceptual-language/tasks.md).
 //
 // Every colour, radius, shadow, duration and easing below is a variable that
@@ -90,7 +90,7 @@ export default {
         rest: "rgb(var(--color-agent-rest) / <alpha-value>)",
       },
     },
-    // ADR-065 3.4: one text face and one mono face, self-hosted (public/fonts/FONTS.md).
+    // ADR-066 3.4: one text face and one mono face, self-hosted (public/fonts/FONTS.md).
     // Family names match the @font-face rules of styles/fonts.css. The fallback face is
     // a metric-matched local face that holds the text face's line boxes while its file
     // downloads.
@@ -104,12 +104,12 @@ export default {
       ],
       mono: ['"Atkinson Hyperlegible Mono"', "ui-monospace", "SFMono-Regular", "monospace"],
     },
-    // ADR-065 3.4: two weights. Any other weight class generates no CSS.
+    // ADR-066 3.4: two weights. Any other weight class generates no CSS.
     fontWeight: {
       normal: "400",
       semibold: "600",
     },
-    // ADR-065 3.4: 12, 14, 16, 20, 24, 30 and 40 px. Nothing is smaller than 12 px.
+    // ADR-066 3.4: 12, 14, 16, 20, 24, 30 and 40 px. Nothing is smaller than 12 px.
     fontSize: {
       xs: ["0.75rem", { lineHeight: "1rem" }],
       sm: ["0.875rem", { lineHeight: "1.25rem" }],
@@ -119,7 +119,7 @@ export default {
       "3xl": ["1.875rem", { lineHeight: "2.25rem" }],
       "4xl": ["2.5rem", { lineHeight: "2.75rem" }],
     },
-    // ADR-065 3.2: 4 px for controls, 6 px for panels, 8 px for overlays. `full`
+    // ADR-066 3.2: 4 px for controls, 6 px for panels, 8 px for overlays. `full`
     // draws dots and pills.
     borderRadius: {
       DEFAULT: "var(--radius-sm)",
@@ -132,11 +132,11 @@ export default {
     boxShadow: {
       overlay: "var(--elevation-overlay)",
     },
-    // No gradients (ADR-065 3.11): the gradient utilities are removed with the tokens.
+    // No gradients (ADR-066 3.11): the gradient utilities are removed with the tokens.
     backgroundImage: {
       none: "none",
     },
-    // ADR-065 3.5. Every transition defaults to the feedback motion.
+    // ADR-066 3.5. Every transition defaults to the feedback motion.
     transitionDuration: {
       DEFAULT: "var(--motion-feedback)",
       0: "0ms",

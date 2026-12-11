@@ -1,5 +1,5 @@
 // ============================================================================
-// SYNAPSE Chromatic System - colour-literal detector (INV-CLR-009, ADR-065 3.11)
+// SYNAPSE Chromatic System - colour-literal detector (INV-CLR-009, ADR-066 3.11)
 //
 // Colour reaches the console only through a token. In .js, .jsx, .ts, .tsx and
 // .css source this flags:

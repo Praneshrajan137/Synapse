@@ -117,7 +117,7 @@ export function DecisionDetail() {
       unavailableState === "offline"
         ? "You're offline — reconnect to load this decision."
         : `Decision unavailable: ${(query.error as Error | undefined)?.message ?? "not found"}`;
-    // Offline is "not receiving", which is neutral (ADR-065 3.9); a failed or
+    // Offline is "not receiving", which is neutral (ADR-066 3.9); a failed or
     // missing load is a fault.
     const tone = unavailableState === "offline" ? "text-ink-muted" : "text-fault-fg";
     return (
@@ -295,7 +295,7 @@ export function DecisionDetail() {
                   // ADR-047: the scored outcome from the append-only
                   // decision_outcomes stream. Tri-state (FE-INV-041): `unknown`
                   // is its own drained state, NEVER shown as confirmed. Colour
-                  // follows ADR-065 3.9: confirmed is verified, diverged is
+                  // follows ADR-066 3.9: confirmed is verified, diverged is
                   // fault, and not yet scored is tertiary text.
                   const o = raw.outcome as Record<string, unknown>;
                   const status = typeof o.status === "string" ? o.status : "unknown";
@@ -357,7 +357,7 @@ export function DecisionDetail() {
                   >
                     {/* An operator's verdict is a fact, not a judgement of
                         it: approved, rejected and modified are all neutral
-                        (ADR-065 3.9 "Reviewed"). A row with no action yet
+                        (ADR-066 3.9 "Reviewed"). A row with no action yet
                         still waits for a person: attention. */}
                     <Badge tone={e.override_action == null ? "attention" : "neutral"}>
                       {String(e.override_action ?? "pending")}

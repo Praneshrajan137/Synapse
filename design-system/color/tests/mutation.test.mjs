@@ -62,7 +62,7 @@ describe("Mutation - a shifted tier lightness is caught (INV-CLR-006)", () => {
   });
 });
 
-describe("Mutation - text.tertiary lowered by 0.05 L fails the colour suite (ADR-065 stage 2 acceptance)", () => {
+describe("Mutation - text.tertiary lowered by 0.05 L fails the colour suite (ADR-066 stage 2 acceptance)", () => {
   it("lowering text.tertiary lightness by 0.05 in every theme produces a failure naming it", () => {
     const mutant = mutate({ "color.text.tertiary": (c) => ({ ...c, l: c.l - 0.05 }) });
     const found = introduced(suiteFailures, mutant);

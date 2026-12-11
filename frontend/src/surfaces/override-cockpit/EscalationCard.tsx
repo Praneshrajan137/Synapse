@@ -40,7 +40,7 @@ export function EscalationCard({ message, receivedAt, pending, onCommit }: Escal
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [reasonDraft, setReasonDraft] = useState("");
 
-  // I-5 (ADR-065 3.3): below the low gate (CONFIDENCE_GATE.low, the default of
+  // I-5 (ADR-066 3.3): below the low gate (CONFIDENCE_GATE.low, the default of
   // `isBelowThreshold`) an approval also needs a reason, and Approve loses
   // default focus (FE-INV-007). An unknown confidence never clears the gate.
   const below = isBelowThreshold(message.confidence);
@@ -125,7 +125,7 @@ export function EscalationCard({ message, receivedAt, pending, onCommit }: Escal
           <h3 className="text-xs text-ink-muted">Guardrail violations ({violations.length})</h3>
           <ul className="space-y-1">
             {violations.map((v, i) => {
-              // Severity by meaning (ADR-065 3.1): critical and high are fault,
+              // Severity by meaning (ADR-066 3.1): critical and high are fault,
               // medium is attention, low is neutral. The word carries it too.
               const tone =
                 v.severity === "critical" || v.severity === "high"

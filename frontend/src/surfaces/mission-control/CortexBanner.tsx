@@ -119,7 +119,7 @@ export function CortexBanner() {
 
   return (
     // The Cortex band: the Pulse beside the council row, on a flat panel
-    // (ADR-065 3.6: only overlays have depth). The Pulse takes its colours
+    // (ADR-066 3.6: only overlays have depth). The Pulse takes its colours
     // from the CSS roles, which follow <html data-theme>, so it is handed no
     // theme of its own.
     <section

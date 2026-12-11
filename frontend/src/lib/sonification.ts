@@ -21,7 +21,7 @@ export function confidenceToFrequency(confidence: number): number {
 /**
  * Decision rate (per minute) to beat interval (ms): restful at idle and never a
  * strobe under load. 0/min is 2600 ms, ramping linearly to 900 ms at 120/min, then
- * held. The visual Pulse no longer beats, because motion never loops (ADR-065 3.5),
+ * held. The visual Pulse no longer beats, because motion never loops (ADR-066 3.5),
  * so this cadence is heard and never seen.
  */
 export function rateToIntervalMs(ratePerMin: number): number {

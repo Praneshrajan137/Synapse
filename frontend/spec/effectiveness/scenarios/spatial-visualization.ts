@@ -24,7 +24,7 @@
  *     runtime. The deck.gl palette (`visualization/deck-gl/palette.ts`) holds
  *     no colour of its own: it reads these same `--color-*` variables through
  *     `@lib/css-tokens`, so the map and the rest of the Console cannot drift
- *     apart (ADR-065 3.2). The real-browser check asserts each role resolves to
+ *     apart (ADR-066 3.2). The real-browser check asserts each role resolves to
  *     the three sRGB channels that reader accepts, and that the marks for a
  *     value outside its limits differ from the marks at rest (Req 10.2).
  *
@@ -141,7 +141,7 @@ export const SPATIAL_VISUALIZATION: SpatialScenario = {
   ],
   // The roles of DECK_MARKS in visualization/deck-gl/palette.ts. Marks are
   // neutral; attention and fault colour only a value outside its limits
-  // (ADR-065 3.7).
+  // (ADR-066 3.7).
   chromaticEncodings: [
     {
       cssVar: "--color-text-tertiary",

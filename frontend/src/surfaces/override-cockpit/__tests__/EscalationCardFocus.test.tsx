@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { EscalationCard } from "../EscalationCard";
 
-// FE-INV-007 (I-5): below the 0.70 gate an approval also needs a reason (ADR-065
+// FE-INV-007 (I-5): below the 0.70 gate an approval also needs a reason (ADR-066
 // 3.3), so the card opens with Reject focused and a reflexive Enter cannot approve.
 // At or above that gate Approve takes the default focus. An unknown confidence never
 // clears the gate.

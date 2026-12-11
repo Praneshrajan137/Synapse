@@ -23,7 +23,7 @@ export const queryClient = new QueryClient({
 });
 
 // A toast is an overlay, so it takes the raised surface and the one overlay shadow
-// (ADR-065 3.6). An error or a warning is marked by its border, in the fault or the
+// (ADR-066 3.6). An error or a warning is marked by its border, in the fault or the
 // attention role. A success toast stays neutral: "done" is not "checked against
 // evidence", which is what the verified role means.
 const TOAST_CLASSES = {

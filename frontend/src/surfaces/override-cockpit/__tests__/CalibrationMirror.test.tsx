@@ -84,7 +84,7 @@ describe("CalibrationMirror", () => {
     expect(screen.getByLabelText(/Trust calibration mirror/)).toBeInTheDocument();
   });
 
-  // ADR-065 3.1: a watch asks the operator to look again (attention). The
+  // ADR-066 3.1: a watch asks the operator to look again (attention). The
   // "calibrated" read compares the operator with the machine's own estimate,
   // never with a scored outcome, so it must not wear the verified colour.
   it("colours a trust watch as attention", () => {

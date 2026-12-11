@@ -20,7 +20,7 @@ import {
   useThemeStore,
 } from "../theme.store";
 
-// ADR-065 3.2 and section 2.0 of the perceptual-language tasks: five choices,
+// ADR-066 3.2 and section 2.0 of the perceptual-language tasks: five choices,
 // four themes, `system` by default, and a stored `hc` from store version 0 read
 // as `dark-hc`. jsdom has no matchMedia of its own, so each test installs one.
 

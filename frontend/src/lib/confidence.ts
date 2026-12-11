@@ -1,6 +1,6 @@
 // Confidence and tier helpers. Every confidence cut-off here comes from
 // CONFIDENCE_GATE (`lib/chromatics.ts`), the I-5 gates, so no screen can band a
-// confidence at a number the policy does not use (ADR-065 3.3). Tier SLAs mirror
+// confidence at a number the policy does not use (ADR-066 3.3). Tier SLAs mirror
 // tier_router.py.
 
 import { CONFIDENCE_GATE, type ConfidenceZone, confidenceZone } from "@lib/chromatics";

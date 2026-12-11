@@ -1,5 +1,5 @@
 // ============================================================================
-// Shared fixtures for the SYNAPSE Chromatic suite (Chromatic v3.0.0, ADR-065).
+// Shared fixtures for the SYNAPSE Chromatic suite (Chromatic v3.0.0, ADR-066).
 // Every testing layer imports from here, so the themes, the role sets and the
 // contrast pairs are defined once.
 //
@@ -25,7 +25,7 @@ export const CONSOLE_CSS = join(REPO_ROOT, "frontend", "src", "styles", "tokens.
 export const dist = JSON.parse(readFileSync(join(ROOT, "dist", "tokens.json"), "utf8"));
 export const TOKENS = dist.tokens;
 
-/** The four governed themes (ADR-065 3.2), in the order dist declares them. */
+/** The four governed themes (ADR-066 3.2), in the order dist declares them. */
 export const THEMES = Object.freeze(["light", "dark", "light-hc", "dark-hc"]);
 export const HC_THEMES = Object.freeze(["light-hc", "dark-hc"]);
 /** Each theme's opposite polarity, for the inversion relation (MR-CLR-001). */
@@ -49,7 +49,7 @@ export const AGENTS = Object.freeze([
 
 export const SURFACES = Object.freeze(["canvas", "panel", "raised", "sunken"]);
 export const TEXT_ROLES = Object.freeze(["primary", "secondary", "tertiary"]);
-/** The four meanings that earn colour (ADR-065 rule 2). */
+/** The four meanings that earn colour (ADR-066 rule 2). */
 export const MEANINGS = Object.freeze(["attention", "fault", "verified", "degraded"]);
 /** What INV-CLR-014/015/024 keep apart: interactive, the four meanings, and neutral. */
 export const DISTINCT_ROLES = Object.freeze([
@@ -172,7 +172,7 @@ export const SPEC_PALETTES = (() => {
  * Text-on-background pairs, each with its APCA emphasis tier and the themes it
  * is drawn in. The meaning foregrounds sit on their subtle fill only in light
  * and dark: the high-contrast themes replace each fill with a border.strong
- * outline (ADR-065 3.2).
+ * outline (ADR-066 3.2).
  */
 export const CONTRAST_PAIRS = (() => {
   const out = [];

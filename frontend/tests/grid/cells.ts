@@ -1,5 +1,5 @@
 /**
- * The perceptual grid's cell matrix (ADR-065 section 3.13; tasks 1.1 and 1.2).
+ * The perceptual grid's cell matrix (ADR-066 section 3.13; tasks 1.1 and 1.2).
  *
  * This file is the SINGLE source of the matrix. The spec runs one test per cell, and
  * the comparator (`compare.ts`) derives the planned count from the same list. It then
@@ -11,7 +11,7 @@
  * That file imports only a TYPE from the app's aliases, which Playwright's and
  * tsx's transforms erase, so this relative import pulls no app module graph in.
  *
- * Stage 2 (ADR-065 decision 3) changed the theme ids to light, dark, light-hc and
+ * Stage 2 (ADR-066 decision 3) changed the theme ids to light, dark, light-hc and
  * dark-hc and the persisted store to version 1. The stage 1 baseline's `hc` cells
  * have no cell of the same id here, so the comparator reports them gone and the
  * high-contrast cells start counting from the first baseline that includes them.
@@ -19,11 +19,11 @@
 
 import { PRIMARY_SURFACES } from "../../src/app/primary-surfaces";
 
-/** Theme ids as `<html data-theme>` carries them (`src/state/theme.store.ts`, ADR-065 decision 3). */
+/** Theme ids as `<html data-theme>` carries them (`src/state/theme.store.ts`, ADR-066 decision 3). */
 export const THEMES = ["dark", "light", "light-hc", "dark-hc"] as const;
 export type GridTheme = (typeof THEMES)[number];
 
-/** The persisted theme store the app reads on boot (zustand `persist`, version 1 since ADR-065). */
+/** The persisted theme store the app reads on boot (zustand `persist`, version 1 since ADR-066). */
 export const THEME_STORE_KEY = "synapse.theme";
 export const THEME_STORE_VERSION = 1;
 

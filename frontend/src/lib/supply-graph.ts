@@ -29,7 +29,7 @@ export type SupplyNodeType = (typeof SUPPLY_NODE_TYPES)[number];
 
 /**
  * Node types take the neutral tier ramp in supply-chain order, so the type reads as
- * a lightness step and no node claims a meaning colour (ADR-065 3.7: marks are
+ * a lightness step and no node claims a meaning colour (ADR-066 3.7: marks are
  * neutral).
  */
 export const NODE_TYPE_ROLE: Readonly<Record<SupplyNodeType, ColorRole>> = {

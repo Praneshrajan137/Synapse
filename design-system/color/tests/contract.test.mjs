@@ -1,6 +1,6 @@
 // ============================================================================
 // Testing layer 3 - Contract. The token source, dist/tokens.json and the
-// generated tokens.ts hold the shape ADR-065 and task 2.0 publish, so the
+// generated tokens.ts hold the shape ADR-066 and task 2.0 publish, so the
 // build and its consumers (the console, the public site) co-evolve safely.
 // ============================================================================
 import { describe, it, expect } from "vitest";
@@ -87,7 +87,7 @@ describe("Contract - dist/tokens.json", () => {
     expect(colorPaths().sort()).toEqual(fromSpec);
   });
 
-  it("the roles are ADR-065's: four surfaces, four text roles, two borders, four tiers, interactive, focus, four meanings, 8 agents and rest", () => {
+  it("the roles are ADR-066's: four surfaces, four text roles, two borders, four tiers, interactive, focus, four meanings, 8 agents and rest", () => {
     const expected = [
       ...["canvas", "panel", "raised", "sunken"].map((s) => `color.surface.${s}`),
       ...["primary", "secondary", "tertiary", "inverse"].map((t) => `color.text.${t}`),
@@ -142,7 +142,7 @@ describe("Contract - generated tokens.ts API surface", () => {
     });
   });
 
-  it("no longer exports confidenceColor: confidence has no gradient (ADR-065 decision 1)", () => {
+  it("no longer exports confidenceColor: confidence has no gradient (ADR-066 decision 1)", () => {
     expect("confidenceColor" in tokensApi).toBe(false);
   });
 

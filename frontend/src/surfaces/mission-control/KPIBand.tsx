@@ -122,7 +122,7 @@ export function KPIBand() {
         key: "confidence",
         label: "Avg confidence (live)",
         value: confidenceAvg !== null ? `${(confidenceAvg * 100).toFixed(0)}%` : "—",
-        // ADR-065 3.3: confidence colour is one step at the I-5 autonomy gate
+        // ADR-066 3.3: confidence colour is one step at the I-5 autonomy gate
         // (CONFIDENCE_GATE.high, via `confidenceRole`): attention below it,
         // neutral at or above it. Nothing reads as "safe".
         tone:

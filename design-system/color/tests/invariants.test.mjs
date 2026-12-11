@@ -1,6 +1,6 @@
 // ============================================================================
 // Testing layer 1 - SDD. One describe per INV-CLR invariant in
-// color-system.spec.yml (Chromatic v3.0.0, ADR-065); every colour law runs over
+// color-system.spec.yml (Chromatic v3.0.0, ADR-066); every colour law runs over
 // the four governed themes. scripts/check-spec-coverage.mjs fails CI unless
 // every id names a runnable it() here or in another tests/*.test.mjs file.
 // The palette laws live in _checks.mjs, which the mutation layer reuses.
@@ -117,7 +117,7 @@ describe("INV-CLR-001 - every token resolves in all four themes", () => {
 });
 
 describe("INV-CLR-002 - WCAG 2.2 AA for every contrast pair, in each theme it is drawn in", () => {
-  it("INV-CLR-002 the contrast set is the 33 pairs ADR-065 names, drawn 124 times across the themes", () => {
+  it("INV-CLR-002 the contrast set is the 33 pairs ADR-066 names, drawn 124 times across the themes", () => {
     // 12 text-on-surface + 15 foregrounds on surfaces + 2 on fills + 4 on subtle fills.
     expect(CONTRAST_PAIRS).toHaveLength(33);
     expect(pairThemes(CONTRAST_PAIRS)).toHaveLength(124);
@@ -152,7 +152,7 @@ describe("INV-CLR-006 - decision tiers are a neutral lightness ramp", () => {
   });
 });
 
-// INV-CLR-007 retired: ADR-065 decision 1 (confidence colour is a step at 0.80, INV-CLR-029).
+// INV-CLR-007 retired: ADR-066 decision 1 (confidence colour is a step at 0.80, INV-CLR-029).
 
 describe("INV-CLR-008 - sRGB gamut, and the painted value agrees with the coordinates", () => {
   const toRgb = converter("rgb");
@@ -615,7 +615,7 @@ describe("INV-CLR-019 - the console file resolves every colour role in every the
   });
 });
 
-// INV-CLR-020's confidence-hue half retired: ADR-065 decision 1. The tier half stands.
+// INV-CLR-020's confidence-hue half retired: ADR-066 decision 1. The tier half stands.
 describe("INV-CLR-020 - tier ordering and neutrality, as a property", () => {
   const ALL = THEMES.flatMap((t) => [0, 1, 2].map((i) => [t, i]));
   it("INV-CLR-020 for every theme and adjacent tier pair, the lower tier is lighter and both are neutral", () => {

@@ -268,7 +268,7 @@ export function justBelow(x) {
 
 const GATE = THRESHOLDS.confidence_gate_high;
 
-/** The step law of ADR-065 decision 1, as three fast-check properties of `role`. */
+/** The step law of ADR-066 decision 1, as three fast-check properties of `role`. */
 export function confidenceStep(role) {
   return {
     below: fc.property(fc.double({ min: 0, max: GATE, maxExcluded: true, noNaN: true }), (v) => role(v) === "attention"),
