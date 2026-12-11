@@ -189,14 +189,8 @@ if carried=$(retry gh run list --repo "$SLUG" --workflow confirm.yml --limit 200
     # refused before any part leaves the nonce usable, and the plan's recovery dispatches it again
     # (CodeRabbit's review of #142). This check cannot tell the two apart without reading jobs, so
     # it stops, and says what to read.
-    # The exception is offered only when every check above passed: dispatch.sh does not look for a
-    # live run again, so a nonce left usable by a refused run must not invite a dispatch past
-    # another check's stop (CodeRabbit's sixth review of #142).
-    if [ "$failed" = 0 ]; then
-      stop "$carried run(s) already carried this nonce. If no part job of any of them started, the plan job allows the nonce again: confirm that on GitHub, then run dispatch.sh. If one did, the nonce is spent. Read the plan before anything else"
-    else
-      stop "$carried run(s) already carried this nonce, and another check above stopped too. Clear that check first: whether the nonce is still usable is weighed only when every other check passes. Read the plan before anything else"
-    fi
+    # What it says is decided at the end, once every other check has run (below).
+    carried_runs="$carried"
   else stop "the runs that carried this nonce could not be counted (read: '$carried')"; fi
 else stop "the runs of confirm.yml could not be listed to look for this nonce, three tries"; fi
 
@@ -238,6 +232,18 @@ if MSYS_NO_PATHCONV=1 git show origin/main:docs/truth/proof/SHA256SUMS-BLIND > "
     fi
   fi
 else stop "SHA256SUMS-BLIND or its proof is missing on main"; fi
+
+# A carried nonce's recovery is offered only when every other check passed, this one excepted, the
+# blind words' block included: dispatch.sh looks for neither a live run nor the proof again, so a
+# nonce left usable by a refused run must never invite a dispatch past another check's stop
+# (CodeRabbit's sixth review of #142, and its review of #148).
+if [ -n "${carried_runs:-}" ]; then
+  if [ "$failed" = 0 ]; then
+    stop "$carried_runs run(s) already carried this nonce. If no part job of any of them started, the plan job allows the nonce again: confirm that on GitHub, then run dispatch.sh. If one did, the nonce is spent. Read the plan before anything else"
+  else
+    stop "$carried_runs run(s) already carried this nonce, and another check stopped too. Clear that check first: whether the nonce is still usable is weighed only when every other check passes. Read the plan before anything else"
+  fi
+fi
 
 echo
 if [ "$failed" = 0 ]; then

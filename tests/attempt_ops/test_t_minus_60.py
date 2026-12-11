@@ -278,4 +278,18 @@ def test_a_carried_nonce_offers_no_dispatch_while_another_check_stops(clone: Pat
     line = next((x for x in out.splitlines() if x.startswith(CARRIED_STOP)), "")
     assert line, out
     assert "dispatch.sh" not in line, line
-    assert "another check above stopped too" in line, line
+    assert "another check stopped too" in line, line
+
+
+@pytest.mark.skipif(BASH is None or GIT is None, reason="no bash or git")
+def test_a_carried_nonce_offers_no_dispatch_when_the_blind_proof_is_missing(clone: Path) -> None:
+    """The blind words' check runs after the nonce's. A missing proof stops the dispatch there, so
+    the nonce's recovery must not have invited one (CodeRabbit's review of #148)."""
+    _git("rm", "-q", "docs/truth/proof/SHA256SUMS-BLIND.ots", cwd=clone)
+    _git("commit", "-q", "-m", "no proof", cwd=clone)
+    _git("push", "-q", "origin", "HEAD:main", cwd=clone)
+    out = _t_minus_60(clone, dt.datetime.now(dt.UTC) - STALE, carried="1")
+    assert "STOP  SHA256SUMS-BLIND or its proof is missing on main" in out, out
+    line = next((x for x in out.splitlines() if x.startswith(CARRIED_STOP)), "")
+    assert line, out
+    assert "dispatch.sh" not in line, line
