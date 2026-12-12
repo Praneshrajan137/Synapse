@@ -21,6 +21,9 @@ COPY tsconfig.json tsconfig.node.json vite.config.ts ./
 COPY tailwind.config.ts postcss.config.cjs ./
 COPY index.html ./
 COPY src ./src
+# src/lib/contract-coverage.ts and its property test import spec/contract-fidelity/types.ts
+# (which imports nothing), so `pnpm typecheck` below fails with TS2307 without it.
+COPY spec/contract-fidelity/types.ts ./spec/contract-fidelity/types.ts
 
 ARG VITE_BUILD_SHA=dev
 ARG VITE_BUILD_TIME

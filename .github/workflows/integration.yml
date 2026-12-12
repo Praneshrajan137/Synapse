@@ -188,7 +188,11 @@ jobs:
 
   real-stack-run:
     name: Real_Stack_Run — Console fidelity (Req 5)
-    runs-on: ubuntu-latest
+    # Pinned to 24.04: ubuntu-latest is Ubuntu 26.04 now, where the locked Playwright (1.60.0)
+    # refuses to install chromium ("Playwright does not support chromium on ubuntu26.04-x64"),
+    # which failed every scheduled run from 2026-11-11. Playwright 1.61.0 added 26.04: lift this
+    # pin with the three Playwright jobs in frontend.yml, in the change that upgrades Playwright.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     # SCHEDULE / manual ONLY — NEVER on pull_request. The Real_Stack_Run drives
     # the real docker stack (live gateway + orchestrator + datastores), whose
