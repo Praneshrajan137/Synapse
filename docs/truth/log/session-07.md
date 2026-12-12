@@ -203,8 +203,8 @@ against the code here before anything was changed.
 
 - **2026-12-12, 04:15 to 04:30Z. Stage E completed by a stand-in reader (S7-D-18, S7-M-45).** No
   human reader is available. The operator decided a model reader stands in for the person stage E
-  names. The stand-in answered all three questions within the pass criteria, which were fixed before
-  the read. Stage E is accepted under that decision; against the original wording (a person), the
+  names. Scored against pass criteria fixed before the read, the stand-in passes all three questions,
+  with one imprecision recorded (word for word, 2 of 3). Stage E is accepted under that decision; against the original wording (a person), the
   human cold read remains undone. See "Stage E, by a stand-in reader" after the final account.
 
 ## Decisions of this session
@@ -1902,6 +1902,8 @@ The gate's section 8 below stays as approved. Where the following differ from it
 | P30 One command, byte for byte, elsewhere | Analysis byte-identical on Windows and Linux | The map: one command, byte-identical on this laptop and Linux CI; macOS arm64 probe passed | S7-M-40 | **Level** with reproducible builds' practice of independent rebuilds compared bit for bit |
 | P31 A map a stranger reads in a minute | JSON records | Forest plots with every interval, W and W-d1; null and negative results as prominent as positive; a proxy reader answered all three questions; the human cold read pending | S7-M-40, S7-M-41 | **Behind** until the human cold read: the acceptance names a person, and a proxy does not count |
 
+Revised 2026-12-12: P31 now reads **level by stand-in (S7-D-18)**; see "Stage E, by a stand-in reader" below.
+
 #### The final account (for a reader who saw none of the work)
 
 1. **In plain words.**
@@ -1989,14 +1991,18 @@ The gate's section 8 below stays as approved. Where the following differ from it
 - **S7-M-45 The stand-in cold read (measured 2026-12-12).**
   - **The pass criteria were fixed before the read,** at 04:15:40Z, in
     `.gl_scratch/session-7/cold-read-criteria.md` (git-ignored; sha256 `b0e01651bc2fb74f...`). A
-    question passes only if the answer states every listed element, and a wrong element fails it:
-    1. **Claimed:** the claims were sealed in advance; SYNAPSE would be never materially worse than a
-       strong standard rule, and better under shocks and/or less wasteful.
-    2. **Found:** not shown better anywhere, and never materially worse. "Won", "failed" or "worse"
-       would fail.
-    3. **How to check:** at least two of these: a public random number nobody could know in advance;
-       the claims, code and wording fixed and timestamped in Bitcoin before the run; one command, or
-       independent programs, recompute and verify.
+    question passes only if the answer states every listed element, and a wrong element fails it.
+    The criteria, verbatim from that file:
+    1. **Claimed:** "claims were made/sealed in advance, before results; that SYNAPSE (software
+       ordering stock for a store) would be (a) never materially worse than a strong standard ordering
+       rule, and (b) materially better when shocks hit and/or waste less. (Naming C1-C3 is not
+       required.)"
+    2. **Found:** "it was NOT shown to be better (no material gain anywhere), but it was never
+       materially worse; i.e. 'safe but not better'. Saying it 'won' or 'failed/was worse' FAILS."
+    3. **How to check:** "at least two of: the seeds came from a public random number nobody could
+       know in advance (drand); the claims/code/wording were fixed and timestamped (Bitcoin) before
+       the run; anyone can recompute the numbers with one command / independent programs verify the
+       seeds."
 
     Overall pass means all three questions pass.
   - **The protocol:**
@@ -2022,22 +2028,34 @@ The gate's section 8 below stays as approved. Where the following differ from it
     And: "Words like 'margin,' 'drand' and 'Holm's procedure' lost me, so I couldn't judge how close
     it came."
   - **Scored against the criteria:**
-    - claimed: pass, with every element;
-    - found: pass ("never worse", and "not clearly better anywhere ... not by the amount they had set
-      in advance");
+    - claimed: pass. "Before the test, they wrote down three promises" meets "made/sealed in advance,
+      before results"; elements (a) and (b) are both stated.
+    - found: pass, with one imprecision recorded. The answer says "It was never worse, so the first
+      promise held", but the page says "never materially worse". The qualifier is carried only by its
+      first answer, which gave that promise as "never be noticeably worse", and "so the first promise
+      held" ties the two. Read with that link, the element is stated, and "not clearly better
+      anywhere ... not by the amount they had set in advance" states the other. Read word for word,
+      "never worse" overstates the page, and this question would fail, giving 2 of 3.
     - how to check: pass, with all three elements;
     - 139 words in the three answers (measured with `wc -w`), within the bound.
 
-    **Overall: pass.**
-  - **What it adds for session 9's site:** both readers, the proxy (S7-M-41) and this stand-in,
-    stumbled on the same jargon: "margin", "drand", "Holm's procedure" and "W-d1". The page's words are
-    blind and stay. The site should explain those terms in its own layer.
+    **Overall: pass, as scored above.** On the word-for-word reading of the second answer it would be
+    2 of 3. The criteria did not say which reading applies, so both are recorded. CodeRabbit's review
+    of #161 asked for this.
+  - **What it adds for session 9's site.** Each reader's difficulties, as each reported them:
+    - the proxy (S7-M-41): Holm's procedure and its level, "W-d1", "deviation 1's recalibrated world"
+      and "C2's in the map";
+    - this stand-in: "margin", "drand" and "Holm's procedure".
+
+    Only Holm's procedure was named by both. The page's words are blind and stay. The site should
+    explain these terms in its own layer.
 - **Stage E's acceptance, revised:**
   - **Met under S7-D-18:** the page comes from the blind words, the proxy is labelled, and a stand-in
     for the cold reader answered all three questions within the bound.
   - **Against the original wording,** one person who did not see the work, the human cold read is
     still undone.
-  - So the scorecard's **P31** row reads **level by stand-in (S7-D-18)**, not level. Its reference, a
+  - So this entry revises the scorecard's **P31** row above, which read "Behind": P31 now reads
+    **level by stand-in (S7-D-18)**, not level. Its reference, a
     human cold reader, was not measured the same way. A human cold read before the release (PLAN 9.1
     rows 9 and 10 ask for three, then two) would settle it.
 - **Session 7's acceptance, then:**
