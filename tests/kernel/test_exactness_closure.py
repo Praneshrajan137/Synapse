@@ -399,14 +399,28 @@ def _runtime_imports(tree: ast.Module) -> list[ast.Import | ast.ImportFrom]:
 
 
 def _module_path(name: str, root: Path = ROOT) -> str | None:
-    """The repository file a dotted module name loads, or ``None`` outside the repository."""
+    """The repository file a dotted module name loads, or ``None`` outside the repository. A
+    package directory wins over a module file of the same name, as in Python's path finder."""
     if not name or any(not part.isidentifier() for part in name.split(".")):
         return None
     base = root.joinpath(*name.split("."))
-    for candidate in (base.with_suffix(".py"), base / "__init__.py"):
+    for candidate in (base / "__init__.py", base.with_suffix(".py")):
         if candidate.is_file():
             return candidate.relative_to(root).as_posix()
     return None
+
+
+def _module_files(name: str, root: Path = ROOT) -> list[str]:
+    """Every repository file that importing ``name`` can run, outermost first.
+
+    Python imports ``a.b.c`` by running ``a``, then ``a.b``, then ``a.b.c``. Each enclosing
+    package's initializer runs even when the last module is missing: the import then fails, and
+    the caller may catch the error with the initializers' effects in place. A prefix that is a
+    plain module runs too, before Python finds it is not a package.
+    """
+    parts = name.split(".")
+    found = (_module_path(".".join(parts[:i]), root) for i in range(1, len(parts) + 1))
+    return [path for path in found if path is not None]
 
 
 #: Calls that import a module named by a string: ``importlib.import_module``, ``__import__``,
@@ -545,9 +559,9 @@ def imported_but_unscanned(paths: Iterable[str], root: Path = ROOT) -> list[str]
                     module = f"{parent}.{module}" if module else parent
                 names = [module, *(f"{module}.{alias.name}" for alias in node.names)]
             for name in names:
-                target = _module_path(name, root)
-                if target is not None and target not in scanned:
-                    missing.add(f"{rel} -> {target}")
+                for target in _module_files(name, root):
+                    if target not in scanned:
+                        missing.add(f"{rel} -> {target}")
         for call, function in _dynamic_imports(tree):
             resolved = _dynamic_targets(call, function, package)
             if resolved is None:
@@ -556,11 +570,14 @@ def imported_but_unscanned(paths: Iterable[str], root: Path = ROOT) -> list[str]
                 )
                 continue
             for name in resolved:
-                target = (
-                    name.replace("\\", "/") if function == "run_path" else _module_path(name, root)
+                targets = (
+                    [name.replace("\\", "/")]
+                    if function == "run_path"
+                    else _module_files(name, root)
                 )
-                if target is not None and (root / target).is_file() and target not in scanned:
-                    missing.add(f"{rel} -> {target}")
+                for target in targets:
+                    if (root / target).is_file() and target not in scanned:
+                        missing.add(f"{rel} -> {target}")
     return sorted(missing)
 
 
@@ -807,6 +824,7 @@ def test_a_relative_import_resolves_against_the_globals_it_passes(tmp_path: Path
     )
     scanned = ["pkg/__init__.py", "pkg/a.py"]
     assert imported_but_unscanned(scanned, root=tmp_path) == [
+        "pkg/a.py -> other/__init__.py",
         "pkg/a.py -> other/target.py",
         "pkg/a.py -> pkg/near.py",
         "pkg/a.py:4 -> __import__() of a target literals do not settle",
@@ -814,5 +832,43 @@ def test_a_relative_import_resolves_against_the_globals_it_passes(tmp_path: Path
         "pkg/a.py:6 -> __import__() of a target literals do not settle",
     ]
     # Scanning the resolved targets quiets them; the unreadable forms stay reported.
-    everything = [*scanned, "pkg/near.py", "pkg/exported.py", "other/target.py"]
-    assert len(imported_but_unscanned(everything, root=tmp_path)) == 3
+    resolved = ["pkg/near.py", "pkg/exported.py", "other/__init__.py", "other/target.py"]
+    assert len(imported_but_unscanned([*scanned, *resolved], root=tmp_path)) == 3
+
+
+def test_an_import_runs_every_enclosing_initializer_even_of_a_missing_module(
+    tmp_path: Path,
+) -> None:
+    """CodeRabbit's fourth review of #162. Importing ``a.b.c`` runs ``a/__init__.py`` and
+    ``a/b/__init__.py`` first, and runs them even when ``c`` does not exist: the import fails
+    after them, and a caller may catch that. So each enclosing initializer must be scanned."""
+    for folder in ("pkg", "other", "deep/inner"):
+        (tmp_path / folder).mkdir(parents=True)
+    (tmp_path / "pkg" / "__init__.py").write_text("", encoding="utf-8")
+    (tmp_path / "other" / "__init__.py").write_text("X = 1\n", encoding="utf-8")
+    (tmp_path / "deep" / "__init__.py").write_text("X = 1\n", encoding="utf-8")
+    (tmp_path / "deep" / "inner" / "__init__.py").write_text("X = 1\n", encoding="utf-8")
+    (tmp_path / "deep" / "inner" / "leaf.py").write_text("X = 1\n", encoding="utf-8")
+    (tmp_path / "pkg" / "a.py").write_text(
+        "def deferred() -> None:\n"
+        "    try:\n"
+        "        __import__('missing', {'__package__': 'other'}, None, [], 1)\n"
+        "    except ModuleNotFoundError:\n"
+        "        pass\n"
+        "    import deep.inner.leaf\n",
+        encoding="utf-8",
+    )
+    scanned = ["pkg/__init__.py", "pkg/a.py", "deep/inner/leaf.py"]
+    assert imported_but_unscanned(scanned, root=tmp_path) == [
+        "pkg/a.py -> deep/__init__.py",
+        "pkg/a.py -> deep/inner/__init__.py",
+        "pkg/a.py -> other/__init__.py",
+    ]
+    initializers = ["deep/__init__.py", "deep/inner/__init__.py", "other/__init__.py"]
+    assert imported_but_unscanned([*scanned, *initializers], root=tmp_path) == []
+    assert _module_files("other.missing", tmp_path) == ["other/__init__.py"]
+    assert _module_files("deep.inner.leaf", tmp_path) == [
+        "deep/__init__.py",
+        "deep/inner/__init__.py",
+        "deep/inner/leaf.py",
+    ]
