@@ -86,6 +86,8 @@ test('with the CSP off, the counter catches requests planted in the page and in 
   await worker.evaluate(`(${xhr})('http://127.0.0.1:${OPEN.foreign}/planted-from-the-worker')`);
   // The engine also wraps the worker's fetch: a planted fetch of an unlisted URL never leaves.
   const guarded = await worker.evaluate(() => fetch('/clean/planted-fetch-in-the-worker').then(() => 'sent', (e) => String(e)));
+  // A file the manifest lists passes the engine's guard, and only the counter can see it fetched.
+  const listed = await worker.evaluate(() => fetch('/clean/repo/synapse_web/play.py').then((r) => r.status, (e) => String(e)));
   const counted = await counter(OPEN.control);
   expect(counted.paths).toContain('/clean/planted-from-the-page');
   expect(counted.paths).toContain('foreign:GET /planted-from-the-page');
@@ -93,6 +95,8 @@ test('with the CSP off, the counter catches requests planted in the page and in 
   expect(counted.paths).toContain('foreign:GET /planted-from-the-worker');
   expect(guarded).toContain('refused');
   expect(counted.paths).not.toContain('/clean/planted-fetch-in-the-worker');
+  expect(listed).toBe(200);
+  expect(counted.paths).toContain('/clean/repo/synapse_web/play.py');
 });
 
 test('with the CSP on, requests planted to another origin are refused, from the page and the worker', async ({ page }) => {
@@ -112,8 +116,13 @@ test('with the CSP on, requests planted to another origin are refused, from the 
   })`);
   expect(fromPage).toBe('refused');
   expect(fromWorker).toBe('refused');
+  // No CSP can refuse a request to the page's own origin: there, the counter is the only witness,
+  // which is why "nothing is sent" rests on the count during a real game being zero.
+  const sameOrigin = await worker.evaluate(() => fetch('/clean/repo/synapse_web/play.py').then((r) => r.status, (e) => String(e)));
   const counted = await counter(STRICT.control);
   expect(counted.paths.filter((path) => path.startsWith('foreign:'))).toEqual([]);
+  expect(sameOrigin).toBe(200);
+  expect(counted.paths).toEqual(['/clean/repo/synapse_web/play.py']);
 });
 
 test('the content security policy is sent on the Play page and on the worker script', async ({ request }) => {
