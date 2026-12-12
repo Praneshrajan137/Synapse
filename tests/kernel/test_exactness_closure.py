@@ -464,15 +464,48 @@ def _dynamic_targets(call: ast.Call, function: str, package: str) -> list[str] |
     level = 0 if level is ... and _argument(call, 4, "level") is None else level
     if not isinstance(level, int) or isinstance(level, bool) or level < 0:
         return None
-    try:
-        base = importlib.util.resolve_name("." * level + target, package) if level else target
-    except ImportError:
-        return None
+    base = target
+    if level:
+        anchor = _import_anchor(_argument(call, 1, "globals"), package)
+        if anchor is None:
+            return None
+        try:
+            base = importlib.util.resolve_name("." * level + target, anchor)
+        except ImportError:
+            return None
     fromlist = _argument(call, 3, "fromlist")
     extra = _literal(fromlist) if fromlist is not None else []
-    if not isinstance(extra, list):
+    # A "*" loads every name the package's __all__ lists, which no literal here names.
+    if not isinstance(extra, list) or "*" in extra:
         return None
-    return [base, *(f"{base}.{name}" for name in extra if name != "*")]
+    return [base, *(f"{base}.{name}" for name in extra)]
+
+
+def _import_anchor(passed: ast.expr | None, package: str) -> str | None:
+    """The package a relative ``__import__`` resolves against.
+
+    Python reads it from the globals the call passes (``__package__`` first), not from the file
+    the call sits in, so only two forms are resolved: ``globals()``, this file's own package, and
+    a dictionary literal whose keys are all strings and which names ``__package__`` (the last
+    such key wins, as in Python). Anything else is ``None``: reported, never assumed.
+    """
+    if (
+        isinstance(passed, ast.Call)
+        and isinstance(passed.func, ast.Name)
+        and passed.func.id == "globals"
+        and not passed.args
+        and not passed.keywords
+    ):
+        return package
+    if not isinstance(passed, ast.Dict):
+        return None
+    anchor: object = None
+    for key, value in zip(passed.keys, passed.values, strict=True):
+        if not (isinstance(key, ast.Constant) and isinstance(key.value, str)):
+            return None
+        if key.value == "__package__":
+            anchor = _literal(value)
+    return anchor if isinstance(anchor, str) and anchor else None
 
 
 def _dynamic_imports(tree: ast.Module) -> list[tuple[ast.Call, str]]:
@@ -519,7 +552,7 @@ def imported_but_unscanned(paths: Iterable[str], root: Path = ROOT) -> list[str]
             resolved = _dynamic_targets(call, function, package)
             if resolved is None:
                 missing.add(
-                    f"{rel}:{call.lineno} -> {function}() of a target that is not a literal"
+                    f"{rel}:{call.lineno} -> {function}() of a target literals do not settle"
                 )
                 continue
             for name in resolved:
@@ -712,7 +745,7 @@ def test_an_unscanned_deferred_or_dynamic_import_is_reported(tmp_path: Path) -> 
     assert reported == [
         "pkg/a.py -> pkg/b.py",
         "pkg/a.py -> pkg/c.py",
-        "pkg/a.py:9 -> import_module() of a target that is not a literal",
+        "pkg/a.py:9 -> import_module() of a target literals do not settle",
     ]
     (pkg / "a.py").write_text(
         "def deferred() -> None:\n    from pkg.b import X\n", encoding="utf-8"
@@ -743,9 +776,43 @@ def test_a_relative_dynamic_import_is_resolved_as_python_resolves_it(tmp_path: P
         "pkg/a.py -> pkg/sibling.py",
         "pkg/a.py -> pkg/sub.py",
         "pkg/a.py -> pkg/target.py",
-        "pkg/a.py:4 -> import_module() of a target that is not a literal",
+        "pkg/a.py:4 -> import_module() of a target literals do not settle",
     ]
     tree = ast.parse("from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import pkg.typed\n")
     assert _runtime_imports(tree)[0].module == "typing"  # type: ignore[union-attr]
     assert len(_runtime_imports(tree)) == 1
     assert _module_path("synapse_kernel.lead_time") == "synapse_kernel/lead_time.py"
+
+
+def test_a_relative_import_resolves_against_the_globals_it_passes(tmp_path: Path) -> None:
+    """CodeRabbit's third review of #162. A relative ``__import__`` resolves against the globals
+    it is passed: given ``{'__package__': 'other'}`` it loads ``other.target`` even from a file in
+    ``pkg``. Globals the scan cannot read are reported, and so is a ``"*"`` from-list, which loads
+    whatever the package's ``__all__`` names."""
+    for name in ("pkg", "other"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "pkg" / "__init__.py").write_text("__all__ = ['exported']\n", encoding="utf-8")
+    (tmp_path / "pkg" / "exported.py").write_text("X = 1\n", encoding="utf-8")
+    (tmp_path / "pkg" / "near.py").write_text("X = 1\n", encoding="utf-8")
+    (tmp_path / "other" / "__init__.py").write_text("", encoding="utf-8")
+    (tmp_path / "other" / "target.py").write_text("X = 1\n", encoding="utf-8")
+    (tmp_path / "pkg" / "a.py").write_text(
+        "def relative(namespace: dict[str, str]) -> None:\n"
+        "    __import__('target', {'__package__': 'other'}, None, ['X'], 1)\n"
+        "    __import__('near', globals(), None, [], 1)\n"
+        "    __import__('target', namespace, None, [], 1)\n"
+        "    __import__('target', {'__name__': 'other.x'}, None, [], 1)\n"
+        "    __import__('pkg', fromlist=['*'])\n",
+        encoding="utf-8",
+    )
+    scanned = ["pkg/__init__.py", "pkg/a.py"]
+    assert imported_but_unscanned(scanned, root=tmp_path) == [
+        "pkg/a.py -> other/target.py",
+        "pkg/a.py -> pkg/near.py",
+        "pkg/a.py:4 -> __import__() of a target literals do not settle",
+        "pkg/a.py:5 -> __import__() of a target literals do not settle",
+        "pkg/a.py:6 -> __import__() of a target literals do not settle",
+    ]
+    # Scanning the resolved targets quiets them; the unreadable forms stay reported.
+    everything = [*scanned, "pkg/near.py", "pkg/exported.py", "other/target.py"]
+    assert len(imported_but_unscanned(everything, root=tmp_path)) == 3
