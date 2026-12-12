@@ -422,11 +422,20 @@ def _module_files(name: str, root: Path = ROOT) -> list[str]:
     Python imports ``a.b.c`` by running ``a``, then ``a.b``, then ``a.b.c``. Each enclosing
     package's initializer runs even when the last module is missing: the import then fails, and
     the caller may catch the error with the initializers' effects in place. A prefix that is a
-    plain module runs too, before Python finds it is not a package.
+    plain module runs too, and the descent stops there, since Python then finds it is not a
+    package; it stops too at a name that is nowhere, and passes through a namespace directory.
     """
     parts = name.split(".")
-    found = (_module_path(".".join(parts[:i]), root) for i in range(1, len(parts) + 1))
-    return [path for path in found if path is not None]
+    out: list[str] = []
+    for i in range(1, len(parts) + 1):
+        found = _module_path(".".join(parts[:i]), root)
+        if found is not None:
+            out.append(found)
+            if not found.endswith("/__init__.py"):
+                break
+        elif not root.joinpath(*parts[:i]).is_dir():
+            break
+    return out
 
 
 #: Calls that import a module named by a string: ``importlib.import_module``, ``__import__``,
@@ -878,3 +887,37 @@ def test_an_import_runs_every_enclosing_initializer_even_of_a_missing_module(
         "deep/inner/__init__.py",
         "deep/inner/leaf.py",
     ]
+
+
+def test_the_descent_stops_at_a_plain_module_and_passes_a_namespace(tmp_path: Path) -> None:
+    """CodeRabbit's fifth review of #162, a negative control. With ``other.py`` and
+    ``other/inner/__init__.py`` but no ``other/__init__.py``, importing ``other.inner.missing``
+    runs ``other.py`` and stops (it is not a package), so the initializer below it is never run
+    and must not be required. A directory without an initializer is a namespace package, and the
+    descent passes through it."""
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "__init__.py").write_text("", encoding="utf-8")
+    (tmp_path / "other" / "inner").mkdir(parents=True)
+    (tmp_path / "other.py").write_text("X = 1\n", encoding="utf-8")
+    (tmp_path / "other" / "inner" / "__init__.py").write_text("X = 1\n", encoding="utf-8")
+    (tmp_path / "space" / "inner").mkdir(parents=True)
+    (tmp_path / "space" / "inner" / "__init__.py").write_text("X = 1\n", encoding="utf-8")
+    (tmp_path / "pkg" / "a.py").write_text(
+        "def deferred() -> None:\n"
+        "    try:\n"
+        "        import other.inner.missing\n"
+        "    except ImportError:\n"
+        "        pass\n"
+        "    import space.inner\n",
+        encoding="utf-8",
+    )
+    scanned = ["pkg/__init__.py", "pkg/a.py"]
+    assert imported_but_unscanned(scanned, root=tmp_path) == [
+        "pkg/a.py -> other.py",
+        "pkg/a.py -> space/inner/__init__.py",
+    ]
+    covered = [*scanned, "other.py", "space/inner/__init__.py"]
+    assert imported_but_unscanned(covered, root=tmp_path) == []
+    assert _module_files("other.inner.missing", tmp_path) == ["other.py"]
+    assert _module_files("space.inner", tmp_path) == ["space/inner/__init__.py"]
+    assert _module_files("nowhere.inner", tmp_path) == []
