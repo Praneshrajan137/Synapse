@@ -67,7 +67,7 @@ NOT_SERVED: Final[tuple[str, ...]] = (
     "web/playwright.config.mjs",
     "web/vendor.lock.json",
 )
-PLANTS: Final[tuple[str, ...]] = ("byte", "frozen", "ulp", "reference", "memory")
+PLANTS: Final[tuple[str, ...]] = ("byte", "frozen", "ulp", "reference", "memory", "vendor")
 
 
 class AssembleError(RuntimeError):
@@ -324,7 +324,7 @@ def assemble(
         path, change = CONSISTENT_PLANTS[plant]
         files[path] = change(files[path])
     manifest = build_manifest(commit, commit, files, groups)
-    if plant is None or plant == "byte":
+    if plant in (None, "byte", "vendor"):
         real_tree = _git("rev-parse", f"{commit}^{{tree}}").decode().strip()
         computed = manifest["trees"]
         root = tree_id((m, n, o) for m, n, o in computed[""])
@@ -379,6 +379,13 @@ def assemble(
     if plant == "byte":
         target = out / "repo" / "synapse_kernel" / "release" / "objective.py"
         target.write_bytes(target.read_bytes() + b"# planted\n")
+    if plant == "vendor":
+        # One byte of the served NumPy wheel flipped, its size kept: the bytes no longer match the
+        # SRI hash the worker fetches it with, so the browser itself must refuse it (F-77).
+        (target,) = (out / "vendor" / "wheels").glob("numpy-*.whl")
+        data = bytearray(target.read_bytes())
+        data[len(data) // 2] ^= 0x01
+        target.write_bytes(bytes(data))
     return manifest
 
 
