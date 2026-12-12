@@ -310,13 +310,26 @@ def dry_run_analysis(root: Path = ROOT) -> dict[str, Any]:
         computed = {k: v for k, v in result.items() if k not in ANALYSIS_LABELS}
         reference = {k: v for k, v in committed.items() if k not in ANALYSIS_LABELS}
         differences = _differences(computed, reference)
+        # The labels (the NumPy that ran) describe the environment, so they stay out of what is
+        # compared; analysis_labels() reports them beside it.
         out[world] = {
             "sha256_without_labels": _sha256(canonical(computed)),
             "equals_committed_without_labels": not differences,
             "first_differences": differences,
-            "labels": {k: result.get(k) for k in sorted(ANALYSIS_LABELS)},
-            "committed_labels": {k: committed.get(k) for k in sorted(ANALYSIS_LABELS)},
         }
+    return out
+
+
+def analysis_labels(root: Path = ROOT) -> dict[str, Any]:
+    """What ``analyse`` records about its environment here, and what the committed results record.
+
+    Shown beside the comparison, never in it: 2.4.6 in Pyodide and 2.4.4 natively by design.
+    """
+    out: dict[str, Any] = {"here": {"numpy": np.__version__}}
+    for world in WORLDS:
+        path = root / DRY_RUN / "results" / f"dry-run-{world}.json"
+        committed = json.loads(path.read_text(encoding="utf-8"))["analysis"]
+        out[f"committed {world}"] = {k: committed.get(k) for k in sorted(ANALYSIS_LABELS)}
     return out
 
 
@@ -453,6 +466,7 @@ def run_in_browser(checks: Sequence[str], reference_text: str) -> str:
             "seconds": seconds,
             "recheck_files": boot.recheck(),
             "environment": environment(),
+            "labels": analysis_labels() if "dry_run_analysis" in checks else {},
         }
     )
 

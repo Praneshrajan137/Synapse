@@ -99,6 +99,15 @@ try {
     tr.dataset.equal = String(equal);
   }
   addTerm(environmentList, 'Kernel re-checked in memory after the run', `${run.result.recheck_files} frozen files, unchanged`);
+  const labels = run.result.labels ?? {};
+  if (labels.here) {
+    const committed = labels['committed W']?.numpy ?? 'unknown';
+    addTerm(
+      environmentList,
+      'The analysis records which NumPy ran it',
+      `${labels.here.numpy} here, ${committed} in the committed results. This label is the one field allowed to differ; every number is compared.`,
+    );
+  }
   body.dataset.verdict = allEqual ? 'equal' : 'mismatch';
   status.textContent = allEqual
     ? 'Every check is identical to the laptop and Linux reference, bit for bit.'
