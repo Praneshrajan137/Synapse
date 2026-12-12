@@ -380,6 +380,103 @@ carry their label by convention, as in session 7:
     - The same F-73 refusal would stop anyone who runs the frozen runner on Python 3.12 or later. The runner
       runs on 3.11 only, so that is a note for the record and an E-TP entry, not a repair.
 
+### P2. The browser engine, parity and provenance (2026-12-12, 09:45 to 10:30Z; branch `feat/browser-kernel`)
+
+- **Where:** worktree `.claude/worktrees/s8-web`, branch `feat/browser-kernel` off `2bae2aa`. Commits
+  `9809cb6`, `7957d97`, `a5230d2` and `2be93b7` (not yet a PR: it waits for #162, so that the guard covers
+  its new code on `main`).
+- **What it is.** Each part below runs natively as well as in the browser, except the page's JavaScript.
+  - **`web/`:** a static site with no bundler (the files served are the files in git). The page starts a
+    module Web Worker (`web/engine/worker.mjs`), which:
+    - holds every fetch to the build's manifest (a repository file must be listed; a third-party file is
+      fetched with its SRI hash; anything else is refused);
+    - checks every repository file (`web/engine/provenance.mjs`) by size, git blob id and SHA-256, its git
+      tree up to the root, the commit object, and the sealed sums;
+    - starts self-hosted Pyodide 314.0.8 with NumPy 2.4.6;
+    - runs `synapse_web.boot.prepare()` (freeze W's run-time check through `synapse_web/frozen.py`, F-73),
+      then `synapse_web.parity.run_in_browser`, then the run-time check again.
+  - **`synapse_web/parity.py`:** seven checks of exact values (hexadecimal floats, integers, digests). They
+    are compared with the committed native reference `web/parity/native.json` **in Python**, because
+    JavaScript's JSON would round the 64-bit seeds.
+  - **`scripts/web/`:**
+    - `vendor.py` downloads and verifies the pinned third-party files (`web/vendor.lock.json`);
+    - `assemble.py` builds a site from a commit's git objects, with its manifest and five test plants, and
+      refuses a clean build whose computed tree and commit ids are not git's own;
+    - `serve.py` serves sites with each site's own `_headers` and counts requests;
+    - `verify_served.py` checks a served site against git from outside the page (F-72).
+  - **`.github/workflows/web.yml`:** the native tests, the reference recomputed on Linux and compared
+    byte for byte, F-73 on Python 3.12, the browser tests in three engines on `ubuntu-24.04`, and an
+    informational probe of `ubuntu-latest`.
+- **S8-M-13 The native reference (measured 2026-12-12, `python -m synapse_web.parity --out
+  web/parity/native.json`, CPython 3.11.15, NumPy 2.4.4, 2 min 05 s).** Every value equals what was fixed
+  before this session:
+  - the constants: `0x1.0000000000000p+256`, `0x1.0000000000000p-53`, z `0x1.387be2c5d219cp+0` and
+    `-0x1.38cff4a42ac37p-2`;
+  - the bootstrap stream: `GOLDEN_DIGEST`;
+  - Phi's grid: `0202d657...`, `test_phi.py`'s golden;
+  - the golden decisions: 52 orders, `9af66520...`;
+  - the bench's seven digests;
+  - the dry run's analysis of both worlds equals the committed results in every field but the NumPy label;
+  - the ten sampled replicates (j = 0, five cells, two worlds), each equal to its committed row.
+
+  The last item shows that building the composition in-process gives the frozen runner's child-process
+  orders exactly.
+- **F-74 A sealed file holds CR LF in git itself (proven 2026-12-12).**
+  - **The symptom:** the page's first run refused a clean site, with "`docs/truth/sealed/deviation-1.json`:
+    SHA-256 `24291243...` is not the `616b8a14...` that `SHA256SUMS-D1` seals".
+  - **The cause (measured):** the file's committed blob holds 193 carriage returns, kept by
+    `docs/truth/sealed/* -text`. Its sealed digest is the SHA-256 with each CR LF read as LF, the checkers'
+    `canonical_sha256` (measured: `git cat-file blob ... | sed 's/\r$//' | sha256sum` gives `616b8a14...`).
+    It is the only file listed in `SHA256SUMS-W`, `-C`, `-D1` or `-BLIND` whose blob holds a CR. The frozen
+    `integrity.canonical_sha256` docstring says "No frozen file holds a carriage return of its own"; this
+    file does.
+  - **The repair** (`7957d97`): the page reads sealed files as the sealed checkers do. Nothing frozen
+    changed.
+- **A design error of mine, found by the first full run.**
+  - **What happened:** `analyse` records `np.__version__` in its result (`analysis.py:554`). The first
+    browser run reported the dry run's analysis as different, at `/W/labels/numpy: '2.4.6' != '2.4.4'` only.
+  - **The repair** (`a5230d2`): the label now stays out of the comparison and is shown beside it. Every
+    computed number is still compared.
+- **S8-M-14 The browser suite, three engines (measured 2026-12-12, 10:15:52 to 10:23:53Z, `npx playwright
+  test` in `web/`, Playwright 1.66.0, the sites assembled from `a5230d2`): 21 passed, 0 failed, 0 flaky, no
+  retries.**
+
+  | Test | Chromium 160 | Firefox 162 | WebKit 27.2 |
+  |---|---|---|---|
+  | The clean site: all seven checks identical to the native reference; the displayed commit is the real one; the kernel tree is `d901872...` | passed, 104.2 s | passed, 119.8 s | passed, 101.2 s |
+  | `byte`: one served byte changed, so the page refuses and names `objective.py` | passed, 1.0 s | 1.5 s | 1.0 s |
+  | `frozen`: a frozen file and its manifest changed together, so the commit id differs and `SHA256SUMS-W` refuses | passed, 1.2 s | 1.6 s | 1.1 s |
+  | `ulp`: every sampled cost one unit in the last place up, so `dry_run_replicates` differs at `cost` while `constants` stays equal | passed, 38.1 s | 37.5 s | 32.9 s |
+  | `reference`: the reference's `z_world` one unit in the last place off, so the comparison names it | passed, 6.3 s | 4.7 s | 3.8 s |
+  | `memory`: a name added to a frozen module before the run-time check, which refuses | passed, 6.4 s | 4.5 s | 3.4 s |
+  | The CSP is sent on the page and on the worker script, with no `'unsafe-eval'` | passed | passed | passed |
+
+  So in all three engines the bench's seven digests, the 52 golden decisions, the bootstrap stream, Phi,
+  the constants, the dry run's full exact-Phi analysis of both worlds, and the ten re-run replicates equal
+  the native bytes. A one-ulp change fails the comparison, both in the computation and in the reference.
+- **S8-M-15 The native tests of the web tooling (measured, `python -m pytest tests/web`).**
+  - CPython 3.11.15: 20 passed, 1 skipped (the set-in-place plant needs 3.12 or later).
+  - `tests/web/test_frozen.py` under scratch CPython 3.12.10: 7 passed. Under 3.14.0: 7 passed.
+  - **Trial against P1:** run over the P2 tree, P1's guard refuses exactly one thing:
+    `synapse_web/parity.py -> synapse_kernel/deviation1.py`, the deferred import that loads W-d1. P2 adds that
+    entry after #162 merges.
+- **S8-M-16 `verify_served` against the local server (measured):**
+  - the clean site: exact, exit 0;
+  - `plant-byte`: two problems (a test build; `repo/synapse_kernel/release/objective.py` is not the file at
+    the commit), exit 1;
+  - `plant-frozen` and `plant-ulp`: their commits are not in this clone, exit 1.
+- **#162's review.** CodeRabbit gave six findings on the guard. Each held against the code:
+  - aliased `math` and `numpy` imports;
+  - numeric wildcard imports;
+  - a `Fraction` to a float power;
+  - `pow` by keyword;
+  - dynamic imports;
+  - a plant that did not call the gate.
+
+  Repaired in `f15492a`, each with a plant. Measured on the previous file: it passed `import math as m;
+  m.log`, `from math import *`, `Fraction(2, 1) ** 0.3` and `pow(base=2.0, exp=0.5)`, and refused
+  `pow(3, 5, mod=7)`.
+
 ## The gate (approved 2026-12-12, S8-D-00)
 
 The plan as approved through plan mode, verbatim except that its headings are demoted by one level. Its first
