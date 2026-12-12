@@ -1,0 +1,107 @@
+// The engine: a module Web Worker that checks what it is given, then runs the frozen kernel in
+// Pyodide (truth session 8, stages A and B).
+//
+// Before Pyodide starts, every fetch the worker makes is held to the build's manifest: a repository
+// file must be listed (and is then checked by provenance.mjs), a third-party file must be listed
+// and is fetched with its SRI hash, so the browser itself refuses altered bytes; any other URL is
+// refused. Pyodide loads its own JavaScript half (pyodide.asm.mjs) by import(), which no fetch
+// sees; that file is pinned in the lock and checked by scripts/web/verify_served.py, not here.
+import { Refusal, verify } from './provenance.mjs';
+
+const realFetch = self.fetch.bind(self);
+const allowed = new Map();
+const SITE = new URL('../', self.location.href);
+let pyodide = null;
+let files = null;
+
+function post(message) {
+  self.postMessage(message);
+}
+
+function guardFetches() {
+  self.fetch = (input, init = {}) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), self.location.href).href;
+    const rule = allowed.get(url);
+    if (!rule) return Promise.reject(new TypeError(`the engine refused ${url}: it is not in the manifest`));
+    return realFetch(url, rule.integrity ? { ...init, integrity: rule.integrity } : init);
+  };
+}
+
+async function boot(group) {
+  const t0 = performance.now();
+  const marks = {};
+  const manifest = await (await realFetch(new URL('manifest.json', SITE))).json();
+  for (const [served, entry] of Object.entries(manifest.vendor ?? {})) {
+    allowed.set(new URL(served, SITE).href, { integrity: entry.sri });
+  }
+  for (const path of Object.keys(manifest.files)) {
+    allowed.set(new URL(`repo/${path}`, SITE).href, {});
+  }
+  guardFetches();
+  const checked = await verify(
+    manifest,
+    group,
+    async (path) => new Uint8Array(await (await self.fetch(new URL(`repo/${path}`, SITE))).arrayBuffer()),
+    (done, total) => post({ type: 'progress', text: `Checked ${done} of ${total} files against the manifest` }),
+  );
+  files = checked.files;
+  marks.verified = performance.now() - t0;
+  post({ type: 'provenance', provenance: checked.provenance });
+
+  post({ type: 'progress', text: 'Starting Python (Pyodide)' });
+  const { loadPyodide } = await import('../vendor/pyodide/pyodide.mjs');
+  pyodide = await loadPyodide({ indexURL: new URL('vendor/pyodide/', SITE).href });
+  marks.pyodide = performance.now() - t0;
+  const wheel = Object.keys(manifest.vendor).find((p) => p.startsWith('vendor/wheels/numpy-'));
+  await pyodide.loadPackage(new URL(wheel, SITE).href, { messageCallback: () => {} });
+  marks.numpy = performance.now() - t0;
+  for (const [path, bytes] of files) {
+    const target = `/home/pyodide/repo/${path}`;
+    pyodide.FS.mkdirTree(target.slice(0, target.lastIndexOf('/')));
+    pyodide.FS.writeFile(target, bytes);
+  }
+  marks.written = performance.now() - t0;
+  post({ type: 'progress', text: 'Checking the kernel in memory' });
+  const environment = JSON.parse(
+    await pyodide.runPythonAsync(
+      [
+        'import json, sys',
+        'sys.path.insert(0, "/home/pyodide/repo")',
+        'from synapse_web import boot',
+        'json.dumps(boot.prepare(), sort_keys=True, separators=(",", ":"))',
+      ].join('\n'),
+    ),
+  );
+  marks.ready = performance.now() - t0;
+  return { provenance: checked.provenance, environment, marks, heap_bytes: pyodide._module.HEAP8.buffer.byteLength };
+}
+
+async function parity(checks) {
+  const reference = files.get('web/parity/native.json');
+  if (!reference) throw new Refusal('web/parity/native.json', 'the native reference was not loaded');
+  pyodide.globals.set('_checks', pyodide.toPy(checks));
+  pyodide.globals.set('_reference', new TextDecoder().decode(reference));
+  const t0 = performance.now();
+  const out = await pyodide.runPythonAsync('from synapse_web import parity\nparity.run_in_browser(list(_checks), _reference)');
+  return { result: JSON.parse(out), seconds: (performance.now() - t0) / 1000, heap_bytes: pyodide._module.HEAP8.buffer.byteLength };
+}
+
+self.onmessage = async (event) => {
+  const { id, type } = event.data;
+  try {
+    if (type === 'boot') post({ id, type: 'ready', ...(await boot(event.data.group)) });
+    else if (type === 'parity') post({ id, type: 'parity', ...(await parity(event.data.checks)) });
+    else throw new Error(`unknown request ${type}`);
+  } catch (err) {
+    const message = String(err?.message ?? err);
+    post({
+      id,
+      type: 'error',
+      message,
+      // A refusal is a check that worked: a file not the manifest's, or the frozen kernel changed.
+      refusal: err instanceof Refusal || message.includes('FrozenKernelError'),
+      path: err?.path ?? null,
+      commit: err?.commit ?? null,
+    });
+  }
+};

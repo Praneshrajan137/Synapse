@@ -1,0 +1,395 @@
+"""Assemble the static site from one commit, with the manifest that lets a page prove what it runs.
+
+``python -m scripts.web.assemble --out DIR [--commit REV] [--vendor DIR] [--plant NAME]``
+``python -m scripts.web.assemble --test-sites DIR [--vendor DIR]`` (the clean site and every plant)
+
+The output, every repository byte taken from git's objects (never from a working tree):
+
+* ``<out>/``: the files under ``web/`` at the commit, its tests and tooling left out;
+* ``<out>/tokens.css``: ``design-system/color/dist/tokens.css`` (the chromatic tokens);
+* ``<out>/repo/<path>``: every repository file a page loads;
+* ``<out>/vendor/...``: the pinned third-party files (:mod:`scripts.web.vendor`);
+* ``<out>/manifest.json``: for every repository file a page loads, its git blob id, SHA-256 and
+  size; the entries of every git tree from the root to each such file; the commit object's bytes;
+  for every vendor file, its SHA-256 and the SRI string the worker's fetches carry; and the blob id
+  of every static file, for :mod:`scripts.web.verify_served`.
+
+``web/engine/provenance.mjs`` recomputes each loaded file's blob id and SHA-256, every tree on its
+path, the root tree and the commit id, refuses on any mismatch, and shows the commit and the
+kernel's tree for a visitor to compare with GitHub or Software Heritage. This module computes the
+same ids in Python and, for a clean build, refuses unless they equal git's own: the two
+implementations check each other.
+
+**Plants** (``--plant``, for tests only; nothing of them ships in a clean build):
+
+* ``byte``: one byte of ``synapse_kernel/release/objective.py`` served changed, the manifest not;
+* ``frozen``: that change with the manifest rebuilt to match, so only the sealed sums can tell;
+* ``ulp``: ``synapse_web/parity.py`` moves every sampled cost up by one unit in the last place,
+  the manifest rebuilt: the page computes, and parity must fail;
+* ``reference``: one value of the native reference moved by one unit in the last place, the
+  manifest rebuilt: the page computes, and the comparison must report that value;
+* ``memory``: ``synapse_web/boot.py`` adds a name to a frozen module before the run-time check,
+  the manifest rebuilt: the check must refuse.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import json
+import shutil
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Final
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterable, Mapping
+
+ROOT: Final[Path] = Path(__file__).resolve().parents[2]
+DRY_RUN: Final[str] = "docs/truth/confirm/rehearsals/archive/46677876666"
+#: The confirmatory run's commit (truth session 7, S7-M-37) and its kernel tree (truth session 8,
+#: S8-M-06), shown on the page as claims a visitor checks elsewhere, never as the page's own proof.
+CONFIRMATORY_COMMIT: Final[str] = "3c2756cab3ed4c5b9fc4541f0e71348d5121d978"
+KERNEL: Final[str] = "synapse_kernel"
+SEALED: Final[tuple[str, ...]] = (
+    "docs/truth/sealed/SHA256SUMS-W",
+    "docs/truth/sealed/SHA256SUMS-C",
+    "docs/truth/sealed/SHA256SUMS-D1",
+    "docs/truth/proof/SHA256SUMS-BLIND",
+)
+#: Files under ``web/`` that build or test the site and are not served.
+NOT_SERVED: Final[tuple[str, ...]] = (
+    "web/tests/",
+    "web/package.json",
+    "web/package-lock.json",
+    "web/playwright.config.mjs",
+    "web/vendor.lock.json",
+)
+PLANTS: Final[tuple[str, ...]] = ("byte", "frozen", "ulp", "reference", "memory")
+
+
+class AssembleError(RuntimeError):
+    """The commit cannot be assembled, or the ids computed here are not git's."""
+
+
+def _git(*args: str, data: bytes | None = None) -> bytes:
+    done = subprocess.run(
+        ["git", "-C", str(ROOT), *args], input=data, capture_output=True, check=False
+    )
+    if done.returncode != 0:
+        raise AssembleError(f"git {' '.join(args)}: {done.stderr.decode(errors='replace')}")
+    return done.stdout
+
+
+def _sha1(data: bytes) -> str:
+    return hashlib.sha1(data, usedforsecurity=False).hexdigest()
+
+
+def blob_id(data: bytes) -> str:
+    """Git's id of a blob: SHA-1 of ``blob <size>\\0`` and the bytes."""
+    return _sha1(b"blob %d\x00" % len(data) + data)
+
+
+def tree_id(entries: Iterable[tuple[str, str, str]]) -> str:
+    """Git's id of a tree from its ``(mode, name, id)`` entries, in git's stored order."""
+    body = b"".join(
+        f"{mode} {name}".encode() + b"\x00" + bytes.fromhex(oid) for mode, name, oid in entries
+    )
+    return _sha1(b"tree %d\x00" % len(body) + body)
+
+
+def commit_id(obj: bytes) -> str:
+    """Git's id of a commit from the commit object's bytes."""
+    return _sha1(b"commit %d\x00" % len(obj) + obj)
+
+
+@dataclass(frozen=True)
+class Entry:
+    mode: str
+    kind: str
+    oid: str
+    name: str
+
+
+def ls_tree(rev: str, path: str = "") -> list[Entry]:
+    """One tree's entries, in git's stored order, modes as git stores them (``40000`` for trees)."""
+    target = f"{rev}:{path}" if path else rev
+    out: list[Entry] = []
+    for record in _git("ls-tree", "-z", target).split(b"\x00"):
+        if not record:
+            continue
+        meta, name = record.split(b"\t", 1)
+        mode, kind, oid = meta.decode().split(" ")
+        out.append(Entry(mode.lstrip("0") or "0", kind, oid, name.decode("utf-8")))
+    return out
+
+
+def ls_files(rev: str, path: str) -> list[str]:
+    """Every file under ``path`` at ``rev``, as repository paths."""
+    out = _git("ls-tree", "-r", "-z", "--name-only", rev, "--", path)
+    return sorted(p.decode("utf-8") for p in out.split(b"\x00") if p)
+
+
+def read_blobs(rev: str, paths: Iterable[str]) -> dict[str, bytes]:
+    """Each path's bytes at ``rev``, as git stores them, in one ``git cat-file --batch``."""
+    names = sorted(set(paths))
+    request = "".join(f"{rev}:{name}\n" for name in names).encode("utf-8")
+    raw = _git("cat-file", "--batch", data=request)
+    out: dict[str, bytes] = {}
+    at = 0
+    for name in names:
+        newline = raw.index(b"\n", at)
+        header = raw[at:newline].decode()
+        if header.endswith("missing"):
+            raise AssembleError(f"{name} is not in {rev}")
+        size = int(header.split(" ")[2])
+        out[name] = raw[newline + 1 : newline + 1 + size]
+        at = newline + 1 + size + 1
+    return out
+
+
+def _sums_paths(blobs: Mapping[str, bytes], sums: str) -> list[str]:
+    out = []
+    for line in blobs[sums].decode("utf-8").splitlines():
+        if line.strip():
+            out.append(line.split(maxsplit=1)[1].lstrip("*").strip())
+    return out
+
+
+def page_groups(rev: str) -> dict[str, list[str]]:
+    """The repository files each page loads.
+
+    ``parity`` loads every file of the kernel's tree, so that tree's id is checked by content, not
+    taken on trust; every file freeze W and deviation 1 list, which the run-time checks read; the
+    sealed sums; and the dry run's committed parts and results.
+    """
+    sealed = read_blobs(rev, SEALED)
+    parity = {
+        *ls_files(rev, KERNEL),
+        *ls_files(rev, "synapse_web"),
+        "scripts/kernel/__init__.py",
+        "scripts/kernel/bench.py",
+        *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-W"),
+        *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-D1"),
+        *SEALED,
+        "docs/truth/composition/params-W.json",
+        "docs/truth/composition/params-W-d1.json",
+        "docs/truth/world/incumbent-report.json",
+        "docs/truth/world/incumbent-report-d1.json",
+        *ls_files(rev, f"{DRY_RUN}/parts"),
+        f"{DRY_RUN}/results/dry-run-W.json",
+        f"{DRY_RUN}/results/dry-run-W-d1.json",
+        "web/parity/native.json",
+    }
+    return {"parity": sorted(parity)}
+
+
+def _sri(data: bytes) -> str:
+    return "sha256-" + base64.b64encode(hashlib.sha256(data).digest()).decode("ascii")
+
+
+def build_manifest(
+    rev: str, commit: str, files: Mapping[str, bytes], groups: Mapping[str, list[str]]
+) -> dict[str, Any]:
+    """The provenance of ``files`` (repository path to bytes), computed from their bytes.
+
+    Each tree on a file's path is taken from git and its entries for the files and trees changed in
+    ``files`` are replaced by the ids their new bytes give, bottom up; the commit object's ``tree``
+    line follows. So a clean build gives git's ids, and a planted one gives the ids a page would
+    compute from what it is served.
+    """
+    dirs = {""}
+    for path in files:
+        parts = path.split("/")[:-1]
+        dirs.update("/".join(parts[: i + 1]) for i in range(len(parts)))
+    trees: dict[str, list[list[str]]] = {}
+    for directory in sorted(dirs, key=lambda d: (-d.count("/") if d else 1, d)):
+        trees[directory] = [[e.mode, e.name, e.oid] for e in ls_tree(rev, directory)]
+    ids = {path: blob_id(data) for path, data in files.items()}
+    # Bottom up: replace each file's and each child tree's entry with the id computed here.
+    for directory in sorted(dirs, key=lambda d: d.count("/") + (1 if d else 0), reverse=True):
+        prefix = f"{directory}/" if directory else ""
+        for entry in trees[directory]:
+            child = prefix + entry[1]
+            if child in ids:
+                entry[2] = ids[child]
+            elif child in trees:
+                entry[2] = tree_id((m, n, o) for m, n, o in trees[child])
+    root = tree_id((m, n, o) for m, n, o in trees[""])
+    original = _git("cat-file", "commit", commit)
+    first, rest = original.split(b"\n", 1)
+    if not first.startswith(b"tree "):
+        raise AssembleError("a commit object begins with its tree")
+    obj = b"tree " + root.encode() + b"\n" + rest
+    return {
+        "format": 1,
+        "commit": commit_id(obj),
+        "commit_object": base64.b64encode(obj).decode("ascii"),
+        "trees": trees,
+        "files": {
+            path: {
+                "blob": ids[path],
+                "sha256": hashlib.sha256(data).hexdigest(),
+                "size": len(data),
+            }
+            for path, data in sorted(files.items())
+        },
+        "groups": {name: sorted(paths) for name, paths in groups.items()},
+        "anchors": {
+            "kernel": KERNEL,
+            "confirmatory_commit": CONFIRMATORY_COMMIT,
+            "sealed": list(SEALED),
+        },
+    }
+
+
+def _replace_once(data: bytes, old: bytes, new: bytes, where: str) -> bytes:
+    if data.count(old) != 1:
+        raise AssembleError(f"plant: {old!r} occurs {data.count(old)} times in {where}, not once")
+    return data.replace(old, new)
+
+
+#: Plants that change a repository file before the manifest is built (the manifest then agrees).
+CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
+    "frozen": (
+        "synapse_kernel/release/objective.py",
+        lambda d: d + b"# planted\n",
+    ),
+    "ulp": (
+        "synapse_web/parity.py",
+        lambda d: _replace_once(
+            d,
+            b'"cost": replicate_costs(world, outcome)[0],',
+            b'"cost": float(np.nextafter(replicate_costs(world, outcome)[0], np.inf)),',
+            "synapse_web/parity.py",
+        ),
+    ),
+    "reference": (
+        "web/parity/native.json",
+        lambda d: _replace_once(
+            d,
+            b'"z_world":"-0x1.38cff4a42ac37p-2"',
+            b'"z_world":"-0x1.38cff4a42ac38p-2"',
+            "web/parity/native.json",
+        ),
+    ),
+    "memory": (
+        "synapse_web/boot.py",
+        lambda d: _replace_once(
+            d,
+            b"    files = frozen.assert_frozen()\n",
+            b"    from synapse_kernel.release import objective as _planted\n"
+            b"\n"
+            b"    _planted.planted_binding = 1  # type: ignore[attr-defined]\n"
+            b"    files = frozen.assert_frozen()\n",
+            "synapse_web/boot.py",
+        ),
+    ),
+}
+
+
+def assemble(
+    out: Path,
+    rev: str = "HEAD",
+    vendor_dir: Path | None = None,
+    plant: str | None = None,
+) -> dict[str, Any]:
+    """Write the site for ``rev`` to ``out``; return its manifest.
+
+    Raises:
+        AssembleError: A clean build's ids are not git's, or a plant cannot apply.
+    """
+    if plant is not None and plant not in PLANTS:
+        raise AssembleError(f"unknown plant {plant!r}; the plants are {PLANTS}")
+    commit = _git("rev-parse", f"{rev}^{{commit}}").decode().strip()
+    groups = page_groups(commit)
+    loaded = sorted({path for paths in groups.values() for path in paths})
+    files = read_blobs(commit, loaded)
+    if plant in CONSISTENT_PLANTS:
+        path, change = CONSISTENT_PLANTS[plant]
+        files[path] = change(files[path])
+    manifest = build_manifest(commit, commit, files, groups)
+    if plant is None or plant == "byte":
+        real_tree = _git("rev-parse", f"{commit}^{{tree}}").decode().strip()
+        computed = manifest["trees"]
+        root = tree_id((m, n, o) for m, n, o in computed[""])
+        if root != real_tree or manifest["commit"] != commit:
+            raise AssembleError(f"computed tree {root} / commit {manifest['commit']} are not git's")
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    static_paths = [
+        p for p in ls_files(commit, "web") if not any(p.startswith(n) for n in NOT_SERVED)
+    ]
+    static = read_blobs(commit, [*static_paths, "design-system/color/dist/tokens.css"])
+    served_static: dict[str, dict[str, Any]] = {}
+    for path, data in static.items():
+        target = out / (path.removeprefix("web/") if path.startswith("web/") else "tokens.css")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        served_static[target.relative_to(out).as_posix()] = {
+            "blob": blob_id(data),
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "source": path,
+        }
+    for path, data in files.items():
+        target = out / "repo" / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    vendor_entries: dict[str, dict[str, Any]] = {}
+    if vendor_dir is not None:
+        from scripts.web.vendor import read_lock
+
+        for source in read_lock()["sources"]:
+            for served, spec in source["files"].items():
+                data = (vendor_dir / served).read_bytes()
+                if hashlib.sha256(data).hexdigest() != spec["sha256"]:
+                    raise AssembleError(f"{served} in {vendor_dir} is not the pinned bytes")
+                target = out / served
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+                vendor_entries[served] = {
+                    "sha256": spec["sha256"],
+                    "size": spec["size"],
+                    "sri": _sri(data),
+                    "source": source["name"],
+                    "version": source["version"],
+                }
+    manifest["vendor"] = vendor_entries
+    manifest["static"] = served_static
+    manifest["plant"] = plant
+    (out / "manifest.json").write_bytes(
+        json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("utf-8") + b"\n"
+    )
+    if plant == "byte":
+        target = out / "repo" / "synapse_kernel" / "release" / "objective.py"
+        target.write_bytes(target.read_bytes() + b"# planted\n")
+    return manifest
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m scripts.web.assemble")
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--out", type=Path, help="write one site here")
+    target.add_argument("--test-sites", type=Path, help="write the clean site and every plant here")
+    parser.add_argument("--commit", default="HEAD")
+    parser.add_argument("--vendor", type=Path, default=None, help="scripts.web.vendor's --out")
+    parser.add_argument("--plant", choices=PLANTS, default=None)
+    args = parser.parse_args(argv)
+    summary: dict[str, Any] = {}
+    if args.out is not None:
+        manifest = assemble(args.out, args.commit, args.vendor, args.plant)
+        summary[str(args.out)] = manifest["commit"]
+    else:
+        for name in (None, *PLANTS):
+            folder = args.test_sites / ("clean" if name is None else f"plant-{name}")
+            manifest = assemble(folder, args.commit, args.vendor, name)
+            summary[folder.name] = manifest["commit"]
+    print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
