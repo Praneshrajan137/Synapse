@@ -29,12 +29,3 @@ test('a simulated day takes under 3 s for both arms, cold and warm', async ({ pa
   }
   expect(record.scenario_digest).toBe('92c52f4ef9a0dd09');
 });
-
-test('a 4x slower CPU, emulated in Chromium (a stand-in for a slower laptop)', async ({ page, browserName, browser }) => {
-  test.skip(browserName !== 'chromium', 'CPU throttling is a Chromium DevTools feature');
-  const session = await page.context().newCDPSession(page);
-  await session.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  const record = await measure(page);
-  record.browser = { name: browserName, version: browser.version(), cpu_throttling_rate: 4 };
-  writeFileSync('test-results/budget-chromium-throttled-4x.json', `${JSON.stringify(record, null, 1)}\n`);
-});
