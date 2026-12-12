@@ -186,12 +186,46 @@ def _is_int_literal(node: ast.expr) -> bool:
     )
 
 
-def _is_exact(node: ast.expr) -> bool:
+def _exact_type(node: ast.expr) -> str | None:
+    """``Decimal`` or ``Fraction`` when ``node`` is a call constructing one, else ``None``."""
     if isinstance(node, ast.Call):
         func = node.func
         name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")
-        return name in EXACT_TYPES
-    return False
+        return name if name in EXACT_TYPES else None
+    return None
+
+
+def _exact_power(node: ast.BinOp) -> bool:
+    """Whether ``a ** b`` stays exact: integers both, a ``Decimal`` (libmpdec, the same bits
+    everywhere), or a ``Fraction`` to an integer power. ``Fraction(2) ** 0.3`` is computed as
+    ``float(a) ** b`` (CPython's ``Fraction.__pow__``), a libm power, so it is not exempt."""
+    if _is_int_literal(node.left) and _is_int_literal(node.right):
+        return True
+    kind = _exact_type(node.left)
+    return kind == "Decimal" or (kind == "Fraction" and _is_int_literal(node.right))
+
+
+def _numeric_names(tree: ast.Module) -> frozenset[str]:
+    """The names a module binds to ``math``, ``cmath`` or ``numpy``, aliases included
+    (``import math as m``), beside the usual ``np``."""
+    names = set(NUMERIC_MODULES)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name in {"math", "cmath", "numpy"}:
+                    names.add(alias.asname or alias.name)
+    return frozenset(names)
+
+
+def _pow_is_two_argument(call: ast.Call) -> bool:
+    """Whether a built-in ``pow`` call is ``pow(base, exp)``: arguments resolved positionally and
+    by keyword. ``pow(3, 5, mod=7)`` is modular integer arithmetic and exact; an unresolvable
+    ``**kwargs`` is treated as a two-argument power."""
+    keywords = {k.arg for k in call.keywords}
+    if None in keywords:
+        return True
+    has_mod = len(call.args) >= 3 or "mod" in keywords
+    return not has_mod and len(call.args) + len(keywords) >= 2
 
 
 def scan(source: str, path: str) -> list[Offence]:
@@ -199,6 +233,7 @@ def scan(source: str, path: str) -> list[Offence]:
     tree = ast.parse(source, filename=path)
     lines = source.splitlines()
     found: list[Offence] = []
+    numeric = _numeric_names(tree)
 
     def add(node: ast.AST, kind: str) -> None:
         line = getattr(node, "lineno", 0)
@@ -208,9 +243,9 @@ def scan(source: str, path: str) -> list[Offence]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute):
             chain = _chain(node)
-            if node.attr in TRANSCENDENTAL and _base_name(node) in NUMERIC_MODULES:
+            if node.attr in TRANSCENDENTAL and _base_name(node) in numeric:
                 add(node, f"libm {'.'.join(chain)}")
-            elif chain in (["np", "random"], ["numpy", "random"]):
+            elif len(chain) == 2 and chain[0] in numeric and chain[1] == "random":
                 # The ``np.random`` node itself: every ``np.random.<anything>`` contains it.
                 add(node, "numpy.random")
         elif isinstance(node, ast.Import):
@@ -222,18 +257,18 @@ def scan(source: str, path: str) -> list[Offence]:
             if module in FORBIDDEN_MODULES:
                 add(node, f"from {module}")
             elif module in {"math", "cmath", "numpy"}:
+                if any(a.name == "*" for a in node.names):
+                    add(node, f"from {module} import * (hides which functions are called)")
                 bad = [a.name for a in node.names if a.name in TRANSCENDENTAL | {"random"}]
                 if bad:
                     add(node, f"from {module} import {', '.join(bad)}")
         elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
-            if not (
-                (_is_int_literal(node.left) and _is_int_literal(node.right)) or _is_exact(node.left)
-            ):
+            if not _exact_power(node):
                 add(node, "** (libm pow on a float)")
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             if node.func.id == "sum":
                 add(node, "built-in sum()")
-            elif node.func.id == "pow" and len(node.args) == 2:
+            elif node.func.id == "pow" and _pow_is_two_argument(node):
                 add(node, "built-in pow() (libm on floats)")
     return found
 
@@ -354,24 +389,54 @@ def _runtime_imports(tree: ast.Module) -> list[ast.Import | ast.ImportFrom]:
     return found
 
 
-def _module_path(name: str) -> str | None:
+def _module_path(name: str, root: Path = ROOT) -> str | None:
     """The repository file a dotted module name loads, or ``None`` outside the repository."""
-    base = ROOT.joinpath(*name.split("."))
+    if not name or any(not part.isidentifier() for part in name.split(".")):
+        return None
+    base = root.joinpath(*name.split("."))
     for candidate in (base.with_suffix(".py"), base / "__init__.py"):
         if candidate.is_file():
-            return candidate.relative_to(ROOT).as_posix()
+            return candidate.relative_to(root).as_posix()
     return None
 
 
-def imported_but_unscanned(paths: Iterable[str]) -> list[str]:
-    """Repository modules a scanned module can import, deferred imports included, that the scan
-    does not cover."""
+#: Calls that import a module named by a string: ``importlib.import_module``, ``__import__``,
+#: ``runpy.run_module`` (a dotted name) and ``runpy.run_path`` (a file path).
+DYNAMIC_IMPORTS: Final[frozenset[str]] = frozenset(
+    {"import_module", "__import__", "run_module", "run_path"}
+)
+
+
+def _dynamic_imports(tree: ast.Module) -> list[tuple[ast.Call, str, str | None]]:
+    """Every call that imports by name: ``(call, function, literal target or None)``."""
+    out: list[tuple[ast.Call, str, str | None]] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")
+        if name not in DYNAMIC_IMPORTS:
+            continue
+        first = node.args[0] if node.args else None
+        literal = first.value if isinstance(first, ast.Constant) else None
+        out.append((node, name, literal if isinstance(literal, str) else None))
+    return out
+
+
+def imported_but_unscanned(paths: Iterable[str], root: Path = ROOT) -> list[str]:
+    """Repository modules a scanned module can import that the scan does not cover.
+
+    Import statements count wherever they are (deferred ones inside functions included, those
+    under ``TYPE_CHECKING`` not), and so do calls that import by name: a literal target must be
+    scanned, and a target that is not a literal cannot be checked, so it is reported itself.
+    """
     scanned = set(paths)
     missing: set[str] = set()
     for rel in scanned:
-        source = (ROOT / rel).read_bytes().replace(b"\r\n", b"\n").decode("utf-8")
+        source = (root / rel).read_bytes().replace(b"\r\n", b"\n").decode("utf-8")
+        tree = ast.parse(source, filename=rel)
         package = rel.rsplit("/", 1)[0].replace("/", ".")
-        for node in _runtime_imports(ast.parse(source, filename=rel)):
+        for node in _runtime_imports(tree):
             names: list[str] = []
             if isinstance(node, ast.Import):
                 names = [alias.name for alias in node.names]
@@ -382,9 +447,22 @@ def imported_but_unscanned(paths: Iterable[str]) -> list[str]:
                     module = f"{parent}.{module}" if module else parent
                 names = [module, *(f"{module}.{alias.name}" for alias in node.names)]
             for name in names:
-                target = _module_path(name)
+                target = _module_path(name, root)
                 if target is not None and target not in scanned:
                     missing.add(f"{rel} -> {target}")
+        for call, function, literal in _dynamic_imports(tree):
+            if literal is None:
+                missing.add(
+                    f"{rel}:{call.lineno} -> {function}() of a target that is not a literal"
+                )
+                continue
+            target = (
+                literal.replace("\\", "/")
+                if function == "run_path"
+                else _module_path(literal, root)
+            )
+            if target is not None and (root / target).is_file() and target not in scanned:
+                missing.add(f"{rel} -> {target}")
     return sorted(missing)
 
 
@@ -483,6 +561,25 @@ def test_each_forbidden_construct_is_seen_when_planted() -> None:
     assert "built-in pow() (libm on floats)" in kinds
 
 
+def test_the_forms_that_could_hide_a_forbidden_call_are_seen() -> None:
+    """Aliases, wildcards, a Fraction to a float power, and pow by keyword (CodeRabbit's review
+    of #162): each form once slipped past the scan."""
+    hides = "import * (hides which functions are called)"
+    cases = {
+        "import math as m\nx = m.log(2.0)\n": "libm m.log",
+        "import numpy as nump\nx = nump.random.default_rng(1)\n": "numpy.random",
+        "import cmath as c\nx = c.exp(1j)\n": "libm c.exp",
+        "from math import *\nx = log(0.5)\n": f"from math {hides}",
+        "from numpy import *\n": f"from numpy {hides}",
+        "from fractions import Fraction\nx = Fraction(2, 1) ** 0.3\n": "** (libm pow on a float)",
+        "x = pow(base=2.0, exp=0.5)\n": "built-in pow() (libm on floats)",
+        "x = pow(2.0, exp=0.5)\n": "built-in pow() (libm on floats)",
+        "kw = {}\nx = pow(**kw)\n": "built-in pow() (libm on floats)",
+    }
+    for source, kind in cases.items():
+        assert kind in {o.kind for o in scan(source, "planted.py")}, source
+
+
 def test_exact_constructs_pass() -> None:
     clean = (
         "import math\n"
@@ -495,6 +592,10 @@ def test_exact_constructs_pass() -> None:
         "d = Fraction(1, 3) ** 2\n"
         "e = np.sqrt(np.arange(3.0))\n"
         "f = pow(3, 5, 7)\n"
+        "g = pow(3, 5, mod=7)\n"
+        "h = Fraction(2, 3) ** -2\n"
+        "import math as m\n"
+        "i = m.sqrt(2.0)\n"
     )
     assert scan(clean, "clean.py") == []
 
@@ -519,16 +620,39 @@ def test_a_drifted_allowlist_entry_fails() -> None:
     assert stale([offence], lambda _p, _l: "x = math.log(p)", planted) == []
 
 
-def test_an_unscanned_deferred_import_is_seen(tmp_path: Path) -> None:
-    """The structural rule can fail: a function-level import of a module outside the scan."""
-    tree = ast.parse(
+def test_an_unscanned_deferred_or_dynamic_import_is_reported(tmp_path: Path) -> None:
+    """The structural rule, exercised on files: an import inside a function, a dynamic import of a
+    literal name, and one whose target is not a literal are each reported; a ``TYPE_CHECKING``
+    import is not; and once every target is scanned, nothing is."""
+    pkg = tmp_path / "pkg"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    for name in ("b", "c", "typed"):
+        (pkg / f"{name}.py").write_text("X = 1\n", encoding="utf-8")
+    (pkg / "a.py").write_text(
+        "import importlib\n"
         "from typing import TYPE_CHECKING\n"
         "if TYPE_CHECKING:\n"
-        "    from synapse_kernel.engine import Engine\n"
-        "def f() -> None:\n"
-        "    from synapse_kernel.lead_time import LeadTimes\n"
+        "    from pkg.typed import X\n"
+        "def deferred() -> None:\n"
+        "    from pkg.b import X\n"
+        "def dynamic(name: str) -> None:\n"
+        "    importlib.import_module('pkg.c')\n"
+        "    importlib.import_module(name)\n",
+        encoding="utf-8",
     )
-    names = [node.module for node in _runtime_imports(tree) if isinstance(node, ast.ImportFrom)]
-    assert names == ["typing", "synapse_kernel.lead_time"]
+    reported = imported_but_unscanned(["pkg/__init__.py", "pkg/a.py"], root=tmp_path)
+    assert reported == [
+        "pkg/a.py -> pkg/b.py",
+        "pkg/a.py -> pkg/c.py",
+        "pkg/a.py:9 -> import_module() of a target that is not a literal",
+    ]
+    (pkg / "a.py").write_text(
+        "def deferred() -> None:\n    from pkg.b import X\n", encoding="utf-8"
+    )
+    scanned = ["pkg/__init__.py", "pkg/a.py", "pkg/b.py"]
+    assert imported_but_unscanned(scanned, root=tmp_path) == []
+    tree = ast.parse("from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import pkg.typed\n")
+    assert _runtime_imports(tree)[0].module == "typing"  # type: ignore[union-attr]
+    assert len(_runtime_imports(tree)) == 1
     assert _module_path("synapse_kernel.lead_time") == "synapse_kernel/lead_time.py"
-    assert "synapse_kernel/lead_time.py" not in scanned_paths()
