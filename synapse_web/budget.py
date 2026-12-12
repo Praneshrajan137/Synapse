@@ -18,7 +18,10 @@ from __future__ import annotations
 import json
 import time
 from pathlib import Path
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
+
+if TYPE_CHECKING:
+    from synapse_kernel.release.engine import ReleasePolicy
 
 ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 ARMS: Final[tuple[str, ...]] = ("rule", "synapse")
@@ -43,16 +46,18 @@ def measure(root: Path = ROOT) -> dict[str, Any]:
     scenario = build_scenario(world, "N", seeds.explore_seeds(seeds.TUNING)[0])
     drawn = time.perf_counter()
     days = world.horizon_hours // HOURS_PER_DAY
-    makers = {
-        "rule": lambda: Incumbent(world, tables[version]),
-        "synapse": lambda: build("synapse", world, tables, params),
-    }
+
+    def make(name: str) -> ReleasePolicy:
+        if name == "rule":
+            return Incumbent(world, tables[version])
+        return build("synapse", world, tables, params)
+
     arms: dict[str, Any] = {}
     for name in ARMS:
-        replicate_seconds = []
+        replicate_seconds: list[float] = []
         for _ in range(2):
             t0 = time.perf_counter()
-            run(world, [scenario], makers[name]())
+            run(world, [scenario], make(name))
             replicate_seconds.append(time.perf_counter() - t0)
         arms[name] = {
             "cold_day_seconds": replicate_seconds[0] / days,
