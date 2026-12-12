@@ -54,7 +54,7 @@ test('one changed served byte makes the page refuse before any day runs', async 
   expect(await page.locator('#days').isHidden()).toBe(true);
 });
 
-test('a changed verifier is refused by the engine, and its import by the integrity the page pins', async ({ page }) => {
+test('a changed verifier is refused by the engine, and its import by the integrity the page pins', async ({ page }, info) => {
   const result = await settle(page, 'plant-verifier', ['verified', 'mismatch', 'refused', 'error']);
   expect(result.state).toBe('refused');
   expect(result.error).toContain('scripts/beacon/confirm_core.mjs');
@@ -67,7 +67,11 @@ test('a changed verifier is refused by the engine, and its import by the integri
       return `refused: ${error.message}`;
     }
   });
-  expect(imported).toMatch(/^refused/);
+  // Measured in truth session 8 (S8-M-22): Chromium 160 and Firefox 162 enforce an import map's
+  // integrity; WebKit 27.2 does not, nor a modulepreload link's. In WebKit the engine's check
+  // above, which refuses the changed verifier before the page would import it, is the only one.
+  // If WebKit starts to enforce it, this expectation fails, and the record is to be updated.
+  expect(imported).toMatch(info.project.name === 'webkit' ? /^loaded$/ : /^refused/);
 });
 
 test('on the clean site the same import loads, so the refusal above is the integrity check', async ({ page }) => {

@@ -1,7 +1,9 @@
 // The contest's reveal, rehearsed (truth session 8, stage E): the page side. The engine's worker
 // checks every file against the commit and the sealed sums, the beacon verifier among them (sealed
-// in SHA256SUMS-BLIND); only then does this page import the verifier, whose SHA-256 the page's
-// import map also pins. The days are run in the worker (synapse_web/contest.py).
+// in SHA256SUMS-BLIND); only then does this page import the verifier. The page's import map pins
+// the SHA-256 of the verifier and of each module it imports; Chromium and Firefox enforce that,
+// WebKit does not (measured, truth session 8), so there the worker's check is the one that holds.
+// The days are run in the worker (synapse_web/contest.py).
 import { startEngine } from '../engine/client.mjs';
 import { sha256 } from '../vendor/noble-hashes/sha2.js';
 
