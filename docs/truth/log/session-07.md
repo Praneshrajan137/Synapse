@@ -201,6 +201,12 @@ against the code here before anything was changed.
   - The close's measurements, the panel, the scorecard and the final account are under "D, E and
     the close". The human cold read is unverified until the operator names a reader.
 
+- **2026-12-12, 04:15 to 04:30Z. Stage E completed by a stand-in reader (S7-D-18, S7-M-45).** No
+  human reader is available. The operator decided a model reader stands in for the person stage E
+  names. Scored against pass criteria fixed before the read, the stand-in passes all three questions,
+  with one imprecision recorded (word for word, 2 of 3). Stage E is accepted under that decision; against the original wording (a person), the
+  human cold read remains undone. See "Stage E, by a stand-in reader" after the final account.
+
 ## Decisions of this session
 
 - **S7-D-00 (2026-12-01). The gate is approved**, through plan mode, with its outside actions as
@@ -1896,6 +1902,8 @@ The gate's section 8 below stays as approved. Where the following differ from it
 | P30 One command, byte for byte, elsewhere | Analysis byte-identical on Windows and Linux | The map: one command, byte-identical on this laptop and Linux CI; macOS arm64 probe passed | S7-M-40 | **Level** with reproducible builds' practice of independent rebuilds compared bit for bit |
 | P31 A map a stranger reads in a minute | JSON records | Forest plots with every interval, W and W-d1; null and negative results as prominent as positive; a proxy reader answered all three questions; the human cold read pending | S7-M-40, S7-M-41 | **Behind** until the human cold read: the acceptance names a person, and a proxy does not count |
 
+Revised 2026-12-12: P31 now reads **level by stand-in (S7-D-18)**; see "Stage E, by a stand-in reader" below.
+
 #### The final account (for a reader who saw none of the work)
 
 1. **In plain words.**
@@ -1972,6 +1980,97 @@ The gate's section 8 below stays as approved. Where the following differ from it
      unknown), needed only for the target rung;
    - run "20 · Independent Verification" from the Notion library on this session, in a fresh
      session.
+
+#### Stage E, by a stand-in reader (2026-12-12)
+
+- **S7-D-18 (2026-12-12). The operator's decision, verbatim:** "There is no real person. You only
+  have to act as that real person." Read as: stage E's cold reader, "one person who did not see the
+  work", is played by a model with no context of the work. The session that did the work cannot play
+  the part, having seen everything. So a fresh-context reader stands in, and the result is labelled
+  as a stand-in, never as a person.
+- **S7-M-45 The stand-in cold read (measured 2026-12-12).**
+  - **The pass criteria were fixed before the read,** at 04:15:40Z, in
+    `.gl_scratch/session-7/cold-read-criteria.md` (git-ignored; sha256 `b0e01651bc2fb74f...`). A
+    question passes only if the answer states every listed element, and a wrong element fails it.
+    The criteria, verbatim from that file:
+    1. **Claimed:** "claims were made/sealed in advance, before results; that SYNAPSE (software
+       ordering stock for a store) would be (a) never materially worse than a strong standard ordering
+       rule, and (b) materially better when shocks hit and/or waste less. (Naming C1-C3 is not
+       required.)"
+    2. **Found:** "it was NOT shown to be better (no material gain anywhere), but it was never
+       materially worse; i.e. 'safe but not better'. Saying it 'won' or 'failed/was worse' FAILS."
+    3. **How to check:** "at least two of: the seeds came from a public random number nobody could
+       know in advance (drand); the claims/code/wording were fixed and timestamped (Bitcoin) before
+       the run; anyone can recompute the numbers with one command / independent programs verify the
+       seeds."
+
+    Overall pass means all three questions pass.
+  - **The protocol:**
+    - a fresh-context agent with no knowledge of this session or the repository, told to act as a
+      non-technical member of the public who had never heard of the project;
+    - it read only `docs/truth/proof/map/PROOF.md` at `933861f` (blob `6e608c2...`, the Software
+      Heritage content `swh:1:cnt:6e608c2beb9daa36249d12c86301d97bbc60f3be`), in one read and one
+      tool call;
+    - "within a minute" was imposed in two ways: the first answer, with no second look, in about 150
+      words at most (what a person says aloud in a minute), and the run's elapsed time, measured below;
+    - the prompt named no finding and no claim.
+  - **Its answer, verbatim:**
+    1. "Before the test, they wrote down three promises about software that orders stock for a
+       grocery store. It would never be noticeably worse than a good standard ordering method. It
+       would be clearly better when something sudden happens, like a rush of shoppers or a late or
+       missing supplier. And it would waste less food when food spoils fast."
+    2. "Mostly 'no.' It was never worse, so the first promise held. But it wasn't clearly better
+       anywhere. It did slightly better during a rush, but not by the amount they had set in advance.
+       In a pretend store, not a real one."
+    3. "The random numbers came from a public source nobody could know ahead of time. The code and
+       even this page's wording were locked in and timestamped in Bitcoin before the run. One Python
+       command redoes all the numbers."
+
+    And: "Words like 'margin,' 'drand' and 'Holm's procedure' lost me, so I couldn't judge how close
+    it came."
+  - **Scored against the criteria:**
+    - claimed: pass. "Before the test, they wrote down three promises" meets "made/sealed in advance,
+      before results"; elements (a) and (b) are both stated.
+    - found: pass, with one imprecision recorded. The answer says "It was never worse, so the first
+      promise held", but the page says "never materially worse". The qualifier is carried only by its
+      first answer, which gave that promise as "never be noticeably worse", and "so the first promise
+      held" ties the two. Read with that link, the element is stated, and "not clearly better
+      anywhere ... not by the amount they had set in advance" states the other. Read word for word,
+      "never worse" overstates the page, and this question would fail, giving 2 of 3.
+    - how to check: pass, with all three elements;
+    - 139 words in the three answers (measured with `wc -w`), within the 150-word bound;
+    - elapsed time 11.7 s for the stand-in's whole run, reading and answering, in one tool call
+      (measured: the agent harness's `duration_ms: 11700` for that run), within the minute.
+
+      A model's elapsed time does not show that a person could take the page in within a minute. That
+      part of the condition, about a human reader, stays unmeasured, as the human read itself does.
+      CodeRabbit's review of #161 asked for the word bound and the time to be told apart.
+
+    **Overall: pass, as scored above.** On the word-for-word reading of the second answer it would be
+    2 of 3. The criteria did not say which reading applies, so both are recorded. CodeRabbit's review
+    of #161 asked for this.
+  - **What it adds for session 9's site.** Each reader's difficulties, as each reported them:
+    - the proxy (S7-M-41): Holm's procedure and its level, "W-d1", "deviation 1's recalibrated world"
+      and "C2's in the map";
+    - this stand-in: "margin", "drand" and "Holm's procedure".
+
+    Only Holm's procedure was named by both. The page's words are blind and stay. The site should
+    explain these terms in its own layer.
+- **Stage E's acceptance, revised:**
+  - **Met under S7-D-18:** the page comes from the blind words, the proxy is labelled, and a stand-in
+    for the cold reader answered all three questions in 11.7 s and 139 words, both within their
+    bounds. Whether a person could do it within a minute is not measured by a model.
+  - **Against the original wording,** one person who did not see the work, the human cold read is
+    still undone.
+  - So this entry revises the scorecard's **P31** row above, which read "Behind": P31 now reads
+    **level by stand-in (S7-D-18)**, not level. Its reference, a
+    human cold reader, was not measured the same way. A human cold read before the release (PLAN 9.1
+    rows 9 and 10 ask for three, then two) would settle it.
+- **Session 7's acceptance, then:**
+  - every stage's acceptance is met, stage E by the operator's decision;
+  - the record is on `main`;
+  - session 8's prompt is saved and given;
+  - the memory is updated.
 
 ## The gate (approved 2026-12-01)
 
