@@ -50,6 +50,16 @@ carry their label by convention, as in session 7:
   - The record branch `docs/truth-session-8` is cut from it, in worktree `.claude/worktrees/s8-record`.
   - Preservation: `15f381d03b8eebcc`.
   - Next: P1, the exactness guard over the import closure; then P2, the browser engine, parity and provenance.
+- **2026-12-12, 09:44Z. P1 is in review; P2's spike answered its riskiest questions.**
+  - P1, the exactness guard over the browser's import closure, is #162 (CI running).
+  - **In a real browser, in all three engines, the seven bench digests equal native's** (S8-M-12). Pyodide ran
+    under the strict CSP without `'unsafe-eval'`.
+  - **F-73:** F-49's recorded cause was wrong. Freeze W's `assert_frozen` refuses a clean kernel on every
+    CPython from 3.12, natively too, because its `_same` compares a set's snapshot by identity. Decision 2's
+    approved fallback applies: a new check beside the frozen one, with no deviation.
+  - This session was restarted once (about 09:30Z), and its background tasks were lost with it, the spike's
+    server among them. Nothing committed was lost.
+  - Next: P2's production code in `.claude/worktrees/s8-web` (branch `feat/browser-kernel`).
 
 ## Decisions of this session
 
@@ -235,6 +245,140 @@ carry their label by convention, as in session 7:
   - The worktree path `.claude/worktrees/s8-record` was free (`ls` failed, and no `s8-` worktree existed), and so
     was the branch name. `git worktree add -b docs/truth-session-8 .claude/worktrees/s8-record origin/main`
     gave HEAD `2bae2aa` with 0 status lines.
+
+### P1. The exactness guard over the import closure (2026-12-12, 06:55 to 09:40Z; #162)
+
+- **Where:** worktree `.claude/worktrees/s8-guard`, branch `test/exactness-closure` off `2bae2aa`.
+- **S8-M-10 What the browser path imports, and what offends in it (measured).**
+  - Importing `scripts.kernel.bench`, `synapse_kernel.release.{harness,integrity}`,
+    `synapse_kernel.challengers.{registry,composition}` and `synapse_kernel.proof.analysis` in a fresh interpreter
+    loads 35 repository files. One is the legacy `synapse_kernel/policies/sentinel.py` (F-71), and one is the
+    legacy `synapse_kernel/observation.py`.
+  - `registry.py:109` imports the composition inside `build()`, and `composition.py:118` imports
+    `challengers.shelf` inside a method. Both are deferred imports, and both stay inside the challenger tree.
+    The guard names the composition as an entry, and requires every import the scanned code can execute to be
+    scanned.
+  - **With an empty allowlist the guard found seven sites, all frozen** (`SHA256SUMS-W` or `-C`):
+    - `challengers/surge.py:98` and `release/rng.py:44`, two exact powers of two (`2.0**256`, `2.0**-53`);
+    - `policies/sentinel.py:118` and `:123`, F-71's `math.log`;
+    - `proof/analysis.py:270`, the bootstrap's `np.random.Generator(PCG64)`, which draws `integers()` only (read,
+      lines 258 to 276);
+    - `release/harness.py:139` (a `sum()` of integers) and `release/world.py:71` (a `sum()` of `Fraction`s).
+
+    Each is allowlisted by path, line, exact text and reason. The facts the reasons rest on are asserted: both
+    powers equal `math.ldexp`, and both inputs to `inverse_normal` are central.
+- **The guard, failing on plants (measured, `python -m pytest tests/kernel/test_exactness_closure.py`,
+  CPython 3.11.15, NumPy 2.4.4):**
+  - clean: 11 passed;
+  - **plant A:** `synapse_web/planted.py` holding `x = sum([0.1, 0.2]) + math.exp(1.0)`. The guard fails,
+    naming both at line 3;
+  - **plant B:** `_PLANT = sum([0.1, 0.2])` appended to `scripts/kernel/bench.py`. The guard fails, naming
+    `scripts/kernel/bench.py:97`;
+  - restored: 11 passed, with only the new file in `git status`.
+- **E-TP-34's measurement (git 2.51.0.windows.2):** `git grep -l '^import numpy|^from numpy'` found 24 files
+  with `-- 'synapse_kernel/**/*.py'`. It found 27 with `-- synapse_kernel`, and 27 with
+  `-- ':(glob)synapse_kernel/**/*.py'`. The three missed are `deviation1.py`, `engine.py` and `lead_time.py`.
+- **Gates (measured):**
+  - the four sealed checkers with `-I`, each "OK";
+  - `scripts.audit.sealed_add_only origin/main`: OK;
+  - `scripts.audit.doc_truth`: 20/20;
+  - `scripts.audit.gate_surface`: pass, with 853 surface rows;
+  - `ruff check` and `ruff format --check` (0.14.14, CI's version): clean.
+- **The light job's full selection, run locally:** it took 17 min 25 s and the shell exited 0. But pytest's
+  summary line was lost to an output filter, and the exit code shown was the filter's, not pytest's. **So it
+  is not evidence.** A re-run that captures pytest's own exit code follows below.
+- #162 opened about 09:42Z.
+
+### P2. The browser engine: the spike first (2026-12-12, 08:00 to 09:40Z)
+
+- **S8-M-11 Downloads (measured; each from its official source, granted by S7-D-04).** Kept outside the
+  repository unless named.
+  - **Pyodide 314.0.8 core:** `https://github.com/pyodide/pyodide/releases/download/314.0.8/pyodide-core-314.0.8.tar.bz2`,
+    6,759,200 bytes, sha256 `ff3e5f9d9bc8e98ff30b99515535fc24d375994f47a978c61975d653e162ca37`, equal to GitHub's
+    recorded digest. Into `C:\Users\Pranesh\tools\pyodide\314.0.8\`. Its files used (bytes, sha256):
+
+    | File | Bytes | sha256 |
+    |---|---|---|
+    | `pyodide.mjs` | 17,758 | `1bb8cc14f9405aaa7cd4e00c12edd0a8539de9cc026618d6ee5a9663f367dc70` |
+    | `pyodide.asm.mjs` | 1,250,259 | `22514b8be6980e28a02c8b1d6387ce8dfe666fc4edf8d547cff5dce29ff4d972` |
+    | `pyodide.asm.wasm` | 9,597,892 | `e14d49ceca9b4a0e274ea918f3a898de2d3880b6e5573a6cfe1a2267ecc70329` |
+    | `python_stdlib.zip` | 2,545,550 | `2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28` |
+    | `pyodide-lock.json` | 119,077 | `5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010` |
+
+  - **NumPy 2.4.6 for Pyodide:**
+    `https://cdn.jsdelivr.net/pyodide/v314.0.8/full/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl`,
+    2,960,568 bytes, sha256 `a292c1f5d7d8a2208cd5e94fc467604c131cabcd2fc14fed6eefde121e7fabdf`, equal to the
+    lock's entry.
+  - **npm:** `@playwright/test` 1.66.0 (Apache-2.0, `sha512-P+EWb/ZNUIcVi5oh...`), `@axe-core/playwright` 4.14.1
+    and `axe-core` 4.14.1 (MPL-2.0), with `npm install --ignore-scripts` in `web/`. `web/package-lock.json`
+    records each one's integrity.
+  - **Playwright's browsers** (`npx playwright install chromium firefox webkit`, from `cdn.playwright.dev`, into
+    `%LOCALAPPDATA%\ms-playwright`): Chrome for Testing 160.0.8195.19 (`chromium-1259`, 682 MB on disk),
+    Chrome Headless Shell 160.0.8195.19 (293 MB), Firefox 162.0 (`firefox-1586`, 359 MB) and WebKit 27.2
+    (`webkit-2405`, 178 MB).
+  - **NumPy 2.4.4 from PyPI, for F-73's test only, into scratch virtual environments** (never a global Python):
+    `numpy-2.4.4-cp312-cp312-win_amd64.whl`, 12,320,584 bytes, sha256
+    `b5f0362dc928a6ecd9db58868fca5e48485205e3855957bdedea308f8672ea4a`; and
+    `numpy-2.4.4-cp314-cp314-win_amd64.whl`, 12,449,181 bytes, sha256
+    `715d1c092715954784bc79e1174fc2a90093dc4dc84ea15eb14dad8abdcdeb74`.
+- **S8-M-12 The kernel in three real browsers (measured 2026-12-12, 08:50 to 09:30Z; a throwaway spike in the
+  session scratchpad).**
+  - **The setup:**
+    - a page starts a module Web Worker;
+    - the worker imports the self-hosted `pyodide.mjs`, loads Pyodide and the NumPy wheel from the same origin,
+      and writes the kernel's files from `git archive 2bae2aa` into Pyodide's file system;
+    - it runs `scripts.kernel.bench.measure` unchanged, then `integrity.assert_frozen()`;
+    - every response carries `Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval';
+      worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action
+      'none'; frame-ancestors 'none'`;
+    - Playwright 1.66.0 drives each engine headless.
+  - **The results:**
+
+    | Engine | Seven bench digests | Pyodide loaded | + NumPy | + kernel files | A day, I1 / I2 | wasm heap |
+    |---|---|---|---|---|---|---|
+    | Chromium 160.0.8195.19 | equal | 4.0 s | 4.7 s | 5.5 s | 0.0162 / 0.0165 s | 619 MB |
+    | Firefox 162.0 | equal | 10.6 s | 11.7 s | 13.2 s | 0.0265 / 0.0329 s | 620 MB |
+    | WebKit 27.2 | equal | 4.8 s | 5.6 s | 6.7 s | 0.0173 / 0.0158 s | 619 MB |
+
+  - **So:**
+    - all seven digests equal native's in every engine (`92c52f4ef9a0dd09`; I1 `b222aeca8d9fddd5`,
+      `8408c832097e4fa1`, `edc844739e5d5789`; I2 `7aa87417303e8111`, `b496815faa973cf8`, `da366049425c3802`).
+      The four batch-32 and batch-128 digests had never been measured under Pyodide before;
+    - Pyodide needs no `'unsafe-eval'` in any of the three engines (the gate's premortem item 2);
+    - the environment reported Python 3.14.2, NumPy 2.4.6, `Emscripten-5.0.3-wasm32-32bit`.
+  - **The heap** is the bench's batch of 128 replicates, which holds every hour of 300 items. A single replicate
+    needs far less, and P3 measures it, because iOS Safari is reported to limit wasm heaps to about 300 MB
+    (snippet).
+  - **The F-49 false alarm** appeared in all three, with the same message as S6-M-33.
+- **F-73 F-49's cause, corrected by intervention (proven 2026-12-12).**
+  - **What session 6 recorded:** Python 3.14 fills `__protocol_attrs__` lazily, after import.
+  - **What the spike showed instead:** a snapshot of `ReleasePolicy`'s class dictionary was identical before
+    `integrity` was imported, after it, and after a full bench run, in all three engines. Python 3.14.2's own
+    `typing.py` (read, from Pyodide's `python_stdlib.zip`, line 1999) sets `cls.__protocol_attrs__ =
+    _get_protocol_attrs(cls)` in `_ProtocolMeta.__init__`, when the class is created.
+  - **The cause:** `integrity._state()` snapshots a set as a `frozenset`. But `integrity._same()` compares only
+    identical objects, tuples, arrays and scalars, so two equal frozensets compare as different. Any set-valued
+    member of a frozen class therefore reads as "changed in place". Python 3.12 added a set-valued
+    `__protocol_attrs__` to every Protocol class.
+  - **The intervention:** the same script, `f49probe.py` in the scratchpad, ran on the `2bae2aa` export with
+    NumPy 2.4.4, right after import and with no simulation:
+
+    | Interpreter | `ReleasePolicy` has `__protocol_attrs__` | contents equal | `_same` | `assert_frozen()` |
+    |---|---|---|---|---|
+    | CPython 3.11.15 (the laptop's `.venv`) | no | (none) | (none) | passes, 38 files |
+    | CPython 3.12.10 (native) | yes | yes | False | refuses: "...`__protocol_attrs__` was changed in place in memory after import" |
+    | CPython 3.14.0 (native) | yes | yes | False | refuses, the same message |
+
+  - **What follows:**
+    - freeze W's run-time check refuses a clean kernel on **every CPython from 3.12**, natively too, not only in
+      the browser. The confirmatory run used CPython 3.11.18 and is unaffected (S7-M-37);
+    - the gate's decision 2 assumed a late fill that could be made early. Nothing is filled late, so the frozen
+      check cannot pass under 3.12 or later without changing `integrity.py`, a frozen byte;
+    - **so decision 2's approved fallback applies:** a new check beside it (`synapse_web/frozen.py`). It reuses
+      `integrity`'s own snapshot, bindings, states and sums, and compares a `frozenset` by value. Nothing frozen
+      changes, and no deviation is owed.
+    - The same F-73 refusal would stop anyone who runs the frozen runner on Python 3.12 or later. The runner
+      runs on 3.11 only, so that is a note for the record and an E-TP entry, not a repair.
 
 ## The gate (approved 2026-12-12, S8-D-00)
 
