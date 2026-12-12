@@ -1,0 +1,196 @@
+// Play (truth session 8, stage D): the page side. The game runs in the engine's worker
+// (synapse_web/play.py); this file only shows it. After the engine reports ready, nothing here or
+// in the worker makes a network request: "Save my game" writes a file on this computer.
+import { startEngine } from '../engine/client.mjs';
+
+const $ = (id) => document.getElementById(id);
+const body = document.body;
+const sections = ['intro', 'coin', 'decision', 'results'];
+let game = null;
+
+function showOnly(...ids) {
+  for (const id of sections) $(id).hidden = !ids.includes(id);
+}
+
+function cell(text, tag = 'td') {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  return node;
+}
+
+function clockTime(hour) {
+  return `${String(hour).padStart(2, '0')}:00`;
+}
+
+const engine = startEngine({
+  group: 'store',
+  onProgress: (text) => {
+    $('engine-status').textContent = text;
+  },
+});
+
+try {
+  await engine.boot();
+  $('engine-status').textContent = 'Ready. The simulator was checked against the published files.';
+  $('start').disabled = false;
+  body.dataset.state = 'ready';
+} catch (error) {
+  body.dataset.state = error.refusal ? 'refused' : 'error';
+  body.dataset.error = error.message;
+  $('engine-status').textContent = `The simulator could not start: ${error.message}`;
+}
+
+function coinFlip() {
+  const draw = crypto.getRandomValues(new Uint32Array(3));
+  const advice = (draw[0] & 1) === 1;
+  const seed = ((BigInt(draw[1]) << 32n) | BigInt(draw[2])) >> 1n;
+  return { draw: `0x${draw[0].toString(16).padStart(8, '0')}`, advice, seed: seed.toString() };
+}
+
+function renderDecision(state) {
+  const when = state.eve
+    ? `the evening before your first day, ${clockTime(state.hour)}`
+    : `day ${state.day}, ${clockTime(state.hour)}`;
+  $('decision-title').textContent = `Order ${state.number} of ${state.of}: ${when}`;
+  $('decision-context').textContent =
+    `You are ordering from ${state.supplier}. This order arrives on day ${state.lands_day} at ${clockTime(state.lands_hour)}.`;
+  const rows = $('order-rows');
+  rows.replaceChildren();
+  for (const product of state.products) {
+    const tr = document.createElement('tr');
+    tr.append(cell(product.label, 'th'));
+    tr.firstChild.scope = 'row';
+    tr.append(cell(String(product.on_hand)), cell(String(product.expiring_before_delivery)), cell(String(product.on_order)), cell(String(product.sold_since_last_order)));
+    const advice = cell(product.advice === null ? '' : String(product.advice));
+    advice.className = 'advice-column';
+    tr.append(advice);
+    const td = document.createElement('td');
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '0';
+    input.max = '10000';
+    input.step = '1';
+    input.required = true;
+    input.inputMode = 'numeric';
+    input.dataset.item = String(product.item);
+    input.setAttribute('aria-label', `Your order for ${product.label}`);
+    td.append(input);
+    tr.append(td);
+    rows.append(tr);
+  }
+  for (const node of document.querySelectorAll('.advice-column')) node.hidden = !game.advice;
+  showOnly('coin', 'decision');
+  body.dataset.state = 'playing';
+  body.dataset.decision = String(state.number);
+  rows.querySelector('input')?.focus();
+}
+
+function percent(x) {
+  return `${(100 * x).toFixed(1)}%`;
+}
+
+function renderResults(results) {
+  const stores = ['you', 'rule', 'synapse'];
+  const measures = [
+    ['Customers served (fill)', (s) => percent(s.fill)],
+    ['Units sold', (s) => String(s.sold)],
+    ['Units customers wanted but could not buy', (s) => String(s.lost)],
+    ['Units that spoiled', (s) => String(s.wasted)],
+    ['Money lost (missed margin, spoiled stock, holding)', (s) => s.money.toFixed(2)],
+  ];
+  const tbody = $('results-table').querySelector('tbody');
+  tbody.replaceChildren();
+  for (const [label, show] of measures) {
+    const tr = document.createElement('tr');
+    tr.append(cell(label, 'th'));
+    tr.firstChild.scope = 'row';
+    for (const name of stores) tr.append(cell(show(results.stores[name])));
+    tbody.append(tr);
+  }
+  const items = $('items-table').querySelector('tbody');
+  items.replaceChildren();
+  for (const { item, label } of results.featured) {
+    const tr = document.createElement('tr');
+    tr.append(cell(label, 'th'));
+    tr.firstChild.scope = 'row';
+    for (const name of stores) tr.append(cell(results.stores[name].items[String(item)].money.toFixed(2)));
+    items.append(tr);
+  }
+  const mine = results.stores.you.money;
+  const best = Math.min(results.stores.rule.money, results.stores.synapse.money);
+  $('results-summary').textContent = mine <= best
+    ? 'You lost less money than both the strong rule and SYNAPSE on these six products.'
+    : `You lost ${(mine - best).toFixed(2)} more than the better of the two on these six products.`;
+  $('arm-disclosure').textContent = game.advice
+    ? `The coin (draw ${game.draw}) chose to show you SYNAPSE's suggestions.`
+    : `The coin (draw ${game.draw}) chose not to show you SYNAPSE's suggestions.`;
+  game.results = results;
+  showOnly('results');
+  body.dataset.state = 'done';
+  $('results-heading').focus();
+}
+
+async function act(action, payload) {
+  $('busy').textContent = 'Preparing the next decision.';
+  $('place').disabled = true;
+  try {
+    const answer = await engine.play(action, payload);
+    return answer.result;
+  } finally {
+    $('busy').textContent = '';
+    $('place').disabled = false;
+  }
+}
+
+$('start-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if ($('start').disabled) return;
+  $('start').disabled = true;
+  const days = Number(new FormData($('start-form')).get('days'));
+  const flip = coinFlip();
+  game = { ...flip, days, started: new Date().toISOString() };
+  body.dataset.advice = flip.advice ? 'shown' : 'hidden';
+  body.dataset.coin = flip.draw;
+  $('coin-text').textContent = flip.advice
+    ? `The coin (draw ${flip.draw}): you will see SYNAPSE's suggested order at every decision.`
+    : `The coin (draw ${flip.draw}): you will not see SYNAPSE's suggestions in this game.`;
+  showOnly('coin');
+  const state = await act('new', { seed: flip.seed, days, advice: flip.advice });
+  renderDecision(state);
+});
+
+$('order-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const quantities = {};
+  for (const input of $('order-rows').querySelectorAll('input')) {
+    const value = Number(input.value);
+    if (!Number.isInteger(value) || value < 0 || value > 10000) {
+      input.setCustomValidity('A whole number from 0 to 10,000');
+      input.reportValidity();
+      return;
+    }
+    input.setCustomValidity('');
+    quantities[input.dataset.item] = value;
+  }
+  const state = await act('submit', { quantities });
+  if (state.done) renderResults(await act('results', {}));
+  else renderDecision(state);
+});
+
+$('save').addEventListener('click', () => {
+  const record = JSON.stringify({ ...game, saved: new Date().toISOString() }, null, 1);
+  const url = URL.createObjectURL(new Blob([record], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'synapse-play-game.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+});
+
+$('again').addEventListener('click', () => {
+  game = null;
+  showOnly('intro');
+  $('start').disabled = false;
+  body.dataset.state = 'ready';
+  $('start').focus();
+});

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run the store yourself</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../style.css">
+<script type="module" src="./play.mjs"></script>
+</head>
+<body data-state="starting">
+<main>
+<p><a href="../">SYNAPSE</a></p>
+<h1>Run the store yourself</h1>
+
+<section id="intro" aria-labelledby="intro-heading">
+<h2 id="intro-heading">How it works</h2>
+<p>You order six products for a small simulated grocery store. Each supplier takes orders at a
+cut-off time, and an order arrives some hours later. Order too little and customers leave
+empty-handed; order too much and food spoils. At the end you see how you did beside the strong
+ordering rule and SYNAPSE, on exactly the same customers.</p>
+<p>Before you start, your browser flips a coin. If it lands one way, you will see SYNAPSE's
+suggested order at every decision; if the other, you will not. You cannot choose: that keeps the
+comparison fair.</p>
+<p>Nothing you do here is sent anywhere. Your game stays in this browser tab.</p>
+<p id="engine-status" role="status" aria-live="polite">Loading and checking the simulator.</p>
+<form id="start-form">
+<fieldset>
+<legend>How long do you want to play?</legend>
+<label><input type="radio" name="days" value="1" checked> One day: 4 orders, about 3 minutes</label>
+<label><input type="radio" name="days" value="7"> One week: 28 orders, about 15 minutes</label>
+</fieldset>
+<button type="submit" id="start" disabled>Flip the coin and start</button>
+</form>
+</section>
+
+<section id="coin" hidden aria-labelledby="coin-heading">
+<h2 id="coin-heading">The coin</h2>
+<p id="coin-text"></p>
+</section>
+
+<section id="decision" hidden aria-labelledby="decision-title">
+<h2 id="decision-title" tabindex="-1"></h2>
+<p id="decision-context"></p>
+<form id="order-form">
+<table>
+<caption>Your six products' stock, as you place this order</caption>
+<thead>
+<tr>
+<th scope="col">Product</th>
+<th scope="col">On the shelf now</th>
+<th scope="col">Of these, spoil before this delivery</th>
+<th scope="col">Already on the way</th>
+<th scope="col">Sold since your last order</th>
+<th scope="col" class="advice-column">SYNAPSE suggests</th>
+<th scope="col">Your order (units)</th>
+</tr>
+</thead>
+<tbody id="order-rows"></tbody>
+</table>
+<p class="note">Type a whole number for each product (0 is allowed), then press Enter.</p>
+<button type="submit" id="place">Place these orders</button>
+</form>
+</section>
+
+<p id="busy" role="status" aria-live="polite"></p>
+
+<section id="results" hidden aria-labelledby="results-heading">
+<h2 id="results-heading" tabindex="-1">How you did</h2>
+<p id="results-summary"></p>
+<table id="results-table">
+<caption>Your six products over the days you played, in three stores with the same customers</caption>
+<thead><tr><th scope="col">Measure</th><th scope="col">You</th><th scope="col">The strong rule</th><th scope="col">SYNAPSE</th></tr></thead>
+<tbody></tbody>
+</table>
+<h3>Product by product: money lost</h3>
+<table id="items-table">
+<thead><tr><th scope="col">Product</th><th scope="col">You</th><th scope="col">The strong rule</th><th scope="col">SYNAPSE</th></tr></thead>
+<tbody></tbody>
+</table>
+<p class="note">One game is mostly luck: a few customers more or less change it. The fair
+comparison of SYNAPSE and the rule, over 1,000 simulated weeks, is on the proof page. There,
+SYNAPSE was never much worse than the rule, and not shown better. In most situations it orders
+exactly what the rule orders, so this game is really you against both.</p>
+<p id="arm-disclosure"></p>
+<p>
+<button type="button" id="save">Save my game to this computer</button>
+<button type="button" id="again">Play again</button>
+</p>
+</section>
+</main>
+</body>
+</html>
