@@ -51,6 +51,24 @@ export function sha256Hex(bytes) {
   return hex(sha256(bytes));
 }
 
+/**
+ * SHA-256 as the sealed checkers read a file: each CR LF pair read as LF, left to right
+ * (synapse_kernel.release.integrity.canonical_sha256). The sealed sums are of these bytes. One
+ * sealed file, docs/truth/sealed/deviation-1.json, holds CR LF in git itself (193 of them; truth
+ * session 8, F-74), so its raw SHA-256 is not its sealed one.
+ */
+export function canonicalSha256Hex(bytes) {
+  if (!bytes.includes(13)) return sha256Hex(bytes);
+  const out = new Uint8Array(bytes.length);
+  let n = 0;
+  for (let i = 0; i < bytes.length; i += 1) {
+    if (bytes[i] === 13 && bytes[i + 1] === 10) continue;
+    out[n] = bytes[i];
+    n += 1;
+  }
+  return sha256Hex(out.subarray(0, n));
+}
+
 function gitObjectId(type, body) {
   return hex(sha1(concat(encoder.encode(`${type} ${body.length}\x00`), body)));
 }

@@ -6,7 +6,8 @@
 //      parent, each tree's id recomputed from its entries;
 //   3. the root tree is the one the commit object names, and the commit id is recomputed from it;
 //   4. every loaded file a sealed sums file lists (freeze W, freeze C, deviation 1, the blind
-//      words) has that file's SHA-256: those lists are stamped in Bitcoin.
+//      words) has that file's SHA-256, read as the sealed checkers read it (a CR LF pair as LF):
+//      those lists are stamped in Bitcoin.
 // Any failure refuses, naming the file.
 //
 // What this cannot do: a host that rewrites a file and the manifest together passes 1 to 3, and
@@ -15,7 +16,7 @@
 // exists: a changed kernel file no longer matches sums stamped in Bitcoin. A host that also
 // rewrites this file can fake everything; the check against that is outside the page
 // (python -m scripts.web.verify_served, or running the site from your own clone).
-import { blobId, commitId, fromBase64, sha256Hex, treeId } from './hash.mjs';
+import { blobId, canonicalSha256Hex, commitId, fromBase64, sha256Hex, treeId } from './hash.mjs';
 
 export class Refusal extends Error {
   constructor(path, reason, commit = null) {
@@ -131,7 +132,8 @@ export async function verify(manifest, group, fetchBytes, onProgress = () => {})
     const sums = parseSums(decoder.decode(files.get(sumsPath)));
     for (const [name, digest] of sums) {
       if (!files.has(name)) continue;
-      const mine = manifest.files[name].sha256;
+      // As the sealed checkers read a file: a CR LF pair read as LF (canonical_sha256).
+      const mine = canonicalSha256Hex(files.get(name));
       if (mine !== digest) throw new Refusal(name, `SHA-256 ${mine} is not the ${digest} that ${sumsPath} seals`, commit);
       equal += 1;
     }
