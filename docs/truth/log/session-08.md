@@ -1,0 +1,670 @@
+# docs/truth/log/session-08 - the running record of session 8 (the kernel in the browser, Play, and the contest's reveal)
+
+Written so that a successor with none of this session's context can resume. Newest entries at the
+bottom of each section. Labels as in [`../LOG.md`](../LOG.md) and session 7's record:
+
+- **measured:** a command run in this session; the command is given;
+- **read**;
+- **checked:** an outside page opened by the main session that day;
+- **snippet:** a search result only;
+- **reported:** a subagent's or CodeRabbit's return, not re-checked;
+- **recalled**, **inferred**, **hypothesis**, **unknown**.
+
+Identifiers: S8-M-nn measurements, S8-D-nn decisions, F-nn findings (continuing from F-69). Two kinds of entry
+carry their label by convention, as in session 7:
+
+- a merge note ("#N merged as X at T: K checks passed") is **read** from GitHub's API at the merge;
+- a count of CodeRabbit's findings is **reported**, and each "held" was checked against the code before anything
+  changed.
+
+## How to resume
+
+0. **Where the work is.** This file is on branch `docs/truth-session-8` (worktree
+   `.claude/worktrees/s8-record`). The approved gate is at the bottom ("The gate"), and the operator's answers
+   are S8-D-00. Each stage has its own branch and worktree, named in "Stages" when it is cut.
+1. **What to read.** Read "State" below, then your stage under "Stages". Before any change, re-check the
+   preservation snapshot by S7-M-03's recipe:
+   `find .kiro/settings -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-16`, run in the main
+   checkout. The last value is in "State".
+2. **The attempt boundary.** Never read R_C's signature (round 34714612) for parity, Play, the budget or the
+   contest rehearsal. Under PREREG-1 section 5, an execution that reads it is an attempt. The one sanctioned
+   exception is recomputing the map from the attempt's committed parts (stretch G). Re-running replicates on
+   R_C-derived seeds needs the operator's yes, announced on `main` first.
+3. **What must not change.** No sealed file, no file of freeze W or freeze C (or a new file in their closed
+   trees), and no file `docs/truth/proof/SHA256SUMS-BLIND` lists. That list includes
+   `scripts/beacon/confirm_core.mjs`, `scripts/proof_map/**` and `docs/truth/log/session-07.md`. Before each
+   PR, the four sealed checkers run with `-I`, and so does `scripts.audit.sealed_add_only`.
+4. **Subagents:** at most two at a time, each with a call cap, this file written first. **Waits:** one background
+   timer; never poll PR CI.
+5. **Identity:** before each commit, `git config --show-origin user.name` must name the global file, not
+   `.git/config` (F-61).
+6. **Pushes and `gh` calls** run as the owner, by the owner's stored login, per command (the prompt, Section 6;
+   S7-D-02's practice). Never print the token, and never switch the CLI's account.
+7. **Never commit** a session prompt, `.kiro/settings/` or `.gl_scratch/`.
+
+## State
+
+- **2026-12-12, 06:51Z. The gate is approved through plan mode (S8-D-00).**
+  - The approval accepts every recommendation of the gate's ten decisions.
+  - `origin/main` is `2bae2aa` (#161).
+  - The record branch `docs/truth-session-8` is cut from it, in worktree `.claude/worktrees/s8-record`.
+  - Preservation: `15f381d03b8eebcc`.
+  - Next: P1, the exactness guard over the import closure; then P2, the browser engine, parity and provenance.
+
+## Decisions of this session
+
+- **S8-D-00 (2026-12-12, 06:51Z). The gate, approved through plan mode.**
+  - **The operator's action:** they approved the plan as written (the tool reported "User has approved your
+    plan"). The gate says "approving this plan accepts each recommendation; to change one, name it", and none
+    was named. So the answers are the recommendations, in plain words:
+    1. **NumPy:** the browser runs Pyodide's own NumPy 2.4.6, through new browser entry points that record the
+       version and pass the frozen stream check. Parity is measured, not assumed. A browser build of 2.4.4 is a
+       stretch.
+    2. **F-49:**
+       - the page checks every file before computing, by git blob id and SHA-256 and against the sealed sums;
+       - the frozen `assert_frozen` then runs unchanged, once the attribute Python 3.14 fills late has been
+         filled first;
+       - if a planted in-memory change then escapes, a separate new check sits beside it instead;
+       - no deviation.
+    3. **Where:** a new static folder `web/` with no build step and its own CI. Its Python tools go in
+       `scripts/web/`, its Python entry points in `synapse_web/`. Not `frontend/`.
+    4. **Privacy:** nothing leaves the device (D-15). The advice draw is shown to the player and kept in their
+       browser. An optional "save my game" button writes a file to the player's own disk. Sharing stays a later
+       decision.
+    5. **Pyodide:** 314.0.8, self-hosted, each file pinned by SHA-256. SRI is used where browsers allow it, and
+       the worker refuses any file not in the lock.
+    6. **Browser CI:** a workflow of this session's own, pinned to `ubuntu-24.04` with the reason in a comment.
+       #132 stays the operator's.
+    7. **The relay:** this session fetches nothing (the rehearsal embeds round 34052212). The launch page's
+       optional fetch button is the operator's yes in session 12.
+    8. **Stretch G:** in, after A to F.
+    9. **The contest program:** built now, in `synapse_contest/`, outside every frozen tree, and proven equal to
+       the frozen engine. Its unsealed choices are recorded now and fixed at session 12's commit.
+    10. **Play:** about six featured products, ordered at each cut-off. The rest follow the rule. One day by
+        default, a week optional.
+  - **Later ask (pause 4):** how the page reaches a phone for the timing: a local network address with a temporary
+    firewall rule, a public preview deploy, or skip ("unknown").
+
+## Stages
+
+### P0. The re-measure and the opening (2026-12-12, 06:17 to 06:51Z)
+
+- **S8-M-01 Where the folder stood (measured, 06:17:49Z).**
+  - `git rev-parse HEAD` in the main checkout gave `f78914c`.
+  - `git rev-parse origin/main` and `git ls-remote origin refs/heads/main` both gave `2bae2aa` (#161, merged
+    2026-12-12T05:24:33Z).
+  - `git rev-list --count f78914c..2bae2aa` gave 283: the folder's CLAUDE.md was stale, so the rules were read
+    from `origin/main`'s (E-TP-01 to E-TP-33).
+  - `git status --short`: only `?? .kiro/settings/`.
+- **S8-M-02 Preservation (measured, 06:17Z and again 06:51Z).** By S7-M-03's recipe: `15f381d03b8eebcc`,
+  unchanged since session 7.
+- **S8-M-03 The pull requests (measured, `gh pr view 132` and `gh pr list --state open`).**
+  - #132 is OPEN, last updated 2026-12-03T04:23:22Z.
+  - Also open: #126, #123, #122 (ADR-066 drafts), #114 and #89. None is this session's, and none is merged
+    without the operator (pause 7).
+- **S8-M-04 The verdict on `main` (measured, 06:20 to 06:22Z).**
+  - **How it ran:** `git -c core.autocrlf=false archive 2bae2aa | tar -x` into the session scratchpad, then from
+    that folder, with `PYTHONDONTWRITEBYTECODE=1` and the laptop's `.venv` (CPython 3.11.15, NumPy 2.4.4):
+    `python -m scripts.verdict`.
+  - **The result:** "VERDICT: PASS (exit 0) in 33.2 s on 12 logical CPUs, Windows, Python 3.11.15":
+    - the orchestrator shard: 338 passed, 8 skipped;
+    - sentinel+core: 336 passed, 18 skipped;
+    - the E5 miniature: consensus 3.9073, tuned 2.5119, worse in 12 of 12;
+    - the kernel Sentinel equals the consensus on 12 of 12;
+    - both pins unchanged;
+    - `orchestrator/tests/test_internal_only_routes.py` was left out (no `python-jose`, E-TP-03).
+  - **Why the export is sound:** the `.venv` imports `synapse_common` from the main checkout's
+    `packages/synapse_common`, an editable install. `git diff --stat f78914c 2bae2aa -- packages/synapse_common`
+    is empty, so those are the same bytes as `main`'s.
+- **S8-M-05 The bench on `main` (measured, the same export).** `python -m scripts.kernel.bench --json-out ...`
+  gave all seven digests equal to S7-M-44's:
+  - scenario `92c52f4ef9a0dd09`;
+  - I1 `b222aeca8d9fddd5` (batch 1), `8408c832097e4fa1` (32), `edc844739e5d5789` (128);
+  - I2 `7aa87417303e8111`, `b496815faa973cf8`, `da366049425c3802`.
+
+  Times: a scenario 0.076 s; a simulated day of I1 0.00263 s and of I2 0.00287 s; 300 items; a 13-day horizon.
+- **S8-M-06 The kernel's tree id (measured, `git rev-parse <commit>:synapse_kernel`).**
+  - `synapse_kernel/` is tree `d90187290701bb5b06cf4f920d7604dea938c3f0` at three commits:
+    - `3c2756c`, the record's merge, on which the confirmatory run ran;
+    - `cc5eef7`, the results' merge;
+    - `2bae2aa`.
+  - `docs/truth/composition/` is `fc523b9a1956f421dda692ddf6acb688fa794a93`, and `docs/truth/challengers/` is
+    `d40b34d8223bac50839d0655a8b809dd7b13a302`, at all three.
+  - **Checked 2026-12-12:** Software Heritage's API
+    (`archive.softwareheritage.org/api/1/directory/d90187290701bb5b06cf4f920d7604dea938c3f0/`) answers HTTP 200,
+    with 13 entries. So the browser can show the kernel it ran as `swh:1:dir:d90187290701bb5b06cf4f920d7604dea938c3f0`,
+    the confirmatory run's own kernel, which anyone can look up outside the page.
+  - New browser code therefore lives outside `synapse_kernel/`, so this id stays the confirmatory run's.
+- **S8-M-07 The machine (measured, CIM queries and tool versions).**
+  - Lenovo 83GS, Intel Core i5-12450HX (8 cores, 12 logical, base 2.4 GHz), 15.7 GB RAM, Windows 11 Home
+    Single Language. On mains, battery at 100%.
+  - Node 24.11.0, npm 11.6.1, pnpm 10.20.0.
+  - Playwright's browsers in `%LOCALAPPDATA%\ms-playwright`: Chromium 1248 only. Firefox and WebKit are not yet
+    installed.
+  - WSL: only the `docker-desktop` distribution, stopped. No Ubuntu, so a Linux build would run in CI.
+- **S8-M-08 What the browser path may call (measured, `git grep` on `2bae2aa`, pathspec `-- synapse_kernel`).**
+  - **Platform-dependent calls** (libm transcendentals, `numpy.random`, `random`) appear only in:
+    - the legacy top-level kernel: `engine.py`, `lead_time.py`, `policies/base_stock.py` and
+      `policies/sentinel.py`;
+    - `proof/analysis.py:270`, the bootstrap's `np.random.Generator(np.random.PCG64(seed))`, whose stream
+      `assert_stream_pinned` checks against `GOLDEN_DIGEST`.
+    - None appears in `release/` or `challengers/`.
+  - **Built-in `sum(` calls:**
+    - legacy `engine.py:237` (integers), `engine.py:428` and `objective.py:54` (floats);
+    - `release/harness.py:139` (integers);
+    - `release/world.py:71` and `world.py:82` (`Fraction`s).
+
+    `proof/analysis.py:17` and `:339` are docstrings. The challengers call none.
+- **F-70 The contest's program does not exist (measured, 2026-12-12).**
+  - `git grep -n -i contest -- synapse_kernel scripts tests` finds only the contest incumbent's selection
+    (`scripts/kernel/tune_incumbent.py`, its test) and one comment.
+  - PREREG-1 section 8 asks for cell N's world with shocks of all three types arriving as Poisson processes (rate
+    one per 14 simulated days each), for 120 simulated days.
+  - The frozen engine runs one shock per replicate, a horizon fixed by the world at 13 days, and reports totals
+    only (read: `release/engine.py`, `scenario.py`, `world.py`).
+  - So the contest needs a day-by-day engine of its own. PREREG-1 section 9 leaves the implementation unsealed,
+    and CONTEST-PROTOCOL section 2 has it committed at least 72 hours before launch (session 12). Decision 9
+    builds it now.
+- **F-71 A libm call sits in the composition's import closure, never reached by its inputs (measured,
+  2026-12-12).**
+  - **Where:** `challengers/sentinel_release.py` imports `inverse_normal` from the legacy
+    `synapse_kernel/policies/sentinel.py`, whose tails call `math.log` (lines 118 and 123). The tails are p below
+    0.02425 or above 0.97575.
+  - **Why it is never reached:** the challenger calls it at two values. `critical_fractile()` is
+    `0x1.c71c71c71c71cp-1` (8/9), and `WORLD_FRACTILE` is `0x1.851eb851eb852p-2` (0.38). Both are central, where
+    `inverse_normal` uses only `+ - * /`. Measured with the `.venv` on the export:
+    `z = 0x1.387be2c5d219cp+0` and `-0x1.38cff4a42ac37p-2`.
+  - **Why it matters:** an exactness guard scoped to the `challengers/` directory would not see the call, which
+    lives outside it. So P1's guard scans the import closure, and the browser pins both z values' bits.
+- **F-72 What a page can and cannot prove about itself (inferred, 2026-12-12).**
+  - A host that controls the page can also alter the page's own checks, and the manifest beside the files. So an
+    in-page check protects against a partial or accidental change, and lets a careful visitor verify elsewhere.
+    It cannot stop a host that rewrites everything.
+  - The page therefore shows anchors that live outside it:
+    - the commit id;
+    - the kernel's SWHID (S8-M-06);
+    - every kernel file's SHA-256 against the sealed `SHA256SUMS-W` and `SHA256SUMS-C` (stamped in Bitcoin);
+    - `confirm_core.mjs` against `SHA256SUMS-BLIND`;
+    - a native command that downloads every served file and compares it with git.
+  - The page says this limit in words.
+- **Checked on 2026-12-12 for the gate** (each a primary page or API, opened by this session):
+  - **Pyodide's deploy page** (version 314.0.8): the core files are `pyodide.asm.mjs`, `pyodide.asm.wasm`,
+    `pyodide.mjs`, `python_stdlib.zip`, `pyodide-lock.json` and `package.json`. The full distribution is "200+
+    megabytes".
+  - **GitHub's release API for `pyodide/pyodide` 314.0.8:** published 2026-11-13T21:27:32Z, not a pre-release.
+    `pyodide-core-314.0.8.tar.bz2` is 6,759,200 bytes, sha256
+    `ff3e5f9d9bc8e98ff30b99515535fc24d375994f47a978c61975d653e162ca37`. `xbuildenv-314.0.8.tar.bz2` is 7,249,348
+    bytes.
+  - **jsDelivr's `pyodide-lock.json` for 314.0.8** (119,077 bytes): Python 3.14.2, `emscripten_5_0_3`, ABI
+    `2026_0`, 357 packages. NumPy is 2.4.6, `numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl`, sha256
+    `a292c1f5d7d8a2208cd5e94fc467604c131cabcd2fc14fed6eefde121e7fabdf`. There is no `hashlib`, `openssl` or
+    `ssl` package.
+  - **NumPy `v2.4.4`'s `.github/workflows/emscripten.yml`** (GitHub contents API): "Test Emscripten/Pyodide
+    build" on `ubuntu-22.04`, `pypa/cibuildwheel` v3.3.0 with `CIBW_PLATFORM: pyodide` and `CIBW_BUILD:
+    cp312-*`. So NumPy's own CI builds a Pyodide wheel for CPython 3.12 only.
+  - **WebAssembly design, `Nondeterminism.md`:** the arithmetic nondeterminism is NaN bit patterns (fraction and
+    sign) and the relaxed-SIMD instructions; resource limits may be exhausted.
+  - **NEP 19:** stream compatibility is kept for a BitGenerator's `.bytes()`, `integers()` and `random()`. Other
+    distributions may change, and "C long integers internally for integer distribution ... vary in size
+    depending on the platform".
+  - **Python 3.12's What's New:** "sum() now uses Neumaier summation to improve accuracy and commutativity when
+    summing floats or mixed ints and floats" (gh-100425).
+  - **CSP Level 3 (W3C Working Draft, 8 December 2026):**
+    - a `WorkerGlobalScope`'s CSP list is its environment settings object's policy container's, so a worker's
+      policy is its own;
+    - WebAssembly compilation is blocked unless `script-src` holds `'unsafe-eval'` or `'wasm-unsafe-eval'`.
+  - **Playwright's docs (network, `Page`, `BrowserContext`, service workers):** no per-engine statement that a
+    dedicated worker's requests are reported; service workers are "only supported on Chromium-based browsers";
+    `serviceWorkers: 'block'` is recommended for interception. **GitHub's API:** the latest release is v1.66.0
+    (2026-12-10).
+  - **The four drand relays,** asked for past round 34052212 (never R_C) with an `Origin` header, 06:46Z: each
+    answered HTTP 200 with `Access-Control-Allow-Origin: *`.
+  - **The arXiv abstracts:**
+    - 2209.01874, Grand-Clement and Pauphilet (2022): recommendations that ignore partial adherence can perform
+      arbitrarily badly;
+    - 2607.00420, Zhao, Han, Chen and Zhu (2026-07-01): a smart-vending field experiment randomising 553 workers
+      to no, free or constrained (two SKUs) downward override, where constrained override beat free;
+    - 2602.12631, Baek, Fu, Ma and Peng (2026-02-13): InventoryBench, where OR-augmented LLM methods beat either
+      alone.
+  - **Snippet only:** pyodide-build's out-of-tree flow (the cross-build environment carries Emscripten; Linux
+    only). **Recalled:** Schweitzer and Cachon (2000), Bostian, Holt and Smith (2008), and Dietvorst, Simmons and
+    Massey (2015). **Not yet identified:** the 2020 *Decision Support Systems* study.
+- **S8-M-09 The re-measure at approval (measured, 06:51:45Z).**
+  - `date -u`; `git fetch origin` left `origin/main` at `2bae2aa`.
+  - `git config --show-origin user.name` names `C:/Users/Pranesh/.gitconfig` (global).
+  - The worktree path `.claude/worktrees/s8-record` was free (`ls` failed, and no `s8-` worktree existed), and so
+    was the branch name. `git worktree add -b docs/truth-session-8 .claude/worktrees/s8-record origin/main`
+    gave HEAD `2bae2aa` with 0 status lines.
+
+## The gate (approved 2026-12-12, S8-D-00)
+
+The plan as approved through plan mode, verbatim except that its headings are demoted by one level. Its first
+line's "about 07:30Z" was an estimate, written before the approval. The approval came at 06:51Z (S8-M-09).
+
+
+Written 2026-12-12, 06:17 to about 07:30Z, in plan mode. Labels: **measured** (a command run today, given),
+**read**, **checked** (an outside page opened today), **snippet**, **reported**, **recalled**, **inferred**,
+**hypothesis**, **unknown**. IDs continue the records: S8-M-nn measurements, S8-D-nn decisions, F-70 onwards.
+
+### Context, in plain words
+
+On 2026-12-11 the sealed comparison ran once, on seeds nobody could know in advance. Its finding: SYNAPSE was
+never materially worse than a strong ordering rule, but it was not shown better. So the release's value is no
+longer a win. It is that **anyone can check everything and play the store**. This session makes that real in a
+browser. The frozen simulator runs on the visitor's own machine and gives exactly the laptop's numbers. The page
+proves it runs the published code. A playable store sends nothing anywhere. The public contest's check works
+in the browser. Done means every item of the prompt's Section 7 is met, or recorded as unmet with its reason,
+by about 2026-12-22.
+
+### Where things stand (re-measured 2026-12-12)
+
+| Fact | Value | Label and source |
+|---|---|---|
+| `origin/main` | `2bae2aa` (#161), equal to GitHub's head | measured: `git ls-remote origin refs/heads/main` |
+| This folder | `f78914c`, **283 commits behind**, so its CLAUDE.md is stale. Rules were read from `origin/main` (E-TP-01..33); building happens in fresh worktrees off `origin/main` | measured: `git rev-list --count f78914c..2bae2aa` |
+| Verdict | **PASS (exit 0) in 33.2 s**; orchestrator 338 passed, sentinel+core 336, E5 miniature unchanged, pins unchanged (jose test left out) | measured: `python -m scripts.verdict` on a `git archive 2bae2aa` export |
+| Bench | **all seven digests equal** S7-M-44: `92c52f4ef9a0dd09`; I1 `b222aeca8d9fddd5` `8408c832097e4fa1` `edc844739e5d5789`; I2 `7aa87417303e8111` `b496815faa973cf8` `da366049425c3802`. Day: I1 2.63 ms, I2 2.87 ms; 300 items, 13-day replicate | measured: `python -m scripts.kernel.bench` |
+| Preservation | `15f381d03b8eebcc`, unchanged | measured: S7-M-03's recipe |
+| #132 | OPEN (last updated 2026-12-03) | measured: `gh pr view 132` |
+| Kernel folder's git tree id | `d90187290701bb5b06cf4f920d7604dea938c3f0` at `3c2756c` (the confirmatory run's commit), `cc5eef7` and `2bae2aa`. Software Heritage serves it as a directory | measured: `git rev-parse <c>:synapse_kernel`; checked: SWH API `directory/d901872...` HTTP 200, 13 entries |
+| Laptop | Lenovo 83GS, Intel i5-12450HX (8 cores / 12 threads), 16 GB, Windows 11 Home; Node 24.11.0, pnpm 10.20.0; Playwright browsers: Chromium only; no WSL Ubuntu (only `docker-desktop`, stopped) | measured: CIM queries, `wsl --list` |
+| Pyodide 314.0.8 | stable (2026-11-13), Python 3.14.2, Emscripten 5.0.3; core tarball 6,759,200 B, sha256 `ff3e5f9d...`; NumPy wheel 2.4.6, sha256 `a292c1f5...`; no `hashlib`/`openssl`/`ssl` package | checked: GitHub release API, jsDelivr `pyodide-lock.json` |
+| drand relays | all four answer round 34052212 with `Access-Control-Allow-Origin: *`, so a browser may fetch them | checked: `curl -D -`, 06:46Z |
+| Playwright | latest v1.66.0 (2026-12-10); the frontend locks 1.60 | checked: GitHub API |
+
+### Decisions for you (approving this plan accepts each recommendation; to change one, name it)
+
+| # | Question, in plain words | Recommendation | Would prove it wrong |
+|---|---|---|---|
+| 1 | Which NumPy does the browser run? | **Pyodide's own NumPy 2.4.6 now**, through new browser entry points that record the version and pass the frozen stream check. Exact parity is measured, not assumed. Building 2.4.4 for the browser is a **stretch** | A mismatch traced to NumPy 2.4.6's own code, or the bootstrap stream check failing in a browser |
+| 2 | How does the browser prove it runs the committed code (F-49)? | **The page checks every file before computing**, by git blob id and SHA-256, and against the sealed sums. Then the frozen `assert_frozen` runs **unchanged**, after the one attribute Python 3.14 fills late is filled first. If a planted change then escapes, a separate new check sits beside it instead. **No deviation** | The workaround needs a frozen byte changed; a planted in-memory change escapes under 3.14; or you read freeze W's guarantee as covering every run anywhere (then I draft a deviation for your yes) |
+| 3 | Where do Play and the parity page live? | **A new static folder `web/`** (not `site/`, which is also the name of a Python standard-library module). It has no build step, so the files served are the files in git, and its own CI. Its Python tools go in `scripts/web/`. Session 9 grows it into the public site. Colours come from the chromatic tokens. Not `frontend/`: its CI gates are already red on `main`, so every PR there would need your OK | Session 9 needs a framework that cannot absorb a no-build folder, or the static host cannot send the needed headers |
+| 4 | May Play ever send anything anywhere? | **Nothing leaves the device**, as your D-15 (2026-11-17) already says for the floor. The advice draw is shown to the player and kept in their browser. Optionally, a "save my game" button writes a file to the player's own disk (no network). Any sharing (opt-in traces) stays a later decision, with consent and a privacy notice (India's DPDP Act, the GDPR) | None (a value choice). B5's comparison is then exploratory only |
+| 5 | Which Pyodide? | **Pin 314.0.8 and self-host it.** Each core file and the NumPy wheel are pinned by SHA-256 in a lock. SRI is used where browsers allow it. The worker refuses any file not in the lock | A 314.0.8 defect that breaks parity or CSP. 315 is a pre-release, so not before launch |
+| 6 | Browser tests in CI: merge #132, or not? | **A workflow of this session's own, pinned to `ubuntu-24.04`** with the reason in a comment. It does not wait on #132, which stays yours. An informational probe learns whether Playwright 1.66 installs on `ubuntu-latest` (26.04) | GitHub retiring 24.04 before launch |
+| 7 | Does the contest page fetch the beacon round live? | **This session: no.** The rehearsal embeds round 34052212 and fetches nothing. **For launch (session 12):** ship the round's JSON with the page, plus a button that fetches it from a relay the visitor picks, with a line saying the relay sees their address. Never automatic. Opening that request is your yes in session 12 | Relays dropping CORS. Today all four allow it |
+| 8 | Recompute the proof page in the browser too (stretch G)? | **In, after A to F.** Most of its machinery is built for A's dry-run check. It runs the frozen merge path through a new entry point, because the blind-listed `recompute.py` refuses NumPy 2.4.6 | The figures depend on platform fonts. Then G covers the numbers, not the figures, and says so |
+| 9 | **(New)** The contest's 120-day program does not exist (F-70). Build it now? | **Yes, in a new package `synapse_contest/`** outside every frozen tree. It is proven to compute exactly what the frozen engine computes. Its unsealed choices are recorded now and fixed at session 12's commit | You prefer it in sessions 11 to 12. Then E rehearses only the cryptographic steps over a labelled stand-in |
+| 10 | **(New)** The store has 300 products. How does a person play? | **About six featured products** (two per supplier), ordered at each delivery cut-off. The other 294 follow the rule. You, the rule and SYNAPSE are compared on those six, on the same demand. One day by default (four ordering moments), a week optional | A test showing one product's outcome depends on another's orders (the engine treats products independently; a test proves it) |
+
+**Later, a short ask (pause 4):** to time a simulated day on your phone, choose how the page reaches it.
+(a) A local network address, which needs a temporary Windows firewall rule that you add and remove (two
+commands I give you). (b) A preview deploy, which is public. (c) Skip, and the phone is recorded "unknown".
+
+#### The evidence behind each recommendation
+
+1. **NumPy.**
+   - **Why parity holds:** the kernel's exactness discipline carries it, not the version number: integer
+     Threefry draws, exact samplers, no libm reached in decisions, and exact Phi (read: `rng.py`, `sampling.py`,
+     `analysis.py`).
+   - **What is measured:** under Pyodide (Node) the golden cases, three of the bench digests, the 52 golden
+     decisions, the bootstrap stream and Phi's golden digest equal native (S5-M-21, S5-M-37, S6-M-33, S6-D-14,
+     read). The frozen analysis checks the stream itself, not the version (`assert_stream_pinned`, read).
+   - **What refuses 2.4.6:** only the frozen runner and `recompute.py`, by version string (read: `run.py:249`,
+     `recompute.py:170`).
+   - **Why 2.4.4 in a browser is uncertain:** NumPy 2.4.4's own Pyodide build is cp312 only, via cibuildwheel
+     v3.3.0 on ubuntu-22.04 (checked: its `emscripten.yml` at `v2.4.4`). pyodide-build is Linux-only, and its
+     cross-build environment carries Emscripten (snippet). Pyodide's own NumPy recipe may carry patches
+     (unknown). A wasm build of 2.4.4 is still another build, not the native one.
+   - **The stretch:** two independent Linux builds, sha256 compared, and the parity suite under both wheels.
+2. **F-49.**
+   - **The false alarm:** `assert_frozen` compares the in-memory class dictionaries with their state at import.
+     Python 3.14 fills `ReleasePolicy.__protocol_attrs__` lazily, so the check fails on a clean kernel (S6-M-33,
+     read; `integrity.py`, read). That is the same class of false alarm as E-TP-11.
+   - **Pre-filling it** before `integrity` is imported changes no frozen byte, and makes the frozen check itself
+     run in the browser. A planted in-memory change must still be caught under Pyodide.
+   - **The file check (B)** binds the bytes. The sealed sums are anchored in Bitcoin. Neither depends on 3.14.
+   - **A deviation** would be owed only to run the frozen runner under 3.14, which nothing here needs.
+3. **Location.**
+   - **The cost of `frontend/`:** its gates fail on `main` (the prompt's measurement of 2026-12-11), so each PR
+     touching it needs your merge-over-red OK.
+   - **Why no build step:** a bundler would make the served bytes differ from git, against "don't trust us".
+   - **Keeping the kernel's id intact:** new Python lives outside `synapse_kernel/`, so the kernel folder's id
+     stays `d901872...`, the confirmatory run's own.
+4. **Privacy.** PLAN 4.6, B6 and D-15 (read) put no write path in the floor. Opt-in traces are the target tier
+   only.
+5. **Pyodide.** 314.0.8 is the stable release. 315.0.0a3 is a pre-release (reported in the prompt). The lock and
+   release digests are checked (table above).
+6. **CI.** `ubuntu-latest` is 26.04, where Playwright 1.60 cannot install Chromium (the prompt; #132's text).
+   Firefox and WebKit are not installed on this laptop yet (measured).
+7. **Relay.** Protocol section 5 makes "fetch R_L from any relay" the visitor's step. A live fetch reveals the
+   visitor's address to a third party, so it is opt-in by a press, on the contest page only.
+8. **G.** PROOF.md's "Check it yourself" sanctions recomputing the map from the committed parts (prompt). Re-running
+   replicates on R_C-derived seeds would be an attempt (pause 3), and G does not.
+9. **Contest program.**
+   - **What exists:** `git grep -i contest` finds only the contest incumbent's selection (measured).
+   - **What it must do:** PREREG-1 section 8 asks for cell N's world with Poisson shocks of all three types
+     (rate 1 per 14 days each), over 120 days. The frozen engine runs one shock and a fixed 13-day horizon, and
+     reports totals only, never days (read: `engine.py`, `scenario.py`, `world.py`). So a day-by-day engine is
+     needed.
+   - **Who fixes its choices:** PREREG-1 section 9 leaves the implementation unsealed, and session 12 commits it.
+10. **Play.**
+    - **The store:** 3 suppliers with cut-offs at 22:00, 17:00, 02:00 and 11:00 (measured from the world
+      file).
+    - **Per-product independence:** expiry, receipts and sales are per product (read: `engine.py`). Only a
+      policy couples products.
+    - **Why both arms show:** SYNAPSE equals the rule in S2 and S3, identically, so Play is "you against both".
+
+### What the prompt did not ask (found while investigating)
+
+1. **F-70 (measured).** No code implements the contest. E's rehearsal and launch both need it (decision 9).
+2. **F-71 (measured).** The composition's import closure contains a libm call: `math.log` in
+   `synapse_kernel/policies/sentinel.py:118,123`, through `challengers/sentinel_release.py`'s `inverse_normal`.
+   - **Never reached today:** it runs only for p below 0.02425 or above 0.97575. The challenger's two inputs are
+     0.888... (`0x1.c71c71c71c71cp-1`) and 0.38, both central, so no libm runs (measured). The resulting z
+     values are `0x1.387be2c5d219cp+0` and `-0x1.38cff4a42ac37p-2`.
+   - **Why it matters:** a guard that scans only `challengers/` would not see it. The guard must follow the
+     import closure, and the browser must pin both z values' bits.
+3. **The limit of in-page checks (inferred).** A host that controls the page can fake its checks. So the page
+   shows outside anchors a stranger can verify elsewhere:
+   - the commit id;
+   - the kernel directory's SWHID, `swh:1:dir:d90187290701bb5b06cf4f920d7604dea938c3f0`, the confirmatory
+     run's own;
+   - each kernel file against the sealed `SHA256SUMS-W` and `-C` (stamped in Bitcoin);
+   - a native command, `python -m scripts.web.verify_served <url>`, downloads every served file and compares it
+     with git;
+   - the beacon verifier `scripts/beacon/confirm_core.mjs`, used unchanged, which is itself listed in the stamped
+     `SHA256SUMS-BLIND`, so the page can check it against that anchor too.
+4. **Wider parity than one golden seed.** A sample fixed now: j = 0 of every cell of both worlds of the dry run
+   (D3 seeds), with the incumbent and SYNAPSE arms. Each is re-run in the browser, and its orders digest and costs
+   are compared with the committed parts.
+5. **S6-D-14 (read)** already reproduced exact Phi's golden digest under Pyodide. What has never run there is the
+   full analysis on the parts (S6-M-33 preceded it), as the prompt says.
+6. **Play's scale** (300 products) forces the featured-product design (decision 10).
+
+### The stages (each a branch off `origin/main`, a worktree path checked free, one focused PR)
+
+**P0, at approval (plain: set up a resumable record before any work).**
+- **Re-measure:** `date -u`, `origin/main`, preservation, identity (`git config --show-origin user.name`
+  names the global file).
+- **The record:** worktree `.claude/worktrees/s8-record`, branch `docs/truth-session-8`, writing
+  `docs/truth/log/session-08.md`: How to resume, State, S8-D-00 (this gate, with your answers), S8-M-01 to 10
+  (above). This comes first, before any subagent or long wait.
+
+**P1. The guard (F) (plain: a test that fails if any code the browser runs uses arithmetic that can differ
+between machines).** PR `test/exactness-closure`.
+- **New `tests/kernel/test_exactness_closure.py`:**
+  - **The closure:** it computes the import closure of the browser and contest entry points mechanically, in a
+    subprocess, from `sys.modules`.
+  - **What it refuses:** libm transcendentals, `numpy.random`, `Generator`, `default_rng`, `statistics` and
+    `random` anywhere in the closure. The only exceptions are frozen sites allowlisted by `path:line`, exact line
+    text and reason: `policies/sentinel.py:118,123`, `proof/analysis.py:270`, and the legacy modules if they are
+    imported.
+  - **`sum()`:** forbidden outright in new modules (`synapse_web/`, `synapse_contest/`). Frozen `sum()` sites are
+    allowlisted by `path:line`.
+  - **Coverage:** it also scans `synapse_kernel/challengers` and `synapse_kernel/proof` directly.
+- **Plants:** a planted module with `math.exp`, a float `sum()` and `np.random` must fail. So must a drifted
+  allowlist line.
+- **Wiring:** into `kernel.yml`'s light job.
+- **CLAUDE.md E-TP-34:** a `git grep` pathspec `dir/**/*.py` skips the files directly in `dir`; use `-- dir`.
+- `tests/kernel/release/test_exactness.py` is not frozen and stays as it is. The new file sits beside it.
+
+**P2. The engine, parity and provenance (A, B) (plain: the simulator running inside Chrome, Firefox and
+Safari's engine, proving it gives the laptop's exact numbers and that it is running the published files).**
+PR `feat/browser-kernel`, maybe split in two.
+- **`web/vendor.lock.json` and `scripts/web/fetch_vendor.py`:** download Pyodide 314.0.8's core files, the
+  NumPy wheel and noble's ESM files, verify each sha256, and record source, version, size and sha256 (S7-D-04).
+  Binaries are fetched, not committed.
+- **`synapse_web/parity.py`,** one entry point run natively and in the browser. It computes:
+  - the seven bench digests, by calling `scripts.kernel.bench.measure` unchanged;
+  - the 52 golden decisions (`9af66520...`, the frozen test's procedure);
+  - the bootstrap stream (`analysis.assert_stream_pinned`, `1b3cf648...`);
+  - Phi's golden digest (`test_phi.py`'s);
+  - the two z values (F-71);
+  - the dry run's analysis, for both worlds, from its 100 committed parts. It calls the frozen
+    `analysis.analyse` and compares with the committed results' `analysis` field. The frozen runner is not
+    imported: its process pool may not import in Pyodide, a hypothesis tested on day 1;
+  - the dry-run replicate sample (finding 4).
+- **The native reference:** `web/tests/fixtures/parity-native.json` is written by the same entry point on
+  CPython 3.11 + NumPy 2.4.4. It must equal the pinned values on the laptop and on Linux CI.
+- **`scripts/web/build_manifest.py`,** run from git at build time:
+  - each loaded file's path, blob id, sha256 and size;
+  - every tree on the path to the root (all entries);
+  - the commit object's bytes;
+  - the sealed sums files themselves.
+- **`web/engine/worker.mjs`,** the Web Worker:
+  - boots self-hosted Pyodide;
+  - wraps `fetch` to refuse any URL not in the lock or the manifest;
+  - verifies each kernel file (blob id and sha256 via `@noble/hashes`, so it also works where WebCrypto is
+    absent);
+  - recomputes the trees and the commit id, and checks the sealed sums;
+  - writes the files into Pyodide's file system;
+  - runs the F-49 path (decision 2);
+  - computes. It refuses with the file's name on any mismatch.
+- **`web/parity/`:** shows every check, the displayed commit id, the kernel SWHID, and each mismatch's first
+  differing value.
+- **`web/_headers`:** CSP and the other headers. The local test server (`scripts/web/serve.py`) applies this
+  same file, so the tests assert the deploy's own headers. It also counts every request.
+- **The CSP aim:**
+  - `default-src 'none'`;
+  - `script-src 'self' 'wasm-unsafe-eval'`, with no `'unsafe-eval'` unless measured as needed (then recorded);
+  - `worker-src 'self'`, `connect-src 'self'`;
+  - `base-uri 'none'`, `form-action 'none'`, `frame-ancestors 'none'`.
+- **Tests in Chromium, Firefox and WebKit** (`web/playwright.config.mjs`, Playwright pinned, browsers downloaded
+  and recorded), on the laptop and in `.github/workflows/web.yml` (ubuntu-24.04):
+  - parity JSON equals the native fixture byte for byte;
+  - **plant 1:** a kernel file changed by one ulp in a cost, with its manifest entry updated. Parity must fail,
+    and the displayed commit id must differ;
+  - **plant 2:** the reference changed by one ulp. A mismatch must be reported at that field;
+  - **plant 3:** one served byte changed. The page must refuse;
+  - **plant 4:** a planted in-memory change of a frozen binding. The F-49 check must catch it under 3.14.
+
+**P3. The budget (C) (plain: timing the simulator on a named, ordinary laptop: first load, and each simulated
+day, for both the rule and SYNAPSE).**
+- **The mid laptop, named before measuring:** this Lenovo 83GS (i5-12450HX, 16 GB, Windows 11), on mains,
+  Balanced plan, Playwright's three engines, versions recorded. A Chromium run at 4x CPU throttling is a labelled
+  stand-in for slower laptops.
+- **Cold:** from a fresh context with an empty cache. Pyodide start, NumPy load and kernel load+verify are each
+  reported apart, then the first simulated day.
+- **Warm:** a further day in the same worker, as in `bench.py`'s definition (one replicate's time over its 13
+  days).
+- **For both arms:** first-load bytes and seconds, and peak memory (the wasm heap's final size).
+- **`web/budget/`** and a recording test assert under 3 s. The number to beat: 0.26 s a day (S6-M-33, Node).
+- **The phone:** by your later choice (pause 4), or "unknown".
+
+**P4. The contest program (decision 9) (plain: write the 120-day contest exactly as sealed, and prove its
+arithmetic is the frozen simulator's).** PR `feat/contest-runner`.
+- **`synapse_contest/`:**
+  - **The world:** PREREG-1 section 8's world, with Poisson shock counts per type drawn by the exact
+    `poisson_inverse` and onsets as uniform order statistics (no libm). Parameters are drawn as in S1 to S3, from
+    new purpose numbers, so no frozen stream moves.
+  - **The engine:** day by day, the frozen hourly physics with a multi-shock arrival rule.
+  - **The rest:** canonical day JSON, the seed of protocol section 3, and the chain
+    `d_k = SHA-256(d_{k-1} || day_k_json)` from `d_{-1} = SHA-256(C)`.
+- **The proof:** on the release world's 13-day scenarios, cells N, L, S1, S2 and S3, at least 20 exploratory
+  seeds, both arms, every `Outcome` field equals the frozen `release.engine.run`'s.
+- **Unsealed choices, recorded now and fixed at session 12's commit:** overlap rules, the warm-up, the day JSON
+  schema.
+
+**P5. The contest check, rehearsed (E) (plain: the browser verifies a past beacon round, derives the seed, runs
+the days and matches the published fingerprints).**
+- **`web/contest/`** embeds round 34052212 (`tests/beacon/fixtures/`) and a labelled test commit. **Never
+  R_C.**
+- **What it does:**
+  - verifies the round with `confirm_core.mjs`, which runs unchanged, its noble imports resolved by an import map
+    to vendored files;
+  - derives the seed;
+  - runs days 0..k in the worker;
+  - compares each `d_k` with native's fixture;
+  - shows a planted digest change as a mismatch;
+  - estimates 120 days' cost (about 31 s at 0.26 s a day, inferred, to be measured).
+- **The copy** says plainly what the floor form protects, and that once R_L is out anyone, the authors included,
+  can compute all 120 days at once: the hourly reveal is pacing, not secrecy. Only the target form hides the
+  future from the authors.
+
+**P6. Play (D) (plain: a store you run yourself, with SYNAPSE's advice shown to half of players by a coin flip
+before play, and nothing sent anywhere).** PR `feat/play`.
+- **`web/play/`:**
+  - **The game:** featured products, one day or a week. Demand is drawn from a local seed, the same for you, the
+    rule and SYNAPSE.
+  - **The advice:** `crypto.getRandomValues` decides it **before** the first decision. The draw is shown and
+    recorded, and no control can change it.
+  - **The engine:** `synapse_web/play.py` replays from hour 0 to each decision, with the frozen engine untouched.
+  - **SYNAPSE's advice** is computed on your own store's state, by a shadow copy fed your observations.
+  - **The results:** fill, waste and money side by side for you, the rule and SYNAPSE.
+  - **The words:** "one game is mostly luck; the 200-replicate comparison is in the proof", and SYNAPSE equals
+    the rule in most cells.
+  - **Pre-registered** (`web/play/REPORTS.md`, before release): what the player is shown, and the C6
+    exploratory plan for a future opt-in.
+- **The privacy detector:**
+  - **What it counts:** the test server counts every request after "Play ready", the worker's included. A second
+    local origin catches cross-origin plants. Playwright's request events are a third channel. Playwright's own
+    docs do not promise worker events per engine (checked), so the server is the primary counter.
+  - **Plants:** fetches planted from the page (`page.evaluate`) and from the worker (`worker.evaluate`), **with
+    the CSP off**, must be counted in all three engines. **With the CSP on** they must be blocked and the counter
+    stays 0. No plant code ships.
+  - **The CSP** is asserted separately on the page's and the worker script's responses (CSP3: a worker's policy
+    is its own, checked).
+- **Rules:** English-only, `lang="en"`, native controls; a keyboard-only Playwright run completes a game; an axe
+  check (MPL-2.0, allowed); chromatic tokens.
+
+**P7. One independent, sceptical review.** One fresh-context, read-only subagent, with a cap of 30 calls,
+checks A to F's evidence against Section 7. I check each finding in code before acting.
+
+**P8. The close.**
+- the record, with the scorecard P32 to P38, the final account and the return to Section 0;
+- new E-TP entries;
+- session 9's prompt, saved git-ignored;
+- the memory updated;
+- the record merged to `main`.
+
+**Stretch, only after A to F:**
+- G, the map's numbers recomputed in the browser from the attempt's committed parts, through the frozen merge
+  path;
+- the NumPy 2.4.4 wasm build, twice, compared.
+
+**Calendar (target 2026-12-22):** P0 and P1 on Dec 12 to 13; P2 on Dec 13 to 16; P3 on Dec 16; P4 and P5 on Dec 17
+to 19; P6 on Dec 18 to 20; P7 and P8 on Dec 21 to 22. If budget or parity fail by Dec 22, PLAN 9.3's tripwire
+holds: phone mode, precomputed days, every mismatch published.
+
+### Critical files
+
+- **New:** `web/` (engine, parity, budget, contest, play, tests, `_headers`, `vendor.lock.json`),
+  `scripts/web/` (fetch_vendor, build_manifest, serve, verify_served), `synapse_web/`, `synapse_contest/`,
+  `tests/kernel/test_exactness_closure.py`, `.github/workflows/web.yml`,
+  `docs/truth/log/session-08.md`. Plus one line in `kernel.yml`, and CLAUDE.md's E-TP entries.
+- **Reused unchanged:**
+  - `scripts/kernel/bench.py::measure`;
+  - `synapse_kernel.release.{engine.run, scenario.build_scenario, harness.scenarios, objective}`;
+  - `synapse_kernel.challengers.registry.build`;
+  - `synapse_kernel.proof.analysis.{analyse, assert_stream_pinned, bootstrap_seed}`;
+  - `scripts/beacon/confirm_core.mjs`;
+  - `synapse_kernel.release.integrity`;
+  - the beacon fixtures.
+- **Never touched:** every sealed file, freeze W and freeze C's files and closed trees, the blind-listed files
+  (`scripts/proof_map/**` included), and the confirmatory run's archive and record.
+
+### Verification, end to end
+
+- **Before every PR:**
+  - the four sealed checkers with `-I` and `scripts.audit.sealed_add_only`;
+  - `python -m scripts.verdict`, the bench's seven digests, and `python -m scripts.proof_map --check`;
+  - the touched suites;
+  - ruff and mypy on new Python;
+  - `gate_surface` and `doc_truth` before committing a workflow (E-TP-23).
+- **Browser:** `npx playwright test` in `web/` for chromium, firefox and webkit, on the laptop and in
+  `web.yml`. Every new check is shown failing on its plant before it is trusted.
+- **Merging:** each PR merges green on a head synced with `main`, CodeRabbit's pre-merge checks included. A red
+  that also fails on `main`'s head is named with evidence, and asked about.
+- **Acceptance map (prompt Section 7):**
+  - 1 parity: P2;
+  - 2 provenance: P2;
+  - 3 budget: P3;
+  - 4 Play: P6;
+  - 5 contest: P4 and P5;
+  - 6 guard: P1;
+  - 7 close: P7 and P8.
+
+### Premortem: it is 2026-12-22 and browser parity failed. Why? (most likely first)
+
+1. **A float reduction outside the measured paths.** One, such as the analysis's jackknife or BCa, may run
+   differently under NumPy 2.4.6 or wasm32 than under 2.4.4 on x86-64. The dry-run analysis check is the first
+   to exercise it. I trace the first differing value, and the 2.4.4 wasm build would tell version from platform.
+2. **Pyodide under a strict CSP.** It may need `'unsafe-eval'`, or WebKit may reject `'wasm-unsafe-eval'`.
+   Measured on day 1 of P2, then recorded and decided.
+3. **Firefox or WebKit installs, or CI timeouts.** Measured on day 1, with tests split and timeouts sized to
+   measured times.
+4. **Python 3.14 against 3.11 in pure Python:** float `sum()` (Neumaier, checked), and attributes filled late
+   (F-49, E-TP-11). Covered by the closure guard and the plants.
+5. **NaN payloads in a digest.** Wasm leaves NaN bits open (checked). Digests hash integers, `float.hex` and
+   JSON, and the guard refuses digesting float arrays' raw bytes.
+6. **Time.** Order A, B, F and C first, then E and D. The tripwire cuts in its fixed order.
+
+### The panel at the gate (each may block only with evidence or a failing case)
+
+| Role | Verdict | Condition |
+|---|---|---|
+| Domain Expert | passes | Play states the null and "you against both"; the contest follows PREREG-1 section 8 exactly |
+| Architect | passes | one kernel, unchanged; new code outside frozen trees; no bundler |
+| Adversary | passes, if | plants for byte, ulp, manifest, in-memory and network all fail closed; outside anchors are shown |
+| Verifier | passes, if | every check is shown failing first; parity is compared byte for byte, never by tolerance |
+| Operator at 3 a.m. | passes | nothing runs at a fixed hour; no server |
+| Release Engineer | passes | CI is pinned to 24.04 with its reason; downloads are pinned by sha256 |
+| Maintainer | passes | E-TP-34, plus each new trap as an entry |
+| Performance Engineer | not yet | the browser is measured in P3, not estimated |
+| Privacy reviewer | passes, if | zero requests after ready in three engines, and the CSP asserted on the page and the worker |
+| Craftsman | passes | small surfaces; no framework |
+| Player with ten minutes | not yet | a day in about 3 minutes, keyboard-only, measured in P6 |
+| Stranger who verifies | passes, if | commit id, SWHID, sealed sums and `verify_served` all checkable without trusting the page |
+| Sceptic | passes, if | the page says what it cannot prove (a hostile host) and what the floor form does not hide |
+
+### Research (prompt Section 3): done today, and what P0 to P2 finish
+
+**Checked today (2026-12-12), each from its primary page:**
+- Pyodide 314.0.8's deploy docs (the core files, the 200+ MB full distribution, self-hosting), its lockfile and
+  its release digests;
+- NumPy v2.4.4's own Pyodide workflow (cp312 only);
+- WebAssembly's `Nondeterminism.md` (NaN bits and relaxed SIMD only);
+- NEP 19 (stream compatibility for `bytes`, `integers` and `random` only; a C `long`'s width varies by platform);
+- Python 3.12's What's New (`sum()` now uses Neumaier summation for floats);
+- CSP3 (WD of 2026-12-08: a worker's own policy container; wasm compilation needs `'wasm-unsafe-eval'` or
+  `'unsafe-eval'`);
+- Playwright's network docs (no per-engine promise for worker request events; service workers are Chromium-only);
+- the arXiv abstracts:
+  - 2209.01874 (adherence-aware advice);
+  - 2607.00420 (553 workers randomised to no, free or constrained override; constrained beat free);
+  - 2602.12631 (OR-augmented LLMs beat either alone).
+
+**Snippet only so far:** pyodide-build's out-of-tree flow. **Recalled:** Schweitzer and Cachon 2000, Bostian,
+Holt and Smith 2008, Dietvorst, Simmons and Massey 2015. **Not yet identified:** the 2020 DSS study.
+
+**To finish in P0 to P2, each written into the record with its label and date:**
+- the parity reference points, measured the same way: Box2D 3.1's cross-platform determinism (session 3's
+  calibration), JAX and Random123's counter-based streams, and reproducible-builds independent rebuilds;
+- Pyodide in production: worker patterns (Pyodide docs, JupyterLite, PyScript), cold start and caching, SRI's
+  reach (fetch, scripts, import maps), and what a service worker needs for "offline after first load" (designed,
+  not built: session 9);
+- whether Pyodide's NumPy wheel uses wasm SIMD, and Emscripten's musl libm against glibc and UCRT outside the
+  exact paths;
+- Play's science, from primary texts;
+- how commit-and-reveal beacon designs are presented elsewhere;
+- session 9's prompt craft (the Notion library).
+
+### The scorecard rows this session fills (end of session; starts recorded at P0)
+
+| Row | What it measures | Starts at |
+|---|---|---|
+| P32 | parity across engines | Node only (S5-M-21, S6-M-33) |
+| P33 | provenance of the browser's code | none |
+| P34 | budget: cold, warm, phone | Node's 0.26 s a day |
+| P35 | privacy in Play | no Play |
+| P36 | fairness of Play's randomisation | no Play |
+| P37 | the contest check (C4) | no contest program |
+| P38 | the guard's coverage | `release/` only, directory-scoped |
+
+Each row records its end, its evidence and a verdict. "Beyond" is claimed only when measured the same way as the
+reference.
+
+### Rules held throughout
+
+- **The attempt boundary:** R_C's signature is never read. The one exception is G's sanctioned recompute, from
+  the committed parts.
+- **Nothing frozen, sealed or blind-listed changes.**
+- **Every `gh` call and push** uses `GH_TOKEN="$(gh auth token --user Praneshrajan137)"`, per command, never
+  printed.
+- **Never committed:** the session prompts, `.kiro/settings/`, `.gl_scratch/`.
+- **Subagents:** at most two, with call caps.
+- **Waits:** one background timer for any wait; never polling PR CI.
+- **Downloads:** each recorded with its source, version, size and sha256.
+- **Pauses:** I stop only at the prompt's pauses 2 to 7: any frozen or blind-listed change, any R_C read, any
+  network path in Play, accounts or money, outside messages, and others' PRs (#132, #114, #89, #122, #123, #126).
