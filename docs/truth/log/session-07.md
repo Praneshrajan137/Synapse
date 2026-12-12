@@ -2011,7 +2011,8 @@ Revised 2026-12-12: P31 now reads **level by stand-in (S7-D-18)**; see "Stage E,
     - it read only `docs/truth/proof/map/PROOF.md` at `933861f` (blob `6e608c2...`, the Software
       Heritage content `swh:1:cnt:6e608c2beb9daa36249d12c86301d97bbc60f3be`), in one read and one
       tool call;
-    - "within a minute" was imposed as the first answer, in about 150 words at most;
+    - "within a minute" was imposed in two ways: the first answer, with no second look, in about 150
+      words at most (what a person says aloud in a minute), and the run's elapsed time, measured below;
     - the prompt named no finding and no claim.
   - **Its answer, verbatim:**
     1. "Before the test, they wrote down three promises about software that orders stock for a
@@ -2037,7 +2038,13 @@ Revised 2026-12-12: P31 now reads **level by stand-in (S7-D-18)**; see "Stage E,
       anywhere ... not by the amount they had set in advance" states the other. Read word for word,
       "never worse" overstates the page, and this question would fail, giving 2 of 3.
     - how to check: pass, with all three elements;
-    - 139 words in the three answers (measured with `wc -w`), within the bound.
+    - 139 words in the three answers (measured with `wc -w`), within the 150-word bound;
+    - elapsed time 11.7 s for the stand-in's whole run, reading and answering, in one tool call
+      (measured: the agent harness's `duration_ms: 11700` for that run), within the minute.
+
+      A model's elapsed time does not show that a person could take the page in within a minute. That
+      part of the condition, about a human reader, stays unmeasured, as the human read itself does.
+      CodeRabbit's review of #161 asked for the word bound and the time to be told apart.
 
     **Overall: pass, as scored above.** On the word-for-word reading of the second answer it would be
     2 of 3. The criteria did not say which reading applies, so both are recorded. CodeRabbit's review
@@ -2051,7 +2058,8 @@ Revised 2026-12-12: P31 now reads **level by stand-in (S7-D-18)**; see "Stage E,
     explain these terms in its own layer.
 - **Stage E's acceptance, revised:**
   - **Met under S7-D-18:** the page comes from the blind words, the proxy is labelled, and a stand-in
-    for the cold reader answered all three questions within the bound.
+    for the cold reader answered all three questions in 11.7 s and 139 words, both within their
+    bounds. Whether a person could do it within a minute is not measured by a model.
   - **Against the original wording,** one person who did not see the work, the human cold read is
     still undone.
   - So this entry revises the scorecard's **P31** row above, which read "Behind": P31 now reads
