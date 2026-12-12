@@ -30,9 +30,7 @@ export function RejectForm({ onCancel, onSubmit, pending }: RejectFormProps) {
       aria-label="Reject reason form"
     >
       <label className="block">
-        <span className="block text-2xs uppercase tracking-wide text-ink-muted">
-          Reason for rejection
-        </span>
+        <span className="block text-xs text-ink-muted">Reason for rejection</span>
         <textarea
           value={reason}
           onChange={(e) => {
@@ -45,11 +43,11 @@ export function RejectForm({ onCancel, onSubmit, pending }: RejectFormProps) {
           placeholder="why is the proposed action being rejected?"
           aria-invalid={error !== null}
           aria-describedby={error ? errorId : undefined}
-          className="mt-1 block w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus-visible:shadow-focus focus-visible:outline-none aria-[invalid=true]:border-signal-danger"
+          className="mt-1 block w-full rounded-md border border-border-strong bg-surface-sunken px-3 py-2 text-sm text-ink placeholder:text-ink-subtle aria-[invalid=true]:border-fault"
         />
       </label>
       {error && (
-        <div id={errorId} role="alert" className="text-xs text-confidence-risk">
+        <div id={errorId} role="alert" className="text-xs text-fault-fg">
           {error}
         </div>
       )}

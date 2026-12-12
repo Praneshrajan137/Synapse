@@ -9,6 +9,10 @@ import { useTranslation } from "react-i18next";
  * perceive→decide loop alive, and how many decisions has the system convened on
  * its own? The self-initiated count is the honest headline of the autonomy
  * story. Renders "autonomy unknown" on a failed read — never a healthy lie.
+ *
+ * ADR-066: a running sensor is a normal state, so it is neutral and still (the
+ * ⟳ glyph and the word carry it); a stopped sensor or a degraded read runs on
+ * reduced information, so it is degraded and marked ▲.
  */
 export function AutonomyStrip({ className }: { readonly className?: string }) {
   const { t } = useTranslation("common");
@@ -20,14 +24,17 @@ export function AutonomyStrip({ className }: { readonly className?: string }) {
   });
 
   if (view.kind === "loading") {
-    return <div className={cn("h-6 w-40 animate-pulse rounded bg-surface-raised", className)} />;
+    // A static placeholder: no shimmer, no pulse (ADR-066 3.5).
+    return <div className={cn("h-6 w-40 rounded bg-surface-sunken", className)} />;
   }
 
   if (view.kind === "unknown") {
     return (
       <p
-        className={cn("flex items-center gap-1.5 text-xs font-medium", className)}
-        style={{ color: "var(--syn-state-degraded)" }}
+        className={cn(
+          "flex items-center gap-1.5 text-xs font-semibold text-degraded-fg",
+          className,
+        )}
       >
         <span aria-hidden>▲</span>
         {t("autonomy.unknown")}
@@ -39,22 +46,22 @@ export function AutonomyStrip({ className }: { readonly className?: string }) {
   return (
     <div className={cn("flex items-center gap-3 text-xs", className)}>
       <span
-        className="flex items-center gap-1.5 font-medium"
-        style={{ color: running ? "var(--syn-accent)" : "var(--syn-state-degraded)" }}
+        className={cn(
+          "flex items-center gap-1.5 font-semibold",
+          running ? "text-ink-muted" : "text-degraded-fg",
+        )}
       >
-        <span aria-hidden className={running ? "animate-breathe" : ""}>
-          {running ? "⟳" : "▲"}
-        </span>
+        <span aria-hidden>{running ? "⟳" : "▲"}</span>
         {running ? t("autonomy.sensor.running") : t("autonomy.sensor.stopped")}
       </span>
       <span className="text-ink-muted">
-        <span className="font-display font-medium tabular-nums text-ink">
+        <span className="font-semibold tabular-nums text-ink">
           {view.decisionsTriggered === null ? "—" : fmt.compact(view.decisionsTriggered)}
         </span>{" "}
         {t("autonomy.self_initiated").toLowerCase()}
       </span>
       {view.degraded && (
-        <span style={{ color: "var(--syn-state-degraded)" }} title={t("autonomy.unknown_detail")}>
+        <span className="text-degraded-fg" title={t("autonomy.unknown_detail")}>
           {t("posture.degraded").toLowerCase()}
         </span>
       )}

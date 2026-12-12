@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://synapse.local/schema/dtcg-tokens.schema.json",
-  "title": "SYNAPSE Chromatic token file (W3C DTCG subset)",
-  "description": "Design Tokens Community Group format subset. A node is either a token (has $value) or a group (nested nodes). $value is an OKLCH literal, a {reference}, a theme object, or a scalar for non-color tokens.",
+  "title": "SYNAPSE Chromatic token file (W3C DTCG subset), Chromatic v3.0.0",
+  "description": "Design Tokens Community Group format subset. A node is either a token (has $value) or a group (nested nodes). $value is an OKLCH literal, a {reference}, a number, a number array (cubicBezier), or a theme object. A theme object names light and dark and may name light-hc and dark-hc (ADR-066: four governed themes); dist resolves all four for every token (INV-CLR-001). tests/contract.test.mjs reads themeValue's keys from this file.",
   "type": "object",
   "properties": {
     "$schema": { "type": "string" },
@@ -16,14 +16,20 @@
         { "$ref": "#/definitions/group" }
       ]
     },
+    "leaf": {
+      "oneOf": [
+        { "type": "string" },
+        { "type": "number" },
+        { "type": "array", "items": { "type": "number" } }
+      ]
+    },
     "token": {
       "type": "object",
       "required": ["$value"],
       "properties": {
         "$value": {
           "oneOf": [
-            { "type": "string" },
-            { "type": "number" },
+            { "$ref": "#/definitions/leaf" },
             { "$ref": "#/definitions/themeValue" }
           ]
         },
@@ -40,8 +46,10 @@
       "required": ["light", "dark"],
       "additionalProperties": false,
       "properties": {
-        "light": { "type": ["string", "number"] },
-        "dark": { "type": ["string", "number"] }
+        "light": { "$ref": "#/definitions/leaf" },
+        "dark": { "$ref": "#/definitions/leaf" },
+        "light-hc": { "$ref": "#/definitions/leaf" },
+        "dark-hc": { "$ref": "#/definitions/leaf" }
       }
     },
     "group": {

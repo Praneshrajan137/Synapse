@@ -1,28 +1,38 @@
-import { Pulse, beatPeriodMs } from "@ds/compounds/Pulse";
+import { Pulse } from "@ds/compounds/Pulse";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-describe("beatPeriodMs — calm, bounded cadence", () => {
-  it("rests slowly when idle", () => {
-    expect(beatPeriodMs(0)).toBe(2600);
-    expect(beatPeriodMs(-5)).toBe(2600);
-    expect(beatPeriodMs(Number.NaN)).toBe(2600);
-  });
-
-  it("speeds up with load but never strobes (floor 900ms)", () => {
-    expect(beatPeriodMs(120)).toBe(900);
-    expect(beatPeriodMs(1000)).toBe(900); // clamped
-    expect(beatPeriodMs(60)).toBeGreaterThan(900);
-    expect(beatPeriodMs(60)).toBeLessThan(2600);
-  });
-
-  it("is monotonic decreasing in rate", () => {
-    let prev = Number.POSITIVE_INFINITY;
-    for (let r = 0; r <= 120; r += 10) {
-      const p = beatPeriodMs(r);
-      expect(p).toBeLessThanOrEqual(prev);
-      prev = p;
+describe("Pulse holds still (ADR-066 3.5)", () => {
+  it("carries no animation: nothing in the dial loops or breathes", () => {
+    const { container } = render(
+      <Pulse rate={60} confidence={0.88} tierMix={{ tier_1: 3, tier_4: 1 }} />,
+    );
+    for (const el of Array.from(container.querySelectorAll("*"))) {
+      expect(el.getAttribute("class") ?? "", el.tagName).not.toMatch(/\banimate-/);
+      expect((el as HTMLElement).style?.animation ?? "", el.tagName).toBe("");
     }
+  });
+
+  it("looks the same at idle and under load: the rate is text, not motion", () => {
+    const idle = render(<Pulse rate={0} confidence={0.9} />).container.innerHTML;
+    const busy = render(<Pulse rate={120} confidence={0.9} />).container.innerHTML;
+    // Only the numeral and the label change; the dial's structure is identical.
+    expect(idle.replace(/\d+/g, "N")).toBe(busy.replace(/\d+/g, "N"));
+  });
+});
+
+describe("Pulse confidence colour is a step at the 0.80 gate (ADR-066 3.3)", () => {
+  it("is attention below the gate, neutral at or above it, unknown with no signal", () => {
+    const role = (confidence: number | null): string | null =>
+      render(<Pulse rate={1} confidence={confidence} />)
+        .getAllByRole("img")
+        .at(-1)
+        ?.getAttribute("data-confidence-role") ?? null;
+    expect(role(0.5)).toBe("attention");
+    expect(role(0.79)).toBe("attention");
+    expect(role(0.8)).toBe("neutral");
+    expect(role(1)).toBe("neutral");
+    expect(role(null)).toBe("unknown");
   });
 });
 

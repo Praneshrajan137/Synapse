@@ -102,6 +102,26 @@ describe("Cockpit — escalation-arrival live region (Req 9.3)", () => {
   });
 });
 
+// ─── The pending count's colour (ADR-066 3.1) ───────────────────────────────
+
+describe("Cockpit — the pending count says a person is needed", () => {
+  // The badge's markup (class or data attribute) names its role, so the
+  // assertion reads the meaning rather than one particular class.
+  it("reads as attention, never fault, while an escalation waits", () => {
+    seedEscalation();
+    render(withQueryClient(<Cockpit />));
+    const badge = screen.getByLabelText("1 pending escalations");
+    expect(badge.outerHTML).toMatch(/attention/);
+    expect(badge.outerHTML).not.toMatch(/fault|danger/);
+  });
+
+  it("carries no meaning colour when nothing waits", () => {
+    render(withQueryClient(<Cockpit />));
+    const badge = screen.getByLabelText("0 pending escalations");
+    expect(badge.outerHTML).not.toMatch(/attention|fault|danger|verified/);
+  });
+});
+
 // ─── Degradation (Req 9.3) ───────────────────────────────────────────────────
 
 describe("DegradedBanner — degradation live region (Req 9.3)", () => {

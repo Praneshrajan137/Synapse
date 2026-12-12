@@ -1,33 +1,24 @@
-import { type ChromaticTheme, confidenceColor, confidenceZone } from "@lib/chromatics";
+import { confidenceRole, confidenceZone } from "@lib/chromatics";
 import { cn } from "@lib/cn";
 import type { Tier } from "@lib/confidence";
-import { motion, useReducedMotion } from "framer-motion";
 import { useMemo } from "react";
 
 /**
- * Pulse — the Cortex's ambient heartbeat. The firehose rendered as *weather*,
- * not a feed (SENSORIUM P2: two clocks).
+ * Pulse - the decision rate, the agents' aggregate confidence and the tier mix, as one
+ * dial.
  *
- * The system decides ≥80 % of cases in <100 ms; no human can or should read
- * that stream item-by-item. So the Pulse encodes the *aggregate* pre-
- * attentively:
- *   • BEAT cadence  — the live decision rate (calm by construction; never
- *     strobes — it is bounded to a restful range).
- *   • COLOUR TEMP   — the rolling aggregate confidence, on the gate-anchored
- *     OKLCH diverging scale with VSUP suppression: a confident system glows a
- *     cool, saturated teal; a doubtful one drains toward a warm, desaturated
- *     red exactly at the I-5 gate (P5 — confidence rendered, not labelled).
- *   • RING TEXTURE  — the tier mix (Tier-1 reflex vs the rare heavy Tier-4
- *     deliberation), as a segmented arc.
+ * ADR-066 3.5: motion says what changed or what needs a person, and then stops. This
+ * dial used to breathe forever, even at "no signal", so a still system looked busy. It
+ * is static now: the numerals and the zone word carry the state, and the ring shows the
+ * tier mix.
  *
- * Quiet by default (P3): at rest the halo is faint and the breath is slow.
- * Colour is rationed — it intensifies only as confidence and load demand
- * attention.
+ * ADR-066 3.3: confidence colour is a step, not a gradient. Below the 0.80 gate the
+ * ring takes the attention colour, because a person decides there. At or above the gate
+ * it is neutral, because an agent's own estimate is not assurance. With no signal it is
+ * the unknown border. Nothing is green.
  *
- * Accessibility: a single `role="img"` with a full-sentence label; the rate,
- * confidence %, and zone word are ALSO rendered as text (colour is never the
- * sole channel — INV-CLR-011). `prefers-reduced-motion` removes the breath
- * entirely and the static ring + numerals carry all the information (FE-P6).
+ * Accessibility: one `role="img"` with a full-sentence label. The rate, the percentage
+ * and the zone word are also rendered as text (INV-CLR-011).
  */
 
 const TIER_ORDER: readonly Tier[] = ["tier_1", "tier_2", "tier_3", "tier_4"];
@@ -44,19 +35,15 @@ const ZONE_WORD = {
   autonomous: "autonomous",
 } as const;
 
+/** The ring's colour by confidence role (ADR-066 3.3). */
+const ROLE_STROKE = {
+  attention: "rgb(var(--color-attention-base))",
+  neutral: "rgb(var(--color-text-secondary))",
+  unknown: "rgb(var(--color-border-strong))",
+} as const;
+
 const RING_RADIUS = 44;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
-
-/**
- * Map a decision rate (per minute) to a calm beat period in ms. Bounded so the
- * Pulse is restful at idle and never strobes under load: 0/min → 2600 ms,
- * ramping linearly to 120/min → 900 ms, then held.
- */
-export function beatPeriodMs(ratePerMin: number): number {
-  if (!Number.isFinite(ratePerMin) || ratePerMin <= 0) return 2600;
-  const clamped = Math.min(ratePerMin, 120);
-  return Math.round(2600 - (clamped / 120) * (2600 - 900));
-}
 
 function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -68,27 +55,16 @@ export interface PulseProps {
   readonly rate: number;
   /** Rolling aggregate confidence in [0,1], or null when no decisions yet. */
   readonly confidence: number | null;
-  /** Count of recent decisions per tier — drives the ring texture. */
+  /** Count of recent decisions per tier: drives the ring segments. */
   readonly tierMix?: Partial<Record<Tier, number>> | undefined;
-  /** Theme for the OKLCH scale. Defaults to dark (ops-centre default). */
-  readonly theme?: ChromaticTheme | undefined;
   readonly className?: string | undefined;
 }
 
-export function Pulse({ rate, confidence, tierMix, theme = "dark", className }: PulseProps) {
-  const reduced = useReducedMotion() ?? false;
-
+export function Pulse({ rate, confidence, tierMix, className }: PulseProps) {
   const hasSignal = confidence !== null && Number.isFinite(confidence);
   const conf = hasSignal ? clamp01(confidence as number) : 0;
   const zone = hasSignal ? confidenceZone(conf) : null;
-  const period = beatPeriodMs(rate);
-
-  // The pulse colour: gate-anchored diverging scale + VSUP. When there is no
-  // signal we stay on the quiet neutral base — never a fake confident glow.
-  const pulseColor = hasSignal
-    ? confidenceColor(conf, { theme, vsup: true })
-    : "var(--syn-neutral-mix)";
-  const haloColor = `color-mix(in oklab, ${pulseColor} 22%, transparent)`;
+  const stroke = ROLE_STROKE[hasSignal ? confidenceRole(conf) : "unknown"];
 
   const arcs = useMemo(() => {
     const counts = TIER_ORDER.map((t) => Math.max(0, tierMix?.[t] ?? 0));
@@ -109,49 +85,32 @@ export function Pulse({ rate, confidence, tierMix, theme = "dark", className }: 
   const zoneWord = zone ? ZONE_WORD[zone] : null;
   const ariaLabel =
     hasSignal && zoneWord
-      ? `System pulse: ${ratePretty} decisions per minute, aggregate confidence ${pct} percent — ${zoneWord}.`
+      ? `System pulse: ${ratePretty} decisions per minute, aggregate confidence ${pct} percent \u2014 ${zoneWord}.`
       : `System pulse: ${ratePretty} decisions per minute, no confidence signal yet.`;
 
   return (
     <figure
-      className={cn("relative isolate flex aspect-square w-full max-w-[260px] flex-col", className)}
+      className={cn("relative flex aspect-square w-full max-w-[260px] flex-col", className)}
       role="img"
       aria-label={ariaLabel}
+      data-confidence-role={hasSignal ? confidenceRole(conf) : "unknown"}
     >
-      {/* Breathing halo — the systole. Faint at rest; intensifies with confidence. */}
-      <motion.div
-        aria-hidden="true"
-        className="absolute left-1/2 top-1/2 -z-10 size-[62%] -translate-x-1/2 -translate-y-1/2 rounded-full blur-xl"
-        style={{ background: haloColor }}
-        initial={false}
-        animate={
-          reduced ? { scale: 1, opacity: 0.6 } : { scale: [1, 1.08, 1], opacity: [0.5, 0.85, 0.5] }
-        }
-        transition={
-          reduced
-            ? { duration: 0 }
-            : { duration: period / 1000, repeat: Number.POSITIVE_INFINITY, ease: "easeInOut" }
-        }
-      />
-
-      {/* Tier-mix ring (texture) + confidence arc (the live colour). */}
       <svg
         className="size-full"
         viewBox="0 0 100 100"
         preserveAspectRatio="xMidYMid meet"
         aria-hidden="true"
       >
-        {/* Quiet base ring — always present so the dial reads even at idle. */}
+        {/* The base ring is always present, so the dial reads even with no decisions. */}
         <circle
           cx={50}
           cy={50}
           r={RING_RADIUS}
           fill="none"
           className="stroke-border"
-          strokeOpacity={0.5}
           strokeWidth={2}
         />
-        {/* Tier-mix arcs. Absent → the base ring alone communicates "idle". */}
+        {/* Tier-mix segments. None means no decisions in the window. */}
         {arcs?.map((a) => (
           <circle
             key={a.tier}
@@ -167,32 +126,25 @@ export function Pulse({ rate, confidence, tierMix, theme = "dark", className }: 
             transform="rotate(-90 50 50)"
           />
         ))}
-        {/* Inner confidence disc — the colour temperature of the whole system. */}
-        <circle cx={50} cy={50} r={30} fill={haloColor} />
+        {/* The confidence ring: attention below the gate, neutral at or above it. */}
         <circle
           cx={50}
           cy={50}
           r={30}
-          fill="none"
-          stroke={pulseColor}
-          strokeOpacity={hasSignal ? 0.9 : 0.4}
-          strokeWidth={1.5}
+          className="fill-surface-sunken"
+          stroke={stroke}
+          strokeWidth={hasSignal ? 2 : 1.5}
         />
       </svg>
 
-      {/* Center readout — colour is never the sole channel (INV-CLR-011). */}
+      {/* The readout: colour is never the only channel (INV-CLR-011). */}
       <figcaption className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="font-mono text-3xl font-semibold tabular-nums leading-none text-ink">
+        <span className="text-3xl font-semibold tabular-nums leading-none text-ink">
           {ratePretty}
         </span>
-        <span className="mt-0.5 text-2xs uppercase tracking-wider text-ink-subtle">dec / min</span>
+        <span className="mt-0.5 text-xs text-ink-subtle">dec / min</span>
         <span className="mt-2 inline-flex items-center gap-1.5 text-xs">
-          <span
-            className="size-2 rounded-full"
-            style={{ background: pulseColor }}
-            aria-hidden="true"
-          />
-          <span className="font-mono tabular-nums text-ink">{pct !== null ? `${pct}%` : "—"}</span>
+          <span className="tabular-nums text-ink">{pct !== null ? `${pct}%` : "\u2014"}</span>
           <span className="text-ink-muted">{zone ? ZONE_WORD[zone] : "no signal"}</span>
         </span>
       </figcaption>

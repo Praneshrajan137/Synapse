@@ -26,7 +26,7 @@ export function EscalationQueue({ entries, activeId, onSelect }: EscalationQueue
 
   return (
     <aside aria-label="Escalation queue" className="syn-card flex h-full flex-col overflow-hidden">
-      <header className="border-b border-border px-3 py-2 text-2xs uppercase tracking-wide text-ink-muted">
+      <header className="border-b border-border px-3 py-2 text-xs text-ink-muted">
         Queue · {entries.filter((e) => e.status === "pending").length} pending
       </header>
       <ul className="flex-1 divide-y divide-border overflow-auto">
@@ -44,29 +44,30 @@ export function EscalationQueue({ entries, activeId, onSelect }: EscalationQueue
                 onClick={() => onSelect(entry.id)}
                 aria-current={isActive ? "true" : undefined}
                 className={cn(
-                  "flex w-full flex-col gap-1 px-3 py-2 text-left transition-colors duration-fast ease-standard",
-                  isActive ? "bg-surface-raised" : "hover:bg-surface-raised/60",
+                  "flex w-full flex-col gap-1 px-3 py-2 text-left transition-colors duration-feedback ease-standard",
+                  isActive ? "bg-interactive-subtle" : "syn-hover",
                   isActed && "opacity-50",
                 )}
               >
                 <div className="flex items-center gap-2">
                   {!isActed && (
-                    // Urgency is FREQUENCY (ADR-044): the pending beacon beats
-                    // at half the ambient breath. The "pending" state also
-                    // reads from sort order + the queue header count, so a
-                    // frozen dot under reduced motion loses nothing.
+                    // A pending case means a person is needed (attention, not
+                    // fault). Its dot pulses three times on arrival
+                    // (motion.attention, 4.5 s) and then holds still; the sort
+                    // order and the queue header count carry "pending" without
+                    // it, so reduced motion loses nothing.
                     <span
-                      className="size-1.5 shrink-0 animate-urgent-pulse rounded-full bg-signal-danger"
+                      className="size-1.5 shrink-0 animate-attention rounded-full bg-attention"
                       aria-hidden
                     />
                   )}
-                  <span className="font-mono text-2xs text-ink-muted">
+                  <span className="font-mono text-xs text-ink-muted">
                     {fmt.shortId(msg.decision_id)}
                   </span>
                   {msg.tier && <TierBadge tier={msg.tier} />}
                   <ConfidenceChip value={msg.confidence} />
                 </div>
-                <div className="text-2xs text-ink-subtle">
+                <div className="text-xs text-ink-subtle">
                   {fmt.relativeTime(new Date(entry.received_at).toISOString())}
                   {msg.violations.length > 0 &&
                     ` • ${msg.violations.length} violation${msg.violations.length === 1 ? "" : "s"}`}

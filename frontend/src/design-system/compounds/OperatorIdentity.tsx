@@ -18,10 +18,10 @@ export function OperatorIdentity() {
 
   return (
     <div className="flex items-center gap-2" aria-label="Operator identity">
-      <Badge tone="success">{role.toUpperCase()}</Badge>
+      <Badge tone="neutral">{role.toUpperCase()}</Badge>
       {identityRef && (
         <span
-          className="font-mono text-2xs text-ink-muted"
+          className="font-mono text-xs text-ink-muted"
           title="Vault token reference"
           aria-label="Vault token reference"
         >

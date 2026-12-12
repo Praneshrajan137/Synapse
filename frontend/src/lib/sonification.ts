@@ -1,11 +1,9 @@
-import { beatPeriodMs } from "@ds/compounds/Pulse";
-
 /**
  * Ambient sonification of the Cortex pulse (SENSORIUM §5.4 — stretch).
  *
  * A control room you can HEAR lets the operator look away. A barely-audible
  * tick whose pitch tracks aggregate confidence and whose rhythm tracks the
- * decision cadence (the visual Pulse, sonified). Strictly opt-in and OFF by
+ * decision cadence. Strictly opt-in and OFF by
  * default; silence is the healthy state, and starting requires a user gesture
  * (Web Audio autoplay policy + courtesy). It must NEVER be required to operate
  * the system — full parity with the visual + textual channels.
@@ -20,9 +18,16 @@ export function confidenceToFrequency(confidence: number): number {
   return Math.round(200 + c * 400);
 }
 
-/** Decision rate (per minute) → beat interval (ms). Shares the Pulse cadence. */
+/**
+ * Decision rate (per minute) to beat interval (ms): restful at idle and never a
+ * strobe under load. 0/min is 2600 ms, ramping linearly to 900 ms at 120/min, then
+ * held. The visual Pulse no longer beats, because motion never loops (ADR-066 3.5),
+ * so this cadence is heard and never seen.
+ */
 export function rateToIntervalMs(ratePerMin: number): number {
-  return beatPeriodMs(ratePerMin);
+  if (!Number.isFinite(ratePerMin) || ratePerMin <= 0) return 2600;
+  const clamped = Math.min(ratePerMin, 120);
+  return Math.round(2600 - (clamped / 120) * (2600 - 900));
 }
 
 export interface PulseSignal {

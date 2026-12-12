@@ -153,12 +153,7 @@ export function ParetoParallel({
             >
               <title>{`${a.label} objective weight`}</title>
             </rect>
-            <text
-              x={a.x}
-              y={12}
-              textAnchor="middle"
-              className="fill-ink-muted text-[8px] uppercase tracking-wide"
-            >
+            <text x={a.x} y={12} textAnchor="middle" className="fill-ink-muted text-xs">
               {a.label}
             </text>
           </g>
@@ -184,7 +179,7 @@ export function ParetoParallel({
             <polyline
               points={polyline(kneeRow)}
               fill="none"
-              className="stroke-accent"
+              className="stroke-ink"
               strokeWidth={2.5}
               strokeLinejoin="round"
             />
@@ -203,10 +198,10 @@ export function ParetoParallel({
         )}
       </svg>
 
-      <figcaption className="flex flex-wrap items-center justify-between gap-2 text-2xs text-ink-muted">
+      <figcaption className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
         <span>
           {front.length} non-dominated candidate{front.length === 1 ? "" : "s"} · chosen solution
-          (knee) in <span className="font-medium text-accent">bold</span>
+          (knee) in <span className="font-semibold text-ink">bold</span>
         </span>
       </figcaption>
 

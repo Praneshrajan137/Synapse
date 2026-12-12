@@ -9,6 +9,10 @@ import { useTranslation } from "react-i18next";
  *   - a stalled sim clock renders a degraded state, never healthy vitals;
  *   - an unreachable world says so, never a fabricated snapshot;
  *   - the world is ALWAYS labeled synthetic (it is a simulation, not commerce).
+ *
+ * ADR-066 3.7: a vital outside its limit is attention; every other vital is
+ * neutral. A stalled or unreachable world runs on reduced information, so it is
+ * degraded and marked ▲.
  */
 export function WorldVitals({ worlds }: { readonly worlds: ReadonlyArray<WorldVital> }) {
   const { t } = useTranslation("common");
@@ -22,25 +26,19 @@ export function WorldVitals({ worlds }: { readonly worlds: ReadonlyArray<WorldVi
       {worlds.map((w) => (
         <div key={w.city} className="syn-card px-4 py-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-medium capitalize text-ink">{w.city}</span>
+            <span className="font-semibold capitalize text-ink">{w.city}</span>
             {w.synthetic && <SyntheticBadge />}
           </div>
 
           {w.kind === "unreachable" && (
-            <p
-              className="mt-2 flex items-center gap-1.5 text-xs font-medium text-state-degraded"
-              style={{ color: "var(--syn-state-degraded)" }}
-            >
+            <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-degraded-fg">
               <span aria-hidden>▲</span>
               {t("world.unreachable")}
             </p>
           )}
 
           {w.kind === "stalled" && (
-            <p
-              className="mt-2 flex items-center gap-1.5 text-xs font-medium"
-              style={{ color: "var(--syn-state-degraded)" }}
-            >
+            <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-degraded-fg">
               <span aria-hidden>▲</span>
               {t("world.clock_stalled")}
             </p>
@@ -80,7 +78,7 @@ export function WorldVitals({ worlds }: { readonly worlds: ReadonlyArray<WorldVi
                   value={w.skuCount === null ? "—" : `${fmt.compact(w.skuCount)} SKU`}
                 />
               </dl>
-              <p className="mt-2 text-2xs text-ink-subtle">{t("world.synthetic_note")}</p>
+              <p className="mt-2 text-xs text-ink-subtle">{t("world.synthetic_note")}</p>
             </>
           )}
         </div>
@@ -100,12 +98,12 @@ function Vital({
 }) {
   return (
     <div className="flex flex-col">
-      <dt className="text-2xs uppercase tracking-wide text-ink-subtle">{label}</dt>
+      <dt className="text-xs text-ink-subtle">{label}</dt>
       <dd
         className={
           tone === "warn"
-            ? "font-medium tabular-nums text-signal-warning"
-            : "font-medium tabular-nums text-ink"
+            ? "font-semibold tabular-nums text-attention-fg"
+            : "font-semibold tabular-nums text-ink"
         }
       >
         {value}

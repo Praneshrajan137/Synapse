@@ -10,7 +10,7 @@ import type { City } from "@domain/primitives";
 import { type RoutePlan, RoutePlanSchema } from "@domain/route-plan";
 import { type TwinDivergenceEvent, TwinDivergenceEventSchema } from "@domain/twin-state";
 import type { ZodIssue } from "zod";
-import { type WsMultiplex, createWsMultiplex } from "./ws-multiplex";
+import { type SocketEvidence, type WsMultiplex, createWsMultiplex } from "./ws-multiplex";
 
 // Typed wrapper around the WS multiplex pointed at /ws/firehose.
 // Server envelope: { topic, seq, ts, payload }. We unwrap and Zod-validate
@@ -85,10 +85,39 @@ export interface FirehoseRejection {
   readonly reason: string;
 }
 
+/**
+ * The feed's evidence for the status line (`lib/watch.ts`): the socket's, plus what
+ * the envelopes said. The gateway sends a heartbeat metric only on the paths where its
+ * Kafka consumer is missing or failed to start (`api/routers/firehose.py`), so one is
+ * the gateway saying it has no event stream; the next data event says it has one again.
+ */
+interface FeedEvidence {
+  /** When the last data event arrived that is not the gateway's heartbeat. */
+  readonly lastEventAt: number | null;
+  /** When the last decision arrived. */
+  readonly lastDecisionAt: number | null;
+  /** A gateway heartbeat has arrived since the last data event. */
+  readonly noEventStream: boolean;
+}
+
+export interface FirehoseEvidence extends SocketEvidence, FeedEvidence {}
+
+/** The gateway's heartbeat metric: `{ city, type: "heartbeat" }`. */
+export function isGatewayHeartbeat(payload: unknown): boolean {
+  return (
+    typeof payload === "object" &&
+    payload !== null &&
+    "type" in payload &&
+    payload.type === "heartbeat"
+  );
+}
+
 export interface FirehoseClient {
   state: WsMultiplex["state"];
   onState: WsMultiplex["onState"];
   close: WsMultiplex["close"];
+  /** The feed's evidence now; a new object each time it changes. */
+  evidence(): FirehoseEvidence;
   on<C extends FirehoseChannel>(channel: C, listener: FirehoseListener<C>): () => void;
   /**
    * Subscribe to payload rejections; returns the unsubscribe. A rejected frame
@@ -102,6 +131,8 @@ export interface CreateFirehoseOptions {
   readonly topics: ReadonlyArray<FirehoseChannel>;
   readonly city: City;
   readonly sinceSeq?: number | undefined;
+  /** The clock that stamps the evidence; `Date.now` by default. */
+  readonly now?: (() => number) | undefined;
 }
 
 /** The first schema issue as `path: message`, which is what a rejection reports. */
@@ -122,11 +153,43 @@ export function createFirehose(opts: CreateFirehoseOptions): FirehoseClient {
     if (opts.sinceSeq) params.set("since_seq", String(opts.sinceSeq));
     return `${proto}://${host}/ws/firehose?${params.toString()}`;
   };
-  const mux = createWsMultiplex({ url, heartbeatMs: 20_000 });
+  const now = opts.now ?? (() => Date.now());
+  const mux = createWsMultiplex({ url, heartbeatMs: 20_000, now });
   const rejectionListeners = new Set<(rejection: FirehoseRejection) => void>();
+
+  // What the envelopes said, recorded once per envelope rather than once per listener.
+  // The wildcard sees only envelopes that passed dedupe.
+  let feed: FeedEvidence = { lastEventAt: null, lastDecisionAt: null, noEventStream: false };
+  mux.on("*", (parsedEnvelope) => {
+    const envelope = parsedEnvelope as { kind?: string; topic?: string; payload?: unknown };
+    if (envelope.kind !== "envelope") return;
+    if (envelope.topic === "metric" && isGatewayHeartbeat(envelope.payload)) {
+      if (!feed.noEventStream) feed = { ...feed, noEventStream: true };
+      return;
+    }
+    const at = now();
+    feed = {
+      lastEventAt: at,
+      lastDecisionAt: envelope.topic === "decision" ? at : feed.lastDecisionAt,
+      noEventStream: false,
+    };
+  });
+  // One object per change, so a reader can compare snapshots by identity.
+  let snapshot: FirehoseEvidence | null = null;
+  let snapshotSocket: SocketEvidence | null = null;
+  let snapshotFeed: FeedEvidence | null = null;
 
   return {
     state: mux.state.bind(mux),
+    evidence() {
+      const socket = mux.evidence();
+      if (snapshot === null || snapshotSocket !== socket || snapshotFeed !== feed) {
+        snapshot = { ...socket, ...feed };
+        snapshotSocket = socket;
+        snapshotFeed = feed;
+      }
+      return snapshot;
+    },
     onState: mux.onState.bind(mux),
     close: mux.close.bind(mux),
     on(channel, listener) {

@@ -69,16 +69,16 @@ export function Operations() {
           aria-label="Panels with no data path"
           className="syn-card space-y-1.5 p-4"
         >
-          <h2 className="text-2xs font-medium uppercase tracking-wide text-state-degraded">
+          <h2 className="text-xs font-semibold text-ink-subtle">
             <span aria-hidden>∅ </span>
             {t("datapath.surface_absent_title", { n: ABSENT_DATA_PATH_IDS.length })}
           </h2>
-          <p className="text-2xs text-ink-subtle">{t("datapath.surface_absent_detail")}</p>
+          <p className="text-xs text-ink-subtle">{t("datapath.surface_absent_detail")}</p>
           <ul className="space-y-0.5">
             {ABSENT_DATA_PATH_IDS.map((id) => {
               const spec = SURFACE_DATA_PATHS[id];
               return (
-                <li key={id} className="text-2xs text-ink-muted">
+                <li key={id} className="text-xs text-ink-muted">
                   <span className="font-mono text-ink-subtle">{id}</span>{" "}
                   {spec.endpoint === null ? t(spec.absentDetailKey) : null}
                 </li>

@@ -60,9 +60,9 @@ const STATUS_WORD: Record<AgentHealth, string> = {
 };
 
 const STATUS_TONE: Record<AgentHealth, string> = {
-  healthy: "text-signal-success",
-  degraded: "text-signal-warning",
-  unreachable: "text-signal-danger",
+  healthy: "text-ink-muted",
+  degraded: "text-degraded-fg",
+  unreachable: "text-fault-fg",
   unknown: "text-ink-subtle",
 };
 
@@ -162,18 +162,17 @@ export function CouncilStrip({
               aria-label={ariaLabel}
               title={ariaLabel}
               className={cn(
-                "flex w-full flex-col items-center gap-1 rounded-lg border p-2 transition-colors duration-fast ease-standard",
+                "flex w-full flex-col items-center gap-1 rounded-lg border p-2 transition-colors duration-feedback ease-standard",
                 "border-border bg-surface",
                 interactive && "cursor-pointer hover:bg-surface-raised",
-                selected && "ring-2 ring-accent",
-                degraded && "border-signal-warning/40",
-                health === "unreachable" && "border-signal-danger/40",
+                selected && "ring-2 ring-interactive",
+                degraded && "border-degraded/40",
+                health === "unreachable" && "border-fault/40",
               )}
             >
               <span
                 className={cn(
                   "relative flex size-7 items-center justify-center rounded-full border",
-                  active && "animate-pulse-confidence",
                 )}
                 style={{
                   background: dotColor,
@@ -181,17 +180,17 @@ export function CouncilStrip({
                 }}
                 aria-hidden="true"
               >
-                <span className="font-mono text-[0.6rem] font-bold uppercase tracking-tight text-ink-inverse mix-blend-luminosity">
+                <span className="font-mono text-xs font-semibold uppercase tracking-tight text-ink-inverse mix-blend-luminosity">
                   {AGENT_INITIALS[agent]}
                 </span>
               </span>
-              <span className="w-full truncate text-center text-2xs font-medium text-ink-muted">
+              <span className="w-full truncate text-center text-xs font-semibold text-ink-muted">
                 {AGENT_LABEL[agent]}
               </span>
               <span
                 className={cn(
-                  "text-[0.6rem] font-semibold uppercase tracking-wide tabular-nums",
-                  liveWord ? "text-accent" : STATUS_TONE[health],
+                  "text-xs font-semibold tabular-nums",
+                  liveWord ? "text-ink" : STATUS_TONE[health],
                 )}
                 aria-hidden="true"
               >
