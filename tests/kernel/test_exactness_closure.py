@@ -34,6 +34,7 @@ for bit instead (truth session 8, stage A).
 from __future__ import annotations
 
 import ast
+import importlib.util
 import json
 import subprocess
 import sys
@@ -217,15 +218,23 @@ def _numeric_names(tree: ast.Module) -> frozenset[str]:
     return frozenset(names)
 
 
+def _is_none(node: ast.expr) -> bool:
+    return isinstance(node, ast.Constant) and node.value is None
+
+
 def _pow_is_two_argument(call: ast.Call) -> bool:
     """Whether a built-in ``pow`` call is ``pow(base, exp)``: arguments resolved positionally and
-    by keyword. ``pow(3, 5, mod=7)`` is modular integer arithmetic and exact; an unresolvable
-    ``**kwargs`` is treated as a two-argument power."""
-    keywords = {k.arg for k in call.keywords}
-    if None in keywords:
+    by keyword. ``pow(3, 5, mod=7)`` is modular integer arithmetic and exact; a modulus of ``None``
+    (``pow(2.0, 0.5, mod=None)``) is the two-argument power; an unresolvable ``**kwargs`` is
+    treated as one."""
+    if any(k.arg is None for k in call.keywords):
         return True
-    has_mod = len(call.args) >= 3 or "mod" in keywords
-    return not has_mod and len(call.args) + len(keywords) >= 2
+    mod = call.args[2] if len(call.args) >= 3 else None
+    for keyword in call.keywords:
+        if keyword.arg == "mod":
+            mod = keyword.value
+    has_mod = mod is not None and not _is_none(mod)
+    return not has_mod and len(call.args) + len(call.keywords) >= 2
 
 
 def scan(source: str, path: str) -> list[Offence]:
@@ -407,19 +416,75 @@ DYNAMIC_IMPORTS: Final[frozenset[str]] = frozenset(
 )
 
 
-def _dynamic_imports(tree: ast.Module) -> list[tuple[ast.Call, str, str | None]]:
-    """Every call that imports by name: ``(call, function, literal target or None)``."""
-    out: list[tuple[ast.Call, str, str | None]] = []
+def _literal(node: ast.expr | None) -> object:
+    """A literal's value (a string, an integer, a list or tuple of strings), or ``...``."""
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, ast.List | ast.Tuple) and all(
+        isinstance(e, ast.Constant) and isinstance(e.value, str) for e in node.elts
+    ):
+        return [e.value for e in node.elts if isinstance(e, ast.Constant)]
+    return ...
+
+
+def _argument(call: ast.Call, position: int, keyword: str) -> ast.expr | None:
+    for k in call.keywords:
+        if k.arg == keyword:
+            return k.value
+    return call.args[position] if len(call.args) > position else None
+
+
+def _dynamic_targets(call: ast.Call, function: str, package: str) -> list[str] | None:
+    """The modules (dotted names, or a file path for ``run_path``) a call that imports by name
+    loads; ``None`` when they cannot be resolved from literals.
+
+    ``import_module(".x", package="p")`` and ``__import__("x", ..., level=1)`` are resolved as
+    Python resolves them (``importlib.util.resolve_name``); ``__import__``'s ``fromlist`` names
+    count as submodules too.
+    """
+    if any(k.arg is None for k in call.keywords):
+        return None
+    names = {"run_path": "path_name", "run_module": "mod_name"}
+    target = _literal(_argument(call, 0, names.get(function, "name")))
+    if not isinstance(target, str):
+        return None
+    if function in ("run_path", "run_module"):
+        return [target]
+    if function == "import_module":
+        if not target.startswith("."):
+            return [target]
+        anchor = _literal(_argument(call, 1, "package"))
+        if not isinstance(anchor, str):
+            return None
+        try:
+            return [importlib.util.resolve_name(target, anchor)]
+        except ImportError:
+            return None
+    level = _literal(_argument(call, 4, "level"))
+    level = 0 if level is ... and _argument(call, 4, "level") is None else level
+    if not isinstance(level, int) or isinstance(level, bool) or level < 0:
+        return None
+    try:
+        base = importlib.util.resolve_name("." * level + target, package) if level else target
+    except ImportError:
+        return None
+    fromlist = _argument(call, 3, "fromlist")
+    extra = _literal(fromlist) if fromlist is not None else []
+    if not isinstance(extra, list):
+        return None
+    return [base, *(f"{base}.{name}" for name in extra if name != "*")]
+
+
+def _dynamic_imports(tree: ast.Module) -> list[tuple[ast.Call, str]]:
+    """Every call that imports by name: ``(call, function)``."""
+    out: list[tuple[ast.Call, str]] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
         func = node.func
         name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")
-        if name not in DYNAMIC_IMPORTS:
-            continue
-        first = node.args[0] if node.args else None
-        literal = first.value if isinstance(first, ast.Constant) else None
-        out.append((node, name, literal if isinstance(literal, str) else None))
+        if name in DYNAMIC_IMPORTS:
+            out.append((node, name))
     return out
 
 
@@ -450,19 +515,19 @@ def imported_but_unscanned(paths: Iterable[str], root: Path = ROOT) -> list[str]
                 target = _module_path(name, root)
                 if target is not None and target not in scanned:
                     missing.add(f"{rel} -> {target}")
-        for call, function, literal in _dynamic_imports(tree):
-            if literal is None:
+        for call, function in _dynamic_imports(tree):
+            resolved = _dynamic_targets(call, function, package)
+            if resolved is None:
                 missing.add(
                     f"{rel}:{call.lineno} -> {function}() of a target that is not a literal"
                 )
                 continue
-            target = (
-                literal.replace("\\", "/")
-                if function == "run_path"
-                else _module_path(literal, root)
-            )
-            if target is not None and (root / target).is_file() and target not in scanned:
-                missing.add(f"{rel} -> {target}")
+            for name in resolved:
+                target = (
+                    name.replace("\\", "/") if function == "run_path" else _module_path(name, root)
+                )
+                if target is not None and (root / target).is_file() and target not in scanned:
+                    missing.add(f"{rel} -> {target}")
     return sorted(missing)
 
 
@@ -575,6 +640,8 @@ def test_the_forms_that_could_hide_a_forbidden_call_are_seen() -> None:
         "x = pow(base=2.0, exp=0.5)\n": "built-in pow() (libm on floats)",
         "x = pow(2.0, exp=0.5)\n": "built-in pow() (libm on floats)",
         "kw = {}\nx = pow(**kw)\n": "built-in pow() (libm on floats)",
+        "x = pow(2.0, 0.5, mod=None)\n": "built-in pow() (libm on floats)",
+        "x = pow(2.0, 0.5, None)\n": "built-in pow() (libm on floats)",
     }
     for source, kind in cases.items():
         assert kind in {o.kind for o in scan(source, "planted.py")}, source
@@ -652,6 +719,32 @@ def test_an_unscanned_deferred_or_dynamic_import_is_reported(tmp_path: Path) -> 
     )
     scanned = ["pkg/__init__.py", "pkg/a.py", "pkg/b.py"]
     assert imported_but_unscanned(scanned, root=tmp_path) == []
+
+
+def test_a_relative_dynamic_import_is_resolved_as_python_resolves_it(tmp_path: Path) -> None:
+    """CodeRabbit's second review of #162: ``import_module(".x", package=...)`` and
+    ``__import__(..., level=1)`` load a module by a relative name; each is resolved and checked,
+    and one that cannot be resolved from literals is reported."""
+    pkg = tmp_path / "pkg"
+    pkg.mkdir()
+    (pkg / "__init__.py").write_text("", encoding="utf-8")
+    for name in ("target", "sibling", "sub"):
+        (pkg / f"{name}.py").write_text("X = 1\n", encoding="utf-8")
+    (pkg / "a.py").write_text(
+        "import importlib\n"
+        "def relative(anchor: str) -> None:\n"
+        "    importlib.import_module('.target', package='pkg')\n"
+        "    importlib.import_module('.target', anchor)\n"
+        "    __import__('sibling', globals(), locals(), [], 1)\n"
+        "    __import__('pkg', fromlist=['sub'])\n",
+        encoding="utf-8",
+    )
+    assert imported_but_unscanned(["pkg/__init__.py", "pkg/a.py"], root=tmp_path) == [
+        "pkg/a.py -> pkg/sibling.py",
+        "pkg/a.py -> pkg/sub.py",
+        "pkg/a.py -> pkg/target.py",
+        "pkg/a.py:4 -> import_module() of a target that is not a literal",
+    ]
     tree = ast.parse("from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import pkg.typed\n")
     assert _runtime_imports(tree)[0].module == "typing"  # type: ignore[union-attr]
     assert len(_runtime_imports(tree)) == 1
