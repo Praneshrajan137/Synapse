@@ -100,14 +100,20 @@ async function budget() {
   return { result: JSON.parse(out), heap_bytes: pyodide._module.HEAP8.buffer.byteLength, resources };
 }
 
-// Stage D: one game of Play, entirely in this worker (synapse_web/play.py). No fetch happens here:
-// everything the game needs was loaded and checked at boot.
-const PLAY_ACTIONS = new Set(['new', 'submit', 'results']);
-async function play(action, payload) {
-  if (!PLAY_ACTIONS.has(action)) throw new Error(`unknown play action ${action}`);
-  pyodide.globals.set('_play_action', action);
-  pyodide.globals.set('_play_payload', JSON.stringify(payload ?? {}));
-  const out = await pyodide.runPythonAsync('from synapse_web import play as _play\n_play.handle(_play_action, _play_payload)');
+// Stages D and E: one game of Play (synapse_web/play.py) and the contest's reveal
+// (synapse_web/contest.py), entirely in this worker. No fetch happens here: everything they need
+// was loaded and checked at boot. Each module answers only the actions listed for it.
+const ACTIONS = {
+  play: new Set(['new', 'submit', 'results']),
+  contest: new Set(['rehearsal', 'check']),
+};
+async function handle(module, action, payload) {
+  if (!Object.hasOwn(ACTIONS, module) || !ACTIONS[module].has(action)) {
+    throw new Error(`unknown ${module} action ${action}`);
+  }
+  pyodide.globals.set('_call_action', action);
+  pyodide.globals.set('_call_payload', JSON.stringify(payload ?? {}));
+  const out = await pyodide.runPythonAsync(`from synapse_web import ${module} as _m\n_m.handle(_call_action, _call_payload)`);
   return { result: JSON.parse(out) };
 }
 
@@ -117,7 +123,7 @@ self.onmessage = async (event) => {
     if (type === 'boot') post({ id, type: 'ready', ...(await boot(event.data.group)) });
     else if (type === 'parity') post({ id, type: 'parity', ...(await parity(event.data.checks)) });
     else if (type === 'budget') post({ id, type: 'budget', ...(await budget()) });
-    else if (type === 'play') post({ id, type: 'play', ...(await play(event.data.action, event.data.payload)) });
+    else if (type === 'play' || type === 'contest') post({ id, type, ...(await handle(type, event.data.action, event.data.payload)) });
     else throw new Error(`unknown request ${type}`);
   } catch (err) {
     const message = String(err?.message ?? err);

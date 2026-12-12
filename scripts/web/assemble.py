@@ -67,7 +67,19 @@ NOT_SERVED: Final[tuple[str, ...]] = (
     "web/playwright.config.mjs",
     "web/vendor.lock.json",
 )
-PLANTS: Final[tuple[str, ...]] = ("byte", "frozen", "ulp", "reference", "memory")
+PLANTS: Final[tuple[str, ...]] = (
+    "byte",
+    "frozen",
+    "ulp",
+    "reference",
+    "memory",
+    "contest-reference",
+    "verifier",
+)
+#: The contest rehearsal's round and its native reference (truth session 8, stage E).
+CONTEST_ROUND: Final[str] = "tests/beacon/fixtures/quicknet-round-34052212.json"
+CONTEST_REFERENCE: Final[str] = "web/contest/native.json"
+VERIFIER: Final[str] = "scripts/beacon/confirm_core.mjs"
 
 
 class AssembleError(RuntimeError):
@@ -196,7 +208,16 @@ def page_groups(rev: str) -> dict[str, list[str]]:
         "docs/truth/composition/params-W.json",
         "docs/truth/world/incumbent-report.json",
     }
-    return {"parity": sorted(parity), "store": sorted(store)}
+    # The contest rehearsal: the store's files, the beacon verifier and the blind words' sums
+    # that seal it (stamped in Bitcoin before the confirmatory run), the round, the reference.
+    contest = {
+        *store,
+        VERIFIER,
+        "docs/truth/proof/SHA256SUMS-BLIND",
+        CONTEST_ROUND,
+        CONTEST_REFERENCE,
+    }
+    return {"parity": sorted(parity), "store": sorted(store), "contest": sorted(contest)}
 
 
 def _sri(data: bytes) -> str:
@@ -265,6 +286,15 @@ def _replace_once(data: bytes, old: bytes, new: bytes, where: str) -> bytes:
 
 
 #: Plants that change a repository file before the manifest is built (the manifest then agrees).
+def _plant_contest_digest(data: bytes) -> bytes:
+    """Day 3's digest in the contest reference, its last hex digit changed."""
+    digest = json.loads(data)["days"][3]["digest"]
+    changed = digest[:-1] + ("0" if digest[-1] != "0" else "1")
+    return _replace_once(
+        data, f'"digest":"{digest}"'.encode(), f'"digest":"{changed}"'.encode(), CONTEST_REFERENCE
+    )
+
+
 CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
     "frozen": (
         "synapse_kernel/release/objective.py",
@@ -300,6 +330,7 @@ CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
             "synapse_web/boot.py",
         ),
     ),
+    "contest-reference": (CONTEST_REFERENCE, _plant_contest_digest),
 }
 
 
@@ -324,7 +355,7 @@ def assemble(
         path, change = CONSISTENT_PLANTS[plant]
         files[path] = change(files[path])
     manifest = build_manifest(commit, commit, files, groups)
-    if plant is None or plant == "byte":
+    if plant in (None, "byte", "verifier"):
         real_tree = _git("rev-parse", f"{commit}^{{tree}}").decode().strip()
         computed = manifest["trees"]
         root = tree_id((m, n, o) for m, n, o in computed[""])
@@ -379,6 +410,11 @@ def assemble(
     if plant == "byte":
         target = out / "repo" / "synapse_kernel" / "release" / "objective.py"
         target.write_bytes(target.read_bytes() + b"# planted\n")
+    if plant == "verifier":
+        # The served verifier no longer matches the manifest, the sealed sums or the import map's
+        # integrity: the engine must refuse it, and the browser must refuse to import it.
+        target = out / "repo" / VERIFIER
+        target.write_bytes(target.read_bytes() + b"// planted\n")
     return manifest
 
 
