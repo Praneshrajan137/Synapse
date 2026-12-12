@@ -117,6 +117,8 @@ def test_the_headers_give_the_page_and_the_worker_the_policy() -> None:
 
 
 def test_the_committed_reference_is_canonical_json() -> None:
-    text = (ROOT / "web" / "parity" / "native.json").read_bytes().decode("utf-8")
+    """Read as git stores it, since the site serves git's bytes: a Windows checkout may show the
+    working copy with CR LF line ends, which is not what is committed or served."""
+    text = assemble._git("show", "HEAD:web/parity/native.json").decode("utf-8")
     assert "\r" not in text
     assert text == json.dumps(json.loads(text), sort_keys=True, separators=(",", ":")) + "\n"
