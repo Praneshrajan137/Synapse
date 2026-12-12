@@ -29,6 +29,12 @@ whose site no longer offends, fails too: the allowlist cannot rot. New code
 What an AST guard cannot see: numpy's float reductions (``np.sum`` and its relatives), whose
 summation order is an implementation detail. The browser parity checks compare those results bit
 for bit instead (truth session 8, stage A).
+
+Nor can it see code written to evade it: ``exec`` or ``eval`` of a string, a function or module
+reached through ``getattr`` with a computed name, a rebound built-in. It reads the code as
+written, imports included (deferred and dynamic ones, and every package initializer an import
+runs), and refuses what a reviewer could miss in it. Deliberate evasion is for review to catch;
+its effect on the numbers, for the browser's bit-for-bit parity checks.
 """
 
 from __future__ import annotations
