@@ -1,0 +1,21 @@
+"""The public contest (PREREG-1 section 8; CONTEST-PROTOCOL.md), written in truth session 8.
+
+Two identical simulated stores, the contest's incumbent (freeze W's ``contest_incumbent``, I2-P)
+and SYNAPSE (freeze C's composition with W's parameters), run cell N's frozen world for 120
+simulated days, with shocks of all three types arriving as Poisson processes, from one seed the
+protocol derives from a drand round and the commit that runs the contest. Each day's results are
+revealed as canonical JSON with a chained digest that anyone can recompute.
+
+* :mod:`synapse_contest.protocol`: the seed (protocol section 3) and the digest chain (section 4);
+* :mod:`synapse_contest.world`: the contest's scenario, drawn entirely before any store acts;
+* :mod:`synapse_contest.engine`: the frozen engine's hourly physics, with day-by-day accounting and
+  any number of shocks, proven equal to ``synapse_kernel.release.engine.run`` on the release
+  world's scenarios (``tests/contest/test_engine.py``);
+* :mod:`synapse_contest.run`: both stores, day by day, and the reveal.
+
+The implementation is not sealed (PREREG-1 section 9): its choices are recorded in
+``docs/truth/log/session-08.md`` (stage P4) and fixed when the contest's commit is published,
+at least 72 hours before launch (protocol section 2, truth session 12). Nothing here changes the
+frozen kernel, and ``tests/kernel/test_exactness_closure.py`` holds this package, with no
+allowlist, to the kernel's exactness rules.
+"""
