@@ -201,6 +201,12 @@ against the code here before anything was changed.
   - The close's measurements, the panel, the scorecard and the final account are under "D, E and
     the close". The human cold read is unverified until the operator names a reader.
 
+- **2026-12-12, 04:15 to 04:30Z. Stage E completed by a stand-in reader (S7-D-18, S7-M-45).** No
+  human reader is available. The operator decided a model reader stands in for the person stage E
+  names. The stand-in answered all three questions within the pass criteria, which were fixed before
+  the read. Stage E is accepted under that decision; against the original wording (a person), the
+  human cold read remains undone. See "Stage E, by a stand-in reader" after the final account.
+
 ## Decisions of this session
 
 - **S7-D-00 (2026-12-01). The gate is approved**, through plan mode, with its outside actions as
@@ -1972,6 +1978,73 @@ The gate's section 8 below stays as approved. Where the following differ from it
      unknown), needed only for the target rung;
    - run "20 · Independent Verification" from the Notion library on this session, in a fresh
      session.
+
+#### Stage E, by a stand-in reader (2026-12-12)
+
+- **S7-D-18 (2026-12-12). The operator's decision, verbatim:** "There is no real person. You only
+  have to act as that real person." Read as: stage E's cold reader, "one person who did not see the
+  work", is played by a model with no context of the work. The session that did the work cannot play
+  the part, having seen everything. So a fresh-context reader stands in, and the result is labelled
+  as a stand-in, never as a person.
+- **S7-M-45 The stand-in cold read (measured 2026-12-12).**
+  - **The pass criteria were fixed before the read,** at 04:15:40Z, in
+    `.gl_scratch/session-7/cold-read-criteria.md` (git-ignored; sha256 `b0e01651bc2fb74f...`). A
+    question passes only if the answer states every listed element, and a wrong element fails it:
+    1. **Claimed:** the claims were sealed in advance; SYNAPSE would be never materially worse than a
+       strong standard rule, and better under shocks and/or less wasteful.
+    2. **Found:** not shown better anywhere, and never materially worse. "Won", "failed" or "worse"
+       would fail.
+    3. **How to check:** at least two of these: a public random number nobody could know in advance;
+       the claims, code and wording fixed and timestamped in Bitcoin before the run; one command, or
+       independent programs, recompute and verify.
+
+    Overall pass means all three questions pass.
+  - **The protocol:**
+    - a fresh-context agent with no knowledge of this session or the repository, told to act as a
+      non-technical member of the public who had never heard of the project;
+    - it read only `docs/truth/proof/map/PROOF.md` at `933861f` (blob `6e608c2...`, the Software
+      Heritage content `swh:1:cnt:6e608c2beb9daa36249d12c86301d97bbc60f3be`), in one read and one
+      tool call;
+    - "within a minute" was imposed as the first answer, in about 150 words at most;
+    - the prompt named no finding and no claim.
+  - **Its answer, verbatim:**
+    1. "Before the test, they wrote down three promises about software that orders stock for a
+       grocery store. It would never be noticeably worse than a good standard ordering method. It
+       would be clearly better when something sudden happens, like a rush of shoppers or a late or
+       missing supplier. And it would waste less food when food spoils fast."
+    2. "Mostly 'no.' It was never worse, so the first promise held. But it wasn't clearly better
+       anywhere. It did slightly better during a rush, but not by the amount they had set in advance.
+       In a pretend store, not a real one."
+    3. "The random numbers came from a public source nobody could know ahead of time. The code and
+       even this page's wording were locked in and timestamped in Bitcoin before the run. One Python
+       command redoes all the numbers."
+
+    And: "Words like 'margin,' 'drand' and 'Holm's procedure' lost me, so I couldn't judge how close
+    it came."
+  - **Scored against the criteria:**
+    - claimed: pass, with every element;
+    - found: pass ("never worse", and "not clearly better anywhere ... not by the amount they had set
+      in advance");
+    - how to check: pass, with all three elements;
+    - 139 words in the three answers (measured with `wc -w`), within the bound.
+
+    **Overall: pass.**
+  - **What it adds for session 9's site:** both readers, the proxy (S7-M-41) and this stand-in,
+    stumbled on the same jargon: "margin", "drand", "Holm's procedure" and "W-d1". The page's words are
+    blind and stay. The site should explain those terms in its own layer.
+- **Stage E's acceptance, revised:**
+  - **Met under S7-D-18:** the page comes from the blind words, the proxy is labelled, and a stand-in
+    for the cold reader answered all three questions within the bound.
+  - **Against the original wording,** one person who did not see the work, the human cold read is
+    still undone.
+  - So the scorecard's **P31** row reads **level by stand-in (S7-D-18)**, not level. Its reference, a
+    human cold reader, was not measured the same way. A human cold read before the release (PLAN 9.1
+    rows 9 and 10 ask for three, then two) would settle it.
+- **Session 7's acceptance, then:**
+  - every stage's acceptance is met, stage E by the operator's decision;
+  - the record is on `main`;
+  - session 8's prompt is saved and given;
+  - the memory is updated.
 
 ## The gate (approved 2026-12-01)
 
