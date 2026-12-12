@@ -60,6 +60,22 @@ carry their label by convention, as in session 7:
   - This session was restarted once (about 09:30Z), and its background tasks were lost with it, the spike's
     server among them. Nothing committed was lost.
   - Next: P2's production code in `.claude/worktrees/s8-web` (branch `feat/browser-kernel`).
+- **2026-12-12, 15:10Z. Every stage from A to F is built and passes in three engines; none is merged yet.**
+  - #162 (the guard, P1) is in its fifth review round, with every finding so far fixed (S8-M-25).
+  - Built, each on its own branch and worktree:
+    - P2, the engine, parity and provenance: `feat/browser-kernel` (`s8-web`);
+    - P3, the budget: `feat/browser-budget` (`s8-budget`), stacked on P2;
+    - P4, the contest program: `feat/contest-runner` (`s8-contest`), off `main`;
+    - P6, Play: `feat/play` (`s8-play`), stacked on P3 with P4 merged in;
+    - P5, the contest check: `feat/contest-check` (`s8-check`), stacked on Play.
+  - **The budget is met:** at most 0.23 s per simulated day in any engine, against 3 s (S8-M-17).
+  - **The contest rehearsal is met:** all 120 days equal the native reference, in three engines (S8-M-21).
+  - **Play's privacy is measured:** zero requests in a game, and every plant was counted (S8-M-20).
+  - Open:
+    - the vendor plant (F-77);
+    - the phone (pause 4);
+    - landing the PRs in order: #162, then P2 with P3 (S8-D-02), then P4, Play and the contest check;
+    - P7 and P8.
 
 ## Decisions of this session
 
@@ -94,6 +110,36 @@ carry their label by convention, as in session 7:
         default, a week optional.
   - **Later ask (pause 4):** how the page reaches a phone for the timing: a local network address with a temporary
     firewall rule, a public preview deploy, or skip ("unknown").
+
+- **S8-D-01 (2026-12-12). The contest program's open choices, recorded now (decision 9).** PREREG-1 section 9
+  leaves the contest's implementation unsealed. These choices are fixed when the contest's commit is
+  published (session 12, CONTEST-PROTOCOL.md section 2), and any change before then is recorded here first.
+  Each is stated in `synapse_contest/world.py` and `run.py`:
+  1. **The horizon:** the world's own 6-day warm-up precedes day 0, unpriced and unrevealed; days 0 to 119 are
+     revealed.
+  2. **Demand:** the frozen construction, extended to any horizon. Every draw is keyed by its hour and item, so
+     the first 13 days equal a 13-day cell N replicate at the same seed.
+  3. **Shock counts:** per type, Poisson with mean 120/14, by the kernel's exact sampler, from a purpose no
+     frozen stream uses.
+  4. **Onsets:** each uniform over the 120 revealed days. A shock may run past day 119, and the run simply
+     ends.
+  5. **Parameters:** as S1 to S3, each shock with draws of its own (slot = the shock's number).
+  6. **Overlaps:** surges add, each from the frozen surge streams at index = its number (surge 0 is the
+     frozen construction). An order lands at the latest of the times every active shock implies, each by the
+     frozen rule.
+  7. **The stores:** `rule` is the contest incumbent freeze W selected (I2-P), and `synapse` is freeze C's
+     composition with W's parameters.
+  8. **A day's record:** its number; the shocks active at any hour of it; and per store, the day's totals of
+     units demanded, sold, lost, wasted and received, doubled unit-hours held, and its cost. The cost is the
+     sealed objective's money for that store-day, without the division by 7, summed over items with
+     `math.fsum` in item order.
+- **S8-D-02 (2026-12-12). The budget (P3) lands with the engine (P2), in one pull request.** The budget is
+  small and only times P2's engine. One review instead of two saves a full CI and review cycle, and the
+  pull request says so. P4, Play and the contest page stay one pull request each.
+- **S8-D-03 (2026-12-12). WebKit's missing import-map integrity is recorded, not worked around (F-76).**
+  Working around it would need `blob:` in `script-src` for every visitor, to cover a gap that only a hostile
+  host can use, and that host could change the page anyway (F-72). The test pins each engine's measured
+  behaviour, so it fails if WebKit ever begins to enforce the integrity.
 
 ## Stages
 
@@ -476,6 +522,221 @@ carry their label by convention, as in session 7:
   Repaired in `f15492a`, each with a plant. Measured on the previous file: it passed `import math as m;
   m.log`, `from math import *`, `Fraction(2, 1) ** 0.3` and `pow(base=2.0, exp=0.5)`, and refused
   `pow(3, 5, mod=7)`.
+
+- **#162's later reviews (2026-12-12, 09:57 to 11:18Z).** CodeRabbit reviewed each new head. Every finding
+  held against the code, was fixed with a plant, and the plant failed on the previous head first:
+  - **Round 2** (`7986f7d`): `pow(2.0, 0.5, mod=None)` passed, since any `mod` keyword counted as three
+    arguments; and a relative dynamic import was resolved from the wrong anchor.
+  - **Round 3** (`6d403a7`): a relative `__import__` resolves against the globals it is passed (their
+    `__package__`), not against the file it sits in; and a `"*"` from-list loads whatever the package's
+    `__all__` names, which the guard dropped. The previous head saw one of five planted imports.
+  - **Round 4** (`4cd2490`): importing `other.missing` runs `other/__init__.py` before Python finds the
+    module missing. Wider than reported: every import of `a.b.c` runs `a/__init__.py` and `a/b/__init__.py`
+    first, so the guard now requires every enclosing initializer to be scanned. The previous head reported
+    none of the three planted initializers.
+  - **The guard's stated limit** (`d440a4f`): it reads code as written, imports included. Code written to
+    evade it (`exec` of a string, `getattr` with a computed name, a rebound built-in) is for review to
+    catch, and its effect on the numbers is for the browser's bit-for-bit checks.
+- **S8-M-25 The stricter guard over all of this session's unmerged code (measured 2026-12-12, about
+  15:00Z).** The guard at `4cd2490`, copied over the contest page's branch (Play, the budget, the contest
+  engine and page, the web tools all present), with `synapse_kernel.deviation1` added to its entries:
+  15 passed. Without that entry it refuses exactly `synapse_web/parity.py -> synapse_kernel/deviation1.py`,
+  as S8-M-15 found. The P2 pull request adds the entry.
+
+### P3. The budget on the named laptop (2026-12-12; branch `feat/browser-budget`)
+
+- **The laptop, named before measuring (the gate):** the Lenovo 83GS of S8-M-07 (Intel i5-12450HX, 8 cores and
+  12 threads, 16 GB, Windows 11 Home), on mains, Balanced power plan, about 2% background load.
+- **What is timed** (`synapse_web/budget.py`): the bench's own scenario (digest `92c52f4ef9a0dd09`, 300 items,
+  a 13-day replicate), once per arm. **Cold** is the first replicate in a fresh worker, divided by its 13
+  days; **warm** is the second, in the same worker. The rule is cell N's selected incumbent I2-N, and
+  SYNAPSE is freeze C's composition with W's parameters.
+- **S8-M-17 The budget in three browsers (measured 2026-12-12, 10:46 to 10:47Z; Playwright 1.66.0, each run in
+  a fresh browser context with an empty cache).**
+
+  | | Chromium 160 | Firefox 162 | WebKit 27.2 |
+  |---|---|---|---|
+  | First load, page start to engine ready | 4.93 s | 5.09 s | 3.00 s |
+  | of which: files fetched and verified | 0.46 s | 0.65 s | 0.26 s |
+  | Pyodide started | 3.66 s | 3.27 s | 1.86 s |
+  | NumPy loaded | 3.93 s | 3.69 s | 2.14 s |
+  | Bytes fetched | 22,740,705 | 22,741,335 | 22,740,705 |
+  | **The rule, one simulated day: cold / warm** | 0.0066 / 0.0049 s | 0.0112 / 0.0076 s | 0.0068 / 0.0047 s |
+  | **SYNAPSE, one simulated day: cold / warm** | 0.2005 / 0.1942 s | 0.2229 / 0.2137 s | 0.1923 / 0.1864 s |
+  | WebAssembly heap at the end | 113 MB | 113 MB | 113 MB |
+
+  - **The verdict for acceptance item 3:** a simulated day takes at most 0.23 s in any engine, for either arm,
+    cold or warm, against the 3 s budget. That is at least 13 times inside it. The first load moves about
+    22.7 MB and takes 3.0 to 5.1 s.
+  - Every run printed Python 3.14.2, NumPy 2.4.6, Emscripten 5.0.3, and freeze W's 38 files checked by
+    `synapse_web.frozen` (F-73).
+  - The reference to beat was Node's 0.26 s a day (S6-M-33). Every engine beat it, measured the same way
+    (one replicate over its 13 days).
+- **S8-M-18 The same scenario natively (measured 2026-12-12, CPython 3.11.15, NumPy 2.4.4).**
+  - The rule takes 0.0030 s a day, and SYNAPSE 0.36 s a day.
+  - Under scratch CPython 3.12.10 and 3.14.0 (NumPy 2.4.4 wheels, S8-M-11), SYNAPSE takes 0.34 to 0.40 s a day.
+    The Python version does not explain the browser's speed.
+  - Pinned by processor affinity to one performance core: 0.38 s. To one efficiency core: 0.53 s.
+  - **The browser runs SYNAPSE about 1.9 times faster than native CPython on the same laptop. The cause is
+    unknown.** One hypothesis: the composition keeps running SHA-256 digests, and Pyodide has no OpenSSL, so
+    its `hashlib` uses CPython's built-in SHA-256, whose cost per small update may be lower than OpenSSL's.
+    A profile of both would settle it. It does not affect any result: the digests are equal (S8-M-14).
+- **F-75 DevTools CPU throttling does not reach a dedicated worker (measured 2026-12-12).**
+  - The gate planned a Chromium run at 4x CPU throttling as a labelled stand-in for slower laptops.
+  - With the throttle set through the DevTools protocol (`Emulation.setCPUThrottlingRate`, rate 4), SYNAPSE's
+    warm day took 0.191 s against 0.194 s unthrottled: unchanged. The throttle slows the page's main
+    thread, not the worker where the kernel runs.
+  - So that stand-in measures nothing here, and its test was removed. The slow-device evidence is the efficiency
+    core's 0.53 s natively (S8-M-18) and the phone (pause 4).
+
+### P4. The contest program (2026-12-12; branch `feat/contest-runner`)
+
+- **What was built** (`synapse_contest/`, outside every frozen tree; F-70; decision 9):
+  - `world.py`: PREREG-1 section 8's world, cell N for 120 revealed days, with Poisson shocks of each type at
+    one per 14 days.
+  - `engine.py`: the frozen hourly physics day by day. It is a line-for-line transcription of
+    `synapse_kernel.release.engine.run`, plus per-day ledgers, and it reuses the frozen `observe`,
+    `initial_stock`, `_batch_slots` and `_check_orders`.
+  - `protocol.py`: the seed of CONTEST-PROTOCOL.md section 3 and the chain of section 4.
+  - `run.py`: both stores and the reveal. The rule is the contest incumbent I2-P (freeze W's
+    `contest_incumbent`), and SYNAPSE is freeze C's composition with W's parameters.
+  - The choices the sealed text leaves open are S8-D-01.
+- **S8-M-19 The contest program computes what the frozen engine computes (measured 2026-12-12).**
+  - `tests/contest/test_engine.py`: 13 passed in 4 min 36 s.
+    - On the release world's 13-day scenarios, cells N, L, S1, S2 and S3, every `Outcome` field equals the
+      frozen `release.engine.run`'s. That holds for the incumbent over 20 exploratory seeds per cell
+      (k 64 to 83) and for SYNAPSE over 4 per cell (k 84 to 87).
+    - One shock lands every order where the frozen rule does, and several take the latest.
+  - `tests/contest/test_world.py` and `test_protocol.py`: 11 passed.
+    - The contest's first 13 days of demand equal a cell N replicate at the same seed.
+    - A longer run extends a shorter one.
+    - Revealing fewer days gives the same first days.
+    - A changed day changes its own digest and every later one.
+  - **The rehearsal, natively** (`python -m synapse_contest.run --round
+    tests/beacon/fixtures/quicknet-round-34052212.json --commit 2bae2aa5ca24802857f9b7dd204aa1400ade731a
+    --upto 119`), run twice with identical output (51.8 s; then 55 s, 11:18:52 to 11:19:47Z):
+    - seed `1928133904864080040`, 19 shocks;
+    - d<sub>-1</sub> `cb7f98c1cccb6f1095f5d30226f5955f73b5e3c2687c0353b4ca25a153ab7f32`;
+    - d<sub>0</sub> `3dc8b8d0a94f93b7...`, d<sub>6</sub> `86574f3c49a802c0...`,
+      d<sub>119</sub> `95a2c81977b3b6f3...`;
+    - the 120 days' file `web/contest/native.json`: 57,787 bytes, sha256 `136b064d...`.
+  - On days with no shock active, the two stores' day records are identical: SYNAPSE ordered what the rule
+    ordered (read from the reference, inferred to hold in general from S2's and S3's identity).
+
+### P6. Play (2026-12-12; branch `feat/play`)
+
+- **What was built:**
+  - `synapse_web/play.py`: six featured products, the fastest and the middle seller of each supplier by rate.
+    The visitor orders them at each cut-off whose order lands inside the game (a day: hours 137, 142, 146
+    and 155, so four orders; a week: 28). The other 294 products follow the rule.
+    - The visitor's store replays from hour 0 with the frozen engine untouched.
+    - SYNAPSE's advice comes from a copy of SYNAPSE that watched the visitor's own store. That copy is
+      snapshotted between decisions by a deep copy that copies its SHA-256 objects by their own `copy()`.
+  - `web/play/`: the page, keyboard-operable, English only, colours from the tokens. At Start, the
+    browser's `crypto.getRandomValues` draws three 32-bit numbers. The first one's lowest bit decides the
+    advice arm, and the other two give the 63-bit seed. Both are shown, and nothing can change them.
+  - `web/play/REPORTS.md`: what the visitor is shown, fixed before release, and the C6 exploratory analysis
+    should sharing ever be approved.
+- **S8-M-20 Play, measured 2026-12-12.**
+  - **Native** (`tests/web/test_play.py`): 6 passed.
+    - A visitor who enters exactly the rule's orders gets exactly the rule's store.
+    - The advice from the snapshot equals a fresh copy's that watched the visitor's store from hour 0.
+    - A day is the four decisions at hours 137, 142, 146 and 155.
+  - **Three engines** (`web/tests/play.spec.mjs`, 11:07:59 to 11:09:17Z): 15 passed.
+    - A whole day is played by keyboard alone, with zero requests after Play is ready. The test server
+      counted zero, and so did Playwright's request events.
+    - With the CSP off (a second server), the counter caught every planted request: from the page, by
+      `fetch`, same-origin and to another origin; from the worker, by `XMLHttpRequest`, the same two.
+    - The engine's guard refused a planted `fetch` of an unlisted URL from the worker before it left.
+    - With the CSP on, planted requests to another origin were refused from the page and the worker.
+    - The CSP is sent on the Play page and on the worker script.
+    - axe found no serious or critical violation, before or after a game.
+  - **A plant only the counter can see** (added after: 6 passed, three engines). A same-origin `fetch` of a
+    file the manifest lists passes both the engine's guard and the CSP, with the CSP on as well. The counter
+    counted it each time. So "nothing is sent" rests on the count being zero during a real game, not on the
+    CSP alone.
+  - **A defect found on the way:** Play's first browser run stalled at "Preparing the next decision". The
+    store group did not load `synapse_contest`, which `play.py` imports, and the page swallowed the error.
+    The group now loads it. The page now shows any error, and the test fails on one.
+
+### P5. The contest check, rehearsed (2026-12-12; branch `feat/contest-check`)
+
+- **What was built:**
+  - `synapse_web/contest.py`: reveals days 0..k with `synapse_contest.run.reveal`, the code that wrote the
+    reference. Each day is compared exactly: its JSON byte for byte, and its digest as a string. On a
+    mismatch it names the first differing value.
+  - `web/contest/`: the page.
+    - The engine verifies every file, among them the beacon verifier `scripts/beacon/confirm_core.mjs`,
+      against SHA256SUMS-BLIND, stamped in Bitcoin.
+    - Only then does the page import the verifier, unchanged, through an import map. The map resolves
+      `@noble/curves` and `@noble/hashes` to vendored files and pins each module's SHA-256.
+    - It verifies round 34052212's BLS signature, which is shipped with the page: nothing is fetched from a
+      relay, as decision 7 says.
+    - It derives the seed twice, in JavaScript and in the simulator.
+    - It runs days 0 to 6, and all 120 on request, comparing each d<sub>k</sub> with `web/contest/native.json`.
+    - The copy states the protocol's own limits (sections 3 and 7): the hourly reveal is pacing, not
+      secrecy, and only the target form keeps the authors from knowing a day before it is revealed.
+  - The CSP gains one hash: that of the import map's exact text. `tests/web/test_contest_page.py`
+    recomputes it, and checks that the map pins exactly the BLIND-sealed verifier and the locked files.
+- **S8-M-23 `@noble/curves` 2.3.0, vendored (downloaded earlier this session, S8-M-11; checked 2026-12-12).**
+  - The tarball: 411,586 bytes, sha256 `c1de520e0b8c4d6154aecd5bc119a1b1f31eadd028af04f34e897f2c389da9c0`.
+    Its sha512 equals `scripts/beacon/package-lock.json`'s integrity, `sha512-v7cY+4oW...`.
+  - **What the verifier loads, measured by loading it in Node** with every resolved file recorded:
+    - 9 files of `@noble/curves`: `bls12-381.js`, `utils.js`, and `abstract/` `bls`, `curve`, `der`,
+      `hash-to-curve`, `modular`, `tower` and `weierstrass`;
+    - 6 of `@noble/hashes`: `_md`, `_u64`, `hmac`, `legacy`, `sha2` and `utils`. `hmac.js` was the one not
+      already vendored.
+  - A first estimate by regular expression counted 28 files: it also matched import examples inside comments.
+    Only the measured graph was pinned.
+- **S8-M-21 The contest page in three engines (measured 2026-12-12, 15:02:13 to 15:05:28Z).** 14 passed, then
+  15 once WebKit's behaviour (S8-M-22) was written into its test.
+  - **The clean site, in each engine:**
+    - the round's signature verifies;
+    - JavaScript and the simulator agree on the seed, `1928133904864080040`;
+    - days 0 to 6 equal the reference;
+    - then all 120 days equal it: 120 rows the same, d<sub>119</sub> `95a2c819...`.
+    - **All 120 days took 31.9 s in Chromium, 37.3 s in Firefox and 31.3 s in WebKit**, including the
+      six warm-up days the stores run first.
+  - **`plant-contest-reference`**, one hex digit of the reference's d<sub>3</sub> changed: in each engine, a
+    mismatch at day 3 and nowhere else, with "the day's results are equal; the digest is not".
+  - **`plant-byte`**: refused before any day runs, naming `synapse_kernel/release/objective.py`.
+  - **`plant-verifier`**, one byte appended to the served verifier: the engine refuses it, naming
+    `scripts/beacon/confirm_core.mjs`, in all three engines. A direct import of it from the page then fails
+    in Chromium and Firefox. **WebKit loads it.**
+- **S8-M-22 What each engine enforces of SRI (measured 2026-12-12, about 15:05 to 15:10Z).**
+  - `fetch()` with a wrong `integrity`, in the page: refused in all three engines.
+  - **An import map's `integrity`: enforced by Chromium 160 and Firefox 162, not by WebKit 27.2.**
+  - `modulepreload` links with `integrity`, added as a probe: WebKit still loaded the changed verifier. The
+    probe was not kept.
+  - Two other readings of the probe were confounded and are not results. A module script element reused a
+    module already loaded. In the worker, the engine's guard replaced the probe's wrong hash with the
+    lock's.
+- **F-76 In WebKit, the page's second check of the verifier does not exist (measured, S8-M-22).**
+  - The worker's provenance check refuses a changed verifier in all three engines, before the page would
+    import it. That check binds the bytes the worker fetched.
+  - The page's import is a second fetch. Chromium and Firefox hold it to the pinned hash, and WebKit does
+    not. So in WebKit, a server that sent different bytes to the two fetches would go unnoticed.
+  - Such a server is the hostile host of F-72, which could change the page's own script just as well. So
+    the outside anchors stay the defence against it: `verify_served`, the commit, the SWHID and the sealed
+    sums.
+  - Closing the gap in-page would need `blob:` in `script-src` and re-served copies of 16 modules. That
+    weakens the CSP for every visitor to cover an attack the page cannot stop anyway, so it was not done
+    (S8-D-03).
+- **F-77 No plant ever showed a changed third-party file refused (inferred 2026-12-12; to be measured).**
+  - `worker.mjs` says a third-party file is "fetched with its SRI hash, so the browser itself refuses
+    altered bytes". Those files are the NumPy wheel, Pyodide's runtime, its standard library and its lock:
+    the code that computes every number.
+  - P2's plants changed repository files only. S8-M-22 shows `fetch()` with a wrong hash is refused in the
+    page in all three engines, but the worker's own path was never planted.
+  - The P2 pull request adds a `vendor` plant, one byte of the served NumPy wheel, which must be refused in
+    all three engines.
+  - The JavaScript the page and worker load by `import` is a different case: `worker.mjs`, `provenance.mjs`,
+    `hash.mjs`, `@noble/hashes`, `pyodide.mjs` and `pyodide.asm.mjs`. No page can check what runs it, so
+    `verify_served` checks those from outside (F-72), as the worker's header says for Pyodide's half.
+- **A test trap found on the way (2026-12-12).** `tests/web/test_assemble.py`'s "the committed reference is
+  canonical JSON" read the working copy. In this fresh Windows worktree that copy has CR LF, since
+  `core.autocrlf` rewrites LF on checkout, while git, and so the site, hold LF. The test now reads git's
+  blob, and the contest reference gets the same test. E-TP-38 records the trap.
 
 ## The gate (approved 2026-12-12, S8-D-00)
 
