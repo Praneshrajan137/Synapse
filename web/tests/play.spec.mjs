@@ -34,10 +34,13 @@ async function playOneDayByKeyboard(page) {
   await page.keyboard.press('Enter');
   for (let n = 1; n <= 4; n += 1) {
     await page.waitForFunction(
-      (k) => document.body.dataset.decision === String(k) && document.activeElement?.tagName === 'INPUT',
+      (k) =>
+        document.body.dataset.state === 'error' ||
+        (document.body.dataset.decision === String(k) && document.activeElement?.tagName === 'INPUT'),
       n,
       { timeout: 3 * 60 * 1000 },
     );
+    expect(await page.evaluate(() => document.body.dataset.error ?? '')).toBe('');
     const inputs = await page.locator('#order-rows input').count();
     expect(inputs).toBe(2);
     for (let i = 0; i < inputs; i += 1) {

@@ -155,9 +155,18 @@ $('start-form').addEventListener('submit', async (event) => {
     ? `The coin (draw ${flip.draw}): you will see SYNAPSE's suggested order at every decision.`
     : `The coin (draw ${flip.draw}): you will not see SYNAPSE's suggestions in this game.`;
   showOnly('coin');
-  const state = await act('new', { seed: flip.seed, days, advice: flip.advice });
-  renderDecision(state);
+  try {
+    renderDecision(await act('new', { seed: flip.seed, days, advice: flip.advice }));
+  } catch (error) {
+    failed(error);
+  }
 });
+
+function failed(error) {
+  body.dataset.state = 'error';
+  body.dataset.error = error.message;
+  $('busy').textContent = `Something went wrong: ${error.message}`;
+}
 
 $('order-form').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -172,9 +181,13 @@ $('order-form').addEventListener('submit', async (event) => {
     input.setCustomValidity('');
     quantities[input.dataset.item] = value;
   }
-  const state = await act('submit', { quantities });
-  if (state.done) renderResults(await act('results', {}));
-  else renderDecision(state);
+  try {
+    const state = await act('submit', { quantities });
+    if (state.done) renderResults(await act('results', {}));
+    else renderDecision(state);
+  } catch (error) {
+    failed(error);
+  }
 });
 
 $('save').addEventListener('click', () => {

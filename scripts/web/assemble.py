@@ -189,6 +189,7 @@ def page_groups(rev: str) -> dict[str, list[str]]:
     store = {
         *ls_files(rev, KERNEL),
         *ls_files(rev, "synapse_web"),
+        *ls_files(rev, "synapse_contest"),
         *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-W"),
         "docs/truth/sealed/SHA256SUMS-W",
         "docs/truth/sealed/SHA256SUMS-C",
