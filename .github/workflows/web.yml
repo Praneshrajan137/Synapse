@@ -144,6 +144,16 @@ jobs:
           name: web-test-results-${{ matrix.browser }}
           path: web/test-results/
           retention-days: 14
+      - name: Keep the timings measured on this runner
+        # A second named machine beside the laptop (truth session 8, stage C): GitHub's ubuntu-24.04
+        # runner. Kept whether the tests pass or fail.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-timings-${{ matrix.browser }}
+          path: web/test-results/budget-*.json
+          if-no-files-found: ignore
+          retention-days: 90
 
   probe:
     name: Playwright on ubuntu-latest (informational)
