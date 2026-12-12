@@ -86,11 +86,26 @@ async function parity(checks) {
   return { result: JSON.parse(out), seconds: (performance.now() - t0) / 1000, heap_bytes: pyodide._module.HEAP8.buffer.byteLength };
 }
 
+// Stage C: each arm's cold and warm simulated day, and every byte this worker fetched.
+async function budget() {
+  const out = await pyodide.runPythonAsync(
+    'import json\nfrom synapse_web import budget\njson.dumps(budget.measure(), sort_keys=True, separators=(",", ":"))',
+  );
+  const resources = performance.getEntriesByType('resource').map((entry) => ({
+    name: new URL(entry.name).pathname,
+    transfer: entry.transferSize,
+    encoded: entry.encodedBodySize,
+    decoded: entry.decodedBodySize,
+  }));
+  return { result: JSON.parse(out), heap_bytes: pyodide._module.HEAP8.buffer.byteLength, resources };
+}
+
 self.onmessage = async (event) => {
   const { id, type } = event.data;
   try {
     if (type === 'boot') post({ id, type: 'ready', ...(await boot(event.data.group)) });
     else if (type === 'parity') post({ id, type: 'parity', ...(await parity(event.data.checks)) });
+    else if (type === 'budget') post({ id, type: 'budget', ...(await budget()) });
     else throw new Error(`unknown request ${type}`);
   } catch (err) {
     const message = String(err?.message ?? err);

@@ -183,7 +183,19 @@ def page_groups(rev: str) -> dict[str, list[str]]:
         f"{DRY_RUN}/results/dry-run-W-d1.json",
         "web/parity/native.json",
     }
-    return {"parity": sorted(parity)}
+    # What running the store needs (stage C's budget, and Play): W's world, its tables, the
+    # composition's parameters, and the files freeze W's run-time check reads. The kernel's whole
+    # tree is loaded here too, so its id is checked by content on these pages as well.
+    store = {
+        *ls_files(rev, KERNEL),
+        *ls_files(rev, "synapse_web"),
+        *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-W"),
+        "docs/truth/sealed/SHA256SUMS-W",
+        "docs/truth/sealed/SHA256SUMS-C",
+        "docs/truth/composition/params-W.json",
+        "docs/truth/world/incumbent-report.json",
+    }
+    return {"parity": sorted(parity), "store": sorted(store)}
 
 
 def _sri(data: bytes) -> str:

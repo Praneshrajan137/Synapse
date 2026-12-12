@@ -37,6 +37,7 @@ export function startEngine({ group, onProgress = () => {}, onProvenance = () =>
   return {
     boot: () => call('boot', { group }),
     parity: (checks) => call('parity', { checks }),
+    budget: () => call('budget'),
     terminate: () => worker.terminate(),
   };
 }
