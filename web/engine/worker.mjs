@@ -53,7 +53,18 @@ async function boot(group) {
   pyodide = await loadPyodide({ indexURL: new URL('vendor/pyodide/', SITE).href });
   marks.pyodide = performance.now() - t0;
   const wheel = Object.keys(manifest.vendor).find((p) => p.startsWith('vendor/wheels/numpy-'));
-  await pyodide.loadPackage(new URL(wheel, SITE).href, { messageCallback: () => {} });
+  const failures = [];
+  await pyodide.loadPackage(new URL(wheel, SITE).href, {
+    messageCallback: () => {},
+    errorCallback: (text) => failures.push(String(text)),
+  });
+  // loadPackage reports a failed download through its callback and resolves anyway. A wheel whose
+  // bytes are not the SHA-256 the lock pins is refused by the browser (its fetch carries the SRI
+  // hash); stop here and name it, rather than fail later as a missing module (truth session 8, F-77).
+  if (!Object.hasOwn(pyodide.loadedPackages, 'numpy')) {
+    const detail = failures.join('; ') || 'no detail given';
+    throw new Refusal(wheel, `NumPy did not load from it; a wheel whose bytes are not the SHA-256 the lock pins is refused by the browser (${detail})`, manifest.commit);
+  }
   marks.numpy = performance.now() - t0;
   for (const [path, bytes] of files) {
     const target = `/home/pyodide/repo/${path}`;

@@ -43,6 +43,14 @@ test('plant "byte": one served byte changed, so the page refuses and names the f
   expect(await rows(page)).toEqual([]);
 });
 
+test('plant "vendor": one byte of the NumPy wheel changed, so the browser refuses it by its SRI hash', async ({ page }) => {
+  const state = await settle(page, 'plant-vendor', '?checks=constants');
+  expect(state.state).toBe('refused');
+  expect(state.error).toContain('vendor/wheels/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl');
+  expect(state.error).toContain('NumPy did not load from it');
+  expect(await rows(page)).toEqual([]);
+});
+
 test('plant "frozen": a frozen file and the manifest changed together, so the commit id changes and the sealed sums refuse', async ({ page }) => {
   const state = await settle(page, 'plant-frozen', '?checks=constants');
   expect(state.state).toBe('refused');
