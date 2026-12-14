@@ -61,9 +61,9 @@ jobs:
       - name: Kernel tests without the repository's dependencies
         run: |
           python -m pytest tests/kernel/test_closure.py tests/kernel/test_kernel_alone.py \
-            tests/kernel/test_sentinel_alone.py tests/kernel/release tests/kernel/proof \
-            tests/kernel/challengers tests/confirm -q -o addopts="--strict-markers" \
-            -p no:cacheprovider
+            tests/kernel/test_sentinel_alone.py tests/kernel/test_exactness_closure.py \
+            tests/kernel/release tests/kernel/proof tests/kernel/challengers tests/confirm -q \
+            -o addopts="--strict-markers" -p no:cacheprovider
       - name: Lint and strict typing of the kernel
         # The kernel is outside ci.yml's lint scope; it holds itself to CLAUDE.md's rules here.
         run: |
