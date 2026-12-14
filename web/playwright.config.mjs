@@ -31,7 +31,9 @@ export default defineConfig({
     command: `${python} -m scripts.web.serve --sites web/_sites --port ${port} --control ${port + 1} --foreign ${port + 2}`,
     cwd: '..',
     url: `http://127.0.0.1:${port}/clean/index.html`,
-    reuseExistingServer: !process.env.CI,
+    // Never reuse a server already on the port: it may serve another worktree's sites (truth
+    // session 8: two runs on one port tested the wrong build). A taken port fails loudly.
+    reuseExistingServer: false,
     timeout: 60_000,
   },
 });
