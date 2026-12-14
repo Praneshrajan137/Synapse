@@ -21,6 +21,9 @@ const rows = document.querySelector('#results tbody');
 
 const requested = new URLSearchParams(location.search).get('checks');
 const checks = requested ? requested.split(',').filter((name) => ALL.includes(name)) : ALL;
+// A selection that names no known check runs nothing, and says so: no comparison failed, so it
+// must not read as a mismatch (truth session 8, #163's review).
+const noneSelected = checks.length === 0;
 
 function addTerm(list, term, value) {
   const dt = document.createElement('dt');
@@ -51,6 +54,11 @@ function showProvenance(p) {
   addTerm(provenanceList, 'Files checked against the published list', String(p.files_checked));
   for (const [path, s] of Object.entries(p.sealed)) {
     addTerm(provenanceList, `Equal to the sealed list ${path}`, `${s.loaded_and_equal} of the files it lists`);
+    addTerm(
+      provenanceList,
+      `SHA-256 of ${path} itself`,
+      `${s.sha256} (compare with its Bitcoin timestamp, ${path}.ots: a host that rewrote the list would change this)`,
+    );
   }
   if (p.plant) addTerm(provenanceList, 'Test build', `planted fault "${p.plant}" (never in a real build)`);
 }
@@ -80,6 +88,11 @@ const engine = startEngine({
 });
 
 try {
+  if (noneSelected) {
+    const error = new Error(`no known check was selected (${requested}); the checks are ${ALL.join(', ')}`);
+    error.unselected = true;
+    throw error;
+  }
   body.dataset.state = 'verifying';
   const ready = await engine.boot();
   engineStatus.textContent = `Every file matched. Python ${ready.environment.python} with NumPy ${ready.environment.numpy} is running in this browser (${ready.environment.platform}).`;
@@ -120,7 +133,11 @@ try {
     body.dataset.commit = error.commit;
     addTerm(provenanceList, 'Commit these files would come from', error.commit);
   }
-  const where = error.refusal ? 'The engine refused to run: ' : 'Something went wrong: ';
+  const where = error.refusal
+    ? 'The engine refused to run: '
+    : error.unselected
+      ? 'No checks selected: '
+      : 'Something went wrong: ';
   engineStatus.textContent = where + error.message;
   status.textContent = 'No check was run.';
 }

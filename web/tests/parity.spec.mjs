@@ -1,6 +1,7 @@
 // Stage A and B in a real browser: parity with the native reference, provenance, and every check
 // shown failing on its plant (truth session 8). Each plant is a site assembled with one fault
 // (scripts/web/assemble.py, PLANTS); a clean build carries none of them.
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
@@ -8,6 +9,9 @@ const ALL = ['constants', 'bootstrap_stream', 'phi', 'golden_decisions', 'bench'
 const KERNEL_TREE = 'd90187290701bb5b06cf4f920d7604dea938c3f0';
 const manifest = (site) => JSON.parse(readFileSync(new URL(`../_sites/${site}/manifest.json`, import.meta.url), 'utf8'));
 const CLEAN = manifest('clean');
+// The commit the sites were assembled from, read from git, not from the site's own manifest (whose
+// commit the page already checks): truth session 8, P7.
+const HEAD = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 
 async function settle(page, site, query = '') {
   await page.goto(`/${site}/parity/${query}`);
@@ -27,7 +31,8 @@ test('the clean site: every check equals the native reference bit for bit, on th
   const state = await settle(page, 'clean');
   expect(state.error ?? '').toBe('');
   expect(state.state).toBe('done');
-  expect(state.commit).toBe(CLEAN.commit);
+  expect(state.commit).toBe(HEAD);
+  expect(CLEAN.commit).toBe(HEAD);
   expect(state.kernelTree).toBe(KERNEL_TREE);
   const results = await rows(page);
   expect(results.map((r) => r.check)).toEqual(ALL);
@@ -39,7 +44,8 @@ test('plant "byte": one served byte changed, so the page refuses and names the f
   const state = await settle(page, 'plant-byte', '?checks=constants');
   expect(state.state).toBe('refused');
   expect(state.error).toContain('synapse_kernel/release/objective.py');
-  expect(state.error).toMatch(/bytes|blob id|SHA-256/);
+  // The size is kept, so the blob id refuses it (P7: an appended byte tripped only the size check).
+  expect(state.error).toMatch(/git blob id/);
   expect(await rows(page)).toEqual([]);
 });
 
@@ -48,6 +54,10 @@ test('plant "vendor": one byte of the NumPy wheel changed, so the browser refuse
   expect(state.state).toBe('refused');
   expect(state.error).toContain('vendor/wheels/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl');
   expect(state.error).toContain('NumPy did not load from it');
+  // The planted wheel is a valid zip with other bytes, so only the fetch's SRI hash can refuse
+  // it: the detail is each engine's fetch failure, never an unpacking error (F-77, measured).
+  expect(state.error).toMatch(/Failed to fetch|NetworkError when attempting to fetch resource|Load failed/);
+  expect(state.error).not.toMatch(/BadZipFile|CRC|Traceback/);
   expect(await rows(page)).toEqual([]);
 });
 

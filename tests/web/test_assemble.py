@@ -6,9 +6,15 @@ displayed commit with the one this module computes, so the two implementations c
 
 from __future__ import annotations
 
+import hashlib
+import io
 import json
 import subprocess
+import tarfile
+import urllib.request
+import zipfile
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -85,18 +91,119 @@ def test_the_vendor_lock_pins_every_file() -> None:
             assert len(spec["sha256"]) == 64 and int(spec["size"]) > 0
 
 
-def test_a_tampered_download_is_refused(tmp_path: Path) -> None:
-    source = {
+class _Response:
+    """What ``urlopen`` returns, for a download planted in the test."""
+
+    def __init__(self, data: bytes) -> None:
+        self._data = data
+
+    def __enter__(self) -> _Response:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def read(self) -> bytes:
+        return self._data
+
+
+def _file_source(data: bytes) -> dict[str, Any]:
+    digest = hashlib.sha256(data).hexdigest()
+    return {
         "name": "planted",
         "url": "https://example.invalid/planted.whl",
         "kind": "file",
-        "sha256": "0" * 64,
-        "size": 3,
-        "files": {"vendor/planted.whl": {"member": None, "sha256": "0" * 64, "size": 3}},
+        "sha256": digest,
+        "size": len(data),
+        "files": {"vendor/planted.whl": {"member": None, "sha256": digest, "size": len(data)}},
     }
-    (tmp_path / "planted.whl").write_bytes(b"abc")
-    with pytest.raises(OSError):  # the cache does not verify, so it downloads: refused offline
-        vendor.fetch_source(source, tmp_path)
+
+
+def test_downloaded_bytes_that_are_not_the_pinned_ones_are_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#163's review: the guard on the downloaded bytes, planted, with a matching control. The
+    cache holds nothing that verifies, so each case downloads."""
+    source = _file_source(b"the pinned bytes")
+    served: list[bytes] = [b"other bytes, same size!"[:16]]
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: _Response(served[0]))
+    with pytest.raises(vendor.VendorError, match="is not the pinned bytes"):
+        vendor.fetch_source(source, tmp_path / "cache")
+    assert not (tmp_path / "cache" / "planted.whl").exists()
+    served[0] = b"the pinned bytes"
+    assert vendor.fetch_source(source, tmp_path / "cache") == b"the pinned bytes"
+    assert (tmp_path / "cache" / "planted.whl").read_bytes() == b"the pinned bytes"
+
+
+def test_an_extracted_file_that_is_not_the_pinned_one_is_refused(tmp_path: Path) -> None:
+    """#163's review: the guard on each extracted file, planted. The archive verifies (its digest
+    is the lock's), but a file in it is not the bytes the lock pins for that file."""
+    payload = b"export const x = 1;\n"
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+        info = tarfile.TarInfo("package/x.js")
+        info.size = len(payload)
+        archive.addfile(info, io.BytesIO(payload))
+    data = buffer.getvalue()
+    pinned = b"export const x = 2;\n"
+    source: dict[str, Any] = {
+        "name": "planted",
+        "version": "0",
+        "url": "https://example.invalid/planted.tgz",
+        "kind": "tar.gz",
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "size": len(data),
+        "files": {
+            "vendor/planted/x.js": {
+                "member": "package/x.js",
+                "sha256": hashlib.sha256(pinned).hexdigest(),
+                "size": len(pinned),
+            }
+        },
+    }
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / "planted.tgz").write_bytes(data)
+    with pytest.raises(vendor.VendorError, match="vendor/planted/x.js is not the pinned bytes"):
+        vendor.vendor(tmp_path / "out", cache, {"sources": [source]})
+    source["files"]["vendor/planted/x.js"]["sha256"] = hashlib.sha256(payload).hexdigest()
+    assert vendor.vendor(tmp_path / "out", cache, {"sources": [source]}) == ["vendor/planted/x.js"]
+
+
+def test_the_repacked_wheel_is_a_valid_zip_with_the_same_files() -> None:
+    """The vendor plant's wheel: only the bytes change, so only an SRI hash can refuse it."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("numpy/__init__.py", "X = 1\n" * 50)
+        archive.writestr("numpy-0.dist-info/RECORD", "numpy/__init__.py,,\n")
+    original = buffer.getvalue()
+    repacked = assemble.repack_with_comment(original)
+    assert repacked != original
+    with zipfile.ZipFile(io.BytesIO(repacked)) as a, zipfile.ZipFile(io.BytesIO(original)) as b:
+        assert a.testzip() is None
+        assert a.namelist() == b.namelist()
+        assert all(a.read(name) == b.read(name) for name in b.namelist())
+
+
+def test_the_page_pins_the_same_sealed_sums_as_the_build() -> None:
+    provenance = (ROOT / "web" / "engine" / "provenance.mjs").read_text(encoding="utf-8")
+    listed = provenance.split("const SEALED = [", 1)[1].split("];", 1)[0]
+    assert [line.strip().strip("',") for line in listed.split() if line.strip()] == list(
+        assemble.SEALED
+    )
+
+
+def test_the_engine_loads_the_one_wheel_the_lock_pins() -> None:
+    """The worker loads one NumPy wheel by name; it must be the lock's one wheel."""
+    wheels = [
+        served
+        for source in vendor.read_lock()["sources"]
+        for served in source["files"]
+        if served.startswith("vendor/wheels/")
+    ]
+    assert len(wheels) == 1
+    worker = (ROOT / "web" / "engine" / "worker.mjs").read_text(encoding="utf-8")
+    assert f"const WHEEL = '{wheels[0]}';" in worker
 
 
 def test_the_headers_give_the_page_and_the_worker_the_policy() -> None:

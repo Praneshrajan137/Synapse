@@ -23,6 +23,8 @@ test('a simulated day takes under 3 s for both arms, cold and warm', async ({ pa
   record.browser = { name: browserName, version: browser.version() };
   writeFileSync(`test-results/budget-${browserName}.json`, `${JSON.stringify(record, null, 1)}\n`);
   await testInfo.attach('budget', { body: JSON.stringify(record), contentType: 'application/json' });
+  // Both arms, by name: an empty result would otherwise pass every check below (P7).
+  expect(Object.keys(record.arms).sort()).toEqual(['rule', 'synapse']);
   for (const [name, arm] of Object.entries(record.arms)) {
     expect(arm.cold_day_seconds, `${name} cold`).toBeLessThan(LIMIT_SECONDS);
     expect(arm.warm_day_seconds, `${name} warm`).toBeLessThan(LIMIT_SECONDS);

@@ -5,7 +5,12 @@ each browser's worker, with this one entry point:
 
 * a simulated day is the bench's unit (``scripts/kernel/bench.py``): one replicate's time over its
   days (13, warm-up included), cell N, the bench's scenario (tuning seed 0);
-* **cold**: the arm's first replicate in a fresh worker, its module imports included;
+* **cold**: the arm's first replicate in this worker, once the engine is ready (Python, NumPy and
+  the kernel loaded and checked) and the world, tables and scenario are built. What the arm
+  imports or builds on first use is inside it: for SYNAPSE, the composition's modules, which the
+  registry imports when it first builds one. The rule runs first, then SYNAPSE, in one worker,
+  so neither is a fresh worker's; the page's first load, timed apart, is the rest of a visitor's
+  first day;
 * **warm**: a second replicate of the same arm, a fresh policy, the same scenario.
 
 The two arms are the stores the release compares: ``rule``, cell N's selected incumbent (I2-N), and

@@ -31,19 +31,21 @@ export default defineConfig({
     { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
+  // Never reuse a server already on a port: it may serve another worktree's sites (truth session
+  // 8: two runs on one port tested the wrong build). A taken port fails loudly.
   webServer: [
     {
       command: serve(port),
       cwd: '..',
       url: `http://127.0.0.1:${port}/clean/index.html`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 60_000,
     },
     {
       command: serve(port + 10, '--no-csp'),
       cwd: '..',
       url: `http://127.0.0.1:${port + 10}/clean/index.html`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 60_000,
     },
   ],

@@ -53,7 +53,7 @@ try {
   show('Downloaded for it', `${(record.first_load_bytes.decoded / 1e6).toFixed(1)} MB`);
   for (const [name, arm] of Object.entries(run.result.arms)) {
     const label = name === 'rule' ? 'The strong rule' : 'SYNAPSE';
-    show(`${label}: first simulated day (cold)`, `${arm.cold_day_seconds.toFixed(3)} s`);
+    show(`${label}: first run in this tab, per simulated day (cold)`, `${arm.cold_day_seconds.toFixed(3)} s`);
     show(`${label}: a further simulated day (warm)`, `${arm.warm_day_seconds.toFixed(3)} s`);
   }
   show('Memory the simulator used (WebAssembly heap)', `${(run.heap_bytes / 1e6).toFixed(0)} MB`);
