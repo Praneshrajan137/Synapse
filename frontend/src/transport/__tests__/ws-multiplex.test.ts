@@ -123,6 +123,44 @@ describe("createWsMultiplex", () => {
     expect(wildcard).toHaveBeenCalledTimes(3);
   });
 
+  it("stamps the evidence the status line reads: the last data envelope, the last pong, the next retry", () => {
+    vi.useFakeTimers();
+    installWebSocket();
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
+    let t = 1_000;
+    const mux = createWsMultiplex({ url: () => "ws://synapse.test/ws/firehose", now: () => t });
+    expect(mux.evidence()).toEqual({ lastMessageAt: null, lastPongAt: null, retryAt: null });
+    sockets[0]?.open();
+    // An open socket is not evidence: nothing has arrived on it yet.
+    expect(mux.evidence()).toEqual({ lastMessageAt: null, lastPongAt: null, retryAt: null });
+
+    t = 2_000;
+    sockets[0]?.message({ type: "pong" });
+    expect(mux.evidence()).toEqual({ lastMessageAt: null, lastPongAt: 2_000, retryAt: null });
+
+    t = 3_000;
+    const envelope = { topic: "decision", seq: 1, ts: "2026-06-06T00:00:00.000Z", payload: {} };
+    sockets[0]?.message(envelope);
+    t = 4_000;
+    // A replay is dropped by dedupe, but it is still the server talking on this socket.
+    sockets[0]?.message(envelope);
+    expect(mux.evidence().lastMessageAt).toBe(4_000);
+
+    const before = mux.evidence();
+    t = 5_000;
+    sockets[0]?.message("not-json");
+    expect(mux.evidence()).toBe(before);
+
+    t = 6_000;
+    sockets[0]?.serverClose();
+    // Full jitter with random 0.5 on the first attempt: half of the 500 ms base.
+    expect(mux.evidence().retryAt).toBe(6_250);
+    vi.advanceTimersByTime(250);
+    expect(sockets).toHaveLength(2);
+    expect(mux.evidence().retryAt).toBeNull();
+    mux.close();
+  });
+
   it("drops malformed, heartbeat, and schema-invalid frames before fanout", () => {
     installWebSocket();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);

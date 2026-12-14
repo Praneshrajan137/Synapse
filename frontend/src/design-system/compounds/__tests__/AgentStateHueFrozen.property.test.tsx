@@ -8,7 +8,7 @@
 // WHY THIS IS A MODEL-LEVEL PROPERTY
 // ----------------------------------
 // The presenter paints identity as a CSS `color-mix(in oklab, <hue> <pct>%,
-// var(--syn-neutral-mix))` string. jsdom cannot resolve a `var(--syn-agent-*)`
+// rgb(var(--color-agent-rest)))` string. jsdom cannot resolve a `--color-agent-*`
 // token to an OKLCH triple, so we cannot compute a numeric hue in degrees.
 // Instead we assert the STRUCTURAL invariant that guarantees hue-freezing:
 //   • the hue term of the mix is ALWAYS the agent's frozen identity token
@@ -52,8 +52,8 @@ interface ParsedMix {
   readonly template: string;
 }
 
-// color-mix(in oklab, <hue term> <pct>%, var(--syn-neutral-mix))
-const MIX_RE = /^color-mix\(in oklab, (.+) (\d+)%, var\(--syn-neutral-mix\)\)$/;
+// color-mix(in oklab, <hue term> <pct>%, rgb(var(--color-agent-rest)))
+const MIX_RE = /^color-mix\(in oklab, (.+) (\d+)%, rgb\(var\(--color-agent-rest\)\)\)$/;
 
 /** Render the presenter and parse its live identity-dot background color-mix. */
 function renderIdentityMix(agent: AgentName, state: AgentState): ParsedMix {

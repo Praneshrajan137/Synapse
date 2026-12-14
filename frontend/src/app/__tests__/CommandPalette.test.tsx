@@ -1,4 +1,5 @@
 import { CommandPalette } from "@app/CommandPalette";
+import { THEME_CHOICES, useThemeStore } from "@state/theme.store";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -67,5 +68,43 @@ describe("CommandPalette", () => {
     await user.type(input, "operations");
     const options = screen.getAllByRole("option");
     expect(options[0]).toHaveTextContent("Operations");
+  });
+
+  // ADR-066 3.2: the palette offers exactly the theme choices the theme store
+  // declares (THEME_CHOICES), and the retired `hc` id is gone.
+  it("offers one theme command per theme choice, each under the choice's own id", async () => {
+    const user = userEvent.setup();
+    renderPalette();
+    await user.keyboard("{Control>}k{/Control}");
+    await screen.findByRole("combobox");
+
+    const themeOptions = screen
+      .getAllByRole("option")
+      .filter((option) => option.id.startsWith("cmd-theme-"));
+    expect(themeOptions.map((option) => option.id)).toEqual(
+      THEME_CHOICES.map((choice) => `cmd-theme-${choice.id}`),
+    );
+    for (const [i, choice] of THEME_CHOICES.entries()) {
+      expect(themeOptions[i]).toHaveTextContent(choice.label);
+    }
+    expect(document.getElementById("cmd-theme-hc")).toBeNull();
+  });
+
+  it("running a theme command persists that choice", async () => {
+    const before = useThemeStore.getState().theme;
+    const user = userEvent.setup();
+    renderPalette();
+    await user.keyboard("{Control>}k{/Control}");
+    await screen.findByRole("combobox");
+    try {
+      const option = document.getElementById("cmd-theme-dark-hc");
+      expect(option).not.toBeNull();
+      await user.click(option as HTMLElement);
+      expect(useThemeStore.getState().theme).toBe("dark-hc");
+      // The command closes the palette once it has run.
+      expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    } finally {
+      useThemeStore.getState().setTheme(before);
+    }
   });
 });

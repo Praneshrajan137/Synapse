@@ -48,14 +48,14 @@ export function formatClock(ms: number): string {
 }
 
 const BAR_TONE: Record<CountdownUrgency, string> = {
-  calm: "bg-signal-info",
-  warn: "bg-signal-warning",
-  danger: "bg-signal-danger",
+  calm: "bg-ink-subtle",
+  warn: "bg-attention",
+  danger: "bg-attention",
 };
 const TEXT_TONE: Record<CountdownUrgency, string> = {
   calm: "text-ink",
-  warn: "text-signal-warning",
-  danger: "text-signal-danger",
+  warn: "text-attention-fg",
+  danger: "text-attention-fg",
 };
 
 export interface ThresholdCountdownProps {
@@ -116,20 +116,15 @@ export function ThresholdCountdown({
         <span className={cn("font-mono text-2xl font-semibold tabular-nums", TEXT_TONE[urgency])}>
           {expired ? "0:00" : formatClock(remaining)}
         </span>
-        <span className="text-2xs uppercase tracking-wider text-ink-subtle">
-          {expired ? "window elapsed" : "to decide"}
-        </span>
+        <span className="text-xs text-ink-subtle">{expired ? "window elapsed" : "to decide"}</span>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface" aria-hidden="true">
         <div
-          className={cn(
-            "h-full rounded-full transition-[width] duration-medium ease-standard",
-            BAR_TONE[urgency],
-          )}
+          className={cn("h-full rounded-full duration-enter ease-standard", BAR_TONE[urgency])}
           style={{ width: `${Math.round(fraction * 100)}%` }}
         />
       </div>
-      <p className="text-2xs text-ink-muted">
+      <p className="text-xs text-ink-muted">
         {expired ? (
           <>
             Timeout policy engaged — default <span className="text-ink">{fallbackPhrase}</span>.

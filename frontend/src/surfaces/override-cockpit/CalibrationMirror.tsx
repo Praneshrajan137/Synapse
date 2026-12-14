@@ -74,10 +74,14 @@ const SIGNAL_READ: Record<CalibrationSummary["signal"], string> = {
   insufficient: "Not enough acted escalations this session to assess calibration.",
 };
 
+// The read is the operator's own pattern against the machine's own estimate,
+// never against scored outcomes, so "calibrated" is neutral, not verified
+// (ADR-066 3.1: green only for evidence). The two watches ask the operator to
+// look again, which is attention.
 const SIGNAL_TONE: Record<CalibrationSummary["signal"], string> = {
-  calibrated: "text-signal-success",
-  overtrust: "text-signal-warning",
-  undertrust: "text-signal-warning",
+  calibrated: "text-ink-muted",
+  overtrust: "text-attention-fg",
+  undertrust: "text-attention-fg",
   insufficient: "text-ink-subtle",
 };
 
@@ -98,24 +102,22 @@ export function CalibrationMirror({ entries, className }: CalibrationMirrorProps
       className={`syn-card space-y-2 p-3 ${className ?? ""}`}
       aria-label="Trust calibration mirror (this session)"
     >
-      <h3 className="text-2xs uppercase tracking-wide text-ink-muted">
-        Your calibration · session
-      </h3>
-      <dl className="grid grid-cols-2 gap-2 text-2xs">
+      <h3 className="text-xs text-ink-muted">Your calibration · session</h3>
+      <dl className="grid grid-cols-2 gap-2 text-xs">
         <div>
           <dt className="text-ink-subtle">Approved (avg conf.)</dt>
-          <dd className="font-mono tabular-nums text-ink">
+          <dd className="tabular-nums text-ink">
             {summary.approvedCount} · {pct(summary.avgConfidenceApproved)}
           </dd>
         </div>
         <div>
           <dt className="text-ink-subtle">Overridden (avg conf.)</dt>
-          <dd className="font-mono tabular-nums text-ink">
+          <dd className="tabular-nums text-ink">
             {summary.overriddenCount} · {pct(summary.avgConfidenceOverridden)}
           </dd>
         </div>
       </dl>
-      <p className={`text-2xs ${SIGNAL_TONE[summary.signal]}`}>{SIGNAL_READ[summary.signal]}</p>
+      <p className={`text-xs ${SIGNAL_TONE[summary.signal]}`}>{SIGNAL_READ[summary.signal]}</p>
     </section>
   );
 }

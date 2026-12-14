@@ -36,6 +36,22 @@ export interface WsMultiplexConfig {
   readonly maxReconnectMs?: number;
   readonly baseReconnectMs?: number;
   readonly heartbeatMs?: number;
+  /** The clock that stamps the socket's evidence; `Date.now` by default. */
+  readonly now?: () => number;
+}
+
+/**
+ * What the socket has shown, stamped by the configured clock: the evidence the status
+ * line reads (`lib/watch.ts`). An open socket is not on this list, because a socket can
+ * stay open while nothing arrives on it.
+ */
+export interface SocketEvidence {
+  /** When the last valid data envelope arrived. A pong is not one. */
+  readonly lastMessageAt: number | null;
+  /** When the last pong answered a ping. */
+  readonly lastPongAt: number | null;
+  /** When the next connection attempt is due, while one is scheduled. */
+  readonly retryAt: number | null;
 }
 
 export type ChannelListener<T = unknown> = (payload: T, raw: unknown) => void;
@@ -46,6 +62,8 @@ export interface WsMultiplex {
   onState(listener: (s: WsState) => void): () => void;
   send(payload: unknown): void;
   close(): void;
+  /** The socket's evidence now; a new object each time it changes. */
+  evidence(): SocketEvidence;
 }
 
 export function createWsMultiplex(config: WsMultiplexConfig): WsMultiplex {
@@ -58,6 +76,8 @@ export function createWsMultiplex(config: WsMultiplexConfig): WsMultiplex {
   const stateListeners = new Set<(s: WsState) => void>();
   const lastSeq = new Map<string, number>();
   let heartbeat: number | undefined;
+  const now = config.now ?? (() => Date.now());
+  let evidence: SocketEvidence = { lastMessageAt: null, lastPongAt: null, retryAt: null };
 
   function setState(next: WsState) {
     if (state === next) return;
@@ -72,6 +92,7 @@ export function createWsMultiplex(config: WsMultiplexConfig): WsMultiplex {
   }
 
   function connect() {
+    if (evidence.retryAt !== null) evidence = { ...evidence, retryAt: null };
     setState("connecting");
     let socket: WebSocket;
     try {
@@ -129,7 +150,12 @@ export function createWsMultiplex(config: WsMultiplexConfig): WsMultiplex {
         return;
       }
       const env = parsedResult.data;
-      if (env.kind === "heartbeat") return;
+      if (env.kind === "heartbeat") {
+        evidence = { ...evidence, lastPongAt: now() };
+        return;
+      }
+      // Before dedupe: a replayed frame is still the server talking on this socket.
+      evidence = { ...evidence, lastMessageAt: now() };
       const channel = env.kind === "envelope" ? env.topic : env.kind === "typed" ? env.type : "*";
       if (env.kind === "envelope") {
         const prev = lastSeq.get(channel);
@@ -161,6 +187,7 @@ export function createWsMultiplex(config: WsMultiplexConfig): WsMultiplex {
       capMs: config.maxReconnectMs ?? 30_000,
     });
     reconnectAttempt += 1;
+    evidence = { ...evidence, retryAt: now() + delay };
     window.setTimeout(() => {
       if (manualClose) return;
       connect();
@@ -192,6 +219,7 @@ export function createWsMultiplex(config: WsMultiplexConfig): WsMultiplex {
 
   return {
     state: () => state,
+    evidence: () => evidence,
     on(channel, listener) {
       let set = channelListeners.get(channel);
       if (!set) {

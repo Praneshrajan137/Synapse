@@ -120,7 +120,7 @@ function SliderRow({ id, label, value, onChange, suffix }: SliderRowProps) {
         step={0.05}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="accent-accent"
+        className="accent-interactive"
         aria-valuemin={0}
         aria-valuemax={1}
         aria-valuenow={value}
@@ -180,14 +180,14 @@ export function Steering() {
       <PageHeader
         title={t("title")}
         subtitle={t("subtitle")}
-        status={<Sliders size={18} className="text-accent" aria-hidden="true" />}
+        status={<Sliders size={18} className="text-ink-muted" aria-hidden="true" />}
       />
 
       <Card>
         <CardHeader>
           <div className="space-y-0.5">
             <CardTitle>{t("weights.title")}</CardTitle>
-            <p className="text-2xs text-ink-subtle">{t("weights.subtitle")}</p>
+            <p className="text-xs text-ink-subtle">{t("weights.subtitle")}</p>
           </div>
         </CardHeader>
         <CardBody>
@@ -222,7 +222,7 @@ export function Steering() {
         <CardHeader>
           <div className="space-y-0.5">
             <CardTitle>{t("thresholds.title")}</CardTitle>
-            <p className="text-2xs text-ink-subtle">{t("thresholds.subtitle")}</p>
+            <p className="text-xs text-ink-subtle">{t("thresholds.subtitle")}</p>
           </div>
         </CardHeader>
         <CardBody>
@@ -251,7 +251,7 @@ export function Steering() {
         <CardHeader>
           <div className="space-y-0.5">
             <CardTitle>{t("preview.title")}</CardTitle>
-            <p className="text-2xs text-ink-subtle">{t("preview.subtitle")}</p>
+            <p className="text-xs text-ink-subtle">{t("preview.subtitle")}</p>
           </div>
         </CardHeader>
         <CardBody>
@@ -266,10 +266,10 @@ export function Steering() {
       <div
         className={cn(
           "flex items-center justify-between gap-3 rounded-md border border-border bg-surface-raised px-4 py-3",
-          isDirty && "border-accent/40",
+          isDirty && "border-interactive/40",
         )}
       >
-        <p className="text-2xs text-ink-muted">{t("audit.note")}</p>
+        <p className="text-xs text-ink-muted">{t("audit.note")}</p>
         <Button variant="ghost" size="sm" onClick={reset} disabled={!isDirty}>
           <RotateCcw size={13} aria-hidden="true" />
           {t("reset")}

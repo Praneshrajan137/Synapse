@@ -20,10 +20,27 @@ describe("confidenceToFrequency", () => {
   });
 });
 
-describe("rateToIntervalMs", () => {
-  it("shares the visual Pulse cadence (calm at idle, bounded under load)", () => {
+describe("rateToIntervalMs: a calm, bounded cadence", () => {
+  it("rests slowly at zero, and at a rate it cannot read", () => {
     expect(rateToIntervalMs(0)).toBe(2600);
+    expect(rateToIntervalMs(-5)).toBe(2600);
+    expect(rateToIntervalMs(Number.NaN)).toBe(2600);
+  });
+
+  it("speeds up with load but never strobes: 900 ms at 120 a minute and beyond", () => {
     expect(rateToIntervalMs(120)).toBe(900);
+    expect(rateToIntervalMs(1000)).toBe(900);
+    expect(rateToIntervalMs(60)).toBeGreaterThan(900);
+    expect(rateToIntervalMs(60)).toBeLessThan(2600);
+  });
+
+  it("never slows down as the rate rises", () => {
+    let previous = Number.POSITIVE_INFINITY;
+    for (let rate = 0; rate <= 120; rate += 10) {
+      const interval = rateToIntervalMs(rate);
+      expect(interval).toBeLessThanOrEqual(previous);
+      previous = interval;
+    }
   });
 });
 

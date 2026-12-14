@@ -1,11 +1,14 @@
 // ============================================================================
-// Testing layer 2 — Fuzz. Random OKLCH inputs and random confidence values
-// must never crash the resolver and must always yield in-gamut, valid output.
-// Seeded RNG (mulberry32) so CI is deterministic — repo pattern E-S5-12.
+// Testing layer 2 - Fuzz. Random OKLCH inputs must never escape the gamut, and
+// the confidence labels must be total: every double, NaN and the infinities
+// included, gets a label and never a throw.
+// Seeded RNG (mulberry32) for the gamut sweep so CI is deterministic (E-S5-12).
 // ============================================================================
 import { describe, it, expect } from "vitest";
+import fc from "fast-check";
 import { gamutMap, isInGamut, toRgb, num } from "../build/resolve.mjs";
-import { confidenceColor } from "../dist/tokens.ts";
+import { ROLE_NAMES, ZONE_NAMES } from "./_checks.mjs";
+import { confidenceRole, confidenceZone } from "../dist/tokens.ts";
 
 function mulberry32(seed) {
   return function () {
@@ -17,7 +20,7 @@ function mulberry32(seed) {
   };
 }
 
-describe("Fuzz — gamut mapping is total and gamut-correct", () => {
+describe("Fuzz - gamut mapping is total and gamut-correct", () => {
   it("500 random OKLCH inputs all map in-gamut, preserving L and H", () => {
     const rng = mulberry32(424242);
     for (let i = 0; i < 500; i++) {
@@ -31,28 +34,24 @@ describe("Fuzz — gamut mapping is total and gamut-correct", () => {
   });
 });
 
-describe("Fuzz — confidence map is total over [0,1]", () => {
-  it("500 random confidence values yield valid in-range OKLCH", () => {
-    const rng = mulberry32(1337);
-    for (let i = 0; i < 500; i++) {
-      const v = rng();
-      for (const theme of ["light", "dark"]) {
-        const m = confidenceColor(v, theme).match(/oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)/);
-        expect(m, `iter ${i} parseable`).not.toBeNull();
-        const [l, c, h] = [+m[1], +m[2], +m[3]];
-        expect(l).toBeGreaterThanOrEqual(0);
-        expect(l).toBeLessThanOrEqual(1);
-        expect(c).toBeGreaterThanOrEqual(0);
-        expect(h).toBeGreaterThanOrEqual(0);
-        expect(h).toBeLessThanOrEqual(360);
-      }
-    }
+describe("Fuzz - the confidence labels are total", () => {
+  it("confidenceRole labels every double, NaN and the infinities included, without throwing", () => {
+    fc.assert(
+      fc.property(fc.double(), (v) => {
+        const role = confidenceRole(v);
+        expect(ROLE_NAMES, `role of ${v}`).toContain(role);
+        expect(role === "unknown", `unknown iff not finite (${v})`).toBe(!Number.isFinite(v));
+      }),
+      { numRuns: 500, examples: [[Number.NaN], [Number.POSITIVE_INFINITY], [Number.NEGATIVE_INFINITY], [-0], [-1], [2]] },
+    );
   });
 
-  it("out-of-range confidence is clamped, not crashed", () => {
-    expect(() => confidenceColor(-5, "dark")).not.toThrow();
-    expect(() => confidenceColor(99, "light")).not.toThrow();
-    expect(confidenceColor(-5, "dark")).toBe(confidenceColor(0, "dark"));
-    expect(confidenceColor(99, "dark")).toBe(confidenceColor(1, "dark"));
+  it("confidenceZone labels every finite double without throwing", () => {
+    fc.assert(
+      fc.property(fc.double({ noNaN: true, noDefaultInfinity: true }), (v) => {
+        expect(ZONE_NAMES, `zone of ${v}`).toContain(confidenceZone(v));
+      }),
+      { numRuns: 500 },
+    );
   });
 });

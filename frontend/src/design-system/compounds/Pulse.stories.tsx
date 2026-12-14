@@ -6,14 +6,13 @@ const meta: Meta<typeof Pulse> = {
   component: Pulse,
   parameters: {
     layout: "centered",
-    backgrounds: { default: "dark" },
     docs: {
       description: {
         component:
-          "The Cortex's ambient heartbeat — the firehose as weather. Beat = decision " +
-          "rate; colour temperature = aggregate confidence on the gate-anchored OKLCH " +
-          "diverging scale with VSUP suppression; ring texture = tier mix. Quiet by " +
-          "default; honours prefers-reduced-motion (the breath stops, numerals carry all).",
+          "The decision rate, the agents' aggregate confidence and the tier mix as one " +
+          "static dial (ADR-066). Rate and confidence are text; the ring is attention " +
+          "below the 0.80 gate, neutral at or above it, and the unknown border with no " +
+          "signal. Nothing moves.",
       },
     },
   },
@@ -27,40 +26,34 @@ export default meta;
 
 type Story = StoryObj<typeof Pulse>;
 
-/** Healthy autonomy — calm, cool, high confidence. The resting state. */
-export const Autonomous: Story = {};
+/** At or above the 0.80 gate: neutral, because an agent's own estimate is not assurance. */
+export const AtOrAboveTheGate: Story = {};
 
-/** On the I-5 gate — confidence in the 0.70–0.80 escalation band. */
+/** In the 0.70 to 0.80 band: attention, a person decides. */
 export const OnTheGate: Story = {
   args: { rate: 28, confidence: 0.74, tierMix: { tier_1: 40, tier_2: 30, tier_3: 20, tier_4: 10 } },
 };
 
-/** Low confidence — colour drains (VSUP), the system would escalate. */
+/** Below 0.70: attention, and an approval also needs a reason. */
 export const NeedsReview: Story = {
   args: { rate: 16, confidence: 0.58, tierMix: { tier_1: 20, tier_2: 20, tier_3: 30, tier_4: 30 } },
 };
 
-/** Idle — no decisions in the window; slow breath, quiet ring. */
+/** Idle: no decisions in the window, so the ring shows no tier segments. */
 export const Idle: Story = {
   args: { rate: 0, confidence: 0.92, tierMix: {} },
 };
 
-/** No signal yet — honest empty state; never a fabricated confident glow (P7). */
+/** No signal yet: the unknown border, and no invented percentage. */
 export const NoSignal: Story = {
   args: { rate: 0, confidence: null, tierMix: {} },
 };
 
-/** Heavy deliberation — Tier-4-dominated mix under load. */
+/** Heavy deliberation: a Tier-4-weighted mix under load. */
 export const UnderLoad: Story = {
   args: {
     rate: 110,
     confidence: 0.81,
     tierMix: { tier_1: 30, tier_2: 25, tier_3: 25, tier_4: 20 },
   },
-};
-
-/** Light theme variant of the diverging scale. */
-export const LightTheme: Story = {
-  args: { theme: "light" },
-  parameters: { backgrounds: { default: "light" } },
 };

@@ -75,6 +75,55 @@ describe("createFirehose", () => {
     );
   });
 
+  it("reads the gateway's heartbeat metric as no event stream, until a data event arrives", () => {
+    installWebSocket();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    let t = 10_000;
+    const client = createFirehose({
+      host: "api.synapse.test",
+      topics: ["decision", "metric"],
+      city: "bengaluru",
+      now: () => t,
+    });
+    sockets[0]?.open();
+    expect(client.evidence()).toMatchObject({ noEventStream: false, lastEventAt: null });
+
+    // api/routers/firehose.py sends this only when its Kafka consumer is missing or failed.
+    sockets[0]?.message({
+      topic: "metric",
+      seq: 1,
+      ts: "2026-06-06T00:00:00.000Z",
+      payload: { city: "bengaluru", type: "heartbeat" },
+    });
+    expect(client.evidence()).toMatchObject({
+      noEventStream: true,
+      lastEventAt: null,
+      lastDecisionAt: null,
+      lastMessageAt: 10_000,
+    });
+
+    t = 11_000;
+    sockets[0]?.message({ topic: "decision", seq: 1, ts: "2026-06-06T00:00:01.000Z", payload: {} });
+    expect(client.evidence()).toMatchObject({
+      noEventStream: false,
+      lastEventAt: 11_000,
+      lastDecisionAt: 11_000,
+    });
+  });
+
+  it("hands out the same evidence object until something changes", () => {
+    installWebSocket();
+    let t = 1;
+    const client = createFirehose({ topics: ["decision"], city: "bengaluru", now: () => t });
+    sockets[0]?.open();
+    const first = client.evidence();
+    expect(client.evidence()).toBe(first);
+    t = 2;
+    sockets[0]?.message({ type: "pong" });
+    expect(client.evidence()).not.toBe(first);
+    expect(client.evidence().lastPongAt).toBe(2);
+  });
+
   it("validates typed metric payloads (ADR-053) and rejects malformed ones", () => {
     installWebSocket();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);

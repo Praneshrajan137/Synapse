@@ -1,37 +1,68 @@
 {
-  "$description": "SYNAPSE Chromatic — semantic tokens. Meaning-bound, theme-aware aliases. These are the tokens emitted as CSS custom properties and Tailwind utilities. Components reference ONLY these, never primitives.",
+  "$description": "SYNAPSE Chromatic v3.0.0 (ADR-066 section 3.2) - semantic roles, the only tokens components use. A value is one string for every theme, or an object with light and dark and optionally light-hc and dark-hc; a missing hc branch inherits light (light-hc) or dark (dark-hc). The build gamut-maps each value in sRGB, and the colour gates decide whether it is final.",
   "color": {
     "$type": "color",
     "surface": {
-      "$description": "Elevation ramp — canvas (page) to overlay (modals/popovers). v1.2.0 Obsidian: deeper canvas, LARGER lightness steps so elevation reads through surface contrast alone (borderless depth, ADR-045).",
-      "canvas": { "$value": { "light": "{ref.neutral.965}", "dark": "{ref.neutral.135}" } },
-      "panel": { "$value": { "light": "{ref.neutral.990}", "dark": "{ref.neutral.180}" } },
-      "raised": { "$value": { "light": "{ref.neutral.990}", "dark": "{ref.neutral.225}" } },
-      "overlay": { "$value": { "light": "{ref.neutral.990}", "dark": "{ref.neutral.285}" } }
-    },
-    "border": {
-      "$description": "Borders are EARNED in the Obsidian system (ADR-045): interactive affordances, table rules, and alert states — never default panel chrome (dark theme; light keeps hairlines; hc keeps strong borders).",
-      "subtle": { "$value": { "light": "{ref.neutral.925}", "dark": "{ref.neutral.340}" } },
-      "strong": { "$value": { "light": "{ref.neutral.880}", "dark": "{ref.neutral.420}" } }
+      "$description": "canvas is the page, panel a region, raised an overlay (overlays only), sunken an input, code block or table head.",
+      "canvas": { "$value": { "light": "{ref.neutral.960}", "dark": "{ref.neutral.205}", "light-hc": "{ref.neutral.1000}", "dark-hc": "{ref.neutral.0}" } },
+      "panel": { "$value": { "light": "{ref.neutral.995}", "dark": "{ref.neutral.240}", "light-hc": "{ref.neutral.1000}", "dark-hc": "{ref.neutral.0}" } },
+      "raised": { "$value": { "light": "{ref.neutral.1000}", "dark": "{ref.neutral.285}", "light-hc": "{ref.neutral.1000}", "dark-hc": "{ref.neutral.150}" } },
+      "sunken": { "$value": { "light": "{ref.neutral.935}", "dark": "{ref.neutral.180}", "light-hc": "{ref.neutral.960}", "dark-hc": "{ref.neutral.0}" } }
     },
     "text": {
-      "$description": "Type hierarchy — primary (body), secondary (labels), tertiary (muted), inverse (on coloured fills). v1.2.0 widens the secondary/tertiary spread so the hierarchy is visible, not just measurable.",
-      "primary": { "$value": { "light": "{ref.neutral.240}", "dark": "{ref.neutral.972}" } },
-      "secondary": { "$value": { "light": "{ref.neutral.420}", "dark": "{ref.neutral.790}" } },
-      "tertiary": { "$value": { "light": "{ref.neutral.500}", "dark": "{ref.neutral.700}" } },
-      "inverse": { "$value": { "light": "{ref.neutral.990}", "dark": "{ref.neutral.100}" } }
+      "$description": "primary is body text, secondary labels and neutral status words, tertiary ages, units and unknown values, inverse text on filled controls. light-hc tertiary is 0.30, not the ADR's 0.33.",
+      "primary": { "$value": { "light": "{ref.neutral.255}", "dark": "{ref.neutral.940}", "light-hc": "{ref.neutral.0}", "dark-hc": "{ref.neutral.1000}" } },
+      "secondary": { "$value": { "light": "{ref.neutral.435}", "dark": "{ref.neutral.800}", "light-hc": "{ref.neutral.250}", "dark-hc": "{ref.neutral.920}" } },
+      "tertiary": { "$value": { "light": "{ref.neutral.515}", "dark": "{ref.neutral.700}", "light-hc": "{ref.neutral.300}", "dark-hc": "{ref.neutral.860}" } },
+      "inverse": { "$value": { "light": "{ref.neutral.995}", "dark": "{ref.neutral.205}", "light-hc": "{ref.neutral.1000}", "dark-hc": "{ref.neutral.0}" } }
     },
-    "brand": {
-      "$description": "SYNAPSE system identity — the royal-cobalt cognition hue (H250, v2.0.0/ADR-048); shares the tier family. The accent is RATIONED to one primary action per surface ('quiet foundation, loud meaning'). The contrast structure is unchanged from the gold era, only the hue rotates to cobalt: dark theme uses a bright mid-cobalt base carrying a near-black label (clears APCA secondary + WCAG AA); light theme uses a deeper cobalt base carrying a white label.",
-      "base": { "$value": { "light": "oklch(0.48 0.160 250)", "dark": "oklch(0.78 0.130 250)" } },
-      "emphasis": { "$value": { "light": "oklch(0.42 0.165 250)", "dark": "oklch(0.85 0.100 250)" } },
-      "fg": { "$value": { "light": "{ref.neutral.990}", "dark": "{ref.neutral.100}" } }
+    "border": {
+      "$description": "subtle is a decorative divider. strong marks inputs and focusable edges and must reach 3:1.",
+      "subtle": { "$value": { "light": "{ref.neutral.885}", "dark": "{ref.neutral.330}", "light-hc": "{ref.neutral.330}", "dark-hc": "{ref.neutral.700}" } },
+      "strong": { "$value": { "light": "{ref.neutral.600}", "dark": "{ref.neutral.560}", "light-hc": "{ref.neutral.0}", "dark-hc": "{ref.neutral.1000}" } }
+    },
+    "tier": {
+      "$description": "Decision tiers 1 to 4 (I-8): ordinal lightness in the neutral family, lightest at tier 1, with no hue. The hc themes inherit light and dark.",
+      "1": { "$value": { "light": "{ref.neutral.780}", "dark": "{ref.neutral.880}" } },
+      "2": { "$value": { "light": "{ref.neutral.660}", "dark": "{ref.neutral.760}" } },
+      "3": { "$value": { "light": "{ref.neutral.540}", "dark": "{ref.neutral.640}" } },
+      "4": { "$value": { "light": "{ref.neutral.420}", "dark": "{ref.neutral.520}" } }
+    },
+    "interactive": {
+      "$description": "What a person can act on: links, the primary action, selection. Blue because links are blue; never a state. base is also link text, so its dark value is 0.78 (the ADR had 0.74) to reach APCA Lc 60 on the dark panel. dark-hc base is 0.80 (the ADR had 0.84) because sRGB holds less chroma at H 258 the lighter the blue, and degraded must stay 0.05 below every full colour's chroma (INV-CLR-016).",
+      "base": { "$value": { "light": "oklch(0.500 0.150 258)", "dark": "oklch(0.780 0.120 258)", "light-hc": "oklch(0.400 0.160 258)", "dark-hc": "oklch(0.800 0.110 258)" } },
+      "subtle": { "$value": { "light": "oklch(0.950 0.025 258)", "dark": "oklch(0.300 0.040 258)", "light-hc": "oklch(0.930 0.030 258)", "dark-hc": "oklch(0.250 0.050 258)" } }
     },
     "focus": {
-      "ring": { "$value": { "light": "oklch(0.52 0.150 250)", "dark": "oklch(0.72 0.150 250)" } }
+      "$description": "The focus outline: 2 px with a 2 px offset, 3 px in the hc themes (focus.ring-width).",
+      "ring": { "$value": { "light": "oklch(0.520 0.170 258)", "dark": "oklch(0.760 0.130 258)", "light-hc": "{ref.neutral.0}", "dark-hc": "{ref.neutral.1000}" } }
+    },
+    "attention": {
+      "$description": "A person is needed. fg is text on canvas, panel and sunken; base is a fill, dot or border; subtle a tinted background. In the hc themes base is fg and subtle is the canvas: a border.strong outline replaces the fill. light base is 0.62 (the ADR had 0.65) for 3:1 on the canvas. light-hc is 0.46 at H 62 (the ADR had 0.42 at H 55), which keeps it apart from degraded and fault at 0.40.",
+      "fg": { "$value": { "light": "oklch(0.520 0.130 58)", "dark": "oklch(0.800 0.120 65)", "light-hc": "oklch(0.460 0.110 62)", "dark-hc": "oklch(0.860 0.110 70)" } },
+      "base": { "$value": { "light": "oklch(0.620 0.160 58)", "dark": "oklch(0.740 0.150 58)", "light-hc": "{color.attention.fg}", "dark-hc": "{color.attention.fg}" } },
+      "subtle": { "$value": { "light": "oklch(0.955 0.035 70)", "dark": "oklch(0.300 0.040 60)", "light-hc": "{color.surface.canvas}", "dark-hc": "{color.surface.canvas}" } }
+    },
+    "fault": {
+      "$description": "Something failed or is wrong. Same structure as attention. light base is 0.55 (the ADR had 0.58) so text.inverse on it reaches 4.5:1. dark fg is 0.80 (the ADR had 0.74) for APCA Lc 60 on the dark panel and on fault.subtle. dark base is 0.80 (the ADR had 0.66) because the destructive action carries text.inverse, which is dark in the dark theme, and dark text needs a light fill to reach APCA Lc 60. dark-hc is 0.80 (the ADR had 0.82), which keeps fault apart from verified under deuteranopia.",
+      "fg": { "$value": { "light": "oklch(0.500 0.175 27)", "dark": "oklch(0.800 0.150 25)", "light-hc": "oklch(0.400 0.150 27)", "dark-hc": "oklch(0.800 0.120 25)" } },
+      "base": { "$value": { "light": "oklch(0.550 0.190 27)", "dark": "oklch(0.800 0.180 27)", "light-hc": "{color.fault.fg}", "dark-hc": "{color.fault.fg}" } },
+      "subtle": { "$value": { "light": "oklch(0.955 0.030 25)", "dark": "oklch(0.290 0.050 25)", "light-hc": "{color.surface.canvas}", "dark-hc": "{color.surface.canvas}" } }
+    },
+    "verified": {
+      "$description": "Checked against evidence: a verified chain, a confirmed outcome, a recorded audit row. Never 'live', 'up' or 'healthy', which are neutral. Same structure as attention.",
+      "fg": { "$value": { "light": "oklch(0.480 0.120 150)", "dark": "oklch(0.780 0.120 150)", "light-hc": "oklch(0.400 0.100 150)", "dark-hc": "oklch(0.850 0.110 150)" } },
+      "base": { "$value": { "light": "oklch(0.580 0.140 150)", "dark": "oklch(0.700 0.140 150)", "light-hc": "{color.verified.fg}", "dark-hc": "{color.verified.fg}" } },
+      "subtle": { "$value": { "light": "oklch(0.955 0.030 150)", "dark": "oklch(0.290 0.040 150)", "light-hc": "{color.surface.canvas}", "dark-hc": "{color.surface.canvas}" } }
+    },
+    "degraded": {
+      "$description": "Running on reduced information. Chroma stays drained (INV-CLR-016), so lightness keeps it apart from the full colours and from neutral text. dark fg is 0.79 (the ADR had 0.76) for APCA Lc 60 on the dark panel. dark base is 0.60 (the ADR had 0.66) so it stays apart from verified under deuteranopia. dark-hc is 0.96 (the ADR had 0.85) so it clears APCA Lc 60 on black and stays apart from text.tertiary (0.86) and, under colour-vision deficiency, from fault and verified.",
+      "fg": { "$value": { "light": "oklch(0.500 0.045 75)", "dark": "oklch(0.790 0.040 75)", "light-hc": "oklch(0.400 0.045 75)", "dark-hc": "oklch(0.960 0.040 75)" } },
+      "base": { "$value": { "light": "oklch(0.600 0.050 75)", "dark": "oklch(0.600 0.045 75)", "light-hc": "{color.degraded.fg}", "dark-hc": "{color.degraded.fg}" } },
+      "subtle": { "$value": { "light": "oklch(0.950 0.015 75)", "dark": "oklch(0.290 0.015 75)", "light-hc": "{color.surface.canvas}", "dark-hc": "{color.surface.canvas}" } }
     },
     "agent": {
-      "$description": "8 agent identities — categorical, Hue axis. Scoped to identity affordances only.",
+      "$description": "Agent identity: who. Used only on marks that stand for an agent. rest is not an identity: it marks an agent outside the eight and the remainder of an agent mix, and has no chroma.",
       "demand-prophet": { "$value": "{ref.agent.demand_prophet}" },
       "routing-navigator": { "$value": "{ref.agent.routing_navigator}" },
       "inventory-sentinel": { "$value": "{ref.agent.inventory_sentinel}" },
@@ -39,61 +70,49 @@
       "pricing-oracle": { "$value": "{ref.agent.pricing_oracle}" },
       "disruption-shield": { "$value": "{ref.agent.disruption_shield}" },
       "supplier-trust": { "$value": "{ref.agent.supplier_trust}" },
-      "sustainability-agent": { "$value": "{ref.agent.sustainability_agent}" }
-    },
-    "tier": {
-      "$description": "4 decision tiers — ordinal, Lightness axis (I-8).",
-      "1": { "$value": "{ref.tier.1}" },
-      "2": { "$value": "{ref.tier.2}" },
-      "3": { "$value": "{ref.tier.3}" },
-      "4": { "$value": "{ref.tier.4}" }
-    },
-    "confidence": {
-      "$description": "Confidence zones bounded by the I-5 gates. low < 0.70 <= escalation < 0.80 <= autonomous; peak is the 1.00 anchor of the continuous scale.",
-      "low": { "$value": "{ref.confidence.low}" },
-      "escalation": { "$value": "{ref.confidence.caution}" },
-      "autonomous": { "$value": "{ref.confidence.gain}" },
-      "peak": { "$value": "{ref.confidence.high}" }
-    },
-    "state": {
-      "$description": "State feedback — separated from agent colours by lightness/chroma (INV-CLR-014/015). degraded + synthetic are the v1.1.0 honesty states (ADR-044): degraded marks any output produced on a fallback path (chroma-drained, INV-CLR-016); synthetic marks traffic-generator decisions.",
-      "success": { "$value": "{ref.state.success}" },
-      "warning": { "$value": "{ref.state.warning}" },
-      "danger": { "$value": "{ref.state.danger}" },
-      "info": { "$value": "{ref.state.info}" },
-      "neutral": { "$value": "{ref.state.neutral}" },
-      "degraded": { "$value": "{ref.state.degraded}" },
-      "synthetic": { "$value": "{ref.state.synthetic}" }
-    },
-    "hitl": {
-      "$description": "Human-in-the-loop decision outcomes (I-5 escalation console).",
-      "approve": { "$value": "{ref.state.success}" },
-      "reject": { "$value": "{ref.state.danger}" },
-      "modify": { "$value": "{ref.state.warning}" },
-      "pending": { "$value": "{ref.state.info}" }
+      "sustainability-agent": { "$value": "{ref.agent.sustainability_agent}" },
+      "rest": { "$value": { "light": "oklch(0.600 0 0)", "dark": "oklch(0.620 0 0)", "light-hc": "oklch(0.400 0 0)", "dark-hc": "oklch(0.800 0 0)" } }
     }
+  },
+  "interaction": {
+    "$description": "Hover mixes text.primary into the surface at this alpha (INV-CLR-018). Forced colours set it to 0.",
+    "hover-alpha": { "$type": "number", "$value": { "light": 0.06, "dark": 0.08, "light-hc": 0.12, "dark-hc": 0.16 } }
+  },
+  "focus": {
+    "$description": "Width of the focus outline drawn in color.focus.ring.",
+    "ring-width": { "$type": "dimension", "$value": { "light": "2px", "dark": "2px", "light-hc": "3px", "dark-hc": "3px" } }
+  },
+  "elevation": {
+    "$description": "The one shadow, for overlays only: dialogs, popovers, menus, the palette, toasts. The hc themes use a border.strong edge instead.",
+    "overlay": { "$type": "shadow", "$value": { "light": "0 8px 24px rgb(0 0 0 / 0.14)", "dark": "0 8px 24px rgb(0 0 0 / 0.5)", "light-hc": "none", "dark-hc": "none" } }
   },
   "motion": {
-    "$description": "Motion tokens — all consuming components must respect prefers-reduced-motion (INV-CLR-013). v1.1.0 (ADR-044): urgent is the escalation pulse — exactly half the 2400ms ambient pulse, because urgency is encoded as FREQUENCY, not a new colour; arrive is the decision-arrival entrance, between base and slow; entrance is a hard-decelerate curve for elements entering the stage.",
-    "duration": {
-      "$type": "duration",
-      "fast": { "$value": "120ms" },
-      "base": { "$value": "200ms" },
-      "slow": { "$value": "360ms" },
-      "arrive": { "$value": "280ms" },
-      "urgent": { "$value": "1200ms" },
-      "pulse": { "$value": "2400ms" }
-    },
-    "ease": {
-      "$type": "cubicBezier",
-      "standard": { "$value": "cubic-bezier(0.4, 0, 0.2, 1)" },
-      "decelerate": { "$value": "cubic-bezier(0, 0, 0.2, 1)" },
-      "emphasized": { "$value": "cubic-bezier(0.4, 0, 0.6, 1)" },
-      "entrance": { "$value": "cubic-bezier(0.05, 0.7, 0.1, 1)" }
-    }
+    "$description": "Motion marks what changed or what needs a person, then stops (ADR-066 3.5). Under prefers-reduced-motion every duration is 0ms and attention-iterations is 0. attention is one pulse period: 3 iterations of 1500 ms run 4.5 s at 0.67 Hz.",
+    "$type": "duration",
+    "feedback": { "$value": "80ms" },
+    "enter": { "$value": "160ms" },
+    "exit": { "$value": "120ms" },
+    "change": { "$value": "900ms" },
+    "attention": { "$value": "1500ms" },
+    "attention-iterations": { "$type": "number", "$value": 3 }
+  },
+  "ease": {
+    "$description": "standard for feedback, enter and exit for overlays and new rows, attention for the bounded pulse.",
+    "$type": "cubicBezier",
+    "standard": { "$value": "cubic-bezier(0.2, 0, 0, 1)" },
+    "enter": { "$value": "cubic-bezier(0, 0, 0.2, 1)" },
+    "exit": { "$value": "cubic-bezier(0.4, 0, 1, 1)" },
+    "attention": { "$value": "cubic-bezier(0.4, 0, 0.6, 1)" }
+  },
+  "radius": {
+    "$description": "sm for controls, md for panels, lg for overlays.",
+    "$type": "dimension",
+    "sm": { "$value": "4px" },
+    "md": { "$value": "6px" },
+    "lg": { "$value": "8px" }
   },
   "factor": {
-    "$description": "Agent process-state grammar (ADR-044): identity hue is FROZEN (INV-CLR-012); what an agent is DOING is encoded as chroma rationing — a scalar factor applied to the identity colour's chroma (the rationedAgentColor pattern). Strictly monotone with cognitive activity (INV-CLR-017): an interrupted agent is nearly achromatic, an acting agent burns at full identity. escalated stays at full chroma and composes with the danger ring + urgent pulse (a composition rule, not a colour). The Atlas Console Elevation canonical Agent-State Model (Req 2.7, INV-CLR-017) extends this grammar to every observable lifecycle state; each factor is authored HERE (never invented in TS), and every factor is strictly > 0 so identity hue is never chroma-drained to neutral gray — including the interrupting/failing states (interrupting floor = 0.25).",
+    "$description": "Agent process-state grammar (ADR-044): identity hue is FROZEN (INV-CLR-012); what an agent is DOING is encoded as chroma rationing - a scalar factor applied to the identity colour's chroma (the rationedAgentColor pattern). Strictly monotone with cognitive activity (INV-CLR-017): an interrupted agent is nearly achromatic, an acting agent burns at full identity. escalated stays at full chroma; v3.0.0 (ADR-066) carries the urgency in the attention role and the bounded attention pulse, not in a chroma change. The Atlas Console Elevation canonical Agent-State Model (Req 2.7, INV-CLR-017) extends this grammar to every observable lifecycle state; each factor is authored HERE (never invented in TS), and every factor is strictly > 0 so identity hue is never chroma-drained to neutral gray - including the interrupting/failing states (interrupting floor = 0.25).",
     "agentstate": {
       "$type": "number",
       "interrupted": { "$value": 0.25 },
@@ -118,13 +137,5 @@
       "succeeding": { "$value": 1 },
       "completing": { "$value": 1 }
     }
-  },
-  "radius": {
-    "$type": "dimension",
-    "sm": { "$value": "0.375rem" },
-    "md": { "$value": "0.5rem" },
-    "lg": { "$value": "0.75rem" },
-    "xl": { "$value": "1rem" },
-    "full": { "$value": "9999px" }
   }
 }

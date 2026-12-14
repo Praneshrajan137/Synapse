@@ -42,8 +42,8 @@ interface OrderReceipt {
 }
 
 const inputClass =
-  "mt-1 block w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-subtle focus-visible:shadow-focus focus-visible:outline-none";
-const labelClass = "block text-2xs uppercase tracking-wide text-ink-muted";
+  "mt-1 block w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-subtle";
+const labelClass = "block text-xs text-ink-muted";
 
 export function Ingress() {
   const api = useSynapseApi();
@@ -187,7 +187,7 @@ export function Ingress() {
           {receipts.length > 0 && (
             <ul className="space-y-1 border-border border-t pt-2" aria-label="Recent submissions">
               {receipts.map((r) => (
-                <li key={r.outbox_id} className="font-mono text-2xs text-ink-muted">
+                <li key={r.outbox_id} className="font-mono text-xs text-ink-muted">
                   order <span className="text-ink">{r.order_id.slice(0, 8)}</span> · outbox{" "}
                   <span className="text-ink">{r.outbox_id.slice(0, 8)}</span>
                 </li>
@@ -234,7 +234,7 @@ export function Ingress() {
             <input
               id={`${ids}-d-disruption`}
               type="checkbox"
-              className="accent-accent"
+              className="accent-interactive"
               {...decisionForm.register("disruption_active")}
             />
             Disruption active
@@ -244,7 +244,7 @@ export function Ingress() {
             <input
               id={`${ids}-d-twin`}
               type="checkbox"
-              className="accent-accent"
+              className="accent-interactive"
               {...decisionForm.register("requires_twin_simulation")}
             />
             Requires twin simulation
@@ -258,12 +258,10 @@ export function Ingress() {
 
           {lastDecisionId && (
             <div className="flex items-center justify-between gap-2 border-border border-t pt-2">
-              <span className="font-mono text-2xs text-ink-muted">
-                {lastDecisionId.slice(0, 8)}
-              </span>
+              <span className="font-mono text-xs text-ink-muted">{lastDecisionId.slice(0, 8)}</span>
               <Link
                 to={`/decisions/${lastDecisionId}`}
-                className="text-2xs font-medium text-accent hover:underline"
+                className="text-xs font-semibold text-interactive hover:underline"
               >
                 Replay →
               </Link>

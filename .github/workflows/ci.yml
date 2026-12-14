@@ -1075,10 +1075,33 @@ jobs:
         # test, so the atlas-console-elevation INV-CLR-019..025 properties are
         # gated here, not just present.
         run: cd design-system/color && npm run verify
-      - name: Build determinism — dist matches a fresh build (INV-CLR-010)
-        run: git diff --exit-code design-system/color/dist/
+      - name: Build determinism — dist and the console token file match a fresh build (INV-CLR-010)
+        # `git status --porcelain` rather than `git diff`: a diff cannot see an untracked file, so
+        # the first build of frontend/src/styles/tokens.generated.css would pass unseen. Any line
+        # printed here (modified, deleted or untracked) means a committed generated file is not
+        # what the build writes, a hand edit included (ADR-066 stage 2). The repair is to commit
+        # the files of this run's `chromatic-generated` artifact.
+        run: |
+          stale="$(git status --porcelain -- design-system/color/dist frontend/src/styles/tokens.generated.css)"
+          if [ -n "$stale" ]; then
+            printf '%s\n' "$stale"
+            echo "::error title=Generated colour files are stale (INV-CLR-010)::Commit the files from this run's chromatic-generated artifact. Never edit them by hand."
+            exit 1
+          fi
       - name: No raw colour literals in components (INV-CLR-009)
         run: node design-system/color/scripts/lint-hex.mjs frontend/src
+      - name: Upload the generated colour files (chromatic-generated)
+        # Uploaded on every outcome, so a failed determinism step arrives with the exact bytes to
+        # commit (perceptual-language task 2.2): generated files are repaired from CI's build,
+        # never from a hand edit or a laptop build.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chromatic-generated
+          path: |
+            design-system/color/dist
+            frontend/src/styles/tokens.generated.css
+          retention-days: 7
 
   training-smoke:
     name: Training Smoke (ADR-042 C38/C40 + floor measurement)

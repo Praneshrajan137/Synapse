@@ -71,9 +71,9 @@ describe("formatConfidence (Req 4.1/4.2 two-decimal numeric channel)", () => {
     expect(formatConfidence(-0.5)).toBe("0.00");
     expect(formatConfidence(1.5)).toBe("1.00");
     // Non-finite input is untrustworthy → collapses to the lowest confidence.
-    expect(formatConfidence(Number.NaN)).toBe("0.00");
-    expect(formatConfidence(Number.POSITIVE_INFINITY)).toBe("0.00");
-    expect(formatConfidence(Number.NEGATIVE_INFINITY)).toBe("0.00");
+    expect(formatConfidence(Number.NaN)).toBe("\u2014");
+    expect(formatConfidence(Number.POSITIVE_INFINITY)).toBe("\u2014");
+    expect(formatConfidence(Number.NEGATIVE_INFINITY)).toBe("\u2014");
   });
 });
 

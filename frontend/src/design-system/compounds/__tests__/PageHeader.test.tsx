@@ -6,13 +6,13 @@ describe("PageHeader", () => {
   it("renders the title as the page h1 in display type", () => {
     render(<PageHeader title="Audit Vault" subtitle="Append-only decision provenance." />);
     const h1 = screen.getByRole("heading", { level: 1, name: "Audit Vault" });
-    expect(h1.className).toMatch(/font-display/);
+    expect(h1.className).toMatch(/\bfont-semibold\b/);
     expect(screen.getByText("Append-only decision provenance.")).toBeInTheDocument();
   });
 
   it("hero size uses the larger display step", () => {
     render(<PageHeader size="hero" title="Mission Control" />);
-    expect(screen.getByRole("heading", { level: 1 }).className).toMatch(/text-display-lg/);
+    expect(screen.getByRole("heading", { level: 1 }).className).toMatch(/text-3xl/);
   });
 
   it("renders status and actions slots", () => {

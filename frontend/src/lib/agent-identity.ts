@@ -1,10 +1,9 @@
 // Canonical presentation identity for the eight SYNAPSE agents.
 //
-// One source of truth for an agent's human label, its two-letter monogram,
-// and its chromatic-token CSS variable (INV-CLR-012 — the 8 agent→hue
-// assignments are FROZEN; changing one needs a version bump + an ADR
-// supersede note). Colour reaches a component ONLY through these
-// `var(--syn-agent-*)` tokens — never a raw literal (INV-CLR-009).
+// One source of truth for an agent's human label, its two-letter monogram, and
+// its colour role (INV-CLR-012: the 8 agent hues are FROZEN; changing one needs a
+// version bump and an ADR supersede note). Colour reaches a component ONLY through
+// these `--color-agent-*` roles, never a literal (INV-CLR-009).
 //
 // `ProposalConstellation` re-exports `AGENT_NAMES` / `AgentName` from here so
 // there is exactly one frozen registry shared by every agent-aware surface
@@ -49,22 +48,23 @@ export const AGENT_INITIALS: Record<AgentName, string> = {
 };
 
 /**
- * Per-agent chromatic-token CSS variable, resolved at render time. The hue is
- * frozen (INV-CLR-012); the variable swaps light/dark/hc variants under
- * `[data-theme]`. Never inline a colour — always reference the token.
+ * Per-agent colour, as the CSS colour of its generated role, resolved at render
+ * time. The hue is frozen (INV-CLR-012); the role holds the right variant for each
+ * theme under `[data-theme]`. Use the value wherever CSS takes a colour; never
+ * inline a literal.
  */
 export const AGENT_COLOR_VAR: Record<AgentName, string> = {
-  demand_prophet: "var(--syn-agent-demand-prophet)",
-  routing_navigator: "var(--syn-agent-routing-navigator)",
-  inventory_sentinel: "var(--syn-agent-inventory-sentinel)",
-  freshness_guardian: "var(--syn-agent-freshness-guardian)",
-  pricing_oracle: "var(--syn-agent-pricing-oracle)",
-  disruption_shield: "var(--syn-agent-disruption-shield)",
-  supplier_trust: "var(--syn-agent-supplier-trust)",
-  sustainability_agent: "var(--syn-agent-sustainability-agent)",
+  demand_prophet: "rgb(var(--color-agent-demand-prophet))",
+  routing_navigator: "rgb(var(--color-agent-routing-navigator))",
+  inventory_sentinel: "rgb(var(--color-agent-inventory-sentinel))",
+  freshness_guardian: "rgb(var(--color-agent-freshness-guardian))",
+  pricing_oracle: "rgb(var(--color-agent-pricing-oracle))",
+  disruption_shield: "rgb(var(--color-agent-disruption-shield))",
+  supplier_trust: "rgb(var(--color-agent-supplier-trust))",
+  sustainability_agent: "rgb(var(--color-agent-sustainability-agent))",
 };
 
-/** Convenience accessor — the chromatic token var for an agent. */
+/** Convenience accessor: the agent's role colour. */
 export function agentColorVar(agent: AgentName): string {
   return AGENT_COLOR_VAR[agent];
 }

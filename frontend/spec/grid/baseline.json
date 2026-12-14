@@ -1,0 +1,1460 @@
+{
+  "cells": {
+    "emulation--mission-control--achromatopsia--dark": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--mission-control--achromatopsia--light": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--mission-control--contrast-more--dark": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--mission-control--contrast-more--light": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--mission-control--deuteranopia--dark": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--mission-control--deuteranopia--light": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--mission-control--forced-colors--dark": {
+      "axeNodes": 115,
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--mission-control--forced-colors--light": {
+      "axeNodes": 10,
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--mission-control--protanopia--dark": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--mission-control--protanopia--light": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--mission-control--reduced-motion--dark": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--mission-control--reduced-motion--light": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--mission-control--tritanopia--dark": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--mission-control--tritanopia--light": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--override-cockpit--achromatopsia--dark": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--override-cockpit--achromatopsia--light": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--override-cockpit--contrast-more--dark": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--override-cockpit--contrast-more--light": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--override-cockpit--deuteranopia--dark": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--override-cockpit--deuteranopia--light": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--override-cockpit--forced-colors--dark": {
+      "axeNodes": 95,
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--override-cockpit--forced-colors--light": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--override-cockpit--protanopia--dark": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--override-cockpit--protanopia--light": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--override-cockpit--reduced-motion--dark": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--override-cockpit--reduced-motion--light": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--override-cockpit--tritanopia--dark": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "emulation--override-cockpit--tritanopia--light": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    },
+    "state--mission-control--http-503--dark": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "state--mission-control--http-503--light": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "state--mission-control--offline--dark": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "state--mission-control--offline--light": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "state--mission-control--schema-violation--dark": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "state--mission-control--schema-violation--light": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "state--mission-control--ws-flap--dark": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "state--mission-control--ws-flap--light": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "state--override-cockpit--http-503--dark": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "state--override-cockpit--http-503--light": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "state--override-cockpit--offline--dark": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 2,
+      "smallText": 0
+    },
+    "state--override-cockpit--offline--light": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 2,
+      "smallText": 0
+    },
+    "surface--agent-council--dark--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--agent-council--dark--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--agent-council--dark--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--agent-council--dark-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--agent-council--dark-hc--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--agent-council--dark-hc--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--agent-council--light--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--agent-council--light--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--agent-council--light--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--agent-council--light-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--agent-council--light-hc--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--agent-council--light-hc--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--audit-vault--dark--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--audit-vault--dark--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--audit-vault--dark--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--audit-vault--dark-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--audit-vault--dark-hc--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--audit-vault--dark-hc--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--audit-vault--light--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--audit-vault--light--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--audit-vault--light--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--audit-vault--light-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--audit-vault--light-hc--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--audit-vault--light-hc--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--council-replay--dark--1280": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--council-replay--dark--320": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--council-replay--dark--768": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--council-replay--dark-hc--1280": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--council-replay--dark-hc--320": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--council-replay--dark-hc--768": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--council-replay--light--1280": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--council-replay--light--320": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--council-replay--light--768": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--council-replay--light-hc--1280": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--council-replay--light-hc--320": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--council-replay--light-hc--768": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--decision-detail--dark--1280": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--decision-detail--dark--320": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 8
+    },
+    "surface--decision-detail--dark--768": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--decision-detail--dark-hc--1280": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--decision-detail--dark-hc--320": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 8
+    },
+    "surface--decision-detail--dark-hc--768": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--decision-detail--light--1280": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--decision-detail--light--320": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 8
+    },
+    "surface--decision-detail--light--768": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--decision-detail--light-hc--1280": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--decision-detail--light-hc--320": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 8
+    },
+    "surface--decision-detail--light-hc--768": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--decision-theater--dark--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--decision-theater--dark--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--decision-theater--dark--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--decision-theater--dark-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--decision-theater--dark-hc--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--decision-theater--dark-hc--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--decision-theater--light--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--decision-theater--light--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--decision-theater--light--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--decision-theater--light-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--decision-theater--light-hc--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--decision-theater--light-hc--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--demo-theater--dark--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--demo-theater--dark--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--demo-theater--dark--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--demo-theater--dark-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--demo-theater--dark-hc--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--demo-theater--dark-hc--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--demo-theater--light--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--demo-theater--light--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--demo-theater--light--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--demo-theater--light-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--demo-theater--light-hc--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--demo-theater--light-hc--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--ingress--dark--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--ingress--dark--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--ingress--dark--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--ingress--dark-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--ingress--dark-hc--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--ingress--dark-hc--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--ingress--light--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--ingress--light--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--ingress--light--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--ingress--light-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--ingress--light-hc--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--ingress--light-hc--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--live-markets--dark--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--live-markets--dark--320": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--live-markets--dark--768": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--live-markets--dark-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--live-markets--dark-hc--320": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--live-markets--dark-hc--768": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--live-markets--light--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--live-markets--light--320": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--live-markets--light--768": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--live-markets--light-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--live-markets--light-hc--320": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--live-markets--light-hc--768": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--mission-control--dark--1280": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--mission-control--dark--320": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--mission-control--dark--768": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--mission-control--dark-hc--1280": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--mission-control--dark-hc--320": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--mission-control--dark-hc--768": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--mission-control--light--1280": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--mission-control--light--320": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--mission-control--light--768": {
+      "axeNodes": 4,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--mission-control--light-hc--1280": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--mission-control--light-hc--320": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--mission-control--light-hc--768": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--operations--dark--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--operations--dark--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 6
+    },
+    "surface--operations--dark--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--operations--dark-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--operations--dark-hc--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 6
+    },
+    "surface--operations--dark-hc--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--operations--light--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--operations--light--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 6
+    },
+    "surface--operations--light--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--operations--light-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--operations--light-hc--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 0,
+      "smallText": 6
+    },
+    "surface--operations--light-hc--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--override-cockpit--dark--1280": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 2,
+      "smallText": 0
+    },
+    "surface--override-cockpit--dark--320": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 2,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--override-cockpit--dark--768": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--override-cockpit--dark-hc--1280": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 2,
+      "smallText": 0
+    },
+    "surface--override-cockpit--dark-hc--320": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 2,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--override-cockpit--dark-hc--768": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--override-cockpit--light--1280": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 2,
+      "smallText": 0
+    },
+    "surface--override-cockpit--light--320": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 2,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--override-cockpit--light--768": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--override-cockpit--light-hc--1280": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 2,
+      "smallText": 0
+    },
+    "surface--override-cockpit--light-hc--320": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 2,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--override-cockpit--light-hc--768": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--sign-in--dark--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--sign-in--dark--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--sign-in--dark--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--sign-in--dark-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--sign-in--dark-hc--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--sign-in--dark-hc--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--sign-in--light--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--sign-in--light--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--sign-in--light--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--sign-in--light-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--sign-in--light-hc--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--sign-in--light-hc--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--steering--dark--1280": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--steering--dark--320": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 2,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--steering--dark--768": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--steering--dark-hc--1280": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--steering--dark-hc--320": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 2,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--steering--dark-hc--768": {
+      "axeNodes": 1,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--steering--light--1280": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--steering--light--320": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 2,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--steering--light--768": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--steering--light-hc--1280": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 1,
+      "smallText": 0
+    },
+    "surface--steering--light-hc--320": {
+      "axeNodes": 3,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 2,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--steering--light-hc--768": {
+      "axeNodes": 2,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 0,
+      "smallText": 0
+    },
+    "surface--twin-lab--dark--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 0
+    },
+    "surface--twin-lab--dark--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 2,
+      "smallText": 0
+    },
+    "surface--twin-lab--dark--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 2,
+      "smallText": 0
+    },
+    "surface--twin-lab--dark-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 0
+    },
+    "surface--twin-lab--dark-hc--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 2,
+      "smallText": 0
+    },
+    "surface--twin-lab--dark-hc--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 2,
+      "smallText": 0
+    },
+    "surface--twin-lab--light--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 0
+    },
+    "surface--twin-lab--light--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 2,
+      "smallText": 0
+    },
+    "surface--twin-lab--light--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 2,
+      "smallText": 0
+    },
+    "surface--twin-lab--light-hc--1280": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 3,
+      "smallText": 0
+    },
+    "surface--twin-lab--light-hc--320": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "reflowRegions": 1,
+      "smallTargets": 2,
+      "smallText": 0
+    },
+    "surface--twin-lab--light-hc--768": {
+      "axeNodes": 0,
+      "idleMovers": 0,
+      "infiniteAnimations": 0,
+      "smallTargets": 2,
+      "smallText": 0
+    },
+    "throttle--mission-control--dark--320": {
+      "idleMovers": 0,
+      "infiniteAnimations": 0
+    }
+  },
+  "planned": 210,
+  "procedure": 4,
+  "source": {
+    "ref": "refs/pull/123/merge",
+    "run_id": "46844595391",
+    "sha": "f330a312c3805a34dfb17cc17705f28c82d31a4b"
+  },
+  "totals": {
+    "axeNodes": 371,
+    "idleMovers": 0,
+    "infiniteAnimations": 0,
+    "reflowRegions": 60,
+    "smallTargets": 94,
+    "smallText": 56
+  },
+  "version": 1
+}

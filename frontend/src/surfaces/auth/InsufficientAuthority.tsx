@@ -30,12 +30,12 @@ export function InsufficientAuthority({ required }: InsufficientAuthorityProps) 
 
   return (
     <section aria-labelledby={headingId} className="syn-card mx-auto mt-12 max-w-lg space-y-3 p-6">
-      <h1 id={headingId} className="font-display text-lg font-semibold text-ink">
+      <h1 id={headingId} className="text-xl font-semibold text-ink">
         {t("authority.title")}
       </h1>
       <p className="text-sm text-ink">{t("authority.needs", { role: required })}</p>
       <p className="text-sm text-ink-muted">{reason}</p>
-      <Link to="/" className="inline-block text-sm font-medium text-accent hover:underline">
+      <Link to="/" className="inline-block text-sm font-semibold text-interactive hover:underline">
         {t("authority.back")}
       </Link>
     </section>
