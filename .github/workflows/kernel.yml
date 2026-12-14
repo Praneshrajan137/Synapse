@@ -7,12 +7,16 @@ name: SYNAPSE Decision Kernel
 #            holds only those (and the test runner), and its import closure is measured;
 #   parity - the kernel equals the legacy E5 harness to the last bit on E5's twelve seeds. The
 #            legacy side needs the full agent closure, as the uplift jobs install it.
+#   contest - the contest's program (synapse_contest/, truth session 8) computes exactly what the
+#            frozen engine computes, day by day, with numpy and simpy only.
 on:
   pull_request:
     branches: [main]
     paths:
       - "synapse_kernel/**"
       - "tests/kernel/**"
+      - "synapse_contest/**"
+      - "tests/contest/**"
       - "scripts/kernel/**"
       - "scripts/challengers/**"
       - "scripts/confirm/**"
@@ -26,6 +30,8 @@ on:
     paths:
       - "synapse_kernel/**"
       - "tests/kernel/**"
+      - "synapse_contest/**"
+      - "tests/contest/**"
       - "scripts/kernel/**"
       - "scripts/challengers/**"
       - "scripts/confirm/**"
@@ -82,6 +88,31 @@ jobs:
         run: |
           python -m scripts.kernel.bench --json-out bench.json
           { echo '### Release world timing'; echo '```json'; cat bench.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  contest:
+    name: The contest program equals the frozen engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the kernel's dependencies and the test runner, nothing else
+        run: pip install "numpy==2.4.4" "simpy>=4.1,<5.0" "pytest>=8.2,<9.0" "hypothesis>=6.100,<7.0"
+      - name: The contest's days equal the frozen engine's, and its seed and chain are the protocol's
+        # PREREG-1 section 8's world, day by day (decision 9 of the session 8 gate): on the release
+        # world's 13-day scenarios, cells N, L, S1, S2 and S3, every outcome equals the frozen
+        # release.engine.run's, for the incumbent and for SYNAPSE.
+        run: |
+          python -m pytest tests/contest -q -o addopts="--strict-markers" -p no:cacheprovider
+      - name: Lint and strict typing of the contest program
+        run: |
+          pip install "ruff==0.14.14" "mypy==1.20.0"
+          ruff check synapse_contest/ tests/contest/
+          ruff format --check synapse_contest/ tests/contest/
+          mypy --strict --explicit-package-bases synapse_contest/
 
   parity:
     name: Kernel equals the legacy harness to the bit
