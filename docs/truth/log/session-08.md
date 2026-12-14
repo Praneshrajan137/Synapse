@@ -76,6 +76,14 @@ carry their label by convention, as in session 7:
     - the phone (pause 4);
     - landing the PRs in order: #162, then P2 with P3 (S8-D-02), then P4, Play and the contest check;
     - P7 and P8.
+- **2026-12-14, 14:58Z. #162 is merged; #163 and #164 are open; P7's review is answered or scheduled.**
+  - #162 merged as `729ea6b`.
+  - #163 (the engine, parity, provenance and budget) carries the fixes for CodeRabbit's ten findings and
+    the review's findings in its scope (`15ea416`, `43a6a90`).
+  - #164 (the contest program) is in CI.
+  - Play's and the contest page's branches carry the rest of the review's findings, and each opens its pull
+    request after #163 merges.
+  - Open: the phone (pause 4); G (scoped: S8-M-30, to come); the close (P8).
 
 ## Decisions of this session
 
@@ -737,6 +745,111 @@ carry their label by convention, as in session 7:
   canonical JSON" read the working copy. In this fresh Windows worktree that copy has CR LF, since
   `core.autocrlf` rewrites LF on checkout, while git, and so the site, hold LF. The test now reads git's
   blob, and the contest reference gets the same test. E-TP-38 records the trap.
+
+### Landing, and P7's review (2026-12-14)
+
+- **S8-M-26 The state on resuming (measured 2026-12-14, 14:03Z).**
+  - `origin/main` was still `2bae2aa`: nothing had merged in two days.
+  - #162 (the guard) stood at `0e32892`: 31 checks, none failing or pending. All 12 review threads were
+    resolved; CodeRabbit's last review, of `d440a4f`, had one finding, which `0e32892` fixes.
+  - **#162 merged at 14:04:40Z as `729ea6b`**, its head matched by `--match-head-commit`.
+- **#163 (P2 with P3, S8-D-02) opened at about 14:08Z**, after the full pre-PR set on its head `361e517`:
+  - the four sealed checkers with `-I` and `sealed_add_only`: OK;
+  - `scripts.verdict`: exit 0 in 74 s;
+  - the bench's seven digests: unchanged;
+  - `proof_map --check`: byte for byte, 8 files;
+  - `gate_surface --write`: 898 rows, then `readme_gen` and `ledger_gen` (unchanged; 56 PASS, 0 FAIL, 12 SKIP of
+    68);
+  - `doc_truth`: 20 of 20, and `workflow_shape_truth`: pass;
+  - ruff and `mypy --strict`: clean;
+  - the guard, with `synapse_kernel.deviation1` added to its entries: 16 passed;
+  - preservation: `15f381d03b8eebcc`.
+  - Its browser suite in three engines, on the laptop: **27 of 27** (2026-12-12, 15:16:36 to 15:25:09Z): parity, the
+    six plants then present, and the budget.
+- **#163's first CI run: one red, and ten CodeRabbit findings, all of which held.** The red was the native job:
+  `actions/checkout` clones one commit, so `tests/web/test_assemble.py` could not read the confirmatory commit
+  `3c2756c`'s tree. The job now fetches the whole history, and the test keeps its full strength.
+- **#164 (P4) opened at about 14:20Z** after the same pre-PR set (40 tests in 8 min 52 s: the guard and the
+  contest suite). It adds a `contest` job to `kernel.yml`.
+- **P7, the one independent review (2026-12-14, finished about 14:45Z).** One fresh-context subagent, read-only,
+  capped at 30 calls (it used 26), checked A to F against the prompt's Section 7.
+  - **Verdicts:**
+    - parity: partly met, since no Linux CI run was recorded yet;
+    - provenance: met on the parity page only;
+    - budget: partly met, since the phone is open;
+    - Play: partly met;
+    - contest: met;
+    - guard: partly met;
+    - close: not met yet.
+  - **Verified by the reviewer:** no unmerged code reads round 34714612's signature or the confirmatory archive,
+    and the diff touches nothing frozen, sealed or blind-listed.
+  - **Its 13 findings, each checked in code before acting, and what became of each:**
+    1. The guard never ran in CI on a change to `synapse_web/`, `synapse_contest/` or `scripts/web/` alone (only
+       `kernel.yml` ran it). **Fixed in #163:** `web.yml`'s native job runs it too.
+    2. The test server counted only GET requests: a POST or a HEAD was answered 501, unseen.
+       - **Fixed in #163:** every request is counted whatever its method, with its query string, and planted
+         tests show it.
+       - **In Play:** POST and HEAD plants are counted, and the engine's `fetch` refuses any method but GET.
+    3. The vendor plant flipped a bit mid-wheel, which also breaks the zip's CRC, so the refusal did not show
+       SRI. See S8-M-28.
+    4. Play and the contest page did not show the commit their files were checked against. **Fixed** for Play
+       on its branch; the contest page follows.
+    5. Both byte plants appended bytes, so only the size check refused. **Fixed in #163:** the byte plant keeps
+       the size, and the blob id refuses it.
+    6. No test tied showing the advice to the draw. **Fixed on Play's branch:**
+       - the coin is forced each way, and the advice column follows its lowest bit at every decision;
+       - natively, with advice off none is computed.
+    7. The sealed-sums list came from the manifest it guards. **Fixed in #163:**
+       - `provenance.mjs` pins the four sums files and requires freeze W's and freeze C's;
+       - the parity page shows each sums file's own SHA-256, to compare with its Bitcoin timestamp;
+       - the comment says what that check cannot do.
+    8. The counter was reset after "ready", which would erase a request fired at that moment. **Fixed on Play's
+       branch:**
+       - Play counts from before the page loads, with no reset;
+       - up to "ready", each request is a GET of a distinct path with no query;
+       - the game adds none.
+    9. "Cold" did not include the imports the docstring said it did, and SYNAPSE runs after the rule in one
+       worker. **Fixed in #163:** the definition and the page's label now say what is measured. The stronger
+       bound holds: the whole first 13-day SYNAPSE replicate took 2.61 s in Chromium, 2.90 s in Firefox and
+       2.50 s in WebKit (S8-M-17's own `replicate_seconds`). So no single day of it can have taken 3 s.
+    10. The built-in `sum` named as a value (`map(sum, rows)`, `builtins.sum`) passed the guard. **Fixed in #163,**
+        with plants.
+    11. The contest's mismatch was shown only for a changed reference, never a changed computation, and the
+        contest reference was not recomputed on Linux. **To fix** in the contest page's pull request.
+    12. In WebKit nothing on the page checked the 16 vendored noble modules. Also, `verify_served` checked no
+        response header, and fetched `_headers`, which Cloudflare Pages does not serve.
+        - **Fixed in #163:** `verify_served` checks every page's and the worker script's headers against
+          `_headers`, and no longer fetches it.
+        - **The noble modules:** the worker is to verify them, in the contest page's pull request.
+    13. The "real commit" assertion compared the page's commit with the manifest's, which the page already
+        enforces. **Fixed in #163:** the clean site's commit must equal `git rev-parse HEAD`.
+- **S8-M-28 F-77 measured: the worker's SRI refuses a changed wheel, in all three engines (2026-12-14).**
+  - **The bit-flip plant, first.** In each engine the refusal's own detail, which Pyodide passes on, was a
+    fetch failure, never an unpacking error:
+    - Chromium: "Failed to fetch";
+    - Firefox: "NetworkError when attempting to fetch resource.";
+    - WebKit: "Load failed".
+    The wheel was refused at the fetch, so the SRI hash refused it, not its broken CRC.
+  - **The plant is now stronger** (`repack_with_comment`): the wheel repacked with an archive comment, a valid
+    zip with the same files and other bytes, which only an SRI hash can refuse. Its test requires one of the
+    three fetch failures and no unpacking error.
+- **S8-M-29 `verify_served` against the local server, from outside the page (measured 2026-12-14, after
+  `15ea416`):**
+  - the clean site: exact, its headers included;
+  - `plant-byte`: two problems (a test build; `repo/synapse_kernel/release/objective.py` is not the file at the
+    commit);
+  - `plant-vendor-manifest`: two problems (a test build; "manifest field 'vendor' is not what the lock ... pins").
+- **F-78 Two browser suites on one port tested one build (measured 2026-12-14).**
+  - The full-stack suite was running in the contest page's worktree on ports 8787 and 8797. Playwright's
+    `reuseExistingServer`, true outside CI, reuses any server already on its port, whatever site it serves. So a
+    second run in another worktree would have tested the first's build.
+  - My own ad-hoc `verify_served` run on 8797 read that worktree's sites. Believing it my own, I then stopped the
+    process holding the port. That process may have been serving the running suite, so its CSP-off tests may fail
+    spuriously, and they are to be rerun.
+  - **Fixed in #163:**
+    - the browser tests never reuse a server, so a taken port fails loudly;
+    - ad-hoc servers use free ports, checked first;
+    - each server is stopped by its own process id (E-TP-41).
 
 ## The gate (approved 2026-12-12, S8-D-00)
 
