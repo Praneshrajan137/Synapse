@@ -25,6 +25,10 @@ function post(message) {
 function guardFetches() {
   self.fetch = (input, init = {}) => {
     const url = new URL(input instanceof Request ? input.url : String(input), self.location.href).href;
+    // The engine only ever reads: any other method is refused before it leaves (truth session 8,
+    // P7: a POST to a listed file would otherwise pass both this guard and the CSP).
+    const method = String(init.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+    if (method !== 'GET') return Promise.reject(new TypeError(`the engine refused a ${method} to ${url}: it only reads`));
     const rule = allowed.get(url);
     if (!rule) return Promise.reject(new TypeError(`the engine refused ${url}: it is not in the manifest`));
     return realFetch(url, rule.integrity ? { ...init, integrity: rule.integrity } : init);

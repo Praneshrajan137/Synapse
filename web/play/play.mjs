@@ -27,6 +27,16 @@ const engine = startEngine({
   onProgress: (text) => {
     $('engine-status').textContent = text;
   },
+  // What the engine checked these files against: a visitor can look the commit up on GitHub or
+  // Software Heritage, which this page cannot vouch for itself (truth session 8, F-72, P7).
+  onProvenance: (p) => {
+    body.dataset.commit = p.commit;
+    const line = $('provenance-line');
+    line.textContent = `The simulator's files were checked against commit ${p.commit}` +
+      (p.kernel_tree ? `; its folder synapse_kernel is ${p.kernel_tree}` : '') +
+      '. Look them up on GitHub or Software Heritage: this page cannot vouch for itself.';
+    line.hidden = false;
+  },
 });
 
 try {

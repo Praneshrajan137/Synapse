@@ -117,3 +117,13 @@ def test_the_worker_entry_point_speaks_canonical_json() -> None:
     assert all(p["advice"] is not None for p in first["products"])
     with pytest.raises(ValueError, match="unknown action"):
         play.handle("peek", "{}")
+
+
+def test_without_advice_no_suggestion_is_given() -> None:
+    """P36: the arm the coin chose holds for the whole game; with advice off, none is computed."""
+    game = play.Game(SEED, 1, advice=False)
+    state = game.state()
+    while not state["done"]:
+        assert all(product["advice"] is None for product in state["products"])
+        state = game.submit({product["item"]: 2 for product in state["products"]})
+    assert game.results()["advice_shown"] is False
