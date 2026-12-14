@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import subprocess
+import sys
 import tarfile
 import urllib.request
 import zipfile
@@ -18,7 +19,7 @@ from typing import Any
 
 import pytest
 
-from scripts.web import assemble, serve, vendor
+from scripts.web import assemble, repack, serve, vendor
 
 ROOT = Path(__file__).resolve().parents[2]
 #: The kernel's tree, the confirmatory run's own (truth session 8, S8-M-06).
@@ -177,7 +178,7 @@ def test_the_repacked_wheel_is_a_valid_zip_with_the_same_files() -> None:
         archive.writestr("numpy/__init__.py", "X = 1\n" * 50)
         archive.writestr("numpy-0.dist-info/RECORD", "numpy/__init__.py,,\n")
     original = buffer.getvalue()
-    repacked = assemble.repack_with_comment(original)
+    repacked = repack.repack_with_comment(original)
     assert repacked != original
     with zipfile.ZipFile(io.BytesIO(repacked)) as a, zipfile.ZipFile(io.BytesIO(original)) as b:
         assert a.testzip() is None
@@ -229,3 +230,17 @@ def test_the_committed_reference_is_canonical_json() -> None:
     text = assemble._git("show", "HEAD:web/parity/native.json").decode("utf-8")
     assert "\r" not in text
     assert text == json.dumps(json.loads(text), sort_keys=True, separators=(",", ":")) + "\n"
+
+
+def test_the_repack_helper_runs_isolated(tmp_path: Path) -> None:
+    """The assembler runs the helper as ``python -I``; run it the same way here."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("x.txt", "x")
+    source, target = tmp_path / "in.zip", tmp_path / "out.zip"
+    source.write_bytes(buffer.getvalue())
+    helper = ROOT / "scripts" / "web" / "repack.py"
+    subprocess.run([sys.executable, "-I", str(helper), str(source), str(target)], check=True)
+    with zipfile.ZipFile(target) as archive:
+        assert archive.comment == repack.COMMENT
+        assert archive.read("x.txt") == b"x"

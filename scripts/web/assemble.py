@@ -37,11 +37,10 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
-import io
 import json
 import shutil
 import subprocess
-import zipfile
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -289,14 +288,6 @@ def build_manifest(
     }
 
 
-def repack_with_comment(data: bytes) -> bytes:
-    """A zip's files repacked with an archive comment: still a valid zip, with other bytes."""
-    buffer = io.BytesIO(data)
-    with zipfile.ZipFile(buffer, "a") as archive:
-        archive.comment = b"planted by truth session 8: the same files, other bytes"
-    return buffer.getvalue()
-
-
 def _replace_once(data: bytes, old: bytes, new: bytes, where: str) -> bytes:
     if data.count(old) != 1:
         raise AssembleError(f"plant: {old!r} occurs {data.count(old)} times in {where}, not once")
@@ -434,8 +425,11 @@ def assemble(
         # The served NumPy wheel repacked: the same files, a valid wheel, other bytes. Only the
         # SRI hash the worker fetches it with can refuse it, so the refusal shows that check
         # (F-77; truth session 8, P7: a flipped byte also broke the zip, which hid the cause).
+        # The archive is read by scripts/web/repack.py in an isolated interpreter (python -I),
+        # as every script that reads a downloaded archive is run here.
         (target,) = (out / "vendor" / "wheels").glob("numpy-*.whl")
-        target.write_bytes(repack_with_comment(target.read_bytes()))
+        helper = Path(__file__).with_name("repack.py")
+        subprocess.run([sys.executable, "-I", str(helper), str(target), str(target)], check=True)
     return manifest
 
 
