@@ -9,6 +9,10 @@
 import { Refusal, verify } from './provenance.mjs';
 
 const realFetch = self.fetch.bind(self);
+// The one NumPy wheel the lock pins (web/vendor.lock.json; tests/web/test_assemble.py holds the
+// two equal). The engine loads this name only, so another wheel a served manifest lists is never
+// loaded (truth session 8, #163's review).
+const WHEEL = 'vendor/wheels/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl';
 const allowed = new Map();
 const SITE = new URL('../', self.location.href);
 let pyodide = null;
@@ -21,6 +25,10 @@ function post(message) {
 function guardFetches() {
   self.fetch = (input, init = {}) => {
     const url = new URL(input instanceof Request ? input.url : String(input), self.location.href).href;
+    // The engine only ever reads: any other method is refused before it leaves (truth session 8,
+    // P7: a POST to a listed file would otherwise pass both this guard and the CSP).
+    const method = String(init.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+    if (method !== 'GET') return Promise.reject(new TypeError(`the engine refused a ${method} to ${url}: it only reads`));
     const rule = allowed.get(url);
     if (!rule) return Promise.reject(new TypeError(`the engine refused ${url}: it is not in the manifest`));
     return realFetch(url, rule.integrity ? { ...init, integrity: rule.integrity } : init);
@@ -52,7 +60,10 @@ async function boot(group) {
   const { loadPyodide } = await import('../vendor/pyodide/pyodide.mjs');
   pyodide = await loadPyodide({ indexURL: new URL('vendor/pyodide/', SITE).href });
   marks.pyodide = performance.now() - t0;
-  const wheel = Object.keys(manifest.vendor).find((p) => p.startsWith('vendor/wheels/numpy-'));
+  if (!Object.hasOwn(manifest.vendor ?? {}, WHEEL)) {
+    throw new Refusal(WHEEL, 'the manifest does not list the NumPy wheel the lock pins', manifest.commit);
+  }
+  const wheel = WHEEL;
   const failures = [];
   await pyodide.loadPackage(new URL(wheel, SITE).href, {
     messageCallback: () => {},

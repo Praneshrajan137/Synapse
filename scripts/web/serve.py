@@ -101,9 +101,19 @@ def make_site_handler(
     sites: Path, counter: Counter, csp: bool
 ) -> type[http.server.BaseHTTPRequestHandler]:
     class Site(http.server.BaseHTTPRequestHandler):
+        def parse_request(self) -> bool:
+            # Every request is counted, whatever its method and with its query, before it is
+            # answered: a request a page or a worker sends is what the privacy test must see, and
+            # a POST or a HEAD would otherwise be answered 501 unseen (truth session 8, P7).
+            parsed = super().parse_request()
+            if parsed:
+                split = urlsplit(self.path)
+                seen = unquote(split.path) + (f"?{split.query}" if split.query else "")
+                counter.add(seen if self.command == "GET" else f"{self.command} {seen}")
+            return parsed
+
         def do_GET(self) -> None:  # noqa: N802 (http.server's name)
             path = unquote(urlsplit(self.path).path)
-            counter.add(path)
             parts = path.lstrip("/").split("/", 1)
             site, rest = (parts[0], "/" + (parts[1] if len(parts) > 1 else ""))
             folder = (sites / site).resolve()
@@ -164,13 +174,19 @@ def make_control_handler(counter: Counter) -> type[http.server.BaseHTTPRequestHa
 
 def make_foreign_handler(counter: Counter) -> type[http.server.BaseHTTPRequestHandler]:
     class Foreign(http.server.BaseHTTPRequestHandler):
-        def _seen(self) -> None:
-            counter.add(f"foreign:{self.command} {self.path}")
+        def parse_request(self) -> bool:
+            # Counted before it is answered, whatever its method (truth session 8, P7).
+            parsed = super().parse_request()
+            if parsed:
+                counter.add(f"foreign:{self.command} {self.path}")
+            return parsed
+
+        def _answer(self) -> None:
             self.send_response(204)
             self.send_header("Access-Control-Allow-Origin", "*")
             self.end_headers()
 
-        do_GET = do_POST = do_PUT = do_OPTIONS = _seen  # noqa: N815
+        do_GET = do_HEAD = do_POST = do_PUT = do_PATCH = do_DELETE = do_OPTIONS = _answer  # noqa: N815
 
         def log_message(self, fmt: str, *args: object) -> None:
             return

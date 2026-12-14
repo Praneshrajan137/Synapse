@@ -265,6 +265,8 @@ def scan(source: str, path: str) -> list[Offence]:
             elif len(chain) == 2 and chain[0] in numeric and chain[1] == "random":
                 # The ``np.random`` node itself: every ``np.random.<anything>`` contains it.
                 add(node, "numpy.random")
+            elif len(chain) == 2 and chain[0] in ("builtins", "__builtins__") and chain[1] == "sum":
+                add(node, "built-in sum()")
         elif isinstance(node, ast.Import):
             for alias in node.names:
                 if alias.name in FORBIDDEN_MODULES:
@@ -273,6 +275,8 @@ def scan(source: str, path: str) -> list[Offence]:
             module = node.module or ""
             if module in FORBIDDEN_MODULES:
                 add(node, f"from {module}")
+            elif module == "builtins" and any(a.name == "sum" for a in node.names):
+                add(node, "built-in sum()")
             elif module in {"math", "cmath", "numpy"}:
                 if any(a.name == "*" for a in node.names):
                     add(node, f"from {module} import * (hides which functions are called)")
@@ -283,10 +287,12 @@ def scan(source: str, path: str) -> list[Offence]:
             if not _exact_power(node):
                 add(node, "** (libm pow on a float)")
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-            if node.func.id == "sum":
-                add(node, "built-in sum()")
-            elif node.func.id == "pow" and _pow_is_two_argument(node):
+            if node.func.id == "pow" and _pow_is_two_argument(node):
                 add(node, "built-in pow() (libm on floats)")
+        # The built-in sum named anywhere, not only called: map(sum, rows) runs it too (truth
+        # session 8, P7). A call's function is such a name, so a call is found here once.
+        elif isinstance(node, ast.Name) and node.id == "sum" and isinstance(node.ctx, ast.Load):
+            add(node, "built-in sum()")
     return found
 
 
@@ -691,6 +697,23 @@ def test_each_forbidden_construct_is_seen_when_planted() -> None:
     assert "built-in sum()" in kinds
     assert "** (libm pow on a float)" in kinds
     assert "built-in pow() (libm on floats)" in kinds
+
+
+def test_the_built_in_sum_is_seen_wherever_it_is_named() -> None:
+    """Truth session 8, P7: ``sum`` passed as a value runs it as surely as a call does."""
+    for line, planted in enumerate(
+        (
+            "totals = list(map(sum, rows))\n",
+            "import builtins\nt = builtins.sum(rows)\n",
+            "from builtins import sum as add_up\n",
+            "t = sorted(rows, key=sum)\n",
+        )
+    ):
+        offences = [o for o in scan(planted, f"p{line}.py") if o.kind == "built-in sum()"]
+        assert len(offences) == 1, planted
+    # A call is one offence, not two (the call and its name).
+    assert len(scan("t = sum(rows)\n", "call.py")) == 1
+    assert scan("total = 0\nfor r in rows:\n    total = total + r\n", "loop.py") == []
 
 
 def test_the_forms_that_could_hide_a_forbidden_call_are_seen() -> None:

@@ -4,12 +4,15 @@
 // Playwright's events report. It is shown catching planted requests with the CSP off, on a second
 // server, since with the CSP on a planted request to another origin is refused before any counter
 // could see it; with the CSP on, the test shows that refusal too.
+import { execFileSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 const PORT = Number(process.env.SYNAPSE_WEB_PORT ?? 8787);
 const STRICT = { site: PORT, control: PORT + 1, foreign: PORT + 2 };
 const OPEN = { site: PORT + 10, control: PORT + 11, foreign: PORT + 12 };
+// The commit the sites were built from, read from git: the page must name it (P7).
+const HEAD = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 
 async function counter(port, method = 'GET') {
   const response = await fetch(`http://127.0.0.1:${port}/count`, { method });
@@ -53,10 +56,20 @@ async function playOneDayByKeyboard(page) {
 }
 
 test('a whole day is played by keyboard alone, and not one request leaves after Play is ready', async ({ page, context }) => {
-  await ready(page, `http://127.0.0.1:${STRICT.site}/clean/play/`);
+  // Counted from before the page loads, never reset: a request fired as the page turns ready is
+  // still counted (truth session 8, P7). Every request up to ready must be a GET of a distinct
+  // path with no query (nothing carries data out), and the game itself must add none.
   await counter(STRICT.control, 'POST');
   const seen = [];
-  context.on('request', (request) => seen.push(request.url()));
+  context.on('request', (request) => seen.push(`${request.method()} ${request.url()}`));
+  await ready(page, `http://127.0.0.1:${STRICT.site}/clean/play/`);
+  const atReady = await counter(STRICT.control);
+  const seenAtReady = seen.length;
+  const booted = atReady.paths;
+  expect(booted.filter((path) => path.includes('?') || / /.test(path)), JSON.stringify(booted)).toEqual([]);
+  expect(new Set(booted).size, JSON.stringify(booted)).toBe(booted.length);
+  expect(await page.evaluate(() => document.body.dataset.commit)).toBe(HEAD);
+  await expect(page.locator('#provenance-line')).toContainText(HEAD);
   await playOneDayByKeyboard(page);
   await expect(page.locator('#results')).toBeVisible();
   const advice = await page.evaluate(() => document.body.dataset.advice);
@@ -64,10 +77,57 @@ test('a whole day is played by keyboard alone, and not one request leaves after 
   expect(await page.locator('#arm-disclosure').textContent()).toContain(await page.evaluate(() => document.body.dataset.coin));
   const rows = await page.locator('#results-table tbody tr').count();
   expect(rows).toBe(5);
-  const counted = await counter(STRICT.control);
-  expect(counted.total, JSON.stringify(counted.paths)).toBe(0);
-  expect(seen).toEqual([]);
+  const atEnd = await counter(STRICT.control);
+  expect(atEnd.paths.slice(atReady.total), JSON.stringify(atEnd.paths.slice(atReady.total))).toEqual([]);
+  expect(seen.slice(seenAtReady)).toEqual([]);
 });
+
+// The coin decides what the visitor sees, and nothing else does (P36): the page's draw is forced
+// each way, before the page loads, and the advice column must follow its lowest bit exactly.
+for (const [arm, first] of [
+  ['shown', 0x0000_0003],
+  ['hidden', 0x0000_0002],
+]) {
+  test(`a draw whose lowest bit is ${first & 1} shows the advice ${arm === 'shown' ? 'at every decision' : 'nowhere'}`, async ({ page }) => {
+    await page.addInitScript((forced) => {
+      const real = crypto.getRandomValues.bind(crypto);
+      let used = false;
+      crypto.getRandomValues = (array) => {
+        if (!used && array instanceof Uint32Array && array.length === 3) {
+          used = true;
+          array.set(forced);
+          return array;
+        }
+        return real(array);
+      };
+    }, [first, 0x1234_5678, 0x9abc_def0]);
+    await ready(page, `http://127.0.0.1:${STRICT.site}/clean/play/`);
+    await page.locator('#start').click();
+    for (let n = 1; n <= 4; n += 1) {
+      await page.waitForFunction((k) => document.body.dataset.state === 'error' || document.body.dataset.decision === String(k), n, {
+        timeout: 3 * 60 * 1000,
+      });
+      expect(await page.evaluate(() => document.body.dataset.error ?? '')).toBe('');
+      expect(await page.evaluate(() => document.body.dataset.advice)).toBe(arm);
+      expect(await page.evaluate(() => document.body.dataset.coin)).toBe(`0x${first.toString(16).padStart(8, '0')}`);
+      const cells = page.locator('#order-rows td.advice-column');
+      expect(await cells.count()).toBe(2);
+      for (let i = 0; i < 2; i += 1) {
+        if (arm === 'shown') {
+          await expect(cells.nth(i)).toBeVisible();
+          await expect(cells.nth(i)).toHaveText(/^\d+$/);
+        } else {
+          await expect(cells.nth(i)).toBeHidden();
+          await expect(cells.nth(i)).toHaveText('');
+        }
+      }
+      const inputs = page.locator('#order-rows input');
+      for (let i = 0; i < 2; i += 1) await inputs.nth(i).fill('5');
+      await page.locator('#place').click();
+    }
+    await page.waitForFunction(() => document.body.dataset.state === 'done', null, { timeout: 3 * 60 * 1000 });
+  });
+}
 
 test('with the CSP off, the counter catches requests planted in the page and in the worker', async ({ page }) => {
   await ready(page, `http://127.0.0.1:${OPEN.site}/clean/play/`);
@@ -84,6 +144,25 @@ test('with the CSP off, the counter catches requests planted in the page and in 
     });
   await worker.evaluate(`(${xhr})('/clean/planted-from-the-worker')`);
   await worker.evaluate(`(${xhr})('http://127.0.0.1:${OPEN.foreign}/planted-from-the-worker')`);
+  // Methods other than GET, which a counter that saw only GETs would have missed (P7).
+  await page.evaluate(() => fetch('/clean/planted-post-from-the-page', { method: 'POST', body: 'x' }).catch(() => null));
+  await page.evaluate(() => fetch('/clean/planted-head-from-the-page', { method: 'HEAD' }).catch(() => null));
+  await page.evaluate(
+    (port) => fetch(`http://127.0.0.1:${port}/planted-post-from-the-page`, { method: 'POST', body: 'x' }).catch(() => null),
+    OPEN.foreign,
+  );
+  const xhrPost = (url) =>
+    new Promise((resolve) => {
+      const request = new XMLHttpRequest();
+      request.onloadend = () => resolve(request.status);
+      request.open('POST', url);
+      request.send('x');
+    });
+  await worker.evaluate(`(${xhrPost})('/clean/planted-post-from-the-worker')`);
+  // The engine's fetch only reads: a planted POST, even to a listed file, never leaves.
+  const posted = await worker.evaluate(() =>
+    fetch('/clean/repo/synapse_web/play.py', { method: 'POST', body: 'x' }).then(() => 'sent', (e) => String(e)),
+  );
   // The engine also wraps the worker's fetch: a planted fetch of an unlisted URL never leaves.
   const guarded = await worker.evaluate(() => fetch('/clean/planted-fetch-in-the-worker').then(() => 'sent', (e) => String(e)));
   // A file the manifest lists passes the engine's guard, and only the counter can see it fetched.
@@ -97,6 +176,12 @@ test('with the CSP off, the counter catches requests planted in the page and in 
   expect(counted.paths).not.toContain('/clean/planted-fetch-in-the-worker');
   expect(listed).toBe(200);
   expect(counted.paths).toContain('/clean/repo/synapse_web/play.py');
+  expect(counted.paths).toContain('POST /clean/planted-post-from-the-page');
+  expect(counted.paths).toContain('HEAD /clean/planted-head-from-the-page');
+  expect(counted.paths).toContain('foreign:POST /planted-post-from-the-page');
+  expect(counted.paths).toContain('POST /clean/planted-post-from-the-worker');
+  expect(posted).toContain('only reads');
+  expect(counted.paths).not.toContain('POST /clean/repo/synapse_web/play.py');
 });
 
 test('with the CSP on, requests planted to another origin are refused, from the page and the worker', async ({ page }) => {
@@ -119,10 +204,14 @@ test('with the CSP on, requests planted to another origin are refused, from the 
   // No CSP can refuse a request to the page's own origin: there, the counter is the only witness,
   // which is why "nothing is sent" rests on the count during a real game being zero.
   const sameOrigin = await worker.evaluate(() => fetch('/clean/repo/synapse_web/play.py').then((r) => r.status, (e) => String(e)));
+  const samePost = await page.evaluate(() =>
+    fetch('/clean/planted-post', { method: 'POST', body: 'x' }).then((r) => r.status, (e) => String(e)),
+  );
   const counted = await counter(STRICT.control);
   expect(counted.paths.filter((path) => path.startsWith('foreign:'))).toEqual([]);
   expect(sameOrigin).toBe(200);
-  expect(counted.paths).toEqual(['/clean/repo/synapse_web/play.py']);
+  expect(samePost).toBe(501);
+  expect(counted.paths).toEqual(['/clean/repo/synapse_web/play.py', 'POST /clean/planted-post']);
 });
 
 test('the content security policy is sent on the Play page and on the worker script', async ({ request }) => {
