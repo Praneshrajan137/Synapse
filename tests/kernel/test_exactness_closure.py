@@ -63,6 +63,8 @@ ENTRIES: Final[tuple[str, ...]] = (
     # The registry imports the composition inside ``build`` (a deferred import), so it is named.
     "synapse_kernel.challengers.composition",
     "synapse_kernel.proof.analysis",
+    # synapse_web.parity loads deviation 1's world (W-d1) inside a function (truth session 8).
+    "synapse_kernel.deviation1",
 )
 #: Trees scanned whole, whether or not an entry imports every module in them.
 TREES: Final[tuple[str, ...]] = ("synapse_kernel/challengers", "synapse_kernel/proof")

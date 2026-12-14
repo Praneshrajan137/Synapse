@@ -34,12 +34,12 @@ the same pair.
 
 ## Summary
 
-Parsed 28 workflow file(s), 87 job(s), 576 step(s).
+Parsed 28 workflow file(s), 87 job(s), 577 step(s).
 
 | Trigger | Jobs executing | Jobs conditional | Jobs NOT EXECUTED | Steps blocking | Steps advisory | Steps conditional |
 |---|---|---|---|---|---|---|
-| push:main | 6 | 44 | 37 | 44 | 0 | 260 |
-| pull_request | 19 | 46 | 22 | 120 | 4 | 281 |
+| push:main | 6 | 44 | 37 | 44 | 0 | 261 |
+| pull_request | 19 | 46 | 22 | 120 | 4 | 282 |
 | tag:v* | 3 | 3 | 81 | 18 | 0 | 29 |
 
 ## Job selection
@@ -652,6 +652,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/web.yml::browsers | Install Playwright and its browser | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/web.yml::browsers | The browser tests | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/web.yml::browsers | Keep the test results | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::browsers | Keep the timings measured on this runner | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/web.yml::probe | Check out (informational) | CONDITIONAL | conditional - advisory (named) |
 | push:main | .github/workflows/web.yml::probe | Set up Node 24 (informational) | CONDITIONAL | conditional - advisory (named) |
 | push:main | .github/workflows/web.yml::probe | Install Playwright's browsers on ubuntu-latest (informational) | CONDITIONAL | conditional - advisory (named) |
@@ -1079,6 +1080,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/web.yml::browsers | Install Playwright and its browser | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/web.yml::browsers | The browser tests | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/web.yml::browsers | Keep the test results | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::browsers | Keep the timings measured on this runner | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/web.yml::probe | Check out (informational) | CONDITIONAL | conditional - advisory (named) |
 | pull_request | .github/workflows/web.yml::probe | Set up Node 24 (informational) | CONDITIONAL | conditional - advisory (named) |
 | pull_request | .github/workflows/web.yml::probe | Install Playwright's browsers on ubuntu-latest (informational) | CONDITIONAL | conditional - advisory (named) |
