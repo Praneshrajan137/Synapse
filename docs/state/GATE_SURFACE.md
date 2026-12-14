@@ -638,7 +638,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/web.yml::native | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/web.yml::native | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/web.yml::native | Install the kernel's dependencies and the test runner | CONDITIONAL | conditional - blocking |
-| push:main | .github/workflows/web.yml::native | The web tooling's tests | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::native | The web tooling's tests, and the exactness guard over the browser's code | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/web.yml::native | The committed native reference reproduces on Linux, byte for byte | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/web.yml::native | Set up Python 3.12 | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/web.yml::native | Freeze W's run-time check on Python 3.12 (F-73) | CONDITIONAL | conditional - blocking |
@@ -1066,7 +1066,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/web.yml::native | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/web.yml::native | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/web.yml::native | Install the kernel's dependencies and the test runner | CONDITIONAL | conditional - blocking |
-| pull_request | .github/workflows/web.yml::native | The web tooling's tests | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::native | The web tooling's tests, and the exactness guard over the browser's code | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/web.yml::native | The committed native reference reproduces on Linux, byte for byte | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/web.yml::native | Set up Python 3.12 | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/web.yml::native | Freeze W's run-time check on Python 3.12 (F-73) | CONDITIONAL | conditional - blocking |
