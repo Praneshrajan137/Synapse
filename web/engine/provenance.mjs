@@ -11,12 +11,24 @@
 // Any failure refuses, naming the file.
 //
 // What this cannot do: a host that rewrites a file and the manifest together passes 1 to 3, and
-// then the page computes a different commit id. That is why the page shows the commit id and the
-// kernel's tree id for a visitor to compare with GitHub or Software Heritage, and why check 4
-// exists: a changed kernel file no longer matches sums stamped in Bitcoin. A host that also
-// rewrites this file can fake everything; the check against that is outside the page
+// then the page computes a different commit id. Check 4 binds each loaded file to the sums files
+// as served; the list of those files is pinned here, not taken from the manifest, and freeze W's
+// and freeze C's sums must be loaded. A host that also rewrites a sums file passes check 4 too,
+// so the page shows the commit id, the kernel's tree id and each sums file's own SHA-256: a
+// visitor compares them with GitHub, Software Heritage and the sums' Bitcoin timestamps. A host
+// that rewrites this file can fake everything; the check against that is outside the page
 // (python -m scripts.web.verify_served, or running the site from your own clone).
 import { blobId, canonicalSha256Hex, commitId, fromBase64, sha256Hex, treeId } from './hash.mjs';
+
+// The sealed sums files, pinned here (scripts/web/assemble.py's SEALED; tests/web holds the two
+// equal). Freeze W's and freeze C's list the kernel's files, so every page loads them.
+const SEALED = [
+  'docs/truth/sealed/SHA256SUMS-W',
+  'docs/truth/sealed/SHA256SUMS-C',
+  'docs/truth/sealed/SHA256SUMS-D1',
+  'docs/truth/proof/SHA256SUMS-BLIND',
+];
+const REQUIRED_SUMS = ['docs/truth/sealed/SHA256SUMS-W', 'docs/truth/sealed/SHA256SUMS-C'];
 
 export class Refusal extends Error {
   constructor(path, reason, commit = null) {
@@ -125,8 +137,14 @@ export async function verify(manifest, group, fetchBytes, onProgress = () => {})
   const commit = commitId(commitObject);
   if (commit !== manifest.commit) throw new Refusal('the commit', `its object hashes to ${commit}, the manifest says ${manifest.commit}`);
 
+  if (JSON.stringify(manifest.anchors?.sealed) !== JSON.stringify(SEALED)) {
+    throw new Refusal('the manifest', 'its sealed anchors are not the four sealed sums files', commit);
+  }
+  for (const required of REQUIRED_SUMS) {
+    if (!files.has(required)) throw new Refusal(required, 'not loaded: the kernel is checked against it', commit);
+  }
   const sealed = {};
-  for (const sumsPath of manifest.anchors.sealed) {
+  for (const sumsPath of SEALED) {
     if (!files.has(sumsPath)) continue;
     let equal = 0;
     const sums = parseSums(decoder.decode(files.get(sumsPath)));
@@ -137,7 +155,7 @@ export async function verify(manifest, group, fetchBytes, onProgress = () => {})
       if (mine !== digest) throw new Refusal(name, `SHA-256 ${mine} is not the ${digest} that ${sumsPath} seals`, commit);
       equal += 1;
     }
-    sealed[sumsPath] = { listed: sums.size, loaded_and_equal: equal };
+    sealed[sumsPath] = { listed: sums.size, loaded_and_equal: equal, sha256: sha256Hex(files.get(sumsPath)) };
   }
 
   const kernel = manifest.anchors.kernel;

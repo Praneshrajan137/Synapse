@@ -1,11 +1,12 @@
 """Download the site's third-party files from their official sources; verify and extract them.
 
-``python -m scripts.web.vendor --out DIR [--cache DIR]`` reads ``web/vendor.lock.json``. For each
+``python -I scripts/web/vendor.py --out DIR [--cache DIR]`` reads ``web/vendor.lock.json``. For each
 source it uses a cached copy whose digest matches, or downloads it (a generic client name, no
 personal detail, E-TP-19); it refuses a source whose SHA-256 (or npm ``sha512-`` integrity) is not
 the lock's, then writes exactly the listed files, each refused unless its own size and SHA-256 are
 the lock's. Nothing unlisted is written, so the site serves nothing third-party the lock does not
-name (truth session 8, decision 5).
+name (truth session 8, decision 5). It reads downloaded archives, so it runs isolated (``-I``): it
+imports nothing from the repository.
 """
 
 from __future__ import annotations
@@ -30,9 +31,14 @@ class VendorError(RuntimeError):
     """A download or a file is not the bytes the lock pins."""
 
 
-def read_lock(path: Path = LOCK) -> dict[str, Any]:
-    lock: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+def parse_lock(data: bytes) -> dict[str, Any]:
+    """A lock from its bytes, as git stores them or as the file holds them."""
+    lock: dict[str, Any] = json.loads(data.decode("utf-8"))
     return lock
+
+
+def read_lock(path: Path = LOCK) -> dict[str, Any]:
+    return parse_lock(path.read_bytes())
 
 
 def _digest_ok(data: bytes, source: dict[str, Any]) -> bool:
@@ -112,7 +118,7 @@ def vendor(out: Path, cache: Path = DEFAULT_CACHE, lock: dict[str, Any] | None =
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m scripts.web.vendor")
+    parser = argparse.ArgumentParser(prog="python -I scripts/web/vendor.py")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--cache", type=Path, default=DEFAULT_CACHE)
     args = parser.parse_args(argv)

@@ -7,8 +7,12 @@ frozen runner (which the browser cannot import) equal to the runner's own.
 
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 from synapse_web import parity
 
@@ -114,3 +118,40 @@ def test_an_unknown_check_is_refused() -> None:
         assert "unknown checks" in str(exc)
     else:  # pragma: no cover
         raise AssertionError("an unknown check ran")
+
+
+def test_exact_comparison_keeps_a_zeros_sign_and_a_nans_bits() -> None:
+    """#163's review: ``0.0 == -0.0`` in Python, so values are compared by their bits."""
+    assert parity._differences({"x": 0.0}, {"x": -0.0}) == ["/x: 0x0.0p+0 != -0x0.0p+0"]
+    assert parity._differences({"x": float("nan")}, {"x": float("nan")}) == []
+    assert parity._differences({"x": 1.0}, {"x": 1}) != []
+
+
+def _whole_rows(world: str) -> list[dict[str, Any]]:
+    """One part holding every cell's replicates, each on its D3 seed, as a merge requires."""
+    from synapse_kernel.proof.analysis import CELLS
+    from synapse_kernel.release import seeds
+
+    rows = {
+        cell: [{"j": j, "seed": seeds.explore_seed(parity.D3[j])} for j in range(len(parity.D3))]
+        for cell in CELLS
+    }
+    return [{"world": world, "rows": rows}]
+
+
+def test_the_rows_must_be_every_replicate_once_on_its_own_seed() -> None:
+    """#163's review: both row guards, each shown refusing its planted violation."""
+    parts = _whole_rows("W")
+    assert len(parity._rows(parts, "W")["N"]) == len(parity.D3)
+    missing = copy.deepcopy(parts)
+    missing[0]["rows"]["N"].pop(5)
+    with pytest.raises(ValueError, match="missing or repeated"):
+        parity._rows(missing, "W")
+    repeated = copy.deepcopy(parts)
+    repeated[0]["rows"]["N"].append(dict(repeated[0]["rows"]["N"][5]))
+    with pytest.raises(ValueError, match="missing or repeated"):
+        parity._rows(repeated, "W")
+    reseeded = copy.deepcopy(parts)
+    reseeded[0]["rows"]["L"][7]["seed"] += 1
+    with pytest.raises(ValueError, match="ran another seed"):
+        parity._rows(reseeded, "W")

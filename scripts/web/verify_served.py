@@ -6,9 +6,14 @@ A page can check the files it loads, but not itself: a host that rewrites the pa
 checks too. This command does what the page cannot. It downloads the served ``manifest.json``,
 requires its commit to exist in this clone, rebuilds the manifest that commit implies
 (:func:`scripts.web.assemble.build_manifest`) and requires the served one to equal it in every field
-that commit determines. Then it downloads every file the site serves (the page's own HTML and
+that commit determines, its ``vendor`` mapping to be the one the commit's own lock implies (the
+worker fetches by that mapping), its ``static`` mapping to be the commit's files, and no other
+field to be present. Then it downloads every file the site serves (the page's own HTML and
 JavaScript, every repository file, every third-party file) and requires each to be byte for byte
-what git (or the vendor lock) says it is. Any difference is printed and the exit status is 1.
+what git (or the commit's vendor lock) says it is. ``_headers`` is not fetched (Cloudflare Pages
+reads it as configuration and does not serve it): instead every page and the worker script
+must be answered with exactly the headers that file gives them, the content security policy
+among them. Any difference is printed and the exit status is 1.
 """
 
 from __future__ import annotations
@@ -18,11 +23,14 @@ import hashlib
 import json
 import sys
 import urllib.request
-from typing import Any, Final
+from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import urljoin
 
-from scripts.web import assemble
-from scripts.web.vendor import read_lock
+from scripts.web import assemble, serve
+from scripts.web.vendor import parse_lock
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping
 
 USER_AGENT: Final[str] = "synapse-verify/1"
 #: Manifest fields a commit determines (``vendor``, ``static`` and ``plant`` are checked otherwise).
@@ -37,14 +45,37 @@ DETERMINED: Final[tuple[str, ...]] = (
 )
 
 
-def fetch(url: str) -> bytes:
+#: The served file holding the headers rules; a host reads it and does not serve it.
+HEADERS_FILE: Final[str] = "_headers"
+
+
+def get(url: str) -> tuple[bytes, dict[str, str]]:
+    """A URL's bytes and its response headers, each name in lower case."""
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 (an https site)
-        return bytes(response.read())
+        names = {name.lower() for name in response.headers}
+        headers = {name: ", ".join(response.headers.get_all(name) or []) for name in names}
+        return bytes(response.read()), headers
 
 
-def verify(base: str) -> list[str]:
-    """Every difference between the site served at ``base`` and git; empty when it is exact."""
+def _governed(served_path: str) -> bool:
+    """Whether a response's headers decide what may run: a page, or the worker's script."""
+    return served_path.endswith(".html") or served_path == "engine/worker.mjs"
+
+
+def verify(
+    base: str,
+    get: Callable[[str], tuple[bytes, dict[str, str]]] = get,
+    lock: Mapping[str, Any] | None = None,
+) -> list[str]:
+    """Every difference between the site served at ``base`` and git; empty when it is exact.
+
+    ``get`` and ``lock`` are for tests; the lock is otherwise the served commit's own.
+    """
+
+    def fetch(url: str) -> bytes:
+        return get(url)[0]
+
     base = base if base.endswith("/") else base + "/"
     problems: list[str] = []
     served: dict[str, Any] = json.loads(fetch(urljoin(base, "manifest.json")))
@@ -63,6 +94,13 @@ def verify(base: str) -> list[str]:
             problems.append(f"manifest field {field!r} is not what commit {commit} implies")
     if served.get("plant") is not None:
         problems.append(f"the served site is a test build with the plant {served['plant']!r}")
+    unknown = sorted(set(served) - {*DETERMINED, "vendor", "static", "plant"})
+    if unknown:
+        problems.append(f"the served manifest holds fields no build writes: {unknown}")
+    if lock is None:
+        lock = parse_lock(assemble.read_blobs(commit, [assemble.LOCK_PATH])[assemble.LOCK_PATH])
+    if served.get("vendor") != assemble.lock_vendor_mapping(lock):
+        problems.append(f"manifest field 'vendor' is not what the lock at {commit} pins")
     for path, entry in sorted(expected["files"].items()):
         data = fetch(urljoin(base, f"repo/{path}"))
         if assemble.blob_id(data) != entry["blob"]:
@@ -75,11 +113,28 @@ def verify(base: str) -> list[str]:
     sources = {p.removeprefix("web/"): p for p in static_paths}
     sources["tokens.css"] = "design-system/color/dist/tokens.css"
     blobs = assemble.read_blobs(commit, sources.values())
+    static = {
+        served_path: {
+            "blob": assemble.blob_id(blobs[source]),
+            "sha256": hashlib.sha256(blobs[source]).hexdigest(),
+            "source": source,
+        }
+        for served_path, source in sources.items()
+    }
+    if served.get("static") != static:
+        problems.append(f"manifest field 'static' is not the files at {commit}")
+    rules = serve.parse_headers(blobs[f"web/{HEADERS_FILE}"].decode("utf-8"))
     for served_path, source in sorted(sources.items()):
-        data = fetch(urljoin(base, served_path))
+        if served_path == HEADERS_FILE:
+            continue
+        data, headers = get(urljoin(base, served_path))
         if data != blobs[source]:
             problems.append(f"{served_path} is not {source} at {commit}")
-    for source in read_lock()["sources"]:
+        if _governed(served_path):
+            for name, value in serve.headers_for(rules, "/" + served_path):
+                if headers.get(name.lower()) != value:
+                    problems.append(f"{served_path} is not served with the {name} _headers gives")
+    for source in lock["sources"]:
         for served_path, spec in sorted(source["files"].items()):
             data = fetch(urljoin(base, served_path))
             if hashlib.sha256(data).hexdigest() != spec["sha256"]:

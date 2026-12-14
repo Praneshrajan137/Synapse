@@ -136,6 +136,12 @@ def _exact(value: object) -> object:
     return value
 
 
+def _bits(value: object) -> object:
+    """A float as its exact bits (``float.hex``), so ``-0.0`` differs from ``0.0`` and a NaN
+    equals itself; anything else as it is."""
+    return value.hex() if isinstance(value, float) else value
+
+
 def _differences(mine: object, theirs: object, path: str = "", limit: int = 3) -> list[str]:
     """Where two JSON values differ, as ``path: mine != theirs``, the first ``limit`` only."""
     out: list[str] = []
@@ -149,7 +155,7 @@ def _differences(mine: object, theirs: object, path: str = "", limit: int = 3) -
         elif isinstance(a, list) and isinstance(b, list) and len(a) == len(b):
             for i, (x, y) in enumerate(zip(a, b, strict=True)):
                 walk(x, y, f"{at}/{i}")
-        elif type(a) is not type(b) or a != b:
+        elif type(a) is not type(b) or _bits(a) != _bits(b):
             shown = [v.hex() if isinstance(v, float) else repr(v)[:80] for v in (a, b)]
             out.append(f"{at or '/'}: {shown[0]} != {shown[1]}")
 

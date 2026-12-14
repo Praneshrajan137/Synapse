@@ -37,9 +37,11 @@ from __future__ import annotations
 import argparse
 import base64
 import hashlib
+import io
 import json
 import shutil
 import subprocess
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -67,7 +69,19 @@ NOT_SERVED: Final[tuple[str, ...]] = (
     "web/playwright.config.mjs",
     "web/vendor.lock.json",
 )
-PLANTS: Final[tuple[str, ...]] = ("byte", "frozen", "ulp", "reference", "memory", "vendor")
+PLANTS: Final[tuple[str, ...]] = (
+    "byte",
+    "frozen",
+    "ulp",
+    "reference",
+    "memory",
+    "vendor",
+    "vendor-manifest",
+)
+#: The third-party pins; a build reads them from the commit it builds, never the working tree.
+LOCK_PATH: Final[str] = "web/vendor.lock.json"
+#: A key the ``vendor-manifest`` plant adds to the served manifest's vendor mapping.
+PLANTED_WHEEL: Final[str] = "vendor/wheels/numpy-0.0.0-planted.whl"
 
 
 class AssembleError(RuntimeError):
@@ -202,6 +216,24 @@ def _sri(data: bytes) -> str:
     return "sha256-" + base64.b64encode(hashlib.sha256(data).digest()).decode("ascii")
 
 
+def lock_vendor_mapping(lock: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """The manifest's ``vendor`` mapping that a lock implies: each served path with its SHA-256,
+    size, SRI hash, source and version. A build writes exactly this when every file is the
+    pinned bytes, and ``verify_served`` expects exactly this."""
+    out: dict[str, dict[str, Any]] = {}
+    for source in lock["sources"]:
+        for served, spec in source["files"].items():
+            digest = bytes.fromhex(str(spec["sha256"]))
+            out[served] = {
+                "sha256": spec["sha256"],
+                "size": spec["size"],
+                "sri": "sha256-" + base64.b64encode(digest).decode("ascii"),
+                "source": source["name"],
+                "version": source["version"],
+            }
+    return out
+
+
 def build_manifest(
     rev: str, commit: str, files: Mapping[str, bytes], groups: Mapping[str, list[str]]
 ) -> dict[str, Any]:
@@ -255,6 +287,14 @@ def build_manifest(
             "sealed": list(SEALED),
         },
     }
+
+
+def repack_with_comment(data: bytes) -> bytes:
+    """A zip's files repacked with an archive comment: still a valid zip, with other bytes."""
+    buffer = io.BytesIO(data)
+    with zipfile.ZipFile(buffer, "a") as archive:
+        archive.comment = b"planted by truth session 8: the same files, other bytes"
+    return buffer.getvalue()
 
 
 def _replace_once(data: bytes, old: bytes, new: bytes, where: str) -> bytes:
@@ -323,7 +363,7 @@ def assemble(
         path, change = CONSISTENT_PLANTS[plant]
         files[path] = change(files[path])
     manifest = build_manifest(commit, commit, files, groups)
-    if plant in (None, "byte", "vendor"):
+    if plant in (None, "byte", "vendor", "vendor-manifest"):
         real_tree = _git("rev-parse", f"{commit}^{{tree}}").decode().strip()
         computed = manifest["trees"]
         root = tree_id((m, n, o) for m, n, o in computed[""])
@@ -352,9 +392,10 @@ def assemble(
         target.write_bytes(data)
     vendor_entries: dict[str, dict[str, Any]] = {}
     if vendor_dir is not None:
-        from scripts.web.vendor import read_lock
+        from scripts.web.vendor import parse_lock
 
-        for source in read_lock()["sources"]:
+        lock = parse_lock(read_blobs(commit, [LOCK_PATH])[LOCK_PATH])
+        for source in lock["sources"]:
             for served, spec in source["files"].items():
                 data = (vendor_dir / served).read_bytes()
                 if hashlib.sha256(data).hexdigest() != spec["sha256"]:
@@ -369,6 +410,13 @@ def assemble(
                     "source": source["name"],
                     "version": source["version"],
                 }
+    if plant == "vendor-manifest":
+        # The served mapping alone changed: an unpinned wheel listed beside the pinned one. Only
+        # the check from outside the page, verify_served, can see it (truth session 8, #163).
+        if not vendor_entries:
+            raise AssembleError("the vendor-manifest plant needs the vendor files")
+        pinned = next(p for p in vendor_entries if p.startswith("vendor/wheels/numpy-"))
+        vendor_entries[PLANTED_WHEEL] = dict(vendor_entries[pinned])
     manifest["vendor"] = vendor_entries
     manifest["static"] = served_static
     manifest["plant"] = plant
@@ -376,15 +424,18 @@ def assemble(
         json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("utf-8") + b"\n"
     )
     if plant == "byte":
+        # One byte changed and the size kept, so the blob id refuses it, not the size check
+        # (truth session 8, P7: appended bytes had tripped only the size check).
         target = out / "repo" / "synapse_kernel" / "release" / "objective.py"
-        target.write_bytes(target.read_bytes() + b"# planted\n")
+        flipped = bytearray(target.read_bytes())
+        flipped[flipped.index(b"objective")] ^= 0x01
+        target.write_bytes(bytes(flipped))
     if plant == "vendor":
-        # One byte of the served NumPy wheel flipped, its size kept: the bytes no longer match the
-        # SRI hash the worker fetches it with, so the browser itself must refuse it (F-77).
+        # The served NumPy wheel repacked: the same files, a valid wheel, other bytes. Only the
+        # SRI hash the worker fetches it with can refuse it, so the refusal shows that check
+        # (F-77; truth session 8, P7: a flipped byte also broke the zip, which hid the cause).
         (target,) = (out / "vendor" / "wheels").glob("numpy-*.whl")
-        wheel = bytearray(target.read_bytes())
-        wheel[len(wheel) // 2] ^= 0x01
-        target.write_bytes(bytes(wheel))
+        target.write_bytes(repack_with_comment(target.read_bytes()))
     return manifest
 
 
