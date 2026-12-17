@@ -1,46 +1,53 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="color-scheme" content="light dark" />
     <meta
       name="description"
       content="SYNAPSE Console — command center for an autonomous quick-commerce supply chain."
     />
-    <meta name="theme-color" content="#06080f" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <!-- Paint-critical self-hosted face (ADR-045): Space Grotesk sets the Shell wordmark and
-         Mission Control's hero title above the fold, and is 22 KB. Inter is deliberately NOT
-         preloaded: its 344 KB competed with the entry JS for the 3G mobile profile's whole
-         bandwidth before first render, and font-display: swap never makes the first paint
-         wait for it (styles/fonts.css). Mono swaps late by design. -->
-    <link
-      rel="preload"
-      as="font"
-      type="font/woff2"
-      crossorigin
-      href="/fonts/SpaceGrotesk[wght].woff2"
-    />
+    <!-- No font is preloaded. The text face is 33,996 bytes (the retired Inter was 344 KB,
+         and competed with the entry JS on the 3G mobile profile), and font-display: swap
+         never makes the first paint wait for it (styles/fonts.css). Mono swaps late by design. -->
     <title>SYNAPSE Console</title>
     <script>
-      // No-flash theme: apply the saved theme before first paint.
-      // Default is dark — operators run in low-ambient control rooms.
-      // Reads the zustand-persisted store (localStorage["synapse.theme"],
-      // JSON envelope) — the previous bare "synapse-theme" key never existed,
-      // so saved themes flashed dark on every reload.
+      // No-flash theme (ADR-066 3.2): set <html data-theme> before first paint.
+      // This repeats src/state/theme.store.ts, which the app applies on mount:
+      // the persisted choice (localStorage["synapse.theme"], zustand's JSON envelope)
+      // is one of system, light, dark, light-hc and dark-hc; the version-0 value
+      // "hc" means dark-hc; anything else, or nothing, means system. System follows
+      // prefers-color-scheme and prefers-contrast, and no stated preference is light.
+      // src/state/__tests__/theme.store.test.ts runs this script against the store.
       (function () {
+        var choice = "system";
         try {
           var raw = localStorage.getItem("synapse.theme");
-          if (raw) {
-            var t = JSON.parse(raw).state.theme;
-            if (t === "light" || t === "dark" || t === "hc") {
-              document.documentElement.setAttribute("data-theme", t);
-            }
+          var saved = raw ? JSON.parse(raw) : null;
+          var stored = saved && saved.state ? saved.state.theme : null;
+          if (stored === "hc") stored = "dark-hc";
+          if (
+            stored === "system" ||
+            stored === "light" ||
+            stored === "dark" ||
+            stored === "light-hc" ||
+            stored === "dark-hc"
+          ) {
+            choice = stored;
           }
         } catch (e) {
-          /* localStorage unavailable — keep the dark default */
+          /* storage unreadable: follow the system */
         }
+        var theme = choice;
+        if (choice === "system") {
+          var query = typeof window.matchMedia === "function";
+          var dark = query && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var more = query && window.matchMedia("(prefers-contrast: more)").matches;
+          theme = (dark ? "dark" : "light") + (more ? "-hc" : "");
+        }
+        document.documentElement.setAttribute("data-theme", theme);
       })();
     </script>
   </head>

@@ -37,31 +37,31 @@ export function SupplyNetworkTable({
 
   return (
     <details className="syn-card mt-2 p-0">
-      <summary className="cursor-pointer select-none rounded-md px-3 py-2 text-xs font-medium text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:shadow-focus">
+      <summary className="cursor-pointer select-none rounded-md px-3 py-2 text-xs font-semibold text-ink-muted hover:text-ink">
         Supply network as a table ({nodes.length} nodes · {edges.length} links)
       </summary>
 
       <div className="px-3 pb-3 pt-1">
         {nodes.length === 0 ? (
-          <p className="text-2xs text-ink-subtle">No topology to list yet.</p>
+          <p className="text-xs text-ink-subtle">No topology to list yet.</p>
         ) : (
-          <table className="w-full text-left text-2xs">
+          <table className="w-full text-left text-xs">
             <caption className="sr-only">
               Supply network nodes with type, position, and connection count. Activate a row to
               inspect that node.
             </caption>
             <thead>
               <tr className="text-ink-subtle">
-                <th scope="col" className="py-0.5 pr-3 font-medium">
+                <th scope="col" className="py-0.5 pr-3 font-semibold">
                   Node
                 </th>
-                <th scope="col" className="py-0.5 pr-3 font-medium">
+                <th scope="col" className="py-0.5 pr-3 font-semibold">
                   Type
                 </th>
-                <th scope="col" className="py-0.5 pr-3 font-medium">
+                <th scope="col" className="py-0.5 pr-3 font-semibold">
                   Position
                 </th>
-                <th scope="col" className="py-0.5 font-medium">
+                <th scope="col" className="py-0.5 font-semibold">
                   Links
                 </th>
               </tr>
@@ -80,7 +80,7 @@ export function SupplyNetworkTable({
                         type="button"
                         onClick={() => onSelectNode?.(selected ? null : n.id)}
                         aria-pressed={selected}
-                        className="rounded px-1 text-left text-ink hover:text-accent focus-visible:outline-none focus-visible:shadow-focus aria-pressed:text-accent"
+                        className="rounded px-1 text-left text-ink hover:text-interactive aria-pressed:text-interactive"
                       >
                         {n.id}
                       </button>

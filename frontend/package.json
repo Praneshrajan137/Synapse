@@ -29,6 +29,8 @@
     "test:ui": "vitest --ui",
     "test:e2e": "playwright test",
     "test:e2e:harness": "playwright test --config=playwright.harness.config.ts",
+    "test:grid": "playwright test --config=playwright.grid.config.ts",
+    "grid:compare": "tsx tests/grid/compare.ts",
     "test:e2e:ui": "playwright test --ui",
     "test:visual": "playwright test --project=visual",
     "test:visual:update": "playwright test --project=visual --update-snapshots",

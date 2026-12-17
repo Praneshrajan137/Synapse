@@ -17,8 +17,9 @@ interface AutonomyLoopProps {
  * "Learn" carries no fabricated number — the realized-outcome scoring lives on
  * the decision surfaces (ADR-047); here it is the closing edge of the cycle.
  *
- * Motion is a slow directional shimmer at the ambient cadence, frozen under
- * prefers-reduced-motion; the arrows + labels carry the meaning without it.
+ * Nothing moves (ADR-066 3.5: no loops). The arrows and labels carry the
+ * direction, and a running sensor marks the perceive step with a neutral rail:
+ * a running sensor is a normal state, so it earns no meaning colour.
  */
 export function AutonomyLoop({
   sensorRunning,
@@ -55,19 +56,14 @@ export function AutonomyLoop({
           <div
             className={cn(
               "syn-card flex min-w-[4.5rem] flex-col items-center px-2.5 py-1.5",
-              sensorRunning && i === 0 ? "border-l-2 border-accent/60" : "",
+              sensorRunning && i === 0 ? "border-l-2 border-l-border-strong" : "",
             )}
           >
-            <span className="text-2xs uppercase tracking-wide text-ink-subtle">{p.label}</span>
-            <span className="font-display text-sm font-medium tabular-nums text-ink">
-              {p.count ?? "·"}
-            </span>
+            <span className="text-xs text-ink-subtle">{p.label}</span>
+            <span className="text-sm font-semibold tabular-nums text-ink">{p.count ?? "·"}</span>
           </div>
           {i < phases.length - 1 && (
-            <span
-              aria-hidden
-              className={cn("text-ink-subtle", sensorRunning ? "animate-breathe" : "")}
-            >
+            <span aria-hidden className="text-ink-subtle">
               →
             </span>
           )}

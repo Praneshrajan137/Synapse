@@ -21,10 +21,13 @@ const TIERS: Array<{ id: Tier; label: string }> = [
   { id: "tier_4", label: "Tier 4" },
 ];
 
+// A pressed filter is a selection, so every pressed toggle is drawn on the
+// interactive role (ADR-066 3.2). That includes "Escalated only": pressing it
+// selects a filter; it does not mean a person is needed.
 export function DecisionFilters({ value, onChange }: DecisionFiltersProps) {
   return (
     <div className="flex flex-wrap items-center gap-2" aria-label="Decision filters">
-      <span className="text-2xs uppercase tracking-wide text-ink-muted">Tier</span>
+      <span className="text-xs text-ink-muted">Tier</span>
       {TIERS.map((t) => {
         const active = value.tier === t.id;
         return (
@@ -33,11 +36,10 @@ export function DecisionFilters({ value, onChange }: DecisionFiltersProps) {
             type="button"
             onClick={() => onChange({ ...value, tier: active ? null : t.id })}
             className={cn(
-              "rounded px-2 py-0.5 text-2xs font-medium uppercase tracking-wide transition-colors duration-fast ease-standard",
-              "focus-visible:outline-none focus-visible:shadow-focus",
+              "rounded px-2 py-0.5 text-xs font-semibold transition-colors duration-feedback ease-standard",
               active
-                ? "bg-accent text-ink-inverse"
-                : "bg-surface-raised text-ink-muted hover:text-ink",
+                ? "bg-interactive text-ink-inverse"
+                : "bg-surface-sunken text-ink-muted hover:text-ink",
             )}
             aria-pressed={active}
           >
@@ -45,24 +47,23 @@ export function DecisionFilters({ value, onChange }: DecisionFiltersProps) {
           </button>
         );
       })}
-      <span className="ml-2 text-2xs uppercase tracking-wide text-ink-muted">Esc.</span>
+      <span className="ml-2 text-xs text-ink-muted">Esc.</span>
       <button
         type="button"
         onClick={() => onChange({ ...value, escalatedOnly: !value.escalatedOnly })}
         className={cn(
-          "rounded px-2 py-0.5 text-2xs font-medium uppercase tracking-wide transition-colors duration-fast ease-standard",
-          "focus-visible:outline-none focus-visible:shadow-focus",
+          "rounded px-2 py-0.5 text-xs font-semibold transition-colors duration-feedback ease-standard",
           value.escalatedOnly
-            ? "bg-confidence-warn text-ink-inverse"
-            : "bg-surface-raised text-ink-muted hover:text-ink",
+            ? "bg-interactive text-ink-inverse"
+            : "bg-surface-sunken text-ink-muted hover:text-ink",
         )}
         aria-pressed={value.escalatedOnly}
       >
         Escalated only
       </button>
       {(value.tier || value.escalatedOnly) && (
-        <Badge tone="info" className="ml-2">
-          filtered
+        <Badge tone="neutral" className="ml-2">
+          Filtered
         </Badge>
       )}
     </div>

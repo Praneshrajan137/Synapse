@@ -109,9 +109,7 @@ export function DivergenceTrace({
   return (
     <figure className={cn("space-y-1", className)}>
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-2xs uppercase tracking-wide text-ink-muted">
-          Twin divergence (KL)
-        </span>
+        <span className="text-xs text-ink-muted">Twin divergence (KL)</span>
         <span className="font-mono text-xs tabular-nums text-ink">
           {latestText} <span className="text-ink-subtle">{TREND_GLYPH[summary.trend]}</span>
         </span>
@@ -130,7 +128,7 @@ export function DivergenceTrace({
           y1={thresholdY}
           x2={width - MARGIN.right}
           y2={thresholdY}
-          className="stroke-signal-danger"
+          className="stroke-border-strong"
           strokeOpacity={0.6}
           strokeDasharray="3 3"
           strokeWidth={1}
@@ -138,7 +136,7 @@ export function DivergenceTrace({
         <path
           d={path}
           fill="none"
-          className="stroke-accent"
+          className="stroke-ink-muted"
           strokeWidth={1.5}
           strokeLinejoin="round"
         />
@@ -148,19 +146,19 @@ export function DivergenceTrace({
             cx={p.x}
             cy={p.y}
             r={p.breach ? 2.6 : 1.4}
-            className={p.breach ? "fill-signal-danger" : "fill-accent"}
+            className={p.breach ? "fill-fault" : "fill-ink-muted"}
           />
         ))}
       </svg>
-      <figcaption className="flex justify-between text-2xs text-ink-subtle">
+      <figcaption className="flex justify-between text-xs text-ink-subtle">
         <span>
           re-sync &gt; {threshold} ·{" "}
           {summary.breaches > 0 ? (
-            <span className="text-signal-danger">
+            <span className="text-fault-fg">
               {summary.breaches} breach{summary.breaches === 1 ? "" : "es"}
             </span>
           ) : (
-            <span className="text-signal-success">no breaches</span>
+            <span className="text-ink-muted">no breaches</span>
           )}
         </span>
         <span>{series.length} samples</span>

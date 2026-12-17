@@ -1,7 +1,9 @@
 // MapLibre GL set-up for the self-hosted basemap (FE-INV-020, FE-INV-024): the
 // tile worker's URL and the PMTiles protocol, registered once per page before
-// the first Map is constructed. Idempotent.
+// the first Map is constructed. Idempotent. Also the basemap style, coloured from
+// the generated colour roles.
 
+import { type ColorRole, hexColor, readRoleRgb } from "@lib/css-tokens";
 import * as maplibregl from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { Protocol } from "pmtiles";
@@ -30,7 +32,34 @@ export function prepareMapLibre(): void {
   prepared = true;
 }
 
-/** Self-hosted Protomaps style — dark theme tuned for SYNAPSE canvas. */
+/**
+ * The colour role each basemap layer paints with. The map is a neutral ground for
+ * the marks drawn over it, so every layer takes a surface or border role. Water is
+ * sunken, a step darker than land, so the coastline reads as depth.
+ */
+export const BASEMAP_ROLE = {
+  background: "surface-canvas",
+  land: "surface-panel",
+  water: "surface-sunken",
+  roads: "border-subtle",
+  buildings: "surface-raised",
+} as const satisfies Readonly<Record<string, ColorRole>>;
+
+export type BasemapLayer = keyof typeof BASEMAP_ROLE;
+
+function layerColor(layer: BasemapLayer): string {
+  return hexColor(readRoleRgb(BASEMAP_ROLE[layer]));
+}
+
+/**
+ * The self-hosted Protomaps style under the current `<html data-theme>`.
+ *
+ * MapLibre's style spec takes colour strings in its paint JSON and cannot read CSS
+ * variables, so each layer's role is read now and written as hex. Build the style
+ * again, and hand it to `map.setStyle`, after `onThemeChange` fires. A role that
+ * cannot be read throws `TokenUnavailableError`, so the map never paints a colour no
+ * theme declared.
+ */
 export function buildBasemapStyle(tilesUrl: string): maplibregl.StyleSpecification {
   return {
     version: 8,
@@ -41,31 +70,25 @@ export function buildBasemapStyle(tilesUrl: string): maplibregl.StyleSpecificati
       },
     },
     glyphs: "https://protomaps.github.io/basemaps-assets/fonts/{fontstack}/{range}.pbf",
-    // chromatic-allow: the MapLibre style spec requires literal colour values
-    // in its paint JSON — it cannot read CSS custom properties. Each value
-    // below is the v2.0.0 cool blue-graphite dist hex for the named token
-    // (ADR-048); lib/__tests__/chromatics.test.ts pins them against dist so
-    // drift is a failing test, not a review hope. Water is the DEEP VOID —
-    // darker than land, so the coastline reads as depth on the cool canvas.
     layers: [
       {
         id: "background",
         type: "background",
-        paint: { "background-color": "#05090e" }, // chromatic-allow ← color.surface.canvas dark
+        paint: { "background-color": layerColor("background") },
       },
       {
         id: "land",
         type: "fill",
         source: "synapse_tiles",
         "source-layer": "earth",
-        paint: { "fill-color": "#0c1218" }, // chromatic-allow ← color.surface.panel dark
+        paint: { "fill-color": layerColor("land") },
       },
       {
         id: "water",
         type: "fill",
         source: "synapse_tiles",
         "source-layer": "water",
-        paint: { "fill-color": "#020407" }, // chromatic-allow ← color.text.inverse dark (the deep void)
+        paint: { "fill-color": layerColor("water") },
       },
       {
         id: "roads",
@@ -73,7 +96,7 @@ export function buildBasemapStyle(tilesUrl: string): maplibregl.StyleSpecificati
         source: "synapse_tiles",
         "source-layer": "roads",
         paint: {
-          "line-color": "#34383d", // chromatic-allow ← color.border.subtle dark
+          "line-color": layerColor("roads"),
           "line-width": 0.5,
         },
       },
@@ -82,7 +105,7 @@ export function buildBasemapStyle(tilesUrl: string): maplibregl.StyleSpecificati
         type: "fill",
         source: "synapse_tiles",
         "source-layer": "buildings",
-        paint: { "fill-color": "#171c23", "fill-opacity": 0.4 }, // chromatic-allow ← color.surface.raised dark
+        paint: { "fill-color": layerColor("buildings"), "fill-opacity": 0.4 },
       },
     ],
   } as unknown as maplibregl.StyleSpecification;

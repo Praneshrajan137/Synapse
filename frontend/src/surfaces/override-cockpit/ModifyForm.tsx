@@ -59,9 +59,7 @@ export function ModifyForm({ initialAction, onCancel, onSubmit, pending }: Modif
   return (
     <form onSubmit={handleSubmit} className="space-y-3" aria-label="Modify action form">
       <label className="block">
-        <span className="block text-2xs uppercase tracking-wide text-ink-muted">
-          Modified action (JSON)
-        </span>
+        <span className="block text-xs text-ink-muted">Modified action (JSON)</span>
         <textarea
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -69,11 +67,11 @@ export function ModifyForm({ initialAction, onCancel, onSubmit, pending }: Modif
           spellCheck={false}
           aria-invalid={jsonInvalid}
           aria-describedby={jsonInvalid ? errorId : undefined}
-          className="mt-1 block w-full rounded-md border border-border bg-surface-sunken px-2 py-1.5 font-mono text-xs text-ink focus-visible:shadow-focus focus-visible:outline-none aria-[invalid=true]:border-signal-danger"
+          className="mt-1 block w-full rounded-md border border-border-strong bg-surface-sunken px-2 py-1.5 font-mono text-xs text-ink aria-[invalid=true]:border-fault"
         />
       </label>
       <label className="block">
-        <span className="block text-2xs uppercase tracking-wide text-ink-muted">Reason</span>
+        <span className="block text-xs text-ink-muted">Reason</span>
         <input
           type="text"
           value={reason}
@@ -83,11 +81,11 @@ export function ModifyForm({ initialAction, onCancel, onSubmit, pending }: Modif
           placeholder="why is the agent's proposal being modified?"
           aria-invalid={reasonInvalid}
           aria-describedby={reasonInvalid ? errorId : undefined}
-          className="mt-1 h-10 w-full rounded-md border border-border bg-surface px-3 text-sm text-ink placeholder:text-ink-subtle focus-visible:shadow-focus focus-visible:outline-none aria-[invalid=true]:border-signal-danger"
+          className="mt-1 h-10 w-full rounded-md border border-border-strong bg-surface-sunken px-3 text-sm text-ink placeholder:text-ink-subtle aria-[invalid=true]:border-fault"
         />
       </label>
       {error && (
-        <div id={errorId} role="alert" className="text-xs text-confidence-risk">
+        <div id={errorId} role="alert" className="text-xs text-fault-fg">
           {error}
         </div>
       )}

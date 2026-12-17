@@ -17,9 +17,9 @@ interface KPITileProps {
 // carries one; a healthy tile is a quiet borderless card.
 const TONE_RAIL = {
   neutral: "",
-  ok: "border-l-2 border-confidence-ok/60",
-  warn: "border-l-2 border-confidence-warn/70",
-  risk: "border-l-2 border-confidence-risk/80",
+  ok: "border-l-2 border-border",
+  warn: "border-l-2 border-attention/70",
+  risk: "border-l-2 border-attention/80",
 } as const;
 
 /**
@@ -37,21 +37,19 @@ export function KPITile({
   return (
     <div
       className={cn(
-        "syn-card px-4 py-3 transition-colors duration-fast ease-standard",
+        "syn-card px-4 py-3 transition-colors duration-feedback ease-standard",
         TONE_RAIL[tone],
         className,
       )}
     >
-      <div className="text-2xs uppercase tracking-[0.14em] text-ink-subtle">{label}</div>
+      <div className="text-xs text-ink-subtle">{label}</div>
       <div className="mt-1 flex items-baseline gap-2">
-        <div className="font-display text-display-lg font-medium tabular-nums text-ink">
-          {value}
-        </div>
+        <div className="text-3xl font-semibold tabular-nums text-ink">{value}</div>
         {delta && (
           <span
             className={cn(
-              "text-xs font-medium tabular-nums",
-              delta.value >= 0 ? "text-signal-success" : "text-signal-danger",
+              "text-xs font-semibold tabular-nums",
+              delta.value >= 0 ? "text-ink-muted" : "text-ink-muted",
             )}
           >
             <span aria-hidden>{delta.value >= 0 ? "▲" : "▼"} </span>

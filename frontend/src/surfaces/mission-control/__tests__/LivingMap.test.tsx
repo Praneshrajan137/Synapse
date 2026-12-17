@@ -1,8 +1,9 @@
 import type { DemandForecast } from "@domain/demand-forecast";
 import type { RoutePlan } from "@domain/route-plan";
+import { COLOR_ROLES, roleVariable } from "@lib/css-tokens";
 import { useFirehoseStore } from "@state/firehose.store";
 import { act, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LivingMap } from "../LivingMap";
 
 // What the probe factories hand the map: the layer id plus the exact data
@@ -75,6 +76,14 @@ describe("LivingMap", () => {
   beforeEach(() => {
     useFirehoseStore.getState().flushAll();
     rendered.layerLists.length = 0;
+    // jsdom loads no stylesheet; the canvas reads its palette from these roles.
+    for (const role of COLOR_ROLES) {
+      document.documentElement.style.setProperty(roleVariable(role), "10 20 30");
+    }
+  });
+
+  afterEach(() => {
+    document.documentElement.style.cssText = "";
   });
 
   it("renders the non-spatial table eagerly and the spatial canvas lazily", async () => {

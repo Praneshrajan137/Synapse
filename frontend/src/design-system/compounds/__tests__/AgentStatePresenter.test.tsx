@@ -38,7 +38,7 @@ describe("AgentStatePresenter — live states", () => {
     const dot = container.querySelector("[aria-hidden='true']") as HTMLElement;
     // Token-only colour: references the agent hue var + the neutral mix, no raw literal.
     expect(dot.style.background).toContain(agentColorVar("pricing_oracle"));
-    expect(dot.style.background).toContain("var(--syn-neutral-mix)");
+    expect(dot.style.background).toContain("rgb(var(--color-agent-rest))");
     // interrupting floor factor 0.25 → 25% identity share (chroma > 0, Req 2.7).
     expect(dot.style.background).toContain("25%");
   });

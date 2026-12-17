@@ -137,7 +137,7 @@ export function OutcomeBand({
             y1={MARGIN.top}
             x2={xFor(threshold)}
             y2={baseY}
-            className="stroke-signal-danger"
+            className="stroke-border-strong"
             strokeOpacity={0.6}
             strokeDasharray="3 3"
             strokeWidth={1}
@@ -157,7 +157,7 @@ export function OutcomeBand({
               cx={x}
               cy={cy}
               r={dotR}
-              className={beyond ? "fill-signal-danger" : "fill-accent"}
+              className={beyond ? "fill-attention" : "fill-ink-muted"}
               fillOpacity={0.85}
             />
           );
@@ -172,7 +172,7 @@ export function OutcomeBand({
           strokeOpacity={0.5}
           strokeWidth={1}
         />
-        <text x={MARGIN.left} y={height - 6} className="fill-ink-subtle text-[8px] tabular-nums">
+        <text x={MARGIN.left} y={height - 6} className="fill-ink-subtle text-xs tabular-nums">
           {model.min.toFixed(1)}
           {unit}
         </text>
@@ -180,13 +180,13 @@ export function OutcomeBand({
           x={width - MARGIN.right}
           y={height - 6}
           textAnchor="end"
-          className="fill-ink-subtle text-[8px] tabular-nums"
+          className="fill-ink-subtle text-xs tabular-nums"
         >
           {model.max.toFixed(1)}
           {unit}
         </text>
       </svg>
-      <figcaption className="flex flex-wrap justify-between gap-2 text-2xs text-ink-muted">
+      <figcaption className="flex flex-wrap justify-between gap-2 text-xs text-ink-muted">
         <span>
           median{" "}
           <span className="font-mono tabular-nums text-ink">
@@ -197,7 +197,7 @@ export function OutcomeBand({
           {unit}
         </span>
         {threshold !== undefined && (
-          <span className={model.beyond > 0 ? "text-signal-warning" : "text-signal-success"}>
+          <span className={model.beyond > 0 ? "text-attention-fg" : "text-ink-muted"}>
             {model.beyond}/{dots} {thresholdIsCeiling ? "over" : "under"} {threshold}
             {unit}
           </span>

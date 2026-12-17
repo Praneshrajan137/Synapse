@@ -91,7 +91,7 @@ export function DecisionTheater() {
             placeholder="Search decisions…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-9 w-72 rounded-md border border-border bg-surface px-3 text-sm text-ink placeholder:text-ink-subtle focus-visible:shadow-focus focus-visible:outline-none"
+            className="h-9 w-72 rounded-md border border-border-strong bg-surface-sunken px-3 text-sm text-ink placeholder:text-ink-subtle"
           />
         }
       />
@@ -100,7 +100,7 @@ export function DecisionTheater() {
 
       <div ref={scrollRef} className="syn-card max-h-[70vh] overflow-auto">
         <table className="w-full text-left text-sm">
-          <thead className="sticky top-0 z-10 bg-surface-raised text-2xs uppercase tracking-wide text-ink-muted">
+          <thead className="sticky top-0 z-10 bg-surface-sunken text-xs text-ink-muted">
             <tr>
               <th className="px-3 py-2">Time</th>
               <th className="px-3 py-2">Decision</th>
@@ -145,12 +145,12 @@ export function DecisionTheater() {
                       key={row.audit_id}
                       data-index={vr.index}
                       ref={rowVirtualizer.measureElement}
-                      className="hover:bg-surface-raised/50"
+                      className="syn-hover"
                     >
-                      <td className="px-3 py-2 font-mono text-2xs tabular-nums text-ink-muted">
+                      <td className="px-3 py-2 text-xs tabular-nums text-ink-muted">
                         {fmt.relativeTime(row.created_at ?? new Date().toISOString())}
                       </td>
-                      <td className="px-3 py-2 font-mono text-2xs text-ink">
+                      <td className="px-3 py-2 font-mono text-xs text-ink">
                         {fmt.shortId(row.decision_id)}
                       </td>
                       <td className="px-3 py-2">
@@ -166,8 +166,10 @@ export function DecisionTheater() {
                         <ConfidenceChip value={row.confidence} />
                       </td>
                       <td className="px-3 py-2">
+                        {/* An escalated decision is one a person was needed
+                            for: attention. Auto-executed stays neutral. */}
                         {row.escalated ? (
-                          <Badge tone="warning">Escalated</Badge>
+                          <Badge tone="attention">Escalated</Badge>
                         ) : (
                           <Badge tone="neutral">Auto</Badge>
                         )}
@@ -175,7 +177,7 @@ export function DecisionTheater() {
                       <td className="px-3 py-2 text-right">
                         <Link
                           to={`/decisions/${row.decision_id}`}
-                          className="text-2xs font-medium text-accent hover:underline"
+                          className="text-xs font-semibold text-interactive hover:underline"
                         >
                           Replay →
                         </Link>

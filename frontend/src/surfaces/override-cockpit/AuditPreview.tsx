@@ -27,10 +27,12 @@ export function AuditPreview({ message, pendingAction, pendingReason }: AuditPre
   };
 
   return (
-    <aside aria-label="Audit row preview" className="syn-card-raised h-full p-4">
+    <aside aria-label="Audit row preview" className="syn-card h-full p-4">
       <header className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-semibold text-ink">Audit preview</h2>
-        <span className="text-2xs uppercase tracking-wide text-confidence-warn">will INSERT</span>
+        {/* A preview of a row not yet written: neutral. Only a recorded row
+            earns verified (ADR-066 3.9). */}
+        <span className="text-xs text-ink-muted">Will INSERT</span>
       </header>
       <dl className="space-y-1.5 text-xs">
         {Object.entries(row).map(([key, value]) => (
@@ -45,7 +47,7 @@ export function AuditPreview({ message, pendingAction, pendingReason }: AuditPre
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-2xs text-ink-subtle">
+      <p className="mt-3 text-xs text-ink-subtle">
         The row is INSERT-only into <code className="font-mono">audit_escalations</code>; I-4
         prohibits UPDATE/DELETE.
       </p>

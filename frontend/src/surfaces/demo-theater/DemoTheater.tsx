@@ -61,7 +61,7 @@ export function DemoTheater() {
         actions={
           demo.running ? (
             <>
-              <Badge tone="info">running</Badge>
+              <Badge tone="neutral">running</Badge>
               <Button variant="ghost" size="sm" onClick={() => void demo.cancel()}>
                 {t("controls.cancel")}
               </Button>
@@ -75,10 +75,7 @@ export function DemoTheater() {
       />
 
       {demo.error && (
-        <div
-          role="alert"
-          className="syn-card border-l-4 border-confidence-risk p-3 text-sm text-confidence-risk"
-        >
+        <div role="alert" className="syn-card border-l-4 border-fault p-3 text-sm text-fault-fg">
           {demo.error}
         </div>
       )}
@@ -98,13 +95,13 @@ export function DemoTheater() {
                 aria-current={isActive ? "step" : undefined}
                 aria-keyshortcuts={`${i + 1}`}
                 className={cn(
-                  "rounded px-3 py-1.5 text-xs font-medium transition-colors duration-fast ease-standard",
-                  "focus-visible:outline-none focus-visible:shadow-focus",
-                  isActive ? "bg-accent text-ink-inverse" : "text-ink-muted hover:text-ink",
-                  isCurrent && !isActive && "ring-1 ring-accent",
+                  "rounded px-3 py-1.5 text-xs font-semibold transition-colors duration-feedback ease-standard",
+                  "",
+                  isActive ? "bg-interactive text-ink-inverse" : "text-ink-muted hover:text-ink",
+                  isCurrent && !isActive && "ring-1 ring-interactive",
                 )}
               >
-                <span className="mr-1.5 font-mono text-2xs tabular-nums opacity-70">{i + 1}</span>
+                <span className="mr-1.5 font-mono text-xs tabular-nums opacity-70">{i + 1}</span>
                 {t(SEGMENT_LABEL_KEY[id])}
               </button>
             </li>
@@ -113,27 +110,27 @@ export function DemoTheater() {
       </ol>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="syn-card-raised space-y-3 p-5">
-          <h2 className="text-lg font-semibold text-ink">{t(SEGMENT_LABEL_KEY[selected])}</h2>
+        <div className="syn-card space-y-3 p-5">
+          <h2 className="text-xl font-semibold text-ink">{t(SEGMENT_LABEL_KEY[selected])}</h2>
           <p className="text-sm text-ink-muted">{SEGMENT_SUMMARY_KEY[selected]}</p>
           {demo.logs.length > 0 && (
             <details className="text-xs text-ink-muted" open={demo.running}>
-              <summary className="cursor-pointer text-sm font-medium text-ink">Live log</summary>
-              <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap font-mono text-2xs">
+              <summary className="cursor-pointer text-sm font-semibold text-ink">Live log</summary>
+              <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap font-mono text-xs">
                 {demo.logs.join("\n")}
               </pre>
             </details>
           )}
         </div>
 
-        <aside aria-label={t("evidence.header")} className="syn-card-raised space-y-2 p-4">
+        <aside aria-label={t("evidence.header")} className="syn-card space-y-2 p-4">
           <h2 className="text-sm font-semibold text-ink">{t("evidence.header")}</h2>
           {artifact.isLoading && <p className="text-xs text-ink-muted">{t("evidence.waiting")}</p>}
           {artifact.isError && (
-            <p className="text-xs text-confidence-risk">{(artifact.error as Error).message}</p>
+            <p className="text-xs text-fault-fg">{(artifact.error as Error).message}</p>
           )}
           {artifact.data && (
-            <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-surface-sunken p-2 font-mono text-2xs text-ink">
+            <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-surface-sunken p-2 font-mono text-xs text-ink">
               {JSON.stringify(artifact.data.body, null, 2)}
             </pre>
           )}

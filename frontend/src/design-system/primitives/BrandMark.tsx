@@ -3,11 +3,10 @@ interface BrandMarkProps {
 }
 
 /**
- * The SYNAPSE mark (ADR-045): a pulse-ring glyph — two concentric rings
- * around a live center dot, in the brand cognition-blue. Echoes the Cortex
- * Pulse, the system's signature motif: a breathing ring around a living
- * core. Replaces the anonymous gradient square. Decorative (aria-hidden);
- * the wordmark beside it carries the name.
+ * The SYNAPSE mark: two concentric rings around a centre dot. The brand is
+ * neutral (ADR-066 3.1, rule 2), so the mark is drawn in the primary text role
+ * and never in a meaning colour. Decorative (aria-hidden); the wordmark beside
+ * it carries the name.
  */
 export function BrandMark({ size = 22 }: BrandMarkProps) {
   return (
@@ -17,7 +16,7 @@ export function BrandMark({ size = 22 }: BrandMarkProps) {
         cy="11"
         r="9.5"
         fill="none"
-        stroke="rgb(var(--syn-brand))"
+        stroke="rgb(var(--color-text-primary))"
         strokeOpacity="0.35"
         strokeWidth="1.5"
       />
@@ -26,11 +25,11 @@ export function BrandMark({ size = 22 }: BrandMarkProps) {
         cy="11"
         r="6"
         fill="none"
-        stroke="rgb(var(--syn-brand))"
+        stroke="rgb(var(--color-text-primary))"
         strokeOpacity="0.7"
         strokeWidth="1.5"
       />
-      <circle cx="11" cy="11" r="2.5" fill="rgb(var(--syn-brand))" />
+      <circle cx="11" cy="11" r="2.5" fill="rgb(var(--color-text-primary))" />
     </svg>
   );
 }

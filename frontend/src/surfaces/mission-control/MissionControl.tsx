@@ -10,10 +10,9 @@ import { LivingMap } from "./LivingMap";
 import { useCityStores } from "./useCityStores";
 
 /**
- * Mission Control — the flagship surface (ADR-045): hero Cortex band, KPI
- * display numerals, then the asymmetric stage — the living map dominant
- * with the decision firehose as the right rail. Every panel updates from
- * the same WS multiplex; no polling.
+ * Mission Control — the flagship surface: the Cortex band, the KPI band, then
+ * the asymmetric stage — the living map dominant with the decision firehose as
+ * the right rail. Every panel updates from the same WS multiplex; no polling.
  */
 export function MissionControl() {
   const firehose = useFirehose({
@@ -33,7 +32,7 @@ export function MissionControl() {
           <>
             <Link
               to="/operations"
-              className="rounded-md px-2 py-1 text-2xs font-medium text-ink-muted transition-colors duration-fast hover:text-ink focus-visible:outline-none focus-visible:shadow-focus"
+              className="rounded-md px-2 py-1 text-xs font-semibold text-ink-muted transition-colors duration-feedback hover:text-ink"
             >
               Standing Watch →
             </Link>

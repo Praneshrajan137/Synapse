@@ -1,5 +1,6 @@
 import type { LayersList } from "@deck.gl/core";
 import { DeckGL } from "@deck.gl/react";
+import { useThemeRead } from "@hooks/use-theme-read";
 import { useCityStore } from "@state/city.store";
 import * as maplibregl from "maplibre-gl";
 import { useEffect, useRef } from "react";
@@ -22,6 +23,11 @@ const CITY_VIEWS: Record<string, CityView> = {
   mumbai: { longitude: 72.87, latitude: 19.08, zoom: 11 },
 };
 
+/** The basemap style under the theme now applied. */
+function readBasemapStyle(): maplibregl.StyleSpecification {
+  return buildBasemapStyle(TILES_URL);
+}
+
 /**
  * MapLibre + Deck.gl composed map, anchored to the active city.
  * Lazy-loaded by surfaces that need it (Mission Control). Deck.gl layers
@@ -35,6 +41,10 @@ export function CityMap({ layers = [], height = 420 }: CityMapProps) {
   // expression cannot be undefined and we don't need a non-null assertion
   // (lint/style/noNonNullAssertion).
   const view: CityView = CITY_VIEWS[city] ?? BENGALURU_VIEW;
+  // The basemap's colours, read again whenever the theme changes. The ref holds the
+  // style the map last took, so only a new theme's style reaches `setStyle`.
+  const style = useThemeRead(readBasemapStyle);
+  const styleRef = useRef(style);
 
   useEffect(() => {
     // maplibre-gl v6 needs its worker URL before the first Map exists, and the
@@ -43,7 +53,7 @@ export function CityMap({ layers = [], height = 420 }: CityMapProps) {
     if (!containerRef.current || mapRef.current) return;
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: buildBasemapStyle(TILES_URL),
+      style: styleRef.current,
       center: [view.longitude, view.latitude],
       zoom: view.zoom,
       attributionControl: { compact: true },
@@ -64,6 +74,13 @@ export function CityMap({ layers = [], height = 420 }: CityMapProps) {
     if (!map) return;
     map.flyTo({ center: [view.longitude, view.latitude], zoom: view.zoom, duration: 600 });
   }, [view.longitude, view.latitude, view.zoom]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || style === styleRef.current) return;
+    styleRef.current = style;
+    map.setStyle(style);
+  }, [style]);
 
   return (
     <div

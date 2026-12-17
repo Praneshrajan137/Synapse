@@ -30,11 +30,11 @@ export function ReasoningTimeline({
             <span
               aria-hidden
               className={cn(
-                "flex h-6 w-6 items-center justify-center rounded-full border text-2xs font-semibold",
+                "flex h-6 w-6 items-center justify-center rounded-full border text-xs font-semibold",
                 active
-                  ? "border-accent bg-accent text-ink-inverse"
+                  ? "border-interactive bg-interactive text-ink-inverse"
                   : reached
-                    ? "border-confidence-ok bg-confidence-ok/15 text-confidence-ok"
+                    ? "border-border-strong bg-surface-sunken text-ink-muted"
                     : "border-border bg-surface text-ink-subtle",
               )}
             >

@@ -25,9 +25,9 @@ export function DivergenceMeter({ value, className }: DivergenceMeterProps) {
   const pct = measured ? (clamped / 0.2) * 100 : 0;
   const tone = !measured ? "unknown" : clamped <= 0.05 ? "ok" : clamped <= 0.1 ? "warn" : "risk";
   const toneClass = {
-    ok: "bg-confidence-ok",
-    warn: "bg-confidence-warn",
-    risk: "bg-confidence-risk",
+    ok: "bg-ink-subtle",
+    warn: "bg-attention",
+    risk: "bg-fault",
     // A drained track: nothing is painted, because nothing was measured.
     unknown: "bg-border",
   }[tone];
@@ -40,28 +40,28 @@ export function DivergenceMeter({ value, className }: DivergenceMeterProps) {
         measured ? `KL divergence ${reading}` : "KL divergence not measured — no scenario has run"
       }
     >
-      <div className="flex items-center justify-between text-2xs text-ink-muted">
+      <div className="flex items-center justify-between text-xs text-ink-muted">
         <span>KL divergence</span>
-        <span className={cn("font-mono", measured ? "text-ink" : "text-state-degraded")}>
+        <span className={cn("font-mono", measured ? "text-ink" : "text-ink-subtle")}>
           {reading}
         </span>
       </div>
       <div className="relative h-2 w-full overflow-hidden rounded bg-surface-raised">
         <div
-          className={cn("h-full rounded transition-all duration-medium ease-standard", toneClass)}
+          className={cn("h-full rounded transition-colors duration-enter ease-standard", toneClass)}
           style={{ width: `${pct}%` }}
         />
-        <span className="absolute left-[25%] top-0 h-full w-px bg-confidence-warn/60" aria-hidden />
-        <span className="absolute left-[50%] top-0 h-full w-px bg-confidence-risk/60" aria-hidden />
+        <span className="absolute left-[25%] top-0 h-full w-px bg-border-strong" aria-hidden />
+        <span className="absolute left-[50%] top-0 h-full w-px bg-border-strong" aria-hidden />
       </div>
-      <div className="flex justify-between text-2xs text-ink-subtle">
+      <div className="flex justify-between text-xs text-ink-subtle">
         <span>0.00</span>
         <span>0.05</span>
         <span>0.10</span>
         <span>0.20</span>
       </div>
       {!measured && (
-        <p className="text-2xs text-state-degraded">
+        <p className="text-xs text-ink-subtle">
           <span aria-hidden>▲ </span>
           Not measured — run a scenario. This is not a fidelity reading of zero.
         </p>

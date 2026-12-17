@@ -41,7 +41,7 @@ export function SimulationProgress({ pending }: SimulationProgressProps) {
       aria-live="polite"
       data-testid="simulation-progress"
     >
-      <div className="flex items-center justify-between text-2xs text-ink-muted">
+      <div className="flex items-center justify-between text-xs text-ink-muted">
         <span>Running Monte Carlo…</span>
         <span className="font-mono tabular-nums text-ink">
           {elapsedSeconds}s / {SLA_SECONDS}s SLA
@@ -57,7 +57,7 @@ export function SimulationProgress({ pending }: SimulationProgressProps) {
         aria-label="Simulation elapsed time toward the SLA ceiling"
       >
         <div
-          className="h-full rounded-full bg-accent transition-[width] duration-fast"
+          className="h-full rounded-full bg-ink-muted duration-feedback"
           style={{ width: `${pct}%` }}
         />
       </div>

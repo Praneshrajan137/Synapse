@@ -1,3 +1,5 @@
+import { useThemeRead } from "@hooks/use-theme-read";
+import { hexColor, readRoleRgb } from "@lib/css-tokens";
 import { buildSupplyGraph } from "@lib/supply-graph";
 import { useEffect, useRef, useState } from "react";
 import Sigma from "sigma";
@@ -22,6 +24,19 @@ import type { TopologyEdge, TopologyNode } from "./useTopology";
  * (INV-CLR-011 spirit — never a sole visual channel).
  */
 
+/** The colours Sigma takes as strings, read under the theme now applied. */
+interface GraphInk {
+  readonly label: string;
+}
+
+/**
+ * A new object on every read, so every theme change rebuilds the graph: the node
+ * and link colours are read from the roles by buildSupplyGraph, in the same effect.
+ */
+function readGraphInk(): GraphInk {
+  return { label: hexColor(readRoleRgb("text-secondary")) };
+}
+
 interface SupplyNetworkGraphProps {
   readonly nodes: ReadonlyArray<TopologyNode>;
   readonly edges: ReadonlyArray<TopologyEdge>;
@@ -40,6 +55,7 @@ export function SupplyNetworkGraph({
   const containerRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<Sigma | null>(null);
   const [summary, setSummary] = useState({ order: 0, size: 0, communities: 0 });
+  const ink = useThemeRead(readGraphInk);
 
   // Keep the latest selection + callback in refs so the Sigma renderer (created
   // once per nodes/edges change) reads current values without re-initialising.
@@ -62,7 +78,7 @@ export function SupplyNetworkGraph({
         renderEdgeLabels: false,
         renderLabels: graph.order <= 60, // labels only on small graphs
         defaultEdgeType: "line",
-        labelColor: { color: "rgb(148 163 184)" }, // chromatic-allow: WebGL label colour (INV-CLR-009)
+        labelColor: { color: ink.label },
         labelDensity: 0.4,
         // Highlight the selected node: larger, always-labelled, raised z-index.
         nodeReducer: (node, data) => {
@@ -83,7 +99,7 @@ export function SupplyNetworkGraph({
       renderer?.kill();
       rendererRef.current = null;
     };
-  }, [nodes, edges]);
+  }, [nodes, edges, ink]);
 
   // Repaint when the selection changes so the reducer re-runs (the renderer is
   // not recreated — only refreshed). selectedId is the intentional trigger.
@@ -97,7 +113,7 @@ export function SupplyNetworkGraph({
   return (
     <div className="syn-card relative overflow-hidden" style={{ height }}>
       <div ref={containerRef} className="absolute inset-0" role="img" aria-label={label} />
-      <div className="pointer-events-none absolute left-2 top-2 rounded bg-surface/70 px-2 py-1 text-2xs text-ink-muted backdrop-blur-sm">
+      <div className="pointer-events-none absolute left-2 top-2 rounded bg-surface/70 px-2 py-1 text-xs text-ink-muted backdrop-blur-sm">
         {summary.order} nodes · {summary.size} links · {summary.communities} zones
       </div>
       <ul className="sr-only">

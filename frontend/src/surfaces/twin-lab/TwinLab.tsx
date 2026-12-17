@@ -99,7 +99,7 @@ export function TwinLab() {
         subtitle="Run what-if scenarios against the digital twin (I-12). KL divergence vs the live distribution is tracked per run and over time."
         status={
           result?.sync_status ? (
-            <Badge tone={result.sync_status === "synced" ? "success" : "warning"}>
+            <Badge tone={result.sync_status === "synced" ? "neutral" : "degraded"}>
               {result.sync_status}
             </Badge>
           ) : undefined
@@ -186,7 +186,7 @@ export function TwinLab() {
       </div>
 
       {result && (
-        <section className="syn-card-raised space-y-2 p-4">
+        <section className="syn-card space-y-2 p-4">
           <h2 className="text-sm font-semibold text-ink">Latest scenario</h2>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs md:grid-cols-4">
             <div>

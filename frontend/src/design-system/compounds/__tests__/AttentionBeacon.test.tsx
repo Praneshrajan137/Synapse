@@ -81,6 +81,18 @@ describe("AttentionBeacon", () => {
     expect(screen.getByTestId("loc")).toHaveTextContent("/cockpit");
   });
 
+  it("colours a waiting review attention, never fault, even with a critical guardrail", () => {
+    useEscalationStore.getState().append({
+      ...escalationMsg("22222222-2222-4222-8222-222222222222"),
+      violations: [{ code: "PRICE_CAP", message: "cap exceeded", severity: "critical" }],
+    });
+    render(wrapper(<AttentionBeacon />));
+    const beacon = screen.getByRole("button", { expanded: false });
+    expect(beacon).toHaveTextContent(/1 needs you/);
+    expect(beacon.className).toMatch(/\btext-attention-fg\b/);
+    expect(beacon.className).not.toMatch(/fault/);
+  });
+
   it("lets the operator acknowledge an informational degradation", async () => {
     const user = userEvent.setup();
     posture.current = {

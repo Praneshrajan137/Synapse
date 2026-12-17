@@ -109,8 +109,8 @@ export function universalStateCopy(
 const TONE_CLASS: Record<UniversalStateCopy["tone"], string> = {
   neutral: "text-ink",
   muted: "text-ink-muted",
-  degraded: "text-state-degraded",
-  danger: "text-confidence-risk",
+  degraded: "text-degraded-fg",
+  danger: "text-fault-fg",
 };
 
 export interface UniversalStateViewProps {
@@ -161,7 +161,7 @@ export function UniversalStateView({
         <button
           type="button"
           onClick={onRetry}
-          className="mt-1 h-8 rounded-md border border-border bg-surface-raised px-3 text-xs font-medium text-ink hover:bg-surface focus-visible:outline-none focus-visible:shadow-focus"
+          className="mt-1 h-8 rounded-md border border-border bg-surface-raised px-3 text-xs font-semibold text-ink hover:bg-surface"
         >
           {retryLabel}
         </button>
@@ -195,7 +195,7 @@ export function UniversalStateRow({ state, colSpan, labels }: UniversalStateRowP
         <span aria-hidden className="mr-2">
           {copy.glyph}
         </span>
-        <span className="font-medium">{copy.title}</span>
+        <span className="font-semibold">{copy.title}</span>
         <span className="ml-2 text-xs text-ink-muted">{copy.detail}</span>
       </td>
     </tr>
