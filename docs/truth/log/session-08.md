@@ -1074,6 +1074,84 @@ carry their label by convention, as in session 7:
 
   Until I open the primary page myself, each finding stays "reported".
 
+- **S8-M-34 Every guard of #164 is shown by its test (measured 2026-12-18, 06:13 to 06:20Z).**
+  - **How it ran.** A scratch export of `713f6ed` (`git archive`, no line-end conversion), one fresh copy per
+    mutant. One guard was removed from each copy, then only that guard's tests were run.
+  - **Results.** Every mutant was caught:
+
+    | Guard removed | Tests that failed |
+    |---|---|
+    | The engine's start of measurement | 2 |
+    | The world's day count | 2 |
+    | The shocks of one type | 1 |
+    | The reveal's last day | 2 |
+    | The round check (F-80) | 1 |
+    | The statistic in `reveal()` (F-79) | 4 of `test_sealed_outputs.py`'s 12 |
+- **S8-M-35 #165 merged; the cap restored the green environment (measured 2026-12-18).**
+  - **The checks.** On #165's head `b6288fd`, 25 checks passed, 5 were skipped and none failed. Among those
+    passing are the six that had failed: CI's unit tests, all uplift jobs, the metamorphic relations and the
+    verdict.
+  - **The environment.** The integration run installed torch 2.15.0 with pyro-ppl 1.9.2, so the cap, not an
+    accident, made it green.
+  - **The record of the eighth file.** A comment on #165 says that the second commit extends the cap to the
+    Sprint 3 file, which makes eight files, not the seven the description counts. The description was not edited
+    while CodeRabbit's checks ran.
+  - **The merge.** #165 merged at 06:32:56Z as `d2bd820`. #163 merged `main` in (`b183ade`) and was pushed, so its
+    CI runs again with the cap.
+  - **#163's open thread** (`assemble.py`, the wheel parsed in an isolated interpreter) was answered and resolved.
+    My first reply said its test plants a module beside the helper. It does not: it runs the helper under `-I` and
+    checks the output. The reply was corrected within minutes, to say what the test does.
+- **F-84 Pyodide's NumPy is built without BLAS, and native NumPy is not; nothing the browser runs depends on the
+  difference (research reported 2026-12-18; the code measured the same day).**
+  - **Reported.** The research subagent read the Pyodide recipe on its main branch: NumPy is built with
+    `-Dallow-noblas=true`. Native NumPy wheels link OpenBLAS. So `np.dot`, `@`, `matmul`, `linalg` and similar
+    calls may sum in a different order in the browser than on a laptop.
+  - **Measured.** `git grep` finds none of `@`, `dot`, `matmul`, `vdot`, `inner`, `outer`, `tensordot`, `einsum`,
+    `linalg` or `kron` in any of these:
+    - `synapse_kernel`, `synapse_web` and `synapse_contest`;
+    - `scripts/web`, `scripts/proof_map` and `scripts/confirm`;
+    - `synapse_beacon`.
+
+    The only match was a docstring naming `@noble/curves`. So the hazard is latent, not live, and parity's equal
+    digests stand.
+  - **The gate it calls for.** Extend the exactness guard to refuse these calls in new code, shown failing on a
+    plant (G, which adds the map's code to the guard's scan).
+- **F-85 Safari's import-map integrity is unmeasured; the measurement is of Playwright's WebKit (read
+  2026-12-18).**
+  - **What MDN says.** MDN's browser-compatibility data lists `script/type/importmap/integrity` as supported in
+    Chrome 127, Firefox 138 and Safari 18. This is the main branch's `html/elements/script.json`, fetched
+    2026-12-18: 52,127 bytes, sha256 `172d449f1a6d304d...`.
+  - **What was measured.** S8-M-22 measured WebKit 27.2 as Playwright ships it, on Windows and on Linux. That
+    build loads a module whose bytes differ from the map's hash. Those builds are not Safari.
+  - **What changes.** E-TP-42 and the comments that cite it now name Playwright's WebKit and say that Safari is
+    unmeasured. This is in the contest check's branch.
+  - **Why it matters.** The worker's SRI fetch (F-76) refuses a changed module in every engine, so the page is
+    safe either way. Only the claim about Safari was too broad.
+- **Q6's findings, as reported (each stays "reported" until I open its primary page; those a verdict rests on are
+  checked in the close).**
+  - **Box2D v3 is the closest comparator for P32** (Catto, 2024-08-27). It hashes all body transforms in one
+    scenario and compares the hash across MSVC, Clang and GCC, on x64 and ARM, in CI. That needs
+    `-ffp-contract=off`, no fast math, and its own `atan2f`. No table of results is published.
+  - **Reproducible builds** promise the same bits only from the same declared toolchain. JAX's identity across
+    devices is a row in a table. Random123 checks integer outputs. None claims equal floats across different
+    builds.
+  - **WebAssembly is deterministic** except for NaN bits, relaxed SIMD, threads, resource limits and the host. So
+    three browsers agreeing on one `.wasm` is expected. **The stronger evidence is the browser agreeing with native
+    Windows and Linux.**
+  - **libm.** Gladman, Innocente, Mather, Ozaki and Zimmermann (August 2026) find that none of glibc 2.44,
+    musl 1.2.6 or MSVC 2026 is correctly rounded for `exp`, `log`, `pow` or `sin`. This is why the kernel avoids
+    libm (to be checked against the PDF's rendered table).
+  - **The statistic.** The percentile interval with the moving-block bootstrap is first-order accurate. Lee and
+    Lai (2008) find block intervals beat the normal approximation only with studentization. A blockwise BCa exists
+    (Götze and Künsch 1996, a search snippet). So the defensible wording is the one S8-D-05 and
+    `statistic.py` use: section 7's BCa takes its acceleration from a jackknife over independent values. It is
+    not "BCa is invalid for dependent data".
+  - **Künsch 1989** is confirmed as Annals of Statistics 17(3):1217-1241 (a search snippet).
+  - **Play's science** (P36): pull-to-center (Schweitzer and Cachon 2000), demand chasing (Bostian, Holt and
+    Smith 2008), and algorithm aversion after seeing a rule err (Dietvorst, Simmons and Massey 2015). The three
+    arXiv papers (2209.01874, 2607.00420 and 2602.12631) study people working with algorithms, not against them.
+  - The file is in the session scratchpad, with each claim's URL and label.
+
 ## The gate (approved 2026-12-12, S8-D-00)
 
 The plan as approved through plan mode, verbatim except that its headings are demoted by one level. Its first
