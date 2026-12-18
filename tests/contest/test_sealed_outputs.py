@@ -200,6 +200,10 @@ def test_the_command_verifies_the_round_before_deriving_the_seed(tmp_path: Path)
         checked_round({**ROUND, "round": ROUND["round"] + 1})
     with pytest.raises(ValueError, match="not a drand round"):
         checked_round({"round": ROUND["round"]})
+    # A round number the 8-byte message cannot hold is refused as malformed, not as an overflow.
+    for number in (-1, 0, 2**64):
+        with pytest.raises(ValueError, match=f"round {number} is not between 1 and 2\\*\\*64 - 1"):
+            checked_round({**ROUND, "round": number})
     round_file = tmp_path / "round.json"
     round_file.write_text(json.dumps(planted), encoding="utf-8")
     out = tmp_path / "out.json"

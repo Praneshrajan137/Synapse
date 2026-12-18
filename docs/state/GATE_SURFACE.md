@@ -525,7 +525,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/kernel.yml::light | Kernel tests without the repository's dependencies | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/kernel.yml::light | Lint and strict typing of the kernel | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/kernel.yml::light | Time the release world on this runner | CONDITIONAL | conditional - blocking |
-| push:main | .github/workflows/kernel.yml::contest | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/kernel.yml::contest | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/kernel.yml::contest | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/kernel.yml::contest | Install the kernel's dependencies, the beacon verifier and the test runner, nothing else | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/kernel.yml::contest | The contest's days equal the frozen engine's, and it makes every output the sealed texts name | CONDITIONAL | conditional - blocking |
@@ -912,7 +912,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/kernel.yml::light | Kernel tests without the repository's dependencies | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/kernel.yml::light | Lint and strict typing of the kernel | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/kernel.yml::light | Time the release world on this runner | CONDITIONAL | conditional - blocking |
-| pull_request | .github/workflows/kernel.yml::contest | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/kernel.yml::contest | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/kernel.yml::contest | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/kernel.yml::contest | Install the kernel's dependencies, the beacon verifier and the test runner, nothing else | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/kernel.yml::contest | The contest's days equal the frozen engine's, and it makes every output the sealed texts name | CONDITIONAL | conditional - blocking |

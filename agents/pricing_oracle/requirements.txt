@@ -1,5 +1,5 @@
 # SYNAPSE Pricing Oracle -- Agent-specific dependencies
-torch>=2.2.0,<3.0
+torch>=2.2.0,<2.16  # 2.16.0 removed torch.jit.script, which pyro-ppl 1.9.2 calls on import
 econml>=0.15.0,<1.0
 pettingzoo>=1.24.0,<2.0
 stable-baselines3>=2.3.0,<3.0
