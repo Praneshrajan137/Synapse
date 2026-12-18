@@ -95,6 +95,17 @@ carry their label by convention, as in session 7:
   - Next, in order: land #163; finish #164 with the statistic and the round check, and land it; land Play; finish
     and land the contest check; then G (S8-D-07); then the close.
 
+- **2026-12-18, 06:13Z. #164 carries the statistic and the round check; a torch release turned six checks red on
+  every pull request, and #165 caps it.**
+  - #164's head is `713f6ed`. It adds the sealed statistic (F-79, S8-D-05), the verified round and the isolated
+    launcher (F-80, S8-D-06), and one test per output the sealed texts name (E-TP-43). 68 tests pass on the laptop
+    (S8-M-33).
+  - torch 2.16.0, released 2026-12-17, broke six checks on every pull request (F-82). #165 caps torch below 2.16
+    (S8-D-09). #163 and #164 merge after it, each synced with `main`.
+  - `main`'s nightly real-stack job has failed since 2026-12-14, because `ubuntu-latest` became Ubuntu 26.04
+    (F-83). It does not run on pull requests.
+  - Next: #165, then #163, then #164. The research for the record and session 9 runs alongside (Q6).
+
 ## Decisions of this session
 
 - **S8-D-00 (2026-12-12, 06:51Z). The gate, approved through plan mode.**
@@ -208,6 +219,14 @@ carry their label by convention, as in session 7:
 - **S8-D-08 (2026-12-18). No browser build of NumPy 2.4.4 in this session.** Parity is measured with Pyodide's
   2.4.6 in three engines and in Linux CI (S8-M-31). A 2.4.4 build would need Linux, `pyodide-build` and a proof
   that the build is reproducible. It is recorded as an unknown, with that work as what would settle it.
+- **S8-D-09 (2026-12-18). The torch cap lands in this session, as its own pull request (#165).**
+  - Six checks fail on every pull request (F-82), so no pull request of this session can merge green until torch
+    is capped.
+  - The cap changes no sealed, frozen or blind-listed file. It restores the environment of the last green run,
+    torch 2.15.0 with pyro-ppl 1.9.2.
+  - It is the smallest repair: an upper bound, the form CLAUDE.md's dependency rule already asks for. Lifting it
+    waits for a pyro-ppl release that no longer calls `torch.jit.script`.
+  - **Would prove it wrong:** #165's own CI failing a check that passes without the cap.
 
 ## Stages
 
@@ -996,6 +1015,64 @@ carry their label by convention, as in session 7:
     `b222aeca8d9fddd5`, `8408c832097e4fa1`, `edc844739e5d5789`; I2 `7aa87417303e8111`, `b496815faa973cf8`,
     `da366049425c3802`). A simulated day took 0.00292 s for I1 and 0.00284 s for I2.
   - `python -m scripts.proof_map --check`: "the map reproduces byte for byte: 8 files".
+
+### Landing, continued (2026-12-18)
+
+- **S8-M-33 #164's statistic and round check (measured 2026-12-18, 05:52 to 06:11Z).** On the laptop's `.venv`
+  (CPython 3.11.15, NumPy 2.4.4):
+  - **The contest's resample stream.** `statistic.GOLDEN_DIGEST` is the digest of
+    `resample_days(analysis.GOLDEN_SEED, 120)`:
+    `c2bdb5488e93f108aca4e99c350330433597d4118bb4c9e159c92a98b1798c50`. The matrix is 10,000 by 120, its days run
+    from 0 to 119, and an independent construction from `Generator(PCG64)` gives the same matrix.
+  - **The rehearsal's statistic.** This is round 34052212 with the stand-in commit: a rehearsal, never a contest
+    result.
+    - The estimate is -0.3319099362633163, with an interval from -0.7254738017265959 to 0.14734343244625406.
+    - The seed is 740351101825013946.
+    - The 120 days were revealed in 60.9 s, with 19 shocks.
+    - `tests/contest/test_statistic.py` pins it bit for bit.
+  - **The checks.**
+    - `pytest tests/contest tests/kernel/test_exactness_closure.py`: 68 passed in 305.9 s.
+    - ruff: clean. `mypy --strict --explicit-package-bases synapse_contest/`: no issues in 7 files.
+    - The generated documents: `gate_surface --write` gave 864 rows, with the 4 rows of the contest job's two
+      renamed steps changed. `readme_gen` and `ledger_gen` changed nothing. `doc_truth` matched 20 of 20 claims,
+      and `workflow_shape_truth` passed.
+    - The four sealed checkers under `-I`, and `sealed_add_only`, passed.
+  - Pushed as `713f6ed` at 06:11Z.
+- **F-82 A torch release turned six checks red on every pull request (measured 2026-12-18).**
+  - **What failed.** #163's head `e5cb02e` was pushed at 05:52Z. Six of its checks failed: CI's unit tests and its
+    uplift jobs, the metamorphic relations, and the verdict (runs 50235558062, 50235558065 and 50235558352). The
+    same checks had passed on `593cde4` (2026-12-14). The push changed only `scripts/web/` and `tests/web/`.
+  - **One cause.** Every failure is the same traceback:
+    - `pyro/distributions/util.py:184` calls `torch.jit.script`;
+    - the error is "module 'torch.jit' has no attribute 'script'";
+    - the jobs had installed **torch 2.16.0**, first uploaded to PyPI at 2026-12-17T15:29:08Z (PyPI's JSON API);
+    - the last green run (49317492615, 2026-12-14) had installed torch 2.15.0, with the same pyro-ppl 1.9.2.
+  - **Why nothing stopped it.** The requirement files allowed `torch>=2.2.0,<3.0`. Several jobs install
+    `agents/requirements-sprint3.txt` alone: the metamorphic job, the integration job and several gates. There
+    torch arrives through pyro-ppl and sentence-transformers, with no cap at all.
+  - **The repair: #165** (`fix/torch-below-2.16`, opened 06:09Z). It caps torch below 2.16 in the seven files that
+    named torch, and adds the same cap to the Sprint 3 file (S8-D-09).
+- **F-83 `main`'s nightly real-stack job has failed since 2026-12-14, because `ubuntu-latest` became Ubuntu 26.04
+  (read 2026-12-18).**
+  - **The job.** The integration workflow's "Real_Stack_Run - Console fidelity (Req 5)" runs only off pull
+    requests (`if: github.event_name != 'pull_request'`). All four of its scheduled runs on `729ea6b` failed,
+    from 2026-12-14 to 12-17.
+  - **The logs.** The first and the last of those runs (49382175443 and 50034064035) both end at "Failed to
+    install browsers", with "Playwright does not support chromium on ubuntu26.04-x64".
+  - **What it means.** The runner image moved, and the frontend's Playwright did not. This is the `ubuntu-latest`
+    evidence the plan meant to read for the operator's #132.
+  - **Scope.** It is not this session's change, and it gates no pull request. It is named here, for #132.
+- **Q6 The research, dispatched (2026-12-18).** One read-only research subagent, capped at 40 web calls. It writes
+  a dated file in the session scratchpad, with every claim labelled. Its topics:
+  - P32's comparison: Box2D's determinism, Random123's and JAX's counter-based generators, and
+    reproducible-builds' independent rebuilds.
+  - Session 9's offline design: self-hosting Pyodide, caching, worker patterns, SRI's reach, and a service worker.
+  - Numerics: wasm SIMD in Pyodide's NumPy, and musl's libm.
+  - Play's science (P36).
+  - How commit-and-reveal designs with public beacons are presented elsewhere.
+  - Künsch 1989, and the percentile interval (S8-D-05).
+
+  Until I open the primary page myself, each finding stays "reported".
 
 ## The gate (approved 2026-12-12, S8-D-00)
 
