@@ -1,6 +1,6 @@
 # SYNAPSE Supplier Trust -- Agent-specific dependencies
 pyro-ppl>=1.9.0,<2.0
-torch>=2.2.0,<3.0
+torch>=2.2.0,<2.16  # 2.16.0 removed torch.jit.script, which pyro-ppl 1.9.2 calls on import
 torch-geometric>=2.5.0,<3.0
 neo4j>=5.18.0,<6.0
 feedparser>=6.0.0,<7.0

@@ -41,6 +41,18 @@ MIME: Final[dict[str, str]] = {
 }
 
 
+class Server(http.server.ThreadingHTTPServer):
+    """A threading server whose listen backlog holds a page's burst of fetches.
+
+    A page checks dozens of files at once. With socketserver's default backlog of 5, a connection
+    that arrived while the accept loop was busy was refused. On a loaded Windows laptop, one of
+    Play's 71 files failed mid-load with ERR_CONNECTION_REFUSED (truth session 8, F-87). With
+    nothing accepting, 35 of 40 connections were refused at 5 and none at 128.
+    """
+
+    request_queue_size = 128
+
+
 class Counter:
     """Every request seen, thread-safe."""
 
@@ -205,17 +217,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     counter = Counter()
     servers = [
-        http.server.ThreadingHTTPServer(
-            (args.host, args.port), make_site_handler(args.sites, counter, not args.no_csp)
-        ),
-        http.server.ThreadingHTTPServer(("127.0.0.1", args.control), make_control_handler(counter)),
+        Server((args.host, args.port), make_site_handler(args.sites, counter, not args.no_csp)),
+        Server(("127.0.0.1", args.control), make_control_handler(counter)),
     ]
     if args.foreign is not None:
-        servers.append(
-            http.server.ThreadingHTTPServer(
-                ("127.0.0.1", args.foreign), make_foreign_handler(counter)
-            )
-        )
+        servers.append(Server(("127.0.0.1", args.foreign), make_foreign_handler(counter)))
     for server in servers[1:]:
         threading.Thread(target=server.serve_forever, daemon=True).start()
     print(
