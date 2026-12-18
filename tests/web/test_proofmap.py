@@ -84,7 +84,8 @@ for name in opened:
         continue
     if "__pycache__" not in rel.parts and not rel.parts[0].startswith("."):
         inside.add(rel.as_posix())
-print(json.dumps({"result": result, "opened": sorted(inside), "measure_calls": sorted(calls)}))
+print(json.dumps({"result": result, "opened": sorted(inside), "measure_calls": sorted(calls)},
+                 sort_keys=True, separators=(",", ":")))
 """
 
 
@@ -212,7 +213,7 @@ def test_results_that_are_not_their_parts_own_are_refused_with_the_first_differe
     container[key] = math.nextafter(before, math.inf)  # type: ignore[index]
 
     def analyse_world(world: str, *_: Any) -> dict[str, Any]:
-        out = copy.deepcopy(planted if world == "W" else committed[world])
+        out: dict[str, Any] = copy.deepcopy(planted if world == "W" else committed[world])
         out["analysis"]["numpy"] = np.__version__
         return out
 
