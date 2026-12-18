@@ -165,7 +165,7 @@ def test_the_worker_entry_point_refuses_what_it_does_not_know() -> None:
     with pytest.raises(ValueError, match="unknown action"):
         contest.handle("reveal-everything", "{}")
     with pytest.raises(ValueError, match="whole number"):
-        contest.handle("check", json.dumps({"upto": "6"}))
+        contest.handle("check", json.dumps({"upto": "6"}, sort_keys=True, separators=(",", ":")))
     with pytest.raises(ValueError, match="reveals days 0 to 119"):
         contest.check(120)
 

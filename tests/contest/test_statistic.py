@@ -110,7 +110,7 @@ def test_the_stream_is_pinned_and_a_changed_stream_is_refused(
         drawn = frozen(*args, **kwargs)
         return {name: (m + 1) % m.shape[1] for name, m in drawn.items()}
 
-    monkeypatch.setattr(statistic.analysis, "index_stream", shifted)
+    monkeypatch.setattr(analysis, "index_stream", shifted)  # the module statistic calls through
     with pytest.raises(RuntimeError, match="other resample days"):
         statistic.assert_pinned()
     with pytest.raises(RuntimeError, match="other resample days"):
