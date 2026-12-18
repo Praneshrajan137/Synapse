@@ -39,6 +39,7 @@ import base64
 import hashlib
 import json
 import shutil
+import struct
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -78,6 +79,7 @@ PLANTS: Final[tuple[str, ...]] = (
     "vendor-manifest",
     "contest-reference",
     "contest-computation",
+    "contest-statistic",
     "verifier",
     "noble",
 )
@@ -322,6 +324,20 @@ def _plant_contest_digest(data: bytes) -> bytes:
     )
 
 
+def _plant_contest_statistic(data: bytes) -> bytes:
+    """The contest reference's statistic, the upper end of its interval one unit in the last place
+    higher. The days are untouched, so the page must find the statistic, and only it, different."""
+    high = json.loads(data)["statistic"]["high"]
+    if not isinstance(high, float) or not 0.0 < high < float("inf"):
+        raise AssembleError(f"plant: the reference's upper end {high!r} is not a positive float")
+    # For a positive finite double, the next larger one is the next bit pattern.
+    (bits,) = struct.unpack("<Q", struct.pack("<d", high))
+    (changed,) = struct.unpack("<d", struct.pack("<Q", bits + 1))
+    return _replace_once(
+        data, f'"high":{high!r}'.encode(), f'"high":{changed!r}'.encode(), CONTEST_REFERENCE
+    )
+
+
 CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
     "frozen": (
         "synapse_kernel/release/objective.py",
@@ -358,6 +374,7 @@ CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
         ),
     ),
     "contest-reference": (CONTEST_REFERENCE, _plant_contest_digest),
+    "contest-statistic": (CONTEST_REFERENCE, _plant_contest_statistic),
     # The computation changed, not the reference: every day's cost one unit in the last place
     # higher, so the first day differs and, through the chain, every later one (P7).
     "contest-computation": (

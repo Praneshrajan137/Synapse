@@ -41,6 +41,14 @@ test('the clean site verifies the round, agrees on the seed, and matches all 120
   expect(await page.locator('#day-rows tr[data-equal="true"]').count()).toBe(120);
   const lastRow = page.locator('#day-rows tr').last();
   await expect(lastRow.locator('td').first()).toHaveText(/^95a2c81977b3b6f3/);
+  // PREREG-1 section 8's one statistic, after the last day: the authors' exactly, its bootstrap seed
+  // derived twice (a rehearsal's numbers, pinned natively in tests/contest/test_statistic.py).
+  expect(all.statistic).toBe('equal');
+  await expect(page.locator('#stat-same')).toHaveText('Yes, every field, bit for bit');
+  await expect(page.locator('#stat-seed-js')).toHaveText('740351101825013946');
+  await expect(page.locator('#stat-seed-py')).toHaveText('740351101825013946');
+  await expect(page.locator('#stat-estimate')).toContainText('exactly -0.3319099362633163');
+  await expect(page.locator('#stat-interval')).toContainText('exactly -0.7254738017265959 to 0.14734343244625406');
   writeFileSync(`test-results/contest-${info.project.name}.json`, JSON.stringify({ engine: info.project.name, seconds_120_days: seconds }));
 });
 
@@ -50,6 +58,27 @@ test('a reference digest changed on day 3 is reported at day 3 and nowhere else'
   expect(result.mismatched).toBe('3');
   await expect(page.locator('#verdict')).toContainText('Days with a different fingerprint: 3.');
   await expect(page.locator('#day-rows tr[data-equal="false"] td').last()).toContainText('the digest is not');
+});
+
+test('a statistic one unit in the last place off is reported at the statistic and nowhere else', async ({ page }) => {
+  // The reference's upper end of the interval, one unit in the last place higher; every day is the
+  // same. Before the last day there is no statistic, so the first seven days still verify.
+  const first = await settle(page, 'plant-contest-statistic', ['verified', 'mismatch', 'refused', 'error']);
+  expect(first.error ?? '').toBe('');
+  expect(first.state).toBe('verified');
+  expect(first.statistic).toBeUndefined();
+  await page.locator('#all-days').click();
+  await page.waitForFunction(() => document.body.dataset.days === '120' || ['refused', 'error'].includes(document.body.dataset.state), null, {
+    timeout: LONG,
+  });
+  const all = await page.evaluate(() => ({ ...document.body.dataset }));
+  expect(all.error ?? '').toBe('');
+  expect(all.state).toBe('mismatch');
+  expect(all.mismatched).toBe('');
+  expect(all.statistic).toBe('different');
+  expect(await page.locator('#day-rows tr[data-equal="true"]').count()).toBe(120);
+  await expect(page.locator('#stat-same')).toContainText('No: /high: 0.14734343244625406 here, 0.14734343244625409 in the reference');
+  await expect(page.locator('#verdict')).toHaveText('Mismatch. The statistic after the last day differs: see below.');
 });
 
 test('a changed computation, not a changed reference, is caught from day 0, at the cost', async ({ page }) => {
@@ -93,9 +122,11 @@ test('a changed verifier is refused by the engine, and its import by the integri
     }
   });
   // Measured in truth session 8 (S8-M-22): Chromium 160 and Firefox 162 enforce an import map's
-  // integrity; WebKit 27.2 does not, nor a modulepreload link's. In WebKit the engine's check
-  // above, which refuses the changed verifier before the page would import it, is the only one.
-  // If WebKit starts to enforce it, this expectation fails, and the record is to be updated.
+  // integrity; WebKit 27.2 as Playwright ships it does not, nor a modulepreload link's. There the
+  // engine's check above, which refuses the changed verifier before the page would import it, is
+  // the only one. Safari is unmeasured: MDN lists it as enforcing the map's integrity from 18
+  // (truth session 8, F-85). If this WebKit starts to enforce it, this expectation fails, and the
+  // record is to be updated.
   expect(imported).toMatch(info.project.name === 'webkit' ? /^loaded$/ : /^refused/);
 });
 

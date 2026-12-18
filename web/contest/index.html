@@ -38,6 +38,8 @@ fingerprint: d<sub>k</sub> = SHA-256(d<sub>k-1</sub> + day k's results), startin
 d<sub>-1</sub> = SHA-256(commit).</li>
 <li>Every fingerprint against the one the authors' computer produced. A single difference is
 evidence against the contest, and this page shows the first value that differs.</li>
+<li>After the last day, the one number the pre-registration names, against the authors'. Its
+generator's seed is computed twice too, in JavaScript and in the simulator.</li>
 </ol>
 </section>
 
@@ -66,6 +68,24 @@ evidence against the contest, and this page shows the first value that differs.<
 <tbody id="day-rows"></tbody>
 </table>
 <p><button type="button" id="all-days" disabled>Run all 120 days</button></p>
+</section>
+
+<section id="statistic" hidden aria-labelledby="statistic-heading">
+<h2 id="statistic-heading">The one number reported after the last day</h2>
+<p>The pre-registration fixes a single summary, computed once the 120th day is in: on average, how
+much more SYNAPSE's store cost per day than the rule's, with a 95% interval. A negative number means
+SYNAPSE's store cost less. The interval comes from a moving-block bootstrap: 10,000 times, the 120
+days are rebuilt from runs of 7 consecutive days, picked by a generator seeded from the beacon
+round's signature, so nobody could choose them.</p>
+<p><strong>These are the rehearsal's numbers</strong>, from a past round and a stand-in commit. They
+say nothing about how the contest will turn out.</p>
+<dl>
+<dt>Average daily cost difference, SYNAPSE minus the rule</dt><dd id="stat-estimate"></dd>
+<dt>95% interval</dt><dd id="stat-interval"></dd>
+<dt>Bootstrap seed, computed in JavaScript</dt><dd><code id="stat-seed-js"></code></dd>
+<dt>Bootstrap seed, computed in the simulator</dt><dd><code id="stat-seed-py"></code></dd>
+<dt>Exactly the authors' numbers?</dt><dd id="stat-same"></dd>
+</dl>
 </section>
 
 <section aria-labelledby="limits-heading">

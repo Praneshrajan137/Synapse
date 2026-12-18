@@ -16,8 +16,8 @@ from typing import Any
 
 import pytest
 
-from scripts.web.assemble import _git, _plant_contest_digest
-from synapse_contest import protocol
+from scripts.web.assemble import _git, _plant_contest_digest, _plant_contest_statistic
+from synapse_contest import protocol, statistic
 from synapse_contest.run import reveal
 from synapse_web import contest
 
@@ -67,6 +67,61 @@ def test_the_committed_reference_is_canonical_json() -> None:
     text = _git("show", f"HEAD:{contest.REFERENCE}").decode("utf-8")
     assert "\r" not in text
     assert text == json.dumps(json.loads(text), sort_keys=True, separators=(",", ":")) + "\n"
+
+
+def test_the_references_statistic_is_the_programs_statistic_of_its_days() -> None:
+    """PREREG-1 section 8's statistic, recomputed from the reference's own published days with the
+    round's signature, equals the one the reference carries, every field exactly."""
+    reference = _reference()
+    round_document = json.loads((ROOT / contest.ROUND).read_text(encoding="utf-8"))
+    records = [json.loads(day["json"]) for day in reference["days"]]
+    recomputed = statistic.compute(
+        statistic.differences(records), bytes.fromhex(round_document["signature"])
+    )
+    assert recomputed == reference["statistic"]
+    assert reference["statistic"]["label"] == "synapse/prereg-1/contest-bootstrap/"
+    assert (reference["statistic"]["block_days"], reference["statistic"]["resamples"]) == (
+        7,
+        10_000,
+    )
+
+
+def test_the_statistic_is_compared_exactly_and_its_seeds_travel_as_strings() -> None:
+    mine = dict(_reference()["statistic"])
+    same = contest.statistic_check(mine, dict(mine))
+    assert same["equal"] is True and same["difference"] is None
+    assert same["mine"]["seed"] == str(mine["seed"]) == same["reference"]["seed"]
+    planted = json.loads(_plant_contest_statistic((ROOT / contest.REFERENCE).read_bytes()))
+    changed = contest.statistic_check(mine, planted["statistic"])
+    assert changed["equal"] is False
+    assert changed["difference"] == (
+        f"/high: {mine['high']!r} here, {planted['statistic']['high']!r} in the reference"
+    )
+    missing = contest.statistic_check(mine, None)
+    assert missing == {
+        "mine": same["mine"],
+        "reference": None,
+        "equal": False,
+        "difference": "the reference has no statistic",
+    }
+
+
+def test_the_statistic_plant_changes_one_unit_in_the_last_place_and_nothing_else() -> None:
+    reference_bytes = (ROOT / contest.REFERENCE).read_bytes()
+    original = json.loads(reference_bytes)
+    planted = json.loads(_plant_contest_statistic(reference_bytes))
+    assert planted["days"] == original["days"]
+    high, changed = original["statistic"]["high"], planted["statistic"]["high"]
+    assert changed > high and float.hex(changed) != float.hex(high)
+    assert [
+        k for k in original["statistic"] if planted["statistic"][k] != original["statistic"][k]
+    ] == ["high"]
+    # One unit in the last place: no double lies strictly between them.
+    assert (high + changed) / 2 in (high, changed)
+
+
+def test_an_early_reveal_carries_no_statistic() -> None:
+    assert contest.check(1)["statistic"] is None
 
 
 def test_the_references_first_days_are_a_fresh_reveal() -> None:

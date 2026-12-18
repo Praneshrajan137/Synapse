@@ -8,6 +8,11 @@ compared with that reference: its canonical JSON byte for byte, and its chained 
 a string. Seeds travel as decimal strings, since they exceed the integers JavaScript holds
 exactly.
 
+Once day 119 is revealed, the program adds PREREG-1 section 8's one statistic
+(``synapse_contest.statistic``), and it is compared with the reference's too, every field exactly:
+the estimate and both ends of the interval bit for bit, since JSON carries each double's shortest
+round-trip form. Its generator's seed also travels as a decimal string.
+
 The commit in the seed is a stand-in, labelled as one: this repository's main at the start of truth
 session 8. The contest's own commit is fixed at launch (CONTEST-PROTOCOL.md section 2).
 """
@@ -23,7 +28,7 @@ from synapse_contest import protocol
 from synapse_contest.run import reveal
 from synapse_contest.world import DAYS
 
-__all__ = ["REFERENCE", "ROUND", "TEST_COMMIT", "check", "handle", "rehearsal"]
+__all__ = ["REFERENCE", "ROUND", "TEST_COMMIT", "check", "handle", "rehearsal", "statistic_check"]
 
 ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 ROUND: Final[str] = "tests/beacon/fixtures/quicknet-round-34052212.json"
@@ -70,6 +75,23 @@ def first_difference(mine: Any, theirs: Any, path: str = "") -> str | None:
     return None
 
 
+def statistic_check(mine: dict[str, Any], theirs: dict[str, Any] | None) -> dict[str, Any]:
+    """The statistic revealed after the last day against the reference's, every field exactly.
+
+    Both seeds are returned as decimal strings, for JavaScript (see the module's docstring).
+    """
+    if theirs is None:
+        difference: str | None = "the reference has no statistic"
+    else:
+        difference = first_difference(mine, theirs)
+    return {
+        "mine": {**mine, "seed": str(mine["seed"])},
+        "reference": None if theirs is None else {**theirs, "seed": str(theirs["seed"])},
+        "equal": difference is None,
+        "difference": difference,
+    }
+
+
 def check(upto: int, root: Path = ROOT) -> dict[str, Any]:
     """Reveal days ``0..upto`` and compare each with the native reference, exactly.
 
@@ -105,13 +127,21 @@ def check(upto: int, root: Path = ROOT) -> dict[str, Any]:
         "seed": str(result["seed"]) == str(reference["seed"]),
         "genesis": result["genesis"] == reference["genesis"],
     }
+    # Only the last day's reveal carries the statistic (PREREG-1 section 8: "computed once after
+    # the last day"); an earlier reveal has none to compare.
+    statistic = None
+    if "statistic" in result:
+        statistic = statistic_check(result["statistic"], reference.get("statistic"))
     return {
         "seed": str(result["seed"]),
         "genesis": result["genesis"],
         "shocks": result["shocks"],
         "header": header,
         "days": days,
-        "equal": all(header.values()) and all(day["equal"] for day in days),
+        "statistic": statistic,
+        "equal": all(header.values())
+        and all(day["equal"] for day in days)
+        and (statistic is None or statistic["equal"]),
         "seconds": seconds,
     }
 
