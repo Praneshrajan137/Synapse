@@ -2,6 +2,7 @@
 // (synapse_web/play.py); this file only shows it. After the engine reports ready, nothing here or
 // in the worker makes a network request: "Save my game" writes a file on this computer.
 import { startEngine } from '../engine/client.mjs';
+import { summary } from './summary.mjs';
 
 const $ = (id) => document.getElementById(id);
 const body = document.body;
@@ -126,11 +127,11 @@ function renderResults(results) {
     for (const name of stores) tr.append(cell(results.stores[name].items[String(item)].money.toFixed(2)));
     items.append(tr);
   }
-  const mine = results.stores.you.money;
-  const best = Math.min(results.stores.rule.money, results.stores.synapse.money);
-  $('results-summary').textContent = mine <= best
-    ? 'You lost less money than both the strong rule and SYNAPSE on these six products.'
-    : `You lost ${(mine - best).toFixed(2)} more than the better of the two on these six products.`;
+  $('results-summary').textContent = summary(
+    results.stores.you.money,
+    results.stores.rule.money,
+    results.stores.synapse.money,
+  );
   $('arm-disclosure').textContent = game.advice
     ? `The coin (draw ${game.draw}) chose to show you SYNAPSE's suggestions.`
     : `The coin (draw ${game.draw}) chose not to show you SYNAPSE's suggestions.`;
