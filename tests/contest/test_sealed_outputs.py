@@ -204,6 +204,11 @@ def test_the_command_verifies_the_round_before_deriving_the_seed(tmp_path: Path)
     for number in (-1, 0, 2**64):
         with pytest.raises(ValueError, match=f"round {number} is not between 1 and 2\\*\\*64 - 1"):
             checked_round({**ROUND, "round": number})
+    # A round is a JSON integer: not infinity (1e309), not a fraction int() would truncate to the
+    # real round, not a string, not a boolean.
+    for value in (float("inf"), ROUND["round"] + 0.5, str(ROUND["round"]), True):
+        with pytest.raises(ValueError, match="is not an integer"):
+            checked_round({**ROUND, "round": value})
     round_file = tmp_path / "round.json"
     round_file.write_text(json.dumps(planted), encoding="utf-8")
     out = tmp_path / "out.json"
