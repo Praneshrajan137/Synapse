@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How fast is it here? The simulator's speed in your browser</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../style.css">
+<script type="module" src="./budget.mjs"></script>
+</head>
+<body data-state="starting">
+<main>
+<p><a href="../">SYNAPSE</a></p>
+<h1>How fast is the simulator in your browser?</h1>
+<p>This page loads the frozen simulator, checks it, then times one simulated day of the store
+twice for each of the two ways of ordering: the strong rule, and SYNAPSE. The goal is under
+3 seconds a day, on an ordinary laptop. Nothing is sent anywhere: the numbers stay on this page.</p>
+<p id="status" role="status" aria-live="polite">Loading and checking the simulator.</p>
+<h2>Results</h2>
+<dl id="results"></dl>
+</main>
+</body>
+</html>

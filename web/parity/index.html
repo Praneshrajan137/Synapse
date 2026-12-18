@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check it yourself: the simulator in your browser</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../style.css">
+<script type="module" src="./parity.mjs"></script>
+</head>
+<body data-state="starting">
+<main>
+<p><a href="../">SYNAPSE</a></p>
+<h1>The simulator in your browser</h1>
+<p>This page runs the frozen simulator that produced the proof page's numbers, here, on your
+own computer. Then it checks that every number is exactly the one the authors' laptop and
+GitHub's Linux machines computed, to the last bit. It downloads the code and data once, from
+this site only, and sends nothing anywhere.</p>
+
+<section aria-labelledby="what-heading">
+<h2 id="what-heading">What your browser is running</h2>
+<p id="engine-status" role="status" aria-live="polite">Checking every file against the published list.</p>
+<dl id="provenance"></dl>
+<p class="note">These checks catch a file changed by accident or by any part of the delivery
+chain. A host that controls this whole page could also fake the checks themselves. To rule that
+out, look up the commit and the simulator's folder above on GitHub or on Software Heritage, which
+keep the same ids, or run this page from your own copy of the repository.</p>
+</section>
+
+<section aria-labelledby="checks-heading">
+<h2 id="checks-heading">The checks</h2>
+<p id="status" role="status" aria-live="polite">Waiting for the engine.</p>
+<table id="results">
+<caption>Each check, computed here and compared with the laptop's numbers</caption>
+<thead><tr><th scope="col">Check</th><th scope="col">Result</th><th scope="col">Seconds here</th></tr></thead>
+<tbody></tbody>
+</table>
+<dl id="environment"></dl>
+</section>
+</main>
+</body>
+</html>

@@ -34,13 +34,13 @@ the same pair.
 
 ## Summary
 
-Parsed 27 workflow file(s), 85 job(s), 561 step(s).
+Parsed 28 workflow file(s), 88 job(s), 582 step(s).
 
 | Trigger | Jobs executing | Jobs conditional | Jobs NOT EXECUTED | Steps blocking | Steps advisory | Steps conditional |
 |---|---|---|---|---|---|---|
-| push:main | 6 | 42 | 37 | 44 | 0 | 245 |
-| pull_request | 19 | 44 | 22 | 120 | 4 | 266 |
-| tag:v* | 3 | 3 | 79 | 18 | 0 | 29 |
+| push:main | 6 | 45 | 37 | 44 | 0 | 266 |
+| pull_request | 19 | 47 | 22 | 120 | 4 | 287 |
+| tag:v* | 3 | 3 | 82 | 18 | 0 | 29 |
 
 ## Job selection
 
@@ -133,6 +133,9 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/uplift.yml::uplift-controls-positive | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/uplift.yml::uplift-controls | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/verdict.yml::verdict | CONDITIONAL | path-filtered (paths: agents/**, orchestrator/**, uplift/**, digital_twin/**, +8 more) |
+| push:main | .github/workflows/web.yml::native | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +7 more) |
+| push:main | .github/workflows/web.yml::browsers | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +7 more) |
+| push:main | .github/workflows/web.yml::probe | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +7 more) |
 | pull_request | .github/workflows/beacon.yml::verify | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +1 more) |
 | pull_request | .github/workflows/beacon.yml::seeds | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +1 more) |
 | pull_request | .github/workflows/beacon.yml::noble | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +1 more) |
@@ -218,6 +221,9 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/uplift.yml::uplift-controls-positive | CONDITIONAL | if: undecidable from trigger (github.event.label.name) |
 | pull_request | .github/workflows/uplift.yml::uplift-controls | CONDITIONAL | if: undecidable from trigger (github.event.label.name); needs 'uplift-controls-negative', which is conditional; needs 'uplift-controls-positive', which is conditional |
 | pull_request | .github/workflows/verdict.yml::verdict | CONDITIONAL | path-filtered (paths: agents/**, orchestrator/**, uplift/**, digital_twin/**, +8 more) |
+| pull_request | .github/workflows/web.yml::native | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +7 more) |
+| pull_request | .github/workflows/web.yml::browsers | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +7 more) |
+| pull_request | .github/workflows/web.yml::probe | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +7 more) |
 | tag:v* | .github/workflows/beacon.yml::verify | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/beacon.yml::seeds | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/beacon.yml::noble | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
@@ -303,6 +309,9 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | tag:v* | .github/workflows/uplift.yml::uplift-controls-positive | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/uplift.yml::uplift-controls | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/verdict.yml::verdict | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/web.yml::native | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/web.yml::browsers | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/web.yml::probe | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 
 ## Surface
 
@@ -634,6 +643,27 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/verdict.yml::verdict | The verdict's own judgment rules | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/verdict.yml::verdict | Verdict on the decision core | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/verdict.yml::verdict | Upload the verdict | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::native | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::native | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::native | Install the kernel's dependencies and the test runner | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::native | The web tooling's tests, and the exactness guard over the browser's code | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::native | The committed native reference reproduces on Linux, byte for byte | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::native | Set up Python 3.12 | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::native | Freeze W's run-time check on Python 3.12 (F-73) | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::browsers | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::browsers | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::browsers | Set up Node 24 | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::browsers | Cache the pinned third-party files | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::browsers | Fetch and verify the pinned third-party files | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::browsers | Assemble the site from this commit, with every plant | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::browsers | The served site equals git, checked from outside the page | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::browsers | Install Playwright and its browser | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::browsers | The browser tests | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::browsers | Keep the test results | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::browsers | Keep the timings measured on this runner | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::probe | Check out (informational) | CONDITIONAL | conditional - advisory (named) |
+| push:main | .github/workflows/web.yml::probe | Set up Node 24 (informational) | CONDITIONAL | conditional - advisory (named) |
+| push:main | .github/workflows/web.yml::probe | Install Playwright's browsers on ubuntu-latest (informational) | CONDITIONAL | conditional - advisory (named) |
 | pull_request | .github/workflows/beacon.yml::verify | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/beacon.yml::verify | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/beacon.yml::verify | Install the verifier's one dependency and the test runner | CONDITIONAL | conditional - blocking |
@@ -1046,6 +1076,27 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/verdict.yml::verdict | The verdict's own judgment rules | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/verdict.yml::verdict | Verdict on the decision core | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/verdict.yml::verdict | Upload the verdict | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::native | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::native | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::native | Install the kernel's dependencies and the test runner | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::native | The web tooling's tests, and the exactness guard over the browser's code | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::native | The committed native reference reproduces on Linux, byte for byte | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::native | Set up Python 3.12 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::native | Freeze W's run-time check on Python 3.12 (F-73) | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::browsers | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::browsers | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::browsers | Set up Node 24 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::browsers | Cache the pinned third-party files | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::browsers | Fetch and verify the pinned third-party files | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::browsers | Assemble the site from this commit, with every plant | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::browsers | The served site equals git, checked from outside the page | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::browsers | Install Playwright and its browser | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::browsers | The browser tests | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::browsers | Keep the test results | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::browsers | Keep the timings measured on this runner | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::probe | Check out (informational) | CONDITIONAL | conditional - advisory (named) |
+| pull_request | .github/workflows/web.yml::probe | Set up Node 24 (informational) | CONDITIONAL | conditional - advisory (named) |
+| pull_request | .github/workflows/web.yml::probe | Install Playwright's browsers on ubuntu-latest (informational) | CONDITIONAL | conditional - advisory (named) |
 | tag:v* | .github/workflows/beacon.yml::verify | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/beacon.yml::seeds | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/beacon.yml::noble | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
@@ -1172,6 +1223,9 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | tag:v* | .github/workflows/uplift.yml::uplift-controls-positive | - | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/uplift.yml::uplift-controls | - | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/verdict.yml::verdict | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/web.yml::native | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/web.yml::browsers | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/web.yml::probe | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 
 ## Declared-blocking anchors (R11.8)
 

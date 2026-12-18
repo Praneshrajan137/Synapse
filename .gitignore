@@ -150,3 +150,10 @@ _smoke_result.txt
 # Session prompts stay on the operator's machine and are never committed (operator's rule, 2026-11-19)
 SESSION-*-PROMPT.md
 NEXT_SESSION_PROMPT.md
+
+# The release site's build outputs (truth session 8): assembled from git and the vendor lock, never committed
+web/_sites/
+web/_site/
+web/_vendor/
+web/test-results/
+web/playwright-report/
