@@ -1,0 +1,192 @@
+# The frozen kernel in the browser (truth session 8): parity with the native reference and the
+# provenance checks, in Chromium, Firefox and WebKit, each check also shown failing on its plant.
+#
+#   native   - the web tooling's tests; the committed native reference recomputed on Linux and
+#              compared byte for byte (a second native platform beside the laptop's Windows);
+#              freeze W's run-time check beside it (synapse_web/frozen.py, F-73) on Python 3.12,
+#              where the frozen one refuses a clean kernel.
+#   browsers - the site assembled from this commit with every plant, served with its own
+#              _headers, and the browser tests in each engine.
+#   probe    - informational only: whether Playwright installs its browsers on ubuntu-latest.
+#
+# The browser jobs run on ubuntu-24.04, not ubuntu-latest: ubuntu-latest is Ubuntu 26.04, where
+# Playwright 1.60 could not install its browsers (truth session 7; #132 pins 24.04 for the same
+# reason). This workflow does not wait for #132, which is the operator's.
+name: Web - the kernel in the browser
+
+on:
+  pull_request:
+    paths:
+      - "web/**"
+      - "synapse_web/**"
+      - "synapse_contest/**"
+      - "scripts/web/**"
+      - "scripts/kernel/bench.py"
+      - "synapse_kernel/**"
+      - "docs/truth/composition/**"
+      - "docs/truth/sealed/**"
+      - "tests/web/**"
+      - "design-system/color/dist/**"
+      - ".github/workflows/web.yml"
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "synapse_web/**"
+      - "synapse_contest/**"
+      - "scripts/web/**"
+      - "scripts/kernel/bench.py"
+      - "synapse_kernel/**"
+      - "docs/truth/composition/**"
+      - "docs/truth/sealed/**"
+      - "tests/web/**"
+      - "design-system/color/dist/**"
+      - ".github/workflows/web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  native:
+    name: Native reference and the web tooling
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # tests/web reads the confirmatory commit's kernel tree (3c2756c), so the history is
+          # fetched whole; a depth-one clone lacks that commit (#163's first run).
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install the kernel's dependencies and the test runner
+        run: |
+          pip install "numpy==2.4.4" "simpy>=4.1,<5.0" "pytest>=8.2,<9.0" "hypothesis>=6.100,<7.0"
+      - name: The web tooling's tests, and the exactness guard over the browser's code
+        # The guard also runs in kernel.yml, which a change to synapse_web/, synapse_contest/ or
+        # scripts/web/ alone does not trigger (truth session 8, P7).
+        run: |
+          python -m pytest tests/web tests/kernel/test_exactness_closure.py -q \
+            -o addopts="--strict-markers" -p no:cacheprovider
+      - name: The committed native reference reproduces on Linux, byte for byte
+        run: |
+          python -m synapse_web.parity --out "$RUNNER_TEMP/native.json"
+          cmp "$RUNNER_TEMP/native.json" web/parity/native.json
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Freeze W's run-time check on Python 3.12 (F-73)
+        run: |
+          python3.12 -m pip install "numpy==2.4.4" "pytest>=8.2,<9.0"
+          python3.12 -m pytest tests/web/test_frozen.py -q -o addopts="--strict-markers" -p no:cacheprovider
+
+  browsers:
+    name: Parity and provenance in ${{ matrix.browser }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Set up Node 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Cache the pinned third-party files
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/synapse-web
+          key: synapse-web-vendor-${{ hashFiles('web/vendor.lock.json') }}
+      - name: Fetch and verify the pinned third-party files
+        # It reads downloaded archives, so it runs isolated (-I); it imports nothing from the repo.
+        run: |
+          python -I scripts/web/vendor.py --out web/_vendor
+      - name: Assemble the site from this commit, with every plant
+        run: |
+          python -m scripts.web.assemble --test-sites web/_sites --vendor web/_vendor
+      - name: The served site equals git, checked from outside the page
+        if: matrix.browser == 'chromium'
+        # GitHub runs this step as bash -e: the plant's expected failure is captured with || (E-TP-31).
+        run: |
+          python -m scripts.web.serve --sites web/_sites --port 8797 --control 8798 &
+          server=$!
+          for _ in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8797/clean/index.html > /dev/null; then break; fi
+            sleep 1
+          done
+          python -m scripts.web.verify_served http://127.0.0.1:8797/clean/
+          code=0
+          python -m scripts.web.verify_served http://127.0.0.1:8797/plant-byte/ || code=$?
+          manifest=0
+          python -m scripts.web.verify_served http://127.0.0.1:8797/plant-vendor-manifest/ || manifest=$?
+          kill "$server"
+          test "$code" -eq 1
+          test "$manifest" -eq 1
+      - name: Install Playwright and its browser
+        working-directory: web
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: The browser tests
+        working-directory: web
+        env:
+          CI: "true"
+          SYNAPSE_PYTHON: python
+        run: |
+          npx playwright test --project=${{ matrix.browser }}
+      - name: Keep the test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-test-results-${{ matrix.browser }}
+          path: web/test-results/
+          retention-days: 14
+      - name: Keep the timings measured on this runner
+        # A second named machine beside the laptop (truth session 8, stage C): GitHub's ubuntu-24.04
+        # runner. Kept whether the tests pass or fail.
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-timings-${{ matrix.browser }}
+          path: web/test-results/budget-*.json
+          if-no-files-found: ignore
+          retention-days: 90
+
+  probe:
+    name: Playwright on ubuntu-latest (informational)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 15
+    steps:
+      - name: Check out (informational)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node 24 (informational)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Install Playwright's browsers on ubuntu-latest (informational)
+        working-directory: web
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium firefox webkit

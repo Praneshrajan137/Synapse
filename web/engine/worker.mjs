@@ -1,0 +1,140 @@
+// The engine: a module Web Worker that checks what it is given, then runs the frozen kernel in
+// Pyodide (truth session 8, stages A and B).
+//
+// Before Pyodide starts, every fetch the worker makes is held to the build's manifest: a repository
+// file must be listed (and is then checked by provenance.mjs), a third-party file must be listed
+// and is fetched with its SRI hash, so the browser itself refuses altered bytes; any other URL is
+// refused. Pyodide loads its own JavaScript half (pyodide.asm.mjs) by import(), which no fetch
+// sees; that file is pinned in the lock and checked by scripts/web/verify_served.py, not here.
+import { Refusal, verify } from './provenance.mjs';
+
+const realFetch = self.fetch.bind(self);
+// The one NumPy wheel the lock pins (web/vendor.lock.json; tests/web/test_assemble.py holds the
+// two equal). The engine loads this name only, so another wheel a served manifest lists is never
+// loaded (truth session 8, #163's review).
+const WHEEL = 'vendor/wheels/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl';
+const allowed = new Map();
+const SITE = new URL('../', self.location.href);
+let pyodide = null;
+let files = null;
+
+function post(message) {
+  self.postMessage(message);
+}
+
+function guardFetches() {
+  self.fetch = (input, init = {}) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), self.location.href).href;
+    const rule = allowed.get(url);
+    if (!rule) return Promise.reject(new TypeError(`the engine refused ${url}: it is not in the manifest`));
+    return realFetch(url, rule.integrity ? { ...init, integrity: rule.integrity } : init);
+  };
+}
+
+async function boot(group) {
+  const t0 = performance.now();
+  const marks = {};
+  const manifest = await (await realFetch(new URL('manifest.json', SITE))).json();
+  for (const [served, entry] of Object.entries(manifest.vendor ?? {})) {
+    allowed.set(new URL(served, SITE).href, { integrity: entry.sri });
+  }
+  for (const path of Object.keys(manifest.files)) {
+    allowed.set(new URL(`repo/${path}`, SITE).href, {});
+  }
+  guardFetches();
+  const checked = await verify(
+    manifest,
+    group,
+    async (path) => new Uint8Array(await (await self.fetch(new URL(`repo/${path}`, SITE))).arrayBuffer()),
+    (done, total) => post({ type: 'progress', text: `Checked ${done} of ${total} files against the manifest` }),
+  );
+  files = checked.files;
+  marks.verified = performance.now() - t0;
+  post({ type: 'provenance', provenance: checked.provenance });
+
+  post({ type: 'progress', text: 'Starting Python (Pyodide)' });
+  const { loadPyodide } = await import('../vendor/pyodide/pyodide.mjs');
+  pyodide = await loadPyodide({ indexURL: new URL('vendor/pyodide/', SITE).href });
+  marks.pyodide = performance.now() - t0;
+  if (!Object.hasOwn(manifest.vendor ?? {}, WHEEL)) {
+    throw new Refusal(WHEEL, 'the manifest does not list the NumPy wheel the lock pins', manifest.commit);
+  }
+  const wheel = WHEEL;
+  const failures = [];
+  await pyodide.loadPackage(new URL(wheel, SITE).href, {
+    messageCallback: () => {},
+    errorCallback: (text) => failures.push(String(text)),
+  });
+  // loadPackage reports a failed download through its callback and resolves anyway. A wheel whose
+  // bytes are not the SHA-256 the lock pins is refused by the browser (its fetch carries the SRI
+  // hash); stop here and name it, rather than fail later as a missing module (truth session 8, F-77).
+  if (!Object.hasOwn(pyodide.loadedPackages, 'numpy')) {
+    const detail = failures.join('; ') || 'no detail given';
+    throw new Refusal(wheel, `NumPy did not load from it; a wheel whose bytes are not the SHA-256 the lock pins is refused by the browser (${detail})`, manifest.commit);
+  }
+  marks.numpy = performance.now() - t0;
+  for (const [path, bytes] of files) {
+    const target = `/home/pyodide/repo/${path}`;
+    pyodide.FS.mkdirTree(target.slice(0, target.lastIndexOf('/')));
+    pyodide.FS.writeFile(target, bytes);
+  }
+  marks.written = performance.now() - t0;
+  post({ type: 'progress', text: 'Checking the kernel in memory' });
+  const environment = JSON.parse(
+    await pyodide.runPythonAsync(
+      [
+        'import json, sys',
+        'sys.path.insert(0, "/home/pyodide/repo")',
+        'from synapse_web import boot',
+        'json.dumps(boot.prepare(), sort_keys=True, separators=(",", ":"))',
+      ].join('\n'),
+    ),
+  );
+  marks.ready = performance.now() - t0;
+  return { provenance: checked.provenance, environment, marks, heap_bytes: pyodide._module.HEAP8.buffer.byteLength };
+}
+
+async function parity(checks) {
+  const reference = files.get('web/parity/native.json');
+  if (!reference) throw new Refusal('web/parity/native.json', 'the native reference was not loaded');
+  pyodide.globals.set('_checks', pyodide.toPy(checks));
+  pyodide.globals.set('_reference', new TextDecoder().decode(reference));
+  const t0 = performance.now();
+  const out = await pyodide.runPythonAsync('from synapse_web import parity\nparity.run_in_browser(list(_checks), _reference)');
+  return { result: JSON.parse(out), seconds: (performance.now() - t0) / 1000, heap_bytes: pyodide._module.HEAP8.buffer.byteLength };
+}
+
+// Stage C: each arm's cold and warm simulated day, and every byte this worker fetched.
+async function budget() {
+  const out = await pyodide.runPythonAsync(
+    'import json\nfrom synapse_web import budget\njson.dumps(budget.measure(), sort_keys=True, separators=(",", ":"))',
+  );
+  const resources = performance.getEntriesByType('resource').map((entry) => ({
+    name: new URL(entry.name).pathname,
+    transfer: entry.transferSize,
+    encoded: entry.encodedBodySize,
+    decoded: entry.decodedBodySize,
+  }));
+  return { result: JSON.parse(out), heap_bytes: pyodide._module.HEAP8.buffer.byteLength, resources };
+}
+
+self.onmessage = async (event) => {
+  const { id, type } = event.data;
+  try {
+    if (type === 'boot') post({ id, type: 'ready', ...(await boot(event.data.group)) });
+    else if (type === 'parity') post({ id, type: 'parity', ...(await parity(event.data.checks)) });
+    else if (type === 'budget') post({ id, type: 'budget', ...(await budget()) });
+    else throw new Error(`unknown request ${type}`);
+  } catch (err) {
+    const message = String(err?.message ?? err);
+    post({
+      id,
+      type: 'error',
+      message,
+      // A refusal is a check that worked: a file not the manifest's, or the frozen kernel changed.
+      refusal: err instanceof Refusal || message.includes('FrozenKernelError'),
+      path: err?.path ?? null,
+      commit: err?.commit ?? null,
+    });
+  }
+};

@@ -1,0 +1,246 @@
+"""The site's provenance tools: git's ids computed in Python equal git's own (truth session 8, B).
+
+``web/engine/hash.mjs`` computes the same ids in the browser; the browser tests compare its
+displayed commit with the one this module computes, so the two implementations check each other.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import subprocess
+import sys
+import tarfile
+import urllib.request
+import zipfile
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from scripts.web import assemble, repack, serve, vendor
+
+ROOT = Path(__file__).resolve().parents[2]
+#: The kernel's tree, the confirmatory run's own (truth session 8, S8-M-06).
+KERNEL_TREE = "d90187290701bb5b06cf4f920d7604dea938c3f0"
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=True
+    ).stdout.strip()
+
+
+def test_blob_tree_and_commit_ids_equal_gits() -> None:
+    path = "synapse_kernel/release/engine.py"
+    data = assemble.read_blobs("HEAD", [path])[path]
+    assert assemble.blob_id(data) == _git("rev-parse", f"HEAD:{path}")
+    entries = assemble.ls_tree("HEAD", "synapse_kernel/release")
+    assert assemble.tree_id((e.mode, e.name, e.oid) for e in entries) == _git(
+        "rev-parse", "HEAD:synapse_kernel/release"
+    )
+    root = assemble.ls_tree("HEAD")
+    assert assemble.tree_id((e.mode, e.name, e.oid) for e in root) == _git(
+        "rev-parse", "HEAD^{tree}"
+    )
+    obj = subprocess.run(
+        ["git", "-C", str(ROOT), "cat-file", "commit", "HEAD"], capture_output=True, check=True
+    ).stdout
+    assert assemble.commit_id(obj) == _git("rev-parse", "HEAD")
+
+
+def test_the_kernel_is_still_the_confirmatory_runs() -> None:
+    assert _git("rev-parse", "HEAD:synapse_kernel") == KERNEL_TREE
+    assert _git("rev-parse", f"{assemble.CONFIRMATORY_COMMIT}:synapse_kernel") == KERNEL_TREE
+
+
+def test_a_clean_manifest_reproduces_the_commit_and_a_planted_one_does_not() -> None:
+    commit = _git("rev-parse", "HEAD")
+    paths = ["synapse_kernel/release/objective.py", "synapse_kernel/release/engine.py"]
+    files = assemble.read_blobs(commit, paths)
+    clean = assemble.build_manifest(commit, commit, files, {"t": paths})
+    assert clean["commit"] == commit
+    assert clean["files"][paths[0]]["blob"] == _git("rev-parse", f"HEAD:{paths[0]}")
+    kernel = next(e for e in clean["trees"][""] if e[1] == "synapse_kernel")
+    assert kernel[2] == KERNEL_TREE
+    planted = dict(files)
+    planted[paths[0]] = files[paths[0]] + b"# planted\n"
+    changed = assemble.build_manifest(commit, commit, planted, {"t": paths})
+    assert changed["commit"] != commit
+    assert next(e for e in changed["trees"][""] if e[1] == "synapse_kernel")[2] != KERNEL_TREE
+    untouched = next(e for e in changed["trees"][""] if e[1] == "docs")
+    assert untouched == next(e for e in clean["trees"][""] if e[1] == "docs")
+
+
+def test_every_plant_applies_exactly_once() -> None:
+    commit = _git("rev-parse", "HEAD")
+    for _name, (path, change) in assemble.CONSISTENT_PLANTS.items():
+        data = assemble.read_blobs(commit, [path])[path]
+        assert change(data) != data
+
+
+def test_the_vendor_lock_pins_every_file() -> None:
+    lock = vendor.read_lock()
+    seen: set[str] = set()
+    for source in lock["sources"]:
+        assert source["url"].startswith("https://")
+        assert "sha256" in source or str(source.get("integrity", "")).startswith("sha512-")
+        for served, spec in source["files"].items():
+            assert served.startswith("vendor/") and served not in seen
+            seen.add(served)
+            assert len(spec["sha256"]) == 64 and int(spec["size"]) > 0
+
+
+class _Response:
+    """What ``urlopen`` returns, for a download planted in the test."""
+
+    def __init__(self, data: bytes) -> None:
+        self._data = data
+
+    def __enter__(self) -> _Response:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def read(self) -> bytes:
+        return self._data
+
+
+def _file_source(data: bytes) -> dict[str, Any]:
+    digest = hashlib.sha256(data).hexdigest()
+    return {
+        "name": "planted",
+        "url": "https://example.invalid/planted.whl",
+        "kind": "file",
+        "sha256": digest,
+        "size": len(data),
+        "files": {"vendor/planted.whl": {"member": None, "sha256": digest, "size": len(data)}},
+    }
+
+
+def test_downloaded_bytes_that_are_not_the_pinned_ones_are_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#163's review: the guard on the downloaded bytes, planted, with a matching control. The
+    cache holds nothing that verifies, so each case downloads."""
+    source = _file_source(b"the pinned bytes")
+    served: list[bytes] = [b"other bytes, same size!"[:16]]
+    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: _Response(served[0]))
+    with pytest.raises(vendor.VendorError, match="is not the pinned bytes"):
+        vendor.fetch_source(source, tmp_path / "cache")
+    assert not (tmp_path / "cache" / "planted.whl").exists()
+    served[0] = b"the pinned bytes"
+    assert vendor.fetch_source(source, tmp_path / "cache") == b"the pinned bytes"
+    assert (tmp_path / "cache" / "planted.whl").read_bytes() == b"the pinned bytes"
+
+
+def test_an_extracted_file_that_is_not_the_pinned_one_is_refused(tmp_path: Path) -> None:
+    """#163's review: the guard on each extracted file, planted. The archive verifies (its digest
+    is the lock's), but a file in it is not the bytes the lock pins for that file."""
+    payload = b"export const x = 1;\n"
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+        info = tarfile.TarInfo("package/x.js")
+        info.size = len(payload)
+        archive.addfile(info, io.BytesIO(payload))
+    data = buffer.getvalue()
+    pinned = b"export const x = 2;\n"
+    source: dict[str, Any] = {
+        "name": "planted",
+        "version": "0",
+        "url": "https://example.invalid/planted.tgz",
+        "kind": "tar.gz",
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "size": len(data),
+        "files": {
+            "vendor/planted/x.js": {
+                "member": "package/x.js",
+                "sha256": hashlib.sha256(pinned).hexdigest(),
+                "size": len(pinned),
+            }
+        },
+    }
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / "planted.tgz").write_bytes(data)
+    with pytest.raises(vendor.VendorError, match="vendor/planted/x.js is not the pinned bytes"):
+        vendor.vendor(tmp_path / "out", cache, {"sources": [source]})
+    source["files"]["vendor/planted/x.js"]["sha256"] = hashlib.sha256(payload).hexdigest()
+    assert vendor.vendor(tmp_path / "out", cache, {"sources": [source]}) == ["vendor/planted/x.js"]
+
+
+def test_the_repacked_wheel_is_a_valid_zip_with_the_same_files() -> None:
+    """The vendor plant's wheel: only the bytes change, so only an SRI hash can refuse it."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("numpy/__init__.py", "X = 1\n" * 50)
+        archive.writestr("numpy-0.dist-info/RECORD", "numpy/__init__.py,,\n")
+    original = buffer.getvalue()
+    repacked = repack.repack_with_comment(original)
+    assert repacked != original
+    with zipfile.ZipFile(io.BytesIO(repacked)) as a, zipfile.ZipFile(io.BytesIO(original)) as b:
+        assert a.testzip() is None
+        assert a.namelist() == b.namelist()
+        assert all(a.read(name) == b.read(name) for name in b.namelist())
+
+
+def test_the_page_pins_the_same_sealed_sums_as_the_build() -> None:
+    provenance = (ROOT / "web" / "engine" / "provenance.mjs").read_text(encoding="utf-8")
+    listed = provenance.split("const SEALED = [", 1)[1].split("];", 1)[0]
+    assert [line.strip().strip("',") for line in listed.split() if line.strip()] == list(
+        assemble.SEALED
+    )
+
+
+def test_the_engine_loads_the_one_wheel_the_lock_pins() -> None:
+    """The worker loads one NumPy wheel by name; it must be the lock's one wheel."""
+    wheels = [
+        served
+        for source in vendor.read_lock()["sources"]
+        for served in source["files"]
+        if served.startswith("vendor/wheels/")
+    ]
+    assert len(wheels) == 1
+    worker = (ROOT / "web" / "engine" / "worker.mjs").read_text(encoding="utf-8")
+    assert f"const WHEEL = '{wheels[0]}';" in worker
+
+
+def test_the_headers_give_the_page_and_the_worker_the_policy() -> None:
+    rules = serve.parse_headers((ROOT / "web" / "_headers").read_text(encoding="utf-8"))
+    for path in (
+        "/index.html",
+        "/parity/",
+        "/engine/worker.mjs",
+        "/vendor/pyodide/pyodide.asm.wasm",
+    ):
+        headers = dict(serve.headers_for(rules, path))
+        policy = headers["Content-Security-Policy"]
+        assert "default-src 'none'" in policy
+        assert "script-src 'self' 'wasm-unsafe-eval'" in policy
+        assert "connect-src 'self'" in policy
+        assert "'unsafe-eval'" not in policy
+        assert headers["X-Content-Type-Options"] == "nosniff"
+
+
+def test_the_committed_reference_is_canonical_json() -> None:
+    """Read as git stores it, since the site serves git's bytes: a Windows checkout may show the
+    working copy with CR LF line ends, which is not what is committed or served."""
+    text = assemble._git("show", "HEAD:web/parity/native.json").decode("utf-8")
+    assert "\r" not in text
+    assert text == json.dumps(json.loads(text), sort_keys=True, separators=(",", ":")) + "\n"
+
+
+def test_the_repack_helper_runs_isolated(tmp_path: Path) -> None:
+    """The assembler runs the helper as ``python -I``; run it the same way here."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("x.txt", "x")
+    source, target = tmp_path / "in.zip", tmp_path / "out.zip"
+    source.write_bytes(buffer.getvalue())
+    helper = ROOT / "scripts" / "web" / "repack.py"
+    subprocess.run([sys.executable, "-I", str(helper), str(source), str(target)], check=True)
+    with zipfile.ZipFile(target) as archive:
+        assert archive.comment == repack.COMMENT
+        assert archive.read("x.txt") == b"x"

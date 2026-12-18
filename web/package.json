@@ -1,0 +1,18 @@
+{
+  "name": "synapse-web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The release's static site: the frozen kernel in the visitor's browser (truth session 8). No bundler: the files served are the files in git.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.0"
+  }
+}

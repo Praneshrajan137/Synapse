@@ -1,0 +1,79 @@
+/* The site's few styles. Every colour is a chromatic token (tokens.css, from
+   design-system/color/dist): no colour literal appears here (ADR-025). */
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  background: var(--color-surface-canvas);
+  color: var(--color-text-primary);
+  font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+main {
+  max-width: 58rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+h1 {
+  font-size: 1.75rem;
+  line-height: 1.25;
+}
+
+a {
+  color: var(--color-brand-emphasis);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.note {
+  color: var(--color-text-secondary);
+}
+
+dl {
+  display: grid;
+  grid-template-columns: minmax(12rem, max-content) 1fr;
+  gap: 0.25rem 1rem;
+}
+
+dt {
+  color: var(--color-text-secondary);
+}
+
+dd {
+  margin: 0;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+caption {
+  text-align: left;
+  color: var(--color-text-secondary);
+  padding-bottom: 0.5rem;
+}
+
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+tr[data-equal="true"] td:nth-child(2) {
+  color: var(--color-state-success);
+}
+
+tr[data-equal="false"] td:nth-child(2) {
+  color: var(--color-state-danger);
+}
