@@ -1,5 +1,6 @@
 # The frozen kernel in the browser (truth session 8): parity with the native reference and the
-# provenance checks, in Chromium, Firefox and WebKit, each check also shown failing on its plant.
+# provenance checks, in Chromium, Firefox and WebKit, each check also shown failing on its plant;
+# Play, the contest check and the proof page (the confirmatory map rebuilt from its parts) beside them.
 #
 #   native   - the web tooling's tests; the committed native reference recomputed on Linux and
 #              compared byte for byte (a second native platform beside the laptop's Windows);
@@ -28,6 +29,15 @@ on:
       - "tests/web/**"
       - "design-system/color/dist/**"
       - ".github/workflows/web.yml"
+      # What the proof page loads and runs (truth session 8, G): the map's inputs and files, the
+      # attempt's parts and record, the frozen code that rebuilds the map, and the verifiers.
+      - "docs/truth/proof/**"
+      - "docs/truth/confirm/**"
+      - "scripts/proof_map/**"
+      - "scripts/confirm/**"
+      - "scripts/challengers/**"
+      - "scripts/beacon/**"
+      - "synapse_beacon/**"
   push:
     branches: [main]
     paths:
@@ -42,6 +52,15 @@ on:
       - "tests/web/**"
       - "design-system/color/dist/**"
       - ".github/workflows/web.yml"
+      # What the proof page loads and runs (truth session 8, G): the map's inputs and files, the
+      # attempt's parts and record, the frozen code that rebuilds the map, and the verifiers.
+      - "docs/truth/proof/**"
+      - "docs/truth/confirm/**"
+      - "scripts/proof_map/**"
+      - "scripts/confirm/**"
+      - "scripts/challengers/**"
+      - "scripts/beacon/**"
+      - "synapse_beacon/**"
   workflow_dispatch:
 
 permissions:
@@ -177,7 +196,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-timings-${{ matrix.browser }}
-          path: web/test-results/budget-*.json
+          path: |
+            web/test-results/budget-*.json
+            web/test-results/proof-*.json
           if-no-files-found: ignore
           retention-days: 90
 
