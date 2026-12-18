@@ -60,6 +60,31 @@ SEALED: Final[tuple[str, ...]] = (
     "docs/truth/sealed/SHA256SUMS-D1",
     "docs/truth/proof/SHA256SUMS-BLIND",
 )
+#: The repository Python outside the kernel that each group's worker can run:
+#: ``synapse_web.boot``, which ``web/engine/worker.mjs`` runs first on every page, the page's own
+#: entry modules, and every module those can import, deferred imports included. A page refuses to
+#: boot when any file of its group is missing or differs, so a group holds no code its worker
+#: cannot run: the parity page once depended on Play's (CodeRabbit on #166).
+#: ``tests/web/test_groups.py`` holds each list equal to that import closure, both ways.
+PYTHON: Final[dict[str, tuple[str, ...]]] = {
+    "parity": (
+        "scripts/kernel/__init__.py",
+        "scripts/kernel/bench.py",
+        "synapse_web/__init__.py",
+        "synapse_web/boot.py",
+        "synapse_web/frozen.py",
+        "synapse_web/parity.py",
+    ),
+    "store": (
+        "synapse_contest/__init__.py",
+        "synapse_contest/engine.py",
+        "synapse_web/__init__.py",
+        "synapse_web/boot.py",
+        "synapse_web/budget.py",
+        "synapse_web/frozen.py",
+        "synapse_web/play.py",
+    ),
+}
 #: Files under ``web/`` that build or test the site and are not served.
 NOT_SERVED: Final[tuple[str, ...]] = (
     "web/tests/",
@@ -175,15 +200,14 @@ def page_groups(rev: str) -> dict[str, list[str]]:
     """The repository files each page loads.
 
     ``parity`` loads every file of the kernel's tree, so that tree's id is checked by content, not
-    taken on trust; every file freeze W and deviation 1 list, which the run-time checks read; the
-    sealed sums; and the dry run's committed parts and results.
+    taken on trust; the Python its worker runs (:data:`PYTHON`); every file freeze W and deviation 1
+    list, which the run-time checks read; the sealed sums; and the dry run's committed parts and
+    results.
     """
     sealed = read_blobs(rev, SEALED)
     parity = {
         *ls_files(rev, KERNEL),
-        *ls_files(rev, "synapse_web"),
-        "scripts/kernel/__init__.py",
-        "scripts/kernel/bench.py",
+        *PYTHON["parity"],
         *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-W"),
         *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-D1"),
         *SEALED,
@@ -201,8 +225,7 @@ def page_groups(rev: str) -> dict[str, list[str]]:
     # tree is loaded here too, so its id is checked by content on these pages as well.
     store = {
         *ls_files(rev, KERNEL),
-        *ls_files(rev, "synapse_web"),
-        *ls_files(rev, "synapse_contest"),
+        *PYTHON["store"],
         *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-W"),
         "docs/truth/sealed/SHA256SUMS-W",
         "docs/truth/sealed/SHA256SUMS-C",
