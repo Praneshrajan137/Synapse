@@ -163,6 +163,11 @@ test('with the CSP off, the counter catches requests planted in the page and in 
   const posted = await worker.evaluate(() =>
     fetch('/clean/repo/synapse_web/play.py', { method: 'POST', body: 'x' }).then(() => 'sent', (e) => String(e)),
   );
+  // A null method is a given method: fetch sends it as "null", so the guard must refuse it too, not
+  // read it as absent and pass it as a GET (CodeRabbit on #166).
+  const nulled = await worker.evaluate(() =>
+    fetch('/clean/repo/synapse_web/play.py', { method: null }).then(() => 'sent', (e) => String(e)),
+  );
   // The engine also wraps the worker's fetch: a planted fetch of an unlisted URL never leaves.
   const guarded = await worker.evaluate(() => fetch('/clean/planted-fetch-in-the-worker').then(() => 'sent', (e) => String(e)));
   // A file the manifest lists passes the engine's guard, and only the counter can see it fetched.
@@ -181,7 +186,24 @@ test('with the CSP off, the counter catches requests planted in the page and in 
   expect(counted.paths).toContain('foreign:POST /planted-post-from-the-page');
   expect(counted.paths).toContain('POST /clean/planted-post-from-the-worker');
   expect(posted).toContain('only reads');
+  expect(nulled).toContain('only reads');
   expect(counted.paths).not.toContain('POST /clean/repo/synapse_web/play.py');
+  // The one request to the listed file is the plain GET above; no other method reached it.
+  expect(counted.paths.filter((p) => p.endsWith(' /clean/repo/synapse_web/play.py'))).toEqual([]);
+});
+
+test('the results sentence agrees with the table: a tie is a tie, and a win is strict', async ({ page }) => {
+  // CodeRabbit on #166: a visitor who tied the better store was told they lost less than both.
+  // The sentence compares the cents the table shows, so 10.004 against 10 is a tie there too.
+  await page.goto(`http://127.0.0.1:${STRICT.site}/clean/play/`);
+  const said = await page.evaluate(async () => {
+    const { summary } = await import('./summary.mjs');
+    return [summary(10, 10, 12), summary(10.004, 12, 10), summary(9.99, 10, 12), summary(10.5, 10, 12)];
+  });
+  expect(said[0]).toBe('You lost as much money as the better of the strong rule and SYNAPSE on these six products.');
+  expect(said[1]).toBe(said[0]);
+  expect(said[2]).toBe('You lost less money than both the strong rule and SYNAPSE on these six products.');
+  expect(said[3]).toBe('You lost 0.50 more than the better of the two on these six products.');
 });
 
 test('with the CSP on, requests planted to another origin are refused, from the page and the worker', async ({ page }) => {
