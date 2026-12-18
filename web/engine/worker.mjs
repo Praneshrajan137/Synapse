@@ -35,6 +35,10 @@ function guardFetches() {
   };
 }
 
+// The pages that import the stamped beacon verifier: the contest's rehearsal and the proof page,
+// which verifies the confirmatory round's signature (truth session 8, G).
+const VERIFYING = new Set(['contest', 'proof']);
+
 async function boot(group) {
   const t0 = performance.now();
   const marks = {};
@@ -53,7 +57,7 @@ async function boot(group) {
     (done, total) => post({ type: 'progress', text: `Checked ${done} of ${total} files against the manifest` }),
   );
   files = checked.files;
-  if (group === 'contest') {
+  if (VERIFYING.has(group)) {
     // The page imports the beacon verifier's noble modules itself, and WebKit does not hold an
     // import map to its integrity (truth session 8, F-76). So the worker fetches each of them
     // first, with the lock's SRI hash, which every engine enforces on fetch: a changed one is
@@ -135,12 +139,14 @@ async function budget() {
   return { result: JSON.parse(out), heap_bytes: pyodide._module.HEAP8.buffer.byteLength, resources };
 }
 
-// Stages D and E: one game of Play (synapse_web/play.py) and the contest's reveal
-// (synapse_web/contest.py), entirely in this worker. No fetch happens here: everything they need
-// was loaded and checked at boot. Each module answers only the actions listed for it.
+// Stages D and E and G: one game of Play (synapse_web/play.py), the contest's reveal
+// (synapse_web/contest.py) and the confirmatory map rebuilt (synapse_web/proofmap.py), entirely in
+// this worker. No fetch happens here: everything they need was loaded and checked at boot. Each
+// module answers only the actions listed for it.
 const ACTIONS = {
   play: new Set(['new', 'submit', 'results']),
   contest: new Set(['rehearsal', 'check']),
+  proofmap: new Set(['head', 'map']),
 };
 async function handle(module, action, payload) {
   if (!Object.hasOwn(ACTIONS, module) || !ACTIONS[module].has(action)) {
@@ -158,7 +164,7 @@ self.onmessage = async (event) => {
     if (type === 'boot') post({ id, type: 'ready', ...(await boot(event.data.group)) });
     else if (type === 'parity') post({ id, type: 'parity', ...(await parity(event.data.checks)) });
     else if (type === 'budget') post({ id, type: 'budget', ...(await budget()) });
-    else if (type === 'play' || type === 'contest') post({ id, type, ...(await handle(type, event.data.action, event.data.payload)) });
+    else if (Object.hasOwn(ACTIONS, type)) post({ id, type, ...(await handle(type, event.data.action, event.data.payload)) });
     else throw new Error(`unknown request ${type}`);
   } catch (err) {
     const message = String(err?.message ?? err);

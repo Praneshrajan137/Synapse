@@ -30,12 +30,21 @@ implementations check each other.
   manifest rebuilt: the page computes, and the comparison must report that value;
 * ``memory``: ``synapse_web/boot.py`` adds a name to a frozen module before the run-time check,
   the manifest rebuilt: the check must refuse.
+* ``proof-part``: one raw part of the confirmatory attempt, SYNAPSE's cost on its first replicate
+  one unit in the last place higher, the manifest rebuilt: the proof page must refuse the committed
+  results as not that part's own, and render no file of the map;
+* ``proof-map``: the committed ``MAP.md`` saying C1 fails on W, the manifest rebuilt: the proof
+  page's rebuild must differ from that file, and from no other;
+* ``proof-blind``: ``docs/truth/proof/sentences.json``, which the blind words' sums seal and which
+  does not change by design, one byte longer, the manifest rebuilt: the page must refuse it by
+  that list, as it shows the two files that do change by design (F-86).
 """
 
 from __future__ import annotations
 
 import argparse
 import base64
+import gzip
 import hashlib
 import json
 import shutil
@@ -82,6 +91,9 @@ PLANTS: Final[tuple[str, ...]] = (
     "contest-statistic",
     "verifier",
     "noble",
+    "proof-part",
+    "proof-map",
+    "proof-blind",
 )
 #: The third-party pins; a build reads them from the commit it builds, never the working tree.
 LOCK_PATH: Final[str] = "web/vendor.lock.json"
@@ -91,6 +103,13 @@ PLANTED_WHEEL: Final[str] = "vendor/wheels/numpy-0.0.0-planted.whl"
 CONTEST_ROUND: Final[str] = "tests/beacon/fixtures/quicknet-round-34052212.json"
 CONTEST_REFERENCE: Final[str] = "web/contest/native.json"
 VERIFIER: Final[str] = "scripts/beacon/confirm_core.mjs"
+#: What the confirmatory map is drawn from: the attempt's parts, results and checker's report
+#: (truth session 8, G). A build reads the inputs from the commit it builds.
+MAP_INPUTS: Final[str] = "docs/truth/proof/map-inputs.json"
+MAP_OUT: Final[str] = "docs/truth/proof/map"
+#: The attempt's part the ``proof-part`` plant changes, and the map file ``proof-map`` changes.
+ATTEMPT_PART: Final[str] = "docs/truth/confirm/archive/48728451916/parts/part-W-L-0of10.json.gz"
+MAP_FILE: Final[str] = f"{MAP_OUT}/MAP.md"
 
 
 class AssembleError(RuntimeError):
@@ -232,7 +251,52 @@ def page_groups(rev: str) -> dict[str, list[str]]:
         CONTEST_REFERENCE,
         "synapse_beacon/__init__.py",
     }
-    return {"parity": sorted(parity), "store": sorted(store), "contest": sorted(contest)}
+    # The confirmatory attempt's map, rebuilt in the browser (truth session 8, G): what the map's
+    # build reads, measured with an audit hook on open (S8-M-36) and held to it by
+    # tests/web/test_proofmap.py. The challengers' folders are whole: the runner's check of the
+    # parts hashes every source file in them (scripts.challengers.measure.code_digest), so a file
+    # left out would change the digest. The boot checks read the kernel's tree and freeze W's
+    # files, as on every page; deviation 1's listed files are hashed by its run-time check. The
+    # page verifies the round's signature with the stamped verifier, as the contest page does.
+    inputs = json.loads(read_blobs(rev, [MAP_INPUTS])[MAP_INPUTS])
+    attempt = {
+        *ls_files(rev, str(inputs["parts"])),
+        *ls_files(rev, str(inputs["results"])),
+        str(inputs["report"]),
+        # Sealed in the blind words' sums before the round; the page binds the inputs to it (F-86).
+        f"docs/truth/confirm/attempts/{inputs['nonce']}.json",
+    }
+    proof = {
+        *ls_files(rev, KERNEL),
+        *ls_files(rev, "synapse_web"),
+        *ls_files(rev, "scripts/proof_map"),
+        *ls_files(rev, "scripts/confirm"),
+        *ls_files(rev, "scripts/challengers"),
+        *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-W"),
+        *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-D1"),
+        *SEALED,
+        *(
+            f"docs/truth/composition/{name}-{world}.json"
+            for name in ("dry-run", "params")
+            for world in ("W", "W-d1")
+        ),
+        "docs/truth/composition/power.json",
+        "docs/truth/world/incumbent-report.json",
+        "docs/truth/world/incumbent-report-d1.json",
+        MAP_INPUTS,
+        "docs/truth/proof/sentences.json",
+        "docs/truth/proof/PROOF.template.md",
+        *ls_files(rev, MAP_OUT),
+        *attempt,
+        VERIFIER,
+        "synapse_beacon/__init__.py",
+    }
+    return {
+        "parity": sorted(parity),
+        "store": sorted(store),
+        "contest": sorted(contest),
+        "proof": sorted(proof),
+    }
 
 
 def _sri(data: bytes) -> str:
@@ -342,6 +406,22 @@ def _plant_contest_statistic(data: bytes) -> bytes:
     )
 
 
+def _plant_proof_part(data: bytes) -> bytes:
+    """The attempt's part, SYNAPSE's cost on the part's first replicate one unit in the last place
+    higher, recompressed. Nothing else in the part changes, so the committed results beside it are
+    no longer its own: they differ from it at that cost."""
+    raw = gzip.decompress(data)
+    cost = json.loads(raw)["rows"]["L"][0]["synapse"]["cost"]
+    if not isinstance(cost, float) or not 0.0 < cost < float("inf"):
+        raise AssembleError(f"plant: the part's first cost {cost!r} is not a positive float")
+    # For a positive finite double, the next larger one is the next bit pattern.
+    (bits,) = struct.unpack("<Q", struct.pack("<d", cost))
+    (changed,) = struct.unpack("<d", struct.pack("<Q", bits + 1))
+    old = f'"synapse":{{"cell":"L","cost":{cost!r},'.encode()
+    new = f'"synapse":{{"cell":"L","cost":{changed!r},'.encode()
+    return gzip.compress(_replace_once(raw, old, new, ATTEMPT_PART), mtime=0)
+
+
 CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
     "frozen": (
         "synapse_kernel/release/objective.py",
@@ -390,6 +470,12 @@ CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
             "synapse_contest/run.py",
         ),
     ),
+    "proof-part": (ATTEMPT_PART, _plant_proof_part),
+    "proof-map": (
+        MAP_FILE,
+        lambda d: _replace_once(d, b"C1 holds on W:", b"C1 fails on W:", MAP_FILE),
+    ),
+    "proof-blind": ("docs/truth/proof/sentences.json", lambda d: d + b"\n"),
 }
 
 

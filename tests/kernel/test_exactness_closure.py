@@ -68,6 +68,14 @@ ENTRIES: Final[tuple[str, ...]] = (
     # The contest's native command verifies its round with the beacon verifier (a deferred import
     # in synapse_contest.run; truth session 8, S8-D-06). Every import new code can make is scanned.
     "synapse_beacon",
+    # The proof page rebuilds the confirmatory map in the browser (truth session 8, G): the map's
+    # build and the frozen runner's analysis, reached through synapse_web.proofmap, which imports
+    # both inside its functions (deferred imports, as the frozen recompute does), so both are named.
+    "synapse_web.proofmap",
+    "scripts.proof_map.__main__",
+    "scripts.confirm.run",
+    # The runner's check of the parts imports the challengers' code digest inside check_parts.
+    "scripts.challengers.measure",
 )
 #: Trees scanned whole, whether or not an entry imports every module in them.
 TREES: Final[tuple[str, ...]] = ("synapse_kernel/challengers", "synapse_kernel/proof")
@@ -118,6 +126,13 @@ TRANSCENDENTAL: Final[frozenset[str]] = frozenset(
     }
 )
 NUMERIC_MODULES: Final[frozenset[str]] = frozenset({"math", "cmath", "np", "numpy"})
+#: numpy's operations that hand their work to BLAS or LAPACK (truth session 8, F-84). Pyodide's
+#: numpy is built without either and falls back to numpy's own loops, while the laptop's wheel
+#: calls OpenBLAS, which sums in its own order, with fused multiply-adds, by CPU: the same call can
+#: differ in the last bit between the two. Measured absent from every scanned module (S8-M-37).
+BLAS: Final[frozenset[str]] = frozenset(
+    {"dot", "vdot", "inner", "matmul", "tensordot", "einsum", "einsum_path", "linalg"}
+)
 FORBIDDEN_MODULES: Final[frozenset[str]] = frozenset(
     {"random", "secrets", "statistics", "numpy.random"}
 )
@@ -125,8 +140,42 @@ EXACT_TYPES: Final[frozenset[str]] = frozenset({"Decimal", "Fraction"})
 
 #: Frozen sites that offend in form but not in fact: ``(path, line) -> (exact text, reason)``.
 #: Measured on ``main`` at ``2bae2aa`` (truth session 8): these seven are every offence in the
-#: scanned set, and every one is frozen (freeze W or freeze C).
+#: scanned set, and every one is frozen (freeze W or freeze C). The proof page (G) brought the
+#: frozen runner's analysis into the scanned set, and with it the three ``run.py`` sites, measured
+#: on ``main`` at ``d2bd820``; each sums integers, as every committed part stores them. The runner's
+#: check of the parts imports ``scripts.challengers.measure`` for its code digest alone, so that
+#: module is scanned too: its three sites lie in functions the map never calls, which
+#: ``tests/web/test_proofmap.py`` traces.
 ALLOWED: Final[dict[tuple[str, int], tuple[str, str]]] = {
+    ("scripts/challengers/measure.py", 38): (
+        "import statistics",
+        "in the challengers' measurement on development seeds, which the map never runs: the map "
+        "calls only code_digest from this module, traced in tests/web/test_proofmap.py",
+    ),
+    ("scripts/challengers/measure.py", 290): (
+        'clipped = sum(r["report"]["clipped"] for r in rows)',
+        "in the challengers' measurement on development seeds, which the map never runs: the map "
+        "calls only code_digest from this module, traced in tests/web/test_proofmap.py",
+    ),
+    ("scripts/challengers/measure.py", 291): (
+        'decisions = sum(r["report"]["decisions"] for r in rows)',
+        "in the challengers' measurement on development seeds, which the map never runs: the map "
+        "calls only code_digest from this module, traced in tests/web/test_proofmap.py",
+    ),
+    ("scripts/confirm/run.py", 703): (
+        'clipped=sum(rep["clipped"][0][k] for rep in reports for k in challenger),',
+        "a sum of integers, the challengers' clipped counts as each part stores them: exact; "
+        "asserted below for every committed part",
+    ),
+    ("scripts/confirm/run.py", 704): (
+        'decisions=sum(rep["decided"][0][k] for rep in reports for k in challenger),',
+        "a sum of integers, the challengers' decision counts as each part stores them: exact; "
+        "asserted below for every committed part",
+    ),
+    ("scripts/confirm/run.py", 728): (
+        '"replicates": sum(len(rows) for rows in part["rows"].values()),',
+        "a sum of integers (lengths): exact",
+    ),
     ("synapse_kernel/challengers/surge.py", 98): (
         "ITEM_CAP: Final[float] = 2.0**256",
         "an exact power of two, folded when compiled; equals math.ldexp(1.0, 256), asserted below",
@@ -270,25 +319,40 @@ def scan(source: str, path: str) -> list[Offence]:
                 add(node, "numpy.random")
             elif len(chain) == 2 and chain[0] in ("builtins", "__builtins__") and chain[1] == "sum":
                 add(node, "built-in sum()")
+            # An array's own method (a.dot(b)) reaches BLAS as numpy's function does, so these
+            # names are refused on any base; only ``inner``, a common word, needs a numeric one.
+            elif node.attr in BLAS and (node.attr != "inner" or _base_name(node) in numeric):
+                add(node, f"BLAS {'.'.join(chain) or node.attr}")
         elif isinstance(node, ast.Import):
             for alias in node.names:
                 if alias.name in FORBIDDEN_MODULES:
                     add(node, f"import {alias.name}")
+                elif alias.name == "numpy.linalg" or alias.name.startswith("numpy.linalg."):
+                    add(node, f"BLAS import {alias.name}")
         elif isinstance(node, ast.ImportFrom):
             module = node.module or ""
             if module in FORBIDDEN_MODULES:
                 add(node, f"from {module}")
             elif module == "builtins" and any(a.name == "sum" for a in node.names):
                 add(node, "built-in sum()")
+            elif module == "numpy.linalg" or module.startswith("numpy.linalg."):
+                add(node, f"BLAS from {module}")
             elif module in {"math", "cmath", "numpy"}:
                 if any(a.name == "*" for a in node.names):
                     add(node, f"from {module} import * (hides which functions are called)")
                 bad = [a.name for a in node.names if a.name in TRANSCENDENTAL | {"random"}]
                 if bad:
                     add(node, f"from {module} import {', '.join(bad)}")
+                blas = [a.name for a in node.names if module == "numpy" and a.name in BLAS]
+                if blas:
+                    add(node, f"BLAS from numpy import {', '.join(blas)}")
+            elif module == "operator" and any(a.name in {"matmul", "imatmul"} for a in node.names):
+                add(node, "BLAS from operator import matmul")
         elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
             if not _exact_power(node):
                 add(node, "** (libm pow on a float)")
+        elif isinstance(node, ast.BinOp | ast.AugAssign) and isinstance(node.op, ast.MatMult):
+            add(node, "BLAS @ (a matrix product)")
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
             if node.func.id == "pow" and _pow_is_two_argument(node):
                 add(node, "built-in pow() (libm on floats)")
@@ -673,6 +737,29 @@ def test_the_composition_never_reaches_the_sentinels_libm_branch() -> None:
         assert sentinel.inverse_normal(p).hex() == z
 
 
+def test_the_runners_summed_counts_are_integers_in_every_committed_part() -> None:
+    """``run.py`` lines 703 and 704 sum the counts each part's report stores. A sum of integers is
+    exact under every CPython; a float among them would be summed with compensation from 3.12 on
+    (the browser runs 3.14), so every committed part, the attempt's and the dry run's, is read."""
+    from scripts.proof_map.recompute import load_parts
+
+    folders = (
+        "docs/truth/confirm/archive/48728451916/parts",
+        "docs/truth/confirm/rehearsals/archive/46677876666/parts",
+    )
+    for folder in folders:
+        counted = 0
+        for part in load_parts(ROOT / folder):
+            for rows in part["rows"].values():
+                for row in rows:
+                    report = row["synapse"]["report"]
+                    for key in ("clipped", "decided"):
+                        values = report[key][0]
+                        assert all(type(v) is int for v in values), (folder, key, values)
+                        counted += len(values)
+        assert counted == 8000, (folder, counted)
+
+
 # -- the guard can fail ---------------------------------------------------------------------------
 
 
@@ -700,6 +787,40 @@ def test_each_forbidden_construct_is_seen_when_planted() -> None:
     assert "built-in sum()" in kinds
     assert "** (libm pow on a float)" in kinds
     assert "built-in pow() (libm on floats)" in kinds
+
+
+def test_each_blas_backed_operation_is_seen_when_planted() -> None:
+    """F-84: every form that reaches BLAS or LAPACK is refused; numpy's exact elementwise forms
+    are not."""
+    cases = {
+        "c = a @ b\n": "BLAS @ (a matrix product)",
+        "a @= b\n": "BLAS @ (a matrix product)",
+        "import numpy as np\nc = np.dot(a, b)\n": "BLAS np.dot",
+        "c = a.dot(b)\n": "BLAS a.dot",
+        "import numpy as np\nc = np.vdot(a, b)\n": "BLAS np.vdot",
+        "import numpy as np\nc = np.inner(a, b)\n": "BLAS np.inner",
+        "import numpy as np\nc = np.matmul(a, b)\n": "BLAS np.matmul",
+        "import numpy as np\nc = np.tensordot(a, b)\n": "BLAS np.tensordot",
+        "import numpy as np\nc = np.einsum('i,i', a, b)\n": "BLAS np.einsum",
+        "import numpy as np\nc = np.linalg.solve(a, b)\n": "BLAS np.linalg",
+        "import numpy.linalg\n": "BLAS import numpy.linalg",
+        "from numpy.linalg import solve\n": "BLAS from numpy.linalg",
+        "from numpy import dot, matmul\n": "BLAS from numpy import dot, matmul",
+        "from operator import matmul\n": "BLAS from operator import matmul",
+        "import operator\nc = operator.matmul(a, b)\n": "BLAS operator.matmul",
+    }
+    for source, kind in cases.items():
+        kinds = [o.kind for o in scan(source, "planted.py")]
+        assert kind in kinds, (source, kinds)
+    exact = (
+        "import numpy as np\n"
+        "c = a * b\n"
+        "d = np.multiply.outer(a, b)\n"
+        "e = np.add(a, b)\n"
+        "inner = 3\n"
+        "f = self.inner\n"
+    )
+    assert scan(exact, "exact.py") == []
 
 
 def test_the_built_in_sum_is_seen_wherever_it_is_named() -> None:

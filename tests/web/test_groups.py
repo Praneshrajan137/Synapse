@@ -24,6 +24,7 @@ ENTRIES: dict[str, tuple[str, ...]] = {
     "parity": ("synapse_web/parity.py",),
     "store": ("synapse_web/budget.py", "synapse_web/play.py"),
     "contest": ("synapse_web/contest.py",),
+    "proof": ("synapse_web/proofmap.py",),
 }
 
 

@@ -40,6 +40,7 @@ export function startEngine({ group, onProgress = () => {}, onProvenance = () =>
     budget: () => call('budget'),
     play: (action, payload) => call('play', { action, payload }),
     contest: (action, payload) => call('contest', { action, payload }),
+    proofmap: (action, payload) => call('proofmap', { action, payload }),
     terminate: () => worker.terminate(),
   };
 }
