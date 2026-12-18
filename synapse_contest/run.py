@@ -186,6 +186,11 @@ def checked_round(round_doc: Mapping[str, Any]) -> tuple[int, bytes]:
         number, signature = int(round_doc["round"]), str(round_doc["signature"])
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError(f"not a drand round: {error!r}") from error
+    # A round signs its number as 8 unsigned bytes, and quicknet's first is 1: outside that range
+    # the verifier's encoding would raise OverflowError, past this function's contract and the
+    # command's refusal (CodeRabbit on #164).
+    if not 1 <= number < 2**64:
+        raise ValueError(f"not a drand round: round {number} is not between 1 and 2**64 - 1")
     if not verify(number, signature):
         raise ValueError(f"round {number}'s signature does not verify against quicknet's key")
     return number, bytes.fromhex(signature)
