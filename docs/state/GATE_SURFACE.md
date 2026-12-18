@@ -34,13 +34,13 @@ the same pair.
 
 ## Summary
 
-Parsed 28 workflow file(s), 87 job(s), 577 step(s).
+Parsed 28 workflow file(s), 88 job(s), 582 step(s).
 
 | Trigger | Jobs executing | Jobs conditional | Jobs NOT EXECUTED | Steps blocking | Steps advisory | Steps conditional |
 |---|---|---|---|---|---|---|
-| push:main | 6 | 44 | 37 | 44 | 0 | 261 |
-| pull_request | 19 | 46 | 22 | 120 | 4 | 282 |
-| tag:v* | 3 | 3 | 81 | 18 | 0 | 29 |
+| push:main | 6 | 45 | 37 | 44 | 0 | 266 |
+| pull_request | 19 | 47 | 22 | 120 | 4 | 287 |
+| tag:v* | 3 | 3 | 82 | 18 | 0 | 29 |
 
 ## Job selection
 
@@ -99,8 +99,9 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/integration.yml::integration-e2e | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/integration.yml::audit-chain-tamper | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/integration.yml::real-stack-run | NOT EXECUTED | workflow on: has no push trigger |
-| push:main | .github/workflows/kernel.yml::light | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, scripts/kernel/**, scripts/challengers/**, +6 more) |
-| push:main | .github/workflows/kernel.yml::parity | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, scripts/kernel/**, scripts/challengers/**, +6 more) |
+| push:main | .github/workflows/kernel.yml::light | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +8 more) |
+| push:main | .github/workflows/kernel.yml::contest | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +8 more) |
+| push:main | .github/workflows/kernel.yml::parity | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +8 more) |
 | push:main | .github/workflows/live-truth.yml::watchdog | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/mutation.yml::mutation | NOT EXECUTED | if: false in push:main |
 | push:main | .github/workflows/mutation.yml::mutation-fast-plan | CONDITIONAL | path-filtered (paths: agents/*/training/rewards.py, orchestrator/guardrails/rules.py, orchestrator/audit/logger.py, packages/synapse_common/audit_chain.py, +1 more) |
@@ -186,8 +187,9 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/integration.yml::integration-e2e | EXECUTES | - |
 | pull_request | .github/workflows/integration.yml::audit-chain-tamper | EXECUTES | - |
 | pull_request | .github/workflows/integration.yml::real-stack-run | NOT EXECUTED | if: false in pull_request |
-| pull_request | .github/workflows/kernel.yml::light | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, scripts/kernel/**, scripts/challengers/**, +6 more) |
-| pull_request | .github/workflows/kernel.yml::parity | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, scripts/kernel/**, scripts/challengers/**, +6 more) |
+| pull_request | .github/workflows/kernel.yml::light | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +8 more) |
+| pull_request | .github/workflows/kernel.yml::contest | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +8 more) |
+| pull_request | .github/workflows/kernel.yml::parity | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +8 more) |
 | pull_request | .github/workflows/live-truth.yml::watchdog | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/mutation.yml::mutation | NOT EXECUTED | if: false in pull_request |
 | pull_request | .github/workflows/mutation.yml::mutation-fast-plan | CONDITIONAL | path-filtered (paths: agents/*/training/rewards.py, orchestrator/guardrails/rules.py, orchestrator/audit/logger.py, packages/synapse_common/audit_chain.py, +1 more) |
@@ -274,6 +276,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | tag:v* | .github/workflows/integration.yml::audit-chain-tamper | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/integration.yml::real-stack-run | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/kernel.yml::light | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/kernel.yml::contest | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/kernel.yml::parity | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/live-truth.yml::watchdog | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/mutation.yml::mutation | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
@@ -522,6 +525,11 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/kernel.yml::light | Kernel tests without the repository's dependencies | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/kernel.yml::light | Lint and strict typing of the kernel | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/kernel.yml::light | Time the release world on this runner | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/kernel.yml::contest | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/kernel.yml::contest | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/kernel.yml::contest | Install the kernel's dependencies, the beacon verifier and the test runner, nothing else | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/kernel.yml::contest | The contest's days equal the frozen engine's, and it makes every output the sealed texts name | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/kernel.yml::contest | Lint and strict typing of the contest program | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/kernel.yml::parity | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/kernel.yml::parity | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/kernel.yml::parity | Install dependencies | CONDITIONAL | conditional - blocking |
@@ -903,6 +911,11 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/kernel.yml::light | Kernel tests without the repository's dependencies | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/kernel.yml::light | Lint and strict typing of the kernel | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/kernel.yml::light | Time the release world on this runner | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/kernel.yml::contest | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/kernel.yml::contest | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/kernel.yml::contest | Install the kernel's dependencies, the beacon verifier and the test runner, nothing else | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/kernel.yml::contest | The contest's days equal the frozen engine's, and it makes every output the sealed texts name | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/kernel.yml::contest | Lint and strict typing of the contest program | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/kernel.yml::parity | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/kernel.yml::parity | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/kernel.yml::parity | Install dependencies | CONDITIONAL | conditional - blocking |
@@ -1177,6 +1190,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | tag:v* | .github/workflows/integration.yml::audit-chain-tamper | - | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/integration.yml::real-stack-run | - | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/kernel.yml::light | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/kernel.yml::contest | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/kernel.yml::parity | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/live-truth.yml::watchdog | - | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/mutation.yml::mutation | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
