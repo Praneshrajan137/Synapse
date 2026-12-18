@@ -119,6 +119,17 @@ carry their label by convention, as in session 7:
     - Play, the contest check and G land in that order, each synced with `main`;
     - then the close.
 
+- **2026-12-18, 15:35Z. #164 is merged; Play's review is answered; G's branch found and fixed F-88.**
+  - #164 merged at 14:42:38Z as `6012d7b` (S8-M-40).
+  - **Play (#166).** CodeRabbit's three findings held, and each was fixed after a test that failed first. Its
+    second review asked for canonical JSON in the tests and a lowercase title, and both are done (S8-M-44). Its
+    head is `e14c6b1`, and its CI is running.
+  - The contest check and G each have Play merged in, as `cf5d4c3` and `42eb65e`.
+  - **F-88.** Play's advice copies the incumbent, and Python then caches `__slotnames__` on its class. So the
+    run-time check refused a clean kernel when it ran again after Play in the same process. It is fixed on G's
+    branch (`ff61791`), and E-TP-45 records the trap.
+  - Next: Play merges once green; then the contest check, G and the close.
+
 ## Decisions of this session
 
 - **S8-D-00 (2026-12-12, 06:51Z). The gate, approved through plan mode.**
@@ -1397,6 +1408,148 @@ carry their label by convention, as in session 7:
     complete. The claim that they adapt BCa to dependent data stays reported, from a search snippet.
   - **This changes no wording.** `synapse_contest/statistic.py` already says only that section 7's BCa
     "assumes independent values". It does not say BCa cannot work for dependent data.
+
+- **S8-M-44 Play's review: CodeRabbit's three findings, each held, each shown failing first (measured
+  2026-12-18).**
+  - **The review.** CodeRabbit reviewed #166 at `cc1638b` at 14:56:49Z (reported), with three Minor findings.
+    Each was checked in the code before anything changed, and each held:
+    1. **A quantity was truncated before it was checked.** `play.handle` converted each quantity with `int()`
+       before `Game.submit` saw it, so 2.5 was recorded as 2 and `true` as 1 on the worker's path. The
+       documented `ValueError` never fired there.
+    2. **A null method passed the GET-only guard.** The engine's fetch guard read `init.method ?? 'GET'`, so a
+       null method counted as absent, while fetch sends it as the method "null".
+    3. **A tie read as a win.** A visitor who tied the better store was told "You lost less money than both".
+  - **The tests came first,** in `73b7b0e`, with the sites built from that commit:
+    - natively, `handle` was driven with 2.5, true, "3", null, NaN and Infinity, and failed with "DID NOT
+      RAISE";
+    - in Chromium, the planted null-method fetch of a listed file was **sent** ("Received string: "sent"");
+    - the summary test failed, because the module did not exist yet. In Node, the old rule called
+      (10, 10, 12) a win and (10.004, 12, 10) "0.00 more", against a table that shows 10.00 and 10.00.
+  - **The fixes,** in `b0cd691`:
+    - `handle` passes each quantity through unchanged, and `submit` refuses anything but a whole number from 0
+      to 10,000;
+    - the guard treats only an absent method as GET, and handles a null `init`;
+    - `web/play/summary.mjs` compares the cents the table shows.
+  - **After the fixes, measured at `b0cd691`.**
+    - In the browser, every test on the branch passed, 51 of 51, in Chromium 160, Firefox 162 and WebKit 27.2:
+      the budget, parity and Play. The run took 10.3 min, 15:03:48 to 15:14:08Z, on port 8901.
+    - Natively, `tests/web` and the guard passed 59 and skipped 2.
+  - **The threads.** Each was answered with its evidence and resolved, and a PR comment summed up the fixes.
+  - **CodeRabbit's second review** (15:22:34Z, on `b0cd691`) opened no thread. Its body asked for two things:
+    - **The repository's canonical JSON in the new tests.** Held, against CLAUDE.md's rule for all JSON. In
+      `e14c6b1`, all four calls go through one helper, and NaN and infinity stay allowed because the tests send
+      them on purpose. The same commit types the test log's two lists. `mypy --strict` had found two errors
+      there, both already present before the change. It is now clean on `synapse_web` and `tests/web`.
+    - **A lowercase title.** Its pre-merge "Title Convention" check failed on "Play - run the store yourself".
+      The title became "run the store yourself in Play, ...", which keeps Play's capital as a name.
+- **F-88 Copying an object of a frozen class made the run-time check refuse a clean kernel (measured
+  2026-12-18).**
+  - **What failed.** On G's branch, after it merged Play, `tests/web` and the guard had 1 failed, 83 passed and 2
+    skipped. `test_proofmap.py`'s refusal test failed with "synapse_kernel.release.incumbent.Incumbent.__slotnames__
+    was added in memory after import".
+  - **The cause, measured.**
+    - Copying or pickling an object makes `copyreg._slotnames` cache its class's slot names in `__slotnames__`. On
+      a class with no slots the cache is an empty list (CPython 3.11.15).
+    - Play's advice deep-copies the incumbent (`play.snapshot`). One `Game.state()` added two caches:
+      `Incumbent.__slotnames__` and `IncumbentTables.__slotnames__`.
+    - In a fresh `-I` interpreter, one `copy.deepcopy(object.__new__(Incumbent))` reproduces it.
+    - Freeze W's run-time check lists every member of every frozen class, dunders included, so the cache reads as
+      a binding added after import. The frozen `integrity.assert_frozen` refuses it on 3.11 too.
+  - **Why it stayed hidden.**
+    - In the browser, each page has a worker of its own, and Play's runs the check only at boot, before anything
+      is copied.
+    - Natively, pytest runs `test_parity.py` before `test_play.py`, in alphabetical order. So no re-check followed
+      Play until G's `test_proofmap.py`.
+  - **The fix (G's branch, `ff61791`).**
+    - `synapse_web.frozen` accepts an added `__slotnames__` only when it is a list of plain `str`, equal to what
+      `copyreg` computes for that class by its own walk. Anything else is refused.
+    - `integrity.py` is frozen and unchanged.
+  - **The tests, each shown failing first:**
+    - the real cache is accepted (this failed against the old check);
+    - four planted values are refused;
+    - `slot_names` equals `copyreg._slotnames` on five shapes of `__slots__`, and does not write the cache;
+    - a `str` subclass that lies about equality is refused (this failed with the `str` guard removed).
+
+    Then `tests/web` and the guard passed 91 and skipped 2. CLAUDE.md gains E-TP-45.
+  - **Why it matters.** A check that refuses a clean kernel teaches people to ignore its refusals. Accepting the
+    cache by name alone would let any value through under that name. A cache equal to what Python computes leaves
+    the kernel behaving as it did without one (inferred: `copyreg` returns the cached list in place of computing
+    the same one).
+
+### Research (Q6, 2026-12-18): what it found
+
+One general-purpose subagent, read-only and capped at 40 web calls (it used 40), wrote a dated, labelled file in
+the session scratchpad. That file is not durable, so what matters is kept here. In this subsection **reported**
+means the subagent opened the page; a snippet is labelled. The claims a verdict rests on were opened by the main
+session (S8-M-43, **checked**).
+
+- **Parity's reference points (P32).**
+  - **Box2D v3:** one scenario, two values per run, compared across MSVC, Clang and GCC on x64 and ARM in CI on
+    every pull request. No table of results is published (checked, S8-M-43).
+  - **Random123:** identity is claimed for the integer output of a (counter, key) pair only, checked by
+    known-answer tests on each platform. Its float conversions are outside the claim (reported, the library's
+    docs, version 1.09).
+  - **JAX:** a table ticks "identical across CPU/GPU/TPU" for Threefry and Philox, and names no demonstration
+    (reported, `jax.random`'s docs).
+  - **Reproducible builds:** identity for the same declared toolchain, with the environment perturbed. Debian's
+    pairs share the architecture and the CPU type (reported, reproducible-builds.org and Debian's test pages,
+    the latter updated 2026-12-18).
+  - **So** SYNAPSE's parity is Box2D's kind of claim. It hashes more scenarios and publishes its digests, and it
+    covers one instruction set (inferred).
+- **Offline Pyodide, for session 9.**
+  - **Self-hosting:** the core files and `pyodide-lock.json`, plus the wheels used. Any host with the WebAssembly
+    MIME type and CORS headers works (reported, pyodide.org's deploy page).
+  - **Wheel integrity:** `loadPackage`'s `checkIntegrity` defaults to true and checks the lock's sha256
+    (reported, the JS API page).
+  - **SRI's reach:** `<script>`, `modulepreload` and `fetch()`'s `integrity` option (reported, MDN, modified
+    2026-04-14). caniuse lists import-map integrity for Chrome 127+, Firefox 138+ and Safari 18.0+ (reported,
+    usage data of November 2026). Session 8 measured that WebKit 27.2, as Playwright ships it, does not enforce
+    import-map integrity (F-76).
+  - **Service workers:** inside one, a `fetch()` with an integrity option fails unless the hashes match
+    (reported, F. Braun, 2017-03-25). Whether a page's SRI is checked again against a response its service worker
+    supplies from its cache is **unknown**. The Fetch standard's main fetch and WPT's SRI tests would settle it.
+    A design that does not depend on the answer is to hash every cached file in the page's own code before using
+    it (inferred).
+  - **Compiled WebAssembly:** V8 caches it only after streaming compilation, for modules of at least 128 kB,
+    keyed by URL (reported, v8.dev, 2019-06-17).
+- **Numerics.**
+  - **No BLAS in the browser:** Pyodide's NumPy recipe on `pyodide-recipes`' `main` builds with
+    `-Dallow-noblas=true` and sets no `-msimd128` (reported). Its cross file was not read, and `main` may differ
+    from 314.0.8's build. Native NumPy links a BLAS, so `@`, `dot` and `linalg` can differ between the two by
+    construction. F-84's rule in the guard refuses them.
+  - **WebAssembly:** it allows nondeterminism only in a few listed places, NaN bits and relaxed SIMD among them
+    (reported, its design repository's `Nondeterminism.md`). So engines that run the same binary are expected to
+    agree. Agreement with native code is the stronger evidence.
+  - **libm:** exp, log, pow and sin differ below one ulp among glibc 2.44, musl 1.2.6 and Microsoft's library
+    (reported, Gladman, Innocente, Mather, Ozaki and Zimmermann, August 2026, Table 3, read from the PDF's text
+    layer). Keeping libm out of the decision path is what makes parity possible (inferred).
+- **Play's science (P36).**
+  - **Pull to center:** players order toward mean demand, so a tuned rule should usually win (snippets:
+    Schweitzer and Cachon 2000, Management Science 46(3); Bostian, Holt and Smith 2008, MSOM 10(4)).
+  - **Algorithm aversion:** seeing an algorithm err lowers trust in it (snippet: Dietvorst, Simmons and Massey
+    2015, JEP: General 144(1)). So Play reports the rule's errors and the player's in the same way.
+  - **The 2020 *Decision Support Systems* study is found:** Feng and Gao, "Is optimal recommendation the best? A
+    laboratory investigation under the newsvendor problem", DSS 131 (2020) 113251. Showing the optimal order
+    reduces the pull to center but does not remove it (snippet).
+  - **Humans with algorithms, not against a rule:** the three arXiv papers read at the gate (2209.01874,
+    2607.00420 and 2602.12631) all study the first. So Play is a baseline for the player, not evidence about
+    collaboration (inferred).
+- **Commit and reveal, as practised.**
+  - **drand's quicknet:** its launch post (2023-10-16) gives the chain hash, genesis 1692803367, a 3-second
+    period and the scheme `bls-unchained-g1-rfc9380` (reported).
+  - **NIST's beacon** signs and hash-chains its pulses (reported).
+  - **Colorado's risk-limiting audits** set their seed by rolling 20 ten-sided dice at a public meeting
+    (snippet).
+  - **What a reader must check:** that the commitment precedes the round, that the signature verifies, that the
+    seed follows from it, and that the digests reproduce (inferred). CONTEST-PROTOCOL section 5 asks exactly
+    these.
+- **The contest's statistic.**
+  - **Künsch (1989)** is confirmed as the citation for moving blocks (reported).
+  - **The percentile interval is first-order only** (Lee and Lai 2008, checked).
+  - **Why 7:** a block of 7 days holds each weekday once, a reason the general block-length rates do not give
+    (inferred). A sensitivity interval at 14 days was suggested (reported). Being outside the sealed text, it
+    would be reported only as exploratory.
+
 
 ## The gate (approved 2026-12-12, S8-D-00)
 
