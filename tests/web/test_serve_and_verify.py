@@ -8,6 +8,7 @@ import http.client
 import http.server
 import json
 import os
+import socket
 import threading
 from typing import TYPE_CHECKING, Any
 
@@ -96,6 +97,33 @@ def test_every_request_is_counted_whatever_its_method(
         "OPTIONS /clean/ok.txt?by=OPTIONS",
         "PROPFIND /clean/ok.txt?by=PROPFIND",
     ]
+
+
+def test_the_server_holds_a_burst_of_connections_it_has_not_yet_accepted() -> None:
+    """F-87: a page fetches dozens of files at once. Connections that arrive while the accept loop
+    is busy wait in the listen backlog. socketserver's default of 5 refused 35 of these 40 on
+    Windows; serve.Server's holds every one. Nothing accepts here, so the backlog alone decides."""
+    assert serve.Server.request_queue_size >= 128
+    server = serve.Server(("127.0.0.1", 0), http.server.BaseHTTPRequestHandler)
+    port = int(server.server_address[1])
+    held: list[socket.socket] = []
+    refused = 0
+    try:
+        for _ in range(40):
+            client = socket.socket()
+            client.settimeout(5)
+            try:
+                client.connect(("127.0.0.1", port))
+            except OSError:
+                refused += 1
+                client.close()
+            else:
+                held.append(client)
+    finally:
+        for client in held:
+            client.close()
+        server.server_close()
+    assert refused == 0
 
 
 def test_the_outside_check_compares_the_whole_manifest(tmp_path: Path) -> None:
