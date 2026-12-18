@@ -221,12 +221,16 @@ def page_groups(rev: str) -> dict[str, list[str]]:
     }
     # The contest rehearsal: the store's files, the beacon verifier and the blind words' sums
     # that seal it (stamped in Bitcoin before the confirmatory run), the round, the reference.
+    # synapse_beacon's initializer: the contest command verifies its round with it, in a deferred
+    # import (S8-D-06). The page never runs that check, but every file its Python can import is in
+    # its group (tests/web/test_groups.py); the initializer imports only the standard library.
     contest = {
         *store,
         VERIFIER,
         "docs/truth/proof/SHA256SUMS-BLIND",
         CONTEST_ROUND,
         CONTEST_REFERENCE,
+        "synapse_beacon/__init__.py",
     }
     return {"parity": sorted(parity), "store": sorted(store), "contest": sorted(contest)}
 
