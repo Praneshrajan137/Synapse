@@ -518,8 +518,8 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/kernel.yml::light | Time the release world on this runner | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/kernel.yml::contest | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/kernel.yml::contest | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
-| push:main | .github/workflows/kernel.yml::contest | Install the kernel's dependencies and the test runner, nothing else | CONDITIONAL | conditional - blocking |
-| push:main | .github/workflows/kernel.yml::contest | The contest's days equal the frozen engine's, and its seed and chain are the protocol's | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/kernel.yml::contest | Install the kernel's dependencies, the beacon verifier and the test runner, nothing else | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/kernel.yml::contest | The contest's days equal the frozen engine's, and it makes every output the sealed texts name | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/kernel.yml::contest | Lint and strict typing of the contest program | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/kernel.yml::parity | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/kernel.yml::parity | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
@@ -883,8 +883,8 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/kernel.yml::light | Time the release world on this runner | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/kernel.yml::contest | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/kernel.yml::contest | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
-| pull_request | .github/workflows/kernel.yml::contest | Install the kernel's dependencies and the test runner, nothing else | CONDITIONAL | conditional - blocking |
-| pull_request | .github/workflows/kernel.yml::contest | The contest's days equal the frozen engine's, and its seed and chain are the protocol's | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/kernel.yml::contest | Install the kernel's dependencies, the beacon verifier and the test runner, nothing else | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/kernel.yml::contest | The contest's days equal the frozen engine's, and it makes every output the sealed texts name | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/kernel.yml::contest | Lint and strict typing of the contest program | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/kernel.yml::parity | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/kernel.yml::parity | Set up Python 3.11 | CONDITIONAL | conditional - blocking |

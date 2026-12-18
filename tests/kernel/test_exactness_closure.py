@@ -63,6 +63,9 @@ ENTRIES: Final[tuple[str, ...]] = (
     # The registry imports the composition inside ``build`` (a deferred import), so it is named.
     "synapse_kernel.challengers.composition",
     "synapse_kernel.proof.analysis",
+    # The contest's native command verifies its round with the beacon verifier (a deferred import
+    # in synapse_contest.run; truth session 8, S8-D-06). Every import new code can make is scanned.
+    "synapse_beacon",
 )
 #: Trees scanned whole, whether or not an entry imports every module in them.
 TREES: Final[tuple[str, ...]] = ("synapse_kernel/challengers", "synapse_kernel/proof")

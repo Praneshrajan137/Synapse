@@ -1,7 +1,11 @@
 """Both stores, day by day, and the reveal (PREREG-1 section 8; CONTEST-PROTOCOL.md sections 3, 4).
 
-``python -m synapse_contest.run --round FILE --commit HEX --upto K --out FILE`` writes the seed,
-``d_{-1}`` and, for each revealed day ``0..K``, its canonical JSON and ``d_k``.
+``python -I synapse_contest/launch.py --round FILE --commit HEX --upto K --out FILE`` verifies the
+round's signature against quicknet's public key (CONTEST-PROTOCOL.md section 5), then writes the
+seed, ``d_{-1}`` and, for each revealed day ``0..K``, its canonical JSON and ``d_k``. Once day 119
+is revealed it writes the contest's one statistic too (:mod:`synapse_contest.statistic`). The
+round file is downloaded from a relay, so the command runs isolated, through its launcher
+(:mod:`synapse_contest.launch`).
 
 The stores (PREREG-1 section 8): ``rule``, the incumbent tuned on pooled shocks that freeze W
 selected for the contest (``incumbent-report.json``'s ``contest_incumbent``: I2-P); ``synapse``,
@@ -30,20 +34,20 @@ from typing import TYPE_CHECKING, Any, Final
 
 import numpy as np
 
-from synapse_contest import protocol
+from synapse_contest import protocol, statistic
 from synapse_contest.engine import DAY_FIELDS, Ledger, run_days
 from synapse_contest.world import DAYS, ContestScenario, arrival_hour, build
 from synapse_kernel.release.objective import PRIMARY
 from synapse_kernel.release.world import HOURS_PER_DAY
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Callable, Mapping, Sequence
 
     from synapse_kernel.release.cells import Shock
     from synapse_kernel.release.engine import ReleasePolicy
     from synapse_kernel.release.world import ReleaseWorld
 
-__all__ = ["STORES", "day_records", "main", "reveal", "run_store"]
+__all__ = ["STORES", "checked_round", "day_records", "main", "reveal", "run_store"]
 
 ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 STORES: Final[tuple[str, ...]] = ("rule", "synapse")
@@ -139,7 +143,8 @@ def day_records(
 
 
 def reveal(signature: bytes, commit: bytes, upto: int, root: Path = ROOT) -> dict[str, Any]:
-    """The contest's seed, ``d_{-1}``, and days ``0..upto`` with their JSON and chained digests.
+    """The contest's seed, ``d_{-1}``, and days ``0..upto`` with their JSON and chained digests;
+    with day 119, the last, the contest's one statistic too (PREREG-1 section 8).
 
     Raises:
         ValueError: ``upto`` outside ``0 .. 119``, or a malformed signature or commit.
@@ -153,7 +158,7 @@ def reveal(signature: bytes, commit: bytes, upto: int, root: Path = ROOT) -> dic
     records = day_records(world, scenario, ledgers)
     texts = [protocol.canonical(record) for record in records]
     digests = protocol.chain(commit, texts)
-    return {
+    result: dict[str, Any] = {
         "seed": seed,
         "genesis": protocol.genesis(commit),
         "shocks": len(scenario.shocks),
@@ -162,25 +167,61 @@ def reveal(signature: bytes, commit: bytes, upto: int, root: Path = ROOT) -> dic
             for r, t, d in zip(records, texts, digests, strict=True)
         ],
     }
+    if upto == DAYS - 1:
+        result["statistic"] = statistic.compute(statistic.differences(records), signature)
+    return result
+
+
+def checked_round(round_doc: Mapping[str, Any]) -> tuple[int, bytes]:
+    """A drand round's number and signature, once the signature verifies against quicknet's
+    public key (CONTEST-PROTOCOL.md section 5: "verify its signature, derive the seed").
+
+    Raises:
+        ValueError: A malformed round, or a signature that does not verify.
+    """
+    # py_ecc, the verifier's one dependency, is the native command's only one beyond the kernel's.
+    from synapse_beacon import verify
+
+    try:
+        number, signature = int(round_doc["round"]), str(round_doc["signature"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError(f"not a drand round: {error!r}") from error
+    if not verify(number, signature):
+        raise ValueError(f"round {number}'s signature does not verify against quicknet's key")
+    return number, bytes.fromhex(signature)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m synapse_contest.run")
+    """The contest's command (:mod:`synapse_contest.launch` starts it isolated)."""
+    parser = argparse.ArgumentParser(prog="python -I synapse_contest/launch.py")
     parser.add_argument("--round", type=Path, required=True, help="a drand round's JSON")
     parser.add_argument("--commit", required=True, help="the contest commit, 40 hex digits")
     parser.add_argument("--upto", type=int, required=True, help="the last day to reveal")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     round_doc = json.loads(args.round.read_text(encoding="utf-8"))
-    result = reveal(bytes.fromhex(round_doc["signature"]), bytes.fromhex(args.commit), args.upto)
-    result["round"] = int(round_doc["round"])
+    try:
+        number, signature = checked_round(round_doc)
+    except ValueError as error:
+        raise SystemExit(f"refused: {error}") from error
+    result = reveal(signature, bytes.fromhex(args.commit), args.upto)
+    result["round"] = number
     result["commit"] = args.commit
     text = json.dumps(result, sort_keys=True, separators=(",", ":"))
     args.out.write_bytes(text.encode("utf-8") + b"\n")
-    summary = {"seed": result["seed"], "days": len(result["days"]), "out": str(args.out)}
+    summary: dict[str, Any] = {
+        "seed": result["seed"],
+        "days": len(result["days"]),
+        "out": str(args.out),
+    }
+    if "statistic" in result:
+        summary["statistic"] = {k: result["statistic"][k] for k in ("estimate", "low", "high")}
     print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(
+        "start the contest isolated, through its launcher: python -I synapse_contest/launch.py "
+        "--round FILE --commit HEX --upto K --out FILE"
+    )

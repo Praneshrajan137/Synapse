@@ -8,7 +8,9 @@ name: SYNAPSE Decision Kernel
 #   parity - the kernel equals the legacy E5 harness to the last bit on E5's twelve seeds. The
 #            legacy side needs the full agent closure, as the uplift jobs install it.
 #   contest - the contest's program (synapse_contest/, truth session 8) computes exactly what the
-#            frozen engine computes, day by day, with numpy and simpy only.
+#            frozen engine computes, day by day, with numpy and simpy only, and every output the
+#            sealed texts name; its native command verifies the round first, with the beacon
+#            verifier (py_ecc).
 on:
   pull_request:
     branches: [main]
@@ -99,12 +101,18 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install the kernel's dependencies and the test runner, nothing else
-        run: pip install "numpy==2.4.4" "simpy>=4.1,<5.0" "pytest>=8.2,<9.0" "hypothesis>=6.100,<7.0"
-      - name: The contest's days equal the frozen engine's, and its seed and chain are the protocol's
+      - name: Install the kernel's dependencies, the beacon verifier and the test runner, nothing else
+        # The command verifies the launch round before deriving the seed (CONTEST-PROTOCOL.md
+        # section 5; truth session 8, F-80) with synapse_beacon, whose one dependency is py_ecc.
+        run: |
+          pip install "numpy==2.4.4" "simpy>=4.1,<5.0" "pytest>=8.2,<9.0" "hypothesis>=6.100,<7.0" \
+            -r synapse_beacon/requirements.txt
+      - name: The contest's days equal the frozen engine's, and it makes every output the sealed texts name
         # PREREG-1 section 8's world, day by day (decision 9 of the session 8 gate): on the release
         # world's 13-day scenarios, cells N, L, S1, S2 and S3, every outcome equals the frozen
-        # release.engine.run's, for the incumbent and for SYNAPSE.
+        # release.engine.run's, for the incumbent and for SYNAPSE. tests/contest/test_sealed_outputs.py
+        # holds the program to every output PREREG-1 section 8 and CONTEST-PROTOCOL.md sections 2
+        # to 5 name, the one statistic included (truth session 8, F-79).
         run: |
           python -m pytest tests/contest -q -o addopts="--strict-markers" -p no:cacheprovider
       - name: Lint and strict typing of the contest program
