@@ -103,3 +103,13 @@ def test_a_horizon_that_is_not_whole_days_is_refused() -> None:
     scenario = build_scenario(WORLD, "N", INCUMBENT_SEEDS[0])
     with pytest.raises(ValueError, match="whole days"):
         run_days(WORLD, [scenario], Incumbent(WORLD, TABLES["I2-N"]), 311, 144, _frozen_arrival)
+
+
+@pytest.mark.parametrize("start", [-24, 312])
+def test_a_start_of_measurement_outside_the_horizon_is_refused(start: int) -> None:
+    """Whole days both, and the scenario's own horizon, so only the range check can refuse: a
+    negative start, or one at the horizon, which would measure no day at all."""
+    scenario = build_scenario(WORLD, "N", INCUMBENT_SEEDS[0])
+    assert WORLD.horizon_hours == 312 and start % 24 == 0
+    with pytest.raises(ValueError, match="whole days, start first"):
+        run_days(WORLD, [scenario], Incumbent(WORLD, TABLES["I2-N"]), 312, start, _frozen_arrival)

@@ -65,6 +65,9 @@ ENTRIES: Final[tuple[str, ...]] = (
     "synapse_kernel.proof.analysis",
     # synapse_web.parity loads deviation 1's world (W-d1) inside a function (truth session 8).
     "synapse_kernel.deviation1",
+    # The contest's native command verifies its round with the beacon verifier (a deferred import
+    # in synapse_contest.run; truth session 8, S8-D-06). Every import new code can make is scanned.
+    "synapse_beacon",
 )
 #: Trees scanned whole, whether or not an entry imports every module in them.
 TREES: Final[tuple[str, ...]] = ("synapse_kernel/challengers", "synapse_kernel/proof")

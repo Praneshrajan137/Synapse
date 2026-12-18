@@ -62,6 +62,14 @@ def test_revealing_fewer_days_gives_the_same_first_days() -> None:
         assert store["demanded"] == store["sold"] + store["lost"] and store["cost"] >= 0.0
 
 
+@pytest.mark.parametrize("upto", [-1, 120])
+def test_a_day_outside_the_contest_is_refused_by_the_reveal(upto: int) -> None:
+    """The reveal's own refusal: without it, -1 and 120 reach the scenario's check, which words
+    its refusal otherwise ("0 days asked", "121 days asked")."""
+    with pytest.raises(ValueError, match=f"; day {upto} asked"):
+        reveal(SIGNATURE, COMMIT, upto=upto)
+
+
 def test_a_changed_day_changes_its_digest_and_every_later_one() -> None:
     days = [d["json"].encode() for d in reveal(SIGNATURE, COMMIT, upto=2)["days"]]
     honest = protocol.chain(COMMIT, days)

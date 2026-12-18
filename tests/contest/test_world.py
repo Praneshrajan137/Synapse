@@ -8,6 +8,7 @@ demand the frozen S1 construction adds. The shocks must follow PREREG-1 section 
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from synapse_contest import world as contest
 from synapse_kernel.release import seeds
@@ -108,3 +109,22 @@ def test_the_scenario_is_a_pure_function_of_its_seed() -> None:
     assert a.demand_digest() == b.demand_digest() and a.shocks == b.shocks
     c = contest.build(WORLD, SEEDS[2], days=3)
     assert c.demand_digest() != a.demand_digest()
+
+
+@pytest.mark.parametrize("days", [0, 121])
+def test_a_day_count_outside_the_contest_is_refused(days: int) -> None:
+    """Without the check, 0 days would build the warm-up alone, and 121 a day past the window the
+    shocks are drawn for; nothing after it refuses either."""
+    with pytest.raises(ValueError, match=f"; {days} days asked"):
+        contest.build(WORLD, SEEDS[0], days=days)
+
+
+def test_more_shocks_of_a_type_than_a_draw_can_number_are_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A planted count of 256, one past the cap. ``draw_shocks`` draws each shock at a slot of 24
+    bits, so without the cap nothing in it refuses (a surge's 8-bit index is checked only later,
+    when the scenario is built)."""
+    monkeypatch.setattr(contest, "poisson_inverse", lambda uniform, mean: 256)
+    with pytest.raises(ValueError, match="256 surge shocks: more than a draw's index can number"):
+        contest.draw_shocks(WORLD, SEEDS[0], 0)
