@@ -1198,6 +1198,40 @@ carry their label by convention, as in session 7:
   - **The boundary.** The probe reads the attempt's committed signature, as G's sanctioned recompute does (pause
     3's exception), and uses it only inside the map's own recompute.
 
+- **S8-M-37 #163 merged; the contest page in three engines; G built and pending (measured 2026-12-18).**
+  - **#163** merged at 2026-12-18T07:12:00Z as `21c9b42`. Its head `b183ade` contains `main` `d2bd820`. 32 checks passed,
+    none failed and 5 were skipped. All 11 review threads are resolved, and CodeRabbit passed.
+  - **The contest page** (`feat/contest-check`, `5a93be3`, local): 24 of 24 browser tests passed in Chromium,
+    Firefox and WebKit in 14.9 min, the statistic plant included.
+  - **G** is built locally on `feat/proof-in-browser` (worktree `s8-proof`, work-in-progress commits, unpushed),
+    stacked on the contest check:
+    - `synapse_web/proofmap.py` mirrors the map's build with the two named substitutions;
+      `synapse_web/jsondiff.py` holds the difference finder both pages use;
+    - the page `web/proof/` uses the contest page's import map, byte for byte, so one CSP hash covers both;
+    - its group has 212 files and 17.0 MB, and the engine has a `proofmap` module with actions `head` and
+      `map`;
+    - two plants: `proof-part`, one cost one unit in the last place off, which natively is refused in
+      `analysis`, `parts` and `rows`; and `proof-map`, MAP.md saying C1 fails on W.
+  - **The guard:**
+    - **New entries:** `synapse_web.proofmap`, `scripts.proof_map.__main__`, `scripts.confirm.run` and
+      `scripts.challengers.measure`.
+    - **Six frozen sites allowlisted:**
+      - `run.py` lines 703, 704 and 728 sum integers. All 8,000 summed counts in the attempt's and the dry
+        run's parts are `int`, and a test asserts it.
+      - `measure.py` lines 38, 290 and 291 sit in functions the map never calls. Its only call into that
+        module is `code_digest`, traced by a profile in a fresh `-I` interpreter.
+    - **F-84's rule:** `@`, `dot`, `vdot`, `inner`, `matmul`, `tensordot`, `einsum` and `linalg` are refused
+      on any scanned module. It catches all 15 planted forms, passes the exact elementwise ones, and finds
+      none in the browser's code.
+    - **Results:** the guard's 19 tests pass, and `tests/web/test_proofmap.py` and `test_groups.py` pass
+      (10 tests, 40 s). The native mirror rebuilds all eight files byte for byte, and round 34714612's
+      signature verifies with `synapse_beacon`.
+  - **Still to do for G:**
+    - the three-engine run of `web/tests/proof.spec.mjs`, started at about 07:50Z with its log in the session
+      scratchpad (`g/proof-3engines.log`);
+    - proper commits in place of the work-in-progress ones;
+    - `web.yml`, then the PR.
+
 ## The gate (approved 2026-12-12, S8-D-00)
 
 The plan as approved through plan mode, verbatim except that its headings are demoted by one level. Its first
