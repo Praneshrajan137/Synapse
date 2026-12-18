@@ -23,15 +23,19 @@ function post(message) {
 }
 
 function guardFetches() {
-  self.fetch = (input, init = {}) => {
+  self.fetch = (input, init) => {
+    const options = init ?? {};
     const url = new URL(input instanceof Request ? input.url : String(input), self.location.href).href;
     // The engine only ever reads: any other method is refused before it leaves (truth session 8,
-    // P7: a POST to a listed file would otherwise pass both this guard and the CSP).
-    const method = String(init.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+    // P7: a POST to a listed file would otherwise pass both this guard and the CSP). Only an absent
+    // method falls back to the Request's own, or GET. A given one, null included, is checked as
+    // fetch would send it: fetch sends null as the method "null" (CodeRabbit on #166).
+    const given = options.method !== undefined ? options.method : input instanceof Request ? input.method : 'GET';
+    const method = String(given).toUpperCase();
     if (method !== 'GET') return Promise.reject(new TypeError(`the engine refused a ${method} to ${url}: it only reads`));
     const rule = allowed.get(url);
     if (!rule) return Promise.reject(new TypeError(`the engine refused ${url}: it is not in the manifest`));
-    return realFetch(url, rule.integrity ? { ...init, integrity: rule.integrity } : init);
+    return realFetch(url, rule.integrity ? { ...options, integrity: rule.integrity } : options);
   };
 }
 
