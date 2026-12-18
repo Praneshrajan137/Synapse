@@ -183,9 +183,14 @@ def checked_round(round_doc: Mapping[str, Any]) -> tuple[int, bytes]:
     from synapse_beacon import verify
 
     try:
-        number, signature = int(round_doc["round"]), str(round_doc["signature"])
-    except (KeyError, TypeError, ValueError) as error:
+        number, signature = round_doc["round"], str(round_doc["signature"])
+    except (KeyError, TypeError) as error:
         raise ValueError(f"not a drand round: {error!r}") from error
+    # A round is a JSON integer. int() would truncate 34052212.5 to a round it is not, raise
+    # OverflowError on 1e309 (infinity), and read "34052212" or true as numbers (CodeRabbit on
+    # #164).
+    if type(number) is not int:
+        raise ValueError(f"not a drand round: round {number!r} is not an integer")
     # A round signs its number as 8 unsigned bytes, and quicknet's first is 1: outside that range
     # the verifier's encoding would raise OverflowError, past this function's contract and the
     # command's refusal (CodeRabbit on #164).
