@@ -1265,7 +1265,7 @@ carry their label by convention, as in session 7:
     - proper commits in place of the work-in-progress ones;
     - `web.yml`, then the PR.
 
-- **F-86. The blind words' sums list a file that changes by design after the round. The page's provenance check
+- **F-86 The blind words' sums list a file that changes by design after the round. The page's provenance check
   refused it (measured 2026-12-18).**
   - **What happened.** The proof page's first three-engine run, begun at about 07:50Z, failed in every engine
     before any computation. Provenance refused `docs/truth/proof/map-inputs.json`. Its SHA-256, `99cf116f...`, is
@@ -1282,7 +1282,7 @@ carry their label by convention, as in session 7:
     - A test pins the page's exception list to the two files the writer names, and checks both are listed.
     - A new plant, `proof-blind`, makes `sentences.json` one byte longer, with its manifest rebuilt. The page
       must still refuse it by the list.
-- **S8-M-38. G passes in three engines once F-86 is fixed (measured 2026-12-18).**
+- **S8-M-38 G passes in three engines once F-86 is fixed (measured 2026-12-18).**
   - **The browser run.** `web/tests/proof.spec.mjs` passed 15 of 15 in Chromium, Firefox and WebKit, from 13:50 to
     13:53Z. The test sites were assembled from `ca1eef8` and served on port 8851. Each case and what it showed:
 
@@ -1306,7 +1306,7 @@ carry their label by convention, as in session 7:
   - **Native.** `tests/web/test_proofmap.py` and `test_groups.py` passed 14 tests in 47.9 s. The measured fixture
     now runs the worker's order: the boot check, then `head`, then the map, all under the audit hook. So the page's
     group is shown to hold every file `head` opens, the attempt record among them.
-- **S8-M-39. #164 is synced with `main`, and CodeRabbit's last two findings are fixed (measured 2026-12-18).**
+- **S8-M-39 #164 is synced with `main`, and CodeRabbit's last two findings are fixed (measured 2026-12-18).**
   - **The merge.** `origin/main` (`21c9b42`) is merged into `feat/contest-runner` as `65f9913`. Three conflicts,
     each resolved as a union:
     - CLAUDE.md: `main`'s E-TP-36 to E-TP-41, then this branch's E-TP-43;
@@ -1325,6 +1325,78 @@ carry their label by convention, as in session 7:
       pins `web.yml` uses on `main`.
   - **Status.** Both threads are answered and resolved, and `e8b64b6` is pushed. The contest and guard tests
     passed 29 in 126 s after the fix; CI is running.
+
+- **S8-M-40 #164's third finding, and its merge (measured 2026-12-18).**
+  - **The finding.** CodeRabbit (14:17Z) found that a round of `1e309` made `int()` raise `OverflowError`, past
+    `checked_round`'s contract.
+  - **Measured at `e8b64b6`, on an export.** The problem was wider:
+    - infinity raised `OverflowError`;
+    - `34052212.5` was accepted as round 34052212;
+    - `"34052212"` was accepted as that round;
+    - `true` was refused only because round 1's signature does not verify.
+  - **The fix (`c0c4826`).** A round must be a JSON integer, an `int` and not a `bool`, or it is "not a drand
+    round". The test covers all four values and fails when the check is removed.
+  - **The merge.**
+    - The thread was answered and resolved.
+    - #164 merged at 2026-12-18T14:42:38Z as `6012d7b`.
+    - Its head `c0c4826` contained `main` `21c9b42`.
+    - 32 checks passed, none failed and 5 were skipped. CodeRabbit passed, and no thread was left open.
+  - **A slip on the way (no effect).** My first merge command carried a mistyped full commit id. GitHub refused
+    it ("Head branch was modified"), and nothing changed. I retried with the id read from git.
+- **F-87 The test server's listen backlog refused a page's burst of fetches (measured 2026-12-18).**
+  - **What failed.** Play's first three-engine run since resuming had 20 passed and 1 failed. In Chromium, the
+    CSP-off test's page stopped at "Checked 70 of 71 files" with "Failed to fetch".
+  - **What the trace shows.** `GET .../repo/synapse_kernel/release/objective.py` failed with
+    `net::ERR_CONNECTION_REFUSED` after 69 ms, while the requests before and after it returned 200.
+  - **The cause, measured.** `scripts/web/serve.py` used `http.server.ThreadingHTTPServer`, whose listen backlog
+    is `socketserver`'s default of 5. With the server bound but nothing accepting, 35 of 40 connections were
+    refused at 5, and none at 128. A loaded Windows laptop is slow to accept, and a page checks dozens of files
+    at once.
+  - **Fixed on Play's branch (`4d68544`).** `serve.Server` sets a backlog of 128 for the site, control and foreign
+    servers. Its test holds 40 unaccepted connections and fails at the default.
+  - **Why it matters beyond the flake.** A browser test that fails for the server's sake would have been read as
+    Play failing.
+- **S8-M-41 Play in three engines, after F-87 (measured 2026-12-18, 14:35:05 to 14:41:43Z).**
+  - `web/tests/play.spec.mjs` passed 21 of 21 in Chromium, Firefox and WebKit. The sites were assembled from
+    `4d68544` and served on port 8861.
+  - Among them, WebKit's CSP-off test passed. F-78's stray server had spoiled it.
+  - Natively, `tests/web` and the guard passed 58 and skipped 2, at `cc1638b` (Play with `main` merged).
+  - Play's pull request is #166.
+- **S8-M-42 The budget on a second named machine: GitHub's `ubuntu-24.04` runner (measured 2026-12-18).**
+  - **Source.** `main`'s own `web.yml` run after #163 merged: run 50246130101, push of `21c9b42`, 07:12Z. Its
+    three `web-timings-*` artifacts are 810 to 868 bytes each, downloaded 2026-12-18.
+  - **The JSON files' SHA-256:**
+    - Chromium: `fefc78c50f40373e...`;
+    - Firefox: `717fe6d8d8c53996...`;
+    - WebKit: `2789c785751bed76...`.
+  - **The runner.** It reports 4 hardware threads. The user-agent strings name Windows and macOS because
+    Playwright's desktop presets set them; the host is Linux.
+
+    | | Chromium 160 | Firefox 162 | WebKit 27.2 |
+    |---|---|---|---|
+    | First load to ready | 2.88 s | 4.69 s | 3.94 s |
+    | Bytes transferred | 22,744,817 | 22,745,447 | 22,744,817 |
+    | The rule, one day: cold / warm | 0.0070 / 0.0055 s | 0.0138 / 0.0134 s | 0.0123 / 0.0079 s |
+    | SYNAPSE, one day: cold / warm | 0.189 / 0.186 s | 0.275 / 0.273 s | 0.234 / 0.227 s |
+    | SYNAPSE's whole first replicate, 13 days | 2.46 s | 3.57 s | 3.04 s |
+    | WebAssembly heap | 113 MB | 113 MB | 113 MB |
+
+  - **So** a simulated day takes at most 0.275 s on the runner too, about eleven times inside the 3 s budget.
+- **S8-M-43 The research's verdict-bearing claims, opened myself (checked 2026-12-18).**
+  - **Box2D (P32's comparator).** Checked at `box2d.org/posts/2024/08/determinism/`, dated Aug 27, 2024.
+    - **The method.** Box2D runs a determinism test, "Falling Hinges", in GitHub Actions on every pull request,
+      on MSVC, Clang and GCC, on x64 and ARM.
+    - **What must match.** Two numbers: the steps until every body sleeps, and a hash of all the bodies'
+      transforms.
+    - **A video** shows an Apple M2 giving the same result as an AMD Ryzen.
+    - **Its traps.** Fast-math and FMA are disabled. `atan2f` is replaced, because it differed across platforms.
+  - **Lee and Lai (2008), arXiv:0804.4361.** Checked: the abstract says a block bootstrap interval can beat the
+    normal approximation "only with non-trivial Studentization". So the contest's percentile interval is
+    first-order only. The final account says so.
+  - **Götze and Künsch (1996).** Not checked: Project Euclid showed a CAPTCHA, which this session does not
+    complete. The claim that they adapt BCa to dependent data stays reported, from a search snippet.
+  - **This changes no wording.** `synapse_contest/statistic.py` already says only that section 7's BCa
+    "assumes independent values". It does not say BCa cannot work for dependent data.
 
 ## The gate (approved 2026-12-12, S8-D-00)
 
