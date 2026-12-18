@@ -1152,6 +1152,52 @@ carry their label by convention, as in session 7:
     arXiv papers (2209.01874, 2607.00420 and 2602.12631) study people working with algorithms, not against them.
   - The file is in the session scratchpad, with each claim's URL and label.
 
+- **S8-M-36 G's probe: the whole map rebuilds byte for byte under Pyodide (measured 2026-12-18, 06:55 to 07:12Z).**
+  - **How it ran.** Node 24.11.0 ran the vendored Pyodide 314.0.8 (CPython 3.14.2) with its NumPy 2.4.6 wheel,
+    offline, over a `git archive` export of `origin/main` (`d2bd820`). The scripts are in the scratchpad, and nothing
+    is committed.
+  - **Imports.** Every module the map needs imports under Pyodide:
+    - `scripts.confirm.run`, with its `concurrent.futures.ProcessPoolExecutor`, `subprocess` and `urllib.request`;
+    - `multiprocessing`, `platform` and `sysconfig`;
+    - `scripts.challengers.isolate` and `scripts.challengers.child`;
+    - `scripts.proof_map`'s `words`, `render`, `recompute` and `__main__`.
+
+    Pyodide lacks `_multiprocessing` (snippet), but importing did not need it. No stub is needed.
+  - **The recompute.** The frozen `analyse_world` ran both worlds from the attempt's 100 committed parts, in 12.4 s
+    and 13.6 s.
+    - Against the committed results, **one field differs in each world: `analysis/numpy`**, the NumPy version
+      the analysis records. It is "2.4.6" here and "2.4.4" in the committed results.
+    - **Every number is equal, bit for bit.**
+  - **The files.** The substitutions:
+    - the numpy field is named, not skipped: the recomputed value must be the browser's own NumPy, and the
+      committed one the runner's 2.4.4;
+    - the round's signature is verified by the page's noble verifier instead (S8-D-07).
+
+    With them, **all eight map files equal the committed ones, byte for byte, the two SVG figures included** (F-81
+    confirmed):
+
+    | File | Bytes |
+    |---|---|
+    | `MAP.md` | 16,638 |
+    | `PROOF.md` | 11,821 |
+    | `map.json` | 65,951 |
+    | `per-item-W.csv` | 118,433 |
+    | `per-item-W-d1.csv` | 117,405 |
+    | `figures/forest-W.svg` | 3,188 |
+    | `figures/forest-W-d1.svg` | 3,193 |
+    | `SHA256SUMS-MAP` | 565 |
+
+    The build took 26.7 s. Natively, on the laptop, `scripts.proof_map.__main__.build()` takes 24.9 s.
+  - **What the build opens.** An audit hook on `open`, run natively, lists:
+    - 23 data files;
+    - the 100 parts;
+    - 52 Python files. Four of these are read only to be hashed: `docs/truth/sealed/check_deviation_1.py`,
+      `scripts/kernel/deviation_1.py` and two tests under `tests/kernel/release/`.
+
+    That list is G's file group.
+  - **The boundary.** The probe reads the attempt's committed signature, as G's sanctioned recompute does (pause
+    3's exception), and uses it only inside the map's own recompute.
+
 ## The gate (approved 2026-12-12, S8-D-00)
 
 The plan as approved through plan mode, verbatim except that its headings are demoted by one level. Its first
