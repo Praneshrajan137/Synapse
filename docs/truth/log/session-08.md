@@ -84,6 +84,16 @@ carry their label by convention, as in session 7:
   - Play's and the contest page's branches carry the rest of the review's findings, and each opens its pull
     request after #163 merges.
   - Open: the phone (pause 4); G (scoped: S8-M-30, to come); the close (P8).
+- **2026-12-18, 05:46Z. Resumed after four quiet days; the continuation plan is approved (S8-D-04 to S8-D-08).**
+  - Nothing had moved since 2026-12-14, 15:12Z (S8-M-31). `origin/main` is still `729ea6b`. #163 and #164 are
+    open, green and mergeable. Play and the contest check exist on this laptop only.
+  - Two gaps were found and verified today. The contest program never computes its one sealed statistic (F-79).
+    Its native command derives the seed from a round it never verifies (F-80).
+  - G is the size parity already runs (S8-M-30). The map's figures are text, so all eight map files can be
+    compared byte for byte (F-81).
+  - The operator skipped the phone (S8-D-04).
+  - Next, in order: land #163; finish #164 with the statistic and the round check, and land it; land Play; finish
+    and land the contest check; then G (S8-D-07); then the close.
 
 ## Decisions of this session
 
@@ -141,6 +151,21 @@ carry their label by convention, as in session 7:
      units demanded, sold, lost, wasted and received, doubled unit-hours held, and its cost. The cost is the
      sealed objective's money for that store-day, without the division by 7, summed over items with
      `math.fsum` in item order.
+  9. **The statistic** (added 2026-12-18 by S8-D-05, before any contest data exists). PREREG-1 section 8
+     seals its kind: "the mean daily paired cost difference with a 95% moving-block bootstrap interval, block
+     7 days, 10,000 resamples", its generator seeded as in section 7 from
+     `"synapse/prereg-1/contest-bootstrap/" || sig` with the launch round's signature. What the text leaves
+     open is fixed here:
+     - a day's difference is SYNAPSE's day cost minus the rule's (section 7's sign), for days 0 to 119;
+     - the estimate is their sequential mean, by the frozen `analysis.seq_mean`;
+     - a resample joins 18 runs of 7 consecutive days and cuts the result to 120 days; each run's first day is
+       uniform on days 0 to 113 (moving blocks, Kunsch 1989, recalled);
+     - the first days come from the frozen `analysis.index_stream` at seed `analysis.bootstrap_seed(sig, label)`:
+       one 10,000 by 114 matrix, of which each row's first 18 entries are that resample's first days;
+     - each resample's mean comes from the frozen `analysis.resample_means`;
+     - the interval is the percentile interval: the resample means' quantiles at 0.025 and 0.975 by numpy's
+       `linear` rule, as the frozen `endpoint` takes its quantile;
+     - when every difference is equal, both ends are that value (section 7's convention).
 - **S8-D-02 (2026-12-12). The budget (P3) lands with the engine (P2), in one pull request.** The budget is
   small and only times P2's engine. One review instead of two saves a full CI and review cycle, and the
   pull request says so. P4, Play and the contest page stay one pull request each.
@@ -148,6 +173,41 @@ carry their label by convention, as in session 7:
   Working around it would need `blob:` in `script-src` for every visitor, to cover a gap that only a hostile
   host can use, and that host could change the page anyway (F-72). The test pins each engine's measured
   behaviour, so it fails if WebKit ever begins to enforce the integrity.
+- **S8-D-04 (2026-12-18). The phone is skipped, by the operator's choice.** Asked how the page should reach a
+  phone for the timing (pause 4), the operator answered "Skip the phone". The phone's time per day is recorded
+  "unknown, by the operator's choice". Acceptance item 3 is met on the laptop and unmet on a phone, for that
+  reason. Session 9, which owns the phone mode (PLAN 9.1), measures it.
+- **S8-D-05 (2026-12-18). F-79: the statistic is built now, in #164, through frozen code only.** Its choices
+  are S8-D-01 item 9, recorded before any contest data exists. Two reasons for a percentile interval rather
+  than section 7's BCa:
+  - BCa's acceleration comes from a jackknife that leaves out one value at a time, which assumes independent
+    values. Days are not independent, which is why the sealed text names a block bootstrap;
+  - the percentile interval is the moving-block bootstrap's usual interval.
+
+  A digest of the contest's resample indices is pinned, checked natively and in the browser. **What would prove
+  this wrong:** a reading of section 8 the operator prefers, such as circular blocks or BCa. Any such change is
+  recorded in S8-D-01 before session 12's commit.
+- **S8-D-06 (2026-12-18). F-80: the native contest command verifies the round before using it.** It verifies
+  the round with `synapse_beacon.verify` before deriving the seed. It runs through a new launcher,
+  `python -I synapse_contest/launch.py ...`, which puts the repository root on `sys.path` itself. This answers
+  CodeRabbit's `run.py:3` finding with a smaller form of `scripts/confirm/launch.py`'s pattern.
+- **S8-D-07 (2026-12-18). Stretch G: the whole map, byte for byte, in the visitor's browser.**
+  - **The mirror.** A new `synapse_web/proofmap.py` mirrors `scripts/proof_map/__main__.build()` and
+    `recompute.recompute()` line for line. It calls the frozen and blind-listed code unchanged.
+  - **Its two substitutions,** each named on the page:
+    - NumPy's version is recorded instead of refused (decision 1: parity is measured, not assumed);
+    - round 34714612's signature is verified by the blind-listed `scripts/beacon/confirm_core.mjs` (noble), in
+      place of `py_ecc`.
+  - **What the browser cannot import.** Modules Pyodide lacks, and that the map never calls, get stand-ins that
+    raise if called.
+  - **The proof of the mirror.** A native test shows the mirror's eight files equal
+    `python -m scripts.proof_map`'s own build on NumPy 2.4.4.
+  - **The attempt boundary.** G reads only the committed signature and re-runs no replicate: it is PROOF.md's
+    own check, the one exception the boundary names.
+  - It is the first thing cut if time runs short.
+- **S8-D-08 (2026-12-18). No browser build of NumPy 2.4.4 in this session.** Parity is measured with Pyodide's
+  2.4.6 in three engines and in Linux CI (S8-M-31). A 2.4.4 build would need Linux, `pyodide-build` and a proof
+  that the build is reproducible. It is recorded as an unknown, with that work as what would settle it.
 
 ## Stages
 
@@ -850,6 +910,92 @@ carry their label by convention, as in session 7:
     - the browser tests never reuse a server, so a taken port fails loudly;
     - ad-hoc servers use free ports, checked first;
     - each server is stopped by its own process id (E-TP-41).
+
+### Resuming: the state, two gaps, and G's size (2026-12-18)
+
+- **S8-M-31 The state on resuming (measured 2026-12-18, 05:18 to 05:46Z).**
+  - `git ls-remote origin refs/heads/main` gave `729ea6b`, as on 2026-12-14.
+  - **Nothing had moved since 2026-12-14, 15:12Z.** The newest commit on any of the session's branches is
+    `b70646a` (the contest check), at 15:10:20Z. The newest file write is that worktree's uncommitted
+    `docs/state/GATE_SURFACE.md`, at 15:11:54Z (its modification time).
+  - **#163** (`feat/browser-budget`): head `593cde4`, mergeable, 32 checks passed and 5 skipped
+    (`gh pr view 163`).
+    - Its checks include "Parity and provenance" in Chromium, Firefox and WebKit on `ubuntu-24.04`. **So parity
+      now holds in Linux CI too.** That was P7's open point under parity.
+    - One CodeRabbit thread is open, on `scripts/web/assemble.py:295`: parse the wheel archive in an isolated
+      interpreter. The local commit `e5cb02e` answers it and is unpushed. Its parent is the pull request's head.
+  - **#164** (`feat/contest-runner`): head `7e39938`, mergeable, 26 checks passed and 5 skipped. Four CodeRabbit
+    threads are open, all from 2026-12-14, 15:10Z:
+    - one Major: F-79;
+    - three Minor: the package points to this record, which `main` does not hold; the command should run under
+      `python -I` through a launcher; the guards other than the shock counts lack rejection tests.
+  - **Play** (`feat/play`, `fd86476`) and **the contest check** (`feat/contest-check`, `b70646a`) have no upstream.
+  - **The contest check's uncommitted work:** 85 lines in 8 files (`git diff --ignore-cr-at-eol --stat`):
+    - the `noble` and `contest-computation` plants;
+    - the worker's SRI fetch of the noble modules (F-76);
+    - the page's build commit;
+    - three tests;
+    - CI's Linux recompute of the 120-day reference;
+    - E-TP-42.
+
+    These answer P7 findings 4, 11 and 12.
+  - Preservation: `15f381d03b8eebcc`. Identity: `user.name` comes from the global file.
+  - The CLI's active account was the owner's (`gh auth status`). Every call still passes the owner's token, per
+    command.
+  - **Tooling on disk:** Pyodide 314.0.8 with its NumPy 2.4.6 wheel; Playwright's Chromium, Firefox and WebKit;
+    `web/node_modules` in each web worktree. No server listened on ports 87xx or 88xx.
+- **S8-M-30 G's size (measured 2026-12-18, from `origin/main`'s tree; no signature read).**
+  - `docs/truth/composition/power.json`: all ten cells have n_c = 200, the dry run's size, which parity already
+    analyses in three engines.
+  - The attempt's parts: 100 files, 6,501,815 bytes (`git ls-tree -r -l`). The whole archive is 315 files,
+    12,598,430 bytes.
+  - The frozen runner, `scripts/confirm/run.py`, imports three modules at its top that a browser may lack:
+    `subprocess`, `urllib.request` and `concurrent.futures.ProcessPoolExecutor`. Pyodide has no
+    `_multiprocessing` (snippet: Pyodide's notes on WebAssembly's limits). G starts with a probe that settles
+    which imports fail.
+- **F-79 The contest program never computes its one pre-registered statistic (reported by CodeRabbit on #164,
+  2026-12-14T15:10Z; verified 2026-12-18).**
+  - PREREG-1 section 8 (read): "Its one statistic, computed once after the last day: the mean daily paired cost
+    difference with a 95% moving-block bootstrap interval, block 7 days, 10,000 resamples". The same sentence
+    seeds its generator "as in section 7 from `"synapse/prereg-1/contest-bootstrap/" || sig` with the launch
+    round's signature".
+  - `git grep -c -i -E 'bootstrap|statistic|moving.block' origin/feat/contest-runner -- synapse_contest
+    tests/contest` found nothing (exit 1; measured).
+  - **Why it matters.** Session 12 publishes the runner's commit, which fixes its code. A statistic first
+    written after the contest's days exist could be bent toward its result; one written now cannot.
+  - **Why no check caught it.** Every test proves an output the code makes; none lists the outputs the sealed
+    text names.
+  - **The repair:** S8-D-05, and a test with one assertion per output that PREREG-1 section 8 and CONTEST-PROTOCOL
+    sections 2 to 5 name.
+- **F-80 The native contest command derives the seed from a round it never verifies (read 2026-12-18).**
+  - `synapse_contest/run.py`'s `main()` reads the round file's `signature` and derives the seed from it
+    unverified.
+  - CONTEST-PROTOCOL section 5: "Fetch `R_L` from any relay ..., verify its signature, derive the seed, run the
+    committed code".
+  - The contest page verifies the round with noble (P5). The native path, which session 12 runs and anyone may
+    run, did not. A wrong round would give a wrong seed, and every digest would still agree with that seed.
+  - **The repair:** S8-D-06.
+- **F-81 The map's figures are text; no font is measured (read 2026-12-18).**
+  - `scripts/proof_map/render.py` imports only `hashlib`, `json`, `typing` and the map's own `words`.
+  - It writes each SVG as a string, with `font-family="sans-serif"` (line 80), and measures no text.
+  - So a browser can rebuild all eight map files byte for byte, the two figures included. The gate had expected
+    to compare only the numbers. To be measured in G.
+- **S8-M-32 The verdict, the bench and the map on `main` (measured 2026-12-18, 05:47 to 05:49Z).**
+  - **How it ran:** as S8-M-04, on `729ea6b`. `git -c core.autocrlf=false archive 729ea6b | tar -x` into the
+    session scratchpad, then from that folder with `PYTHONDONTWRITEBYTECODE=1` and the laptop's `.venv` (CPython
+    3.11.15, NumPy 2.4.4). `git diff --stat f78914c 729ea6b -- packages/synapse_common` is empty, so the editable
+    install's bytes are `main`'s.
+  - `python -m scripts.verdict`: "VERDICT: PASS (exit 0) in 55.8 s on 12 logical CPUs, Windows, Python 3.11.15":
+    - the orchestrator shard: 338 passed, 8 skipped;
+    - sentinel+core: 336 passed, 18 skipped;
+    - the E5 miniature: consensus 3.9073, tuned 2.5119, worse in 12 of 12;
+    - the kernel Sentinel equals the consensus on 12 of 12;
+    - both pins unchanged;
+    - `orchestrator/tests/test_internal_only_routes.py` was left out (no `python-jose`, E-TP-03).
+  - `python -m scripts.kernel.bench`: **all seven digests equal S7-M-44's** (scenario `92c52f4ef9a0dd09`; I1
+    `b222aeca8d9fddd5`, `8408c832097e4fa1`, `edc844739e5d5789`; I2 `7aa87417303e8111`, `b496815faa973cf8`,
+    `da366049425c3802`). A simulated day took 0.00292 s for I1 and 0.00284 s for I2.
+  - `python -m scripts.proof_map --check`: "the map reproduces byte for byte: 8 files".
 
 ## The gate (approved 2026-12-12, S8-D-00)
 
