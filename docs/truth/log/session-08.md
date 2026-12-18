@@ -106,6 +106,19 @@ carry their label by convention, as in session 7:
     (F-83). It does not run on pull requests.
   - Next: #165, then #163, then #164. The research for the record and session 9 runs alongside (Q6).
 
+- **2026-12-18, 14:23Z. #164 is synced with `main` and its last two findings are fixed; G passes in three engines.**
+  - #163 merged at 07:12Z (S8-M-37).
+  - #164 has `main` merged in, as `65f9913`, and CodeRabbit's last two findings are fixed in `e8b64b6`. Its CI is
+    running (S8-M-39).
+  - G's first three-engine run refused in every engine. `SHA256SUMS-BLIND` lists a file that changes by design
+    after the round (F-86). It is fixed without weakening any check (S8-D-10). Since then, 15 of 15 browser tests
+    pass in Chromium, Firefox and WebKit (S8-M-38).
+  - Play is synced with #164 as `1f8c0c7`. Its three-engine suite is running.
+  - Next:
+    - #164 merges once green;
+    - Play, the contest check and G land in that order, each synced with `main`;
+    - then the close.
+
 ## Decisions of this session
 
 - **S8-D-00 (2026-12-12, 06:51Z). The gate, approved through plan mode.**
@@ -227,6 +240,26 @@ carry their label by convention, as in session 7:
   - It is the smallest repair: an upper bound, the form CLAUDE.md's dependency rule already asks for. Lifting it
     waits for a pyro-ppl release that no longer calls `torch.jit.script`.
   - **Would prove it wrong:** #165's own CI failing a check that passes without the cap.
+
+- **S8-D-10 (2026-12-18). The blind list's two designed changes are shown, not refused. Every other file it lists
+  is still refused (F-86).**
+  - **Which files.** The engine's check 4 (`web/engine/provenance.mjs`) treats as changing by design exactly the
+    two files that the list's own writer names: `map-inputs.json` and `session-07.md`.
+  - **What the page does with them.** A loaded one that differs from its line is shown on the page with both
+    digests, as `changed_by_design`; it is not refused. Any other listed file that differs is refused, as before.
+    The freezes (W, C and deviation 1) have no exception.
+  - **What the changed inputs are bound to.** They are bound to something sealed before the round.
+    `synapse_web.proofmap.head` requires that the inputs' nonce name an attempt record listed in
+    `SHA256SUMS-BLIND`, which check 4 then holds to its line, and that the record name this round and freeze C's
+    sums digest. The page shows that record: `docs/truth/confirm/attempts/8d6ae8ff07eee40ccbfe75eddd348ce4.json`,
+    created 2026-12-08T11:22:04Z.
+  - **Rejected alternatives.**
+    - Dropping `SHA256SUMS-BLIND` from the page's checks. That would stop checking the verifier
+      `confirm_core.mjs`, `sentences.json` and `PROOF.template.md` against their stamped lines.
+    - Loading the inputs at their sealed version. That rebuilds the dry run's map, not the attempt's.
+    - Changing the list. That is forbidden.
+  - **Would prove it wrong:** a reading of the list's description under which a third listed file may change. Or
+    inputs that name results other than the sealed attempt's while the page still passes.
 
 ## Stages
 
@@ -1231,6 +1264,67 @@ carry their label by convention, as in session 7:
       scratchpad (`g/proof-3engines.log`);
     - proper commits in place of the work-in-progress ones;
     - `web.yml`, then the PR.
+
+- **F-86. The blind words' sums list a file that changes by design after the round. The page's provenance check
+  refused it (measured 2026-12-18).**
+  - **What happened.** The proof page's first three-engine run, begun at about 07:50Z, failed in every engine
+    before any computation. Provenance refused `docs/truth/proof/map-inputs.json`. Its SHA-256, `99cf116f...`, is
+    not the `6cdd461c...` that `docs/truth/proof/SHA256SUMS-BLIND` seals.
+  - **Why (read).** `SHA256SUMS-BLIND` was stamped before the round, and it is not a freeze.
+    - Its writer's description, in `scripts/attempt_ops/blind_sums.py`, names two listed files that "change by
+      design after the round": `map-inputs.json`, to point at the attempt, and `session-07.md`.
+    - The inputs changed at `585c785` (2026-12-11) to point at the attempt, as designed.
+    - Check 4 held every listed file a page loads to its line.
+    - The parity, Play and contest pages load neither file, so the case first arose with G.
+  - **The fix:** S8-D-10.
+  - **The gate.**
+    - CLAUDE.md E-TP-44.
+    - A test pins the page's exception list to the two files the writer names, and checks both are listed.
+    - A new plant, `proof-blind`, makes `sentences.json` one byte longer, with its manifest rebuilt. The page
+      must still refuse it by the list.
+- **S8-M-38. G passes in three engines once F-86 is fixed (measured 2026-12-18).**
+  - **The browser run.** `web/tests/proof.spec.mjs` passed 15 of 15 in Chromium, Firefox and WebKit, from 13:50 to
+    13:53Z. The test sites were assembled from `ca1eef8` and served on port 8851. Each case and what it showed:
+
+    | Case | What it showed |
+    |---|---|
+    | The clean site | Round 34714612 verified; both seeds derived in JavaScript and in Python; all eight map files equal byte for byte; C1 holds. The inputs are shown as changed by design and bound to the sealed attempt record. |
+    | `plant-proof-part` | The committed results are refused at the first difference: `/analysis/cells/L/ablations/surge_today@P/surge/low90: -1.1368683772161603e-15 here, 0.0 in the reference`. |
+    | `plant-proof-map` | `MAP.md` differs; the other seven files are equal. |
+    | `plant-proof-blind` (new) | Refused, naming `sentences.json` and the line in `SHA256SUMS-BLIND`. |
+    | `plant-byte` | Refused before anything runs. |
+
+  - **The page's timings.** `seconds_page` runs from navigation to the verdict. `seconds_rebuild` is the map's
+    rebuild and comparison inside Pyodide; it leaves out the BLS check, which the page does in JavaScript.
+
+    | Engine | `seconds_page` | `seconds_rebuild` |
+    |---|---|---|
+    | Chromium | 21.5 s | 10.5 s |
+    | Firefox | 20.8 s | 13.9 s |
+    | WebKit | 13.9 s | 9.2 s |
+
+  - **Native.** `tests/web/test_proofmap.py` and `test_groups.py` passed 14 tests in 47.9 s. The measured fixture
+    now runs the worker's order: the boot check, then `head`, then the map, all under the audit hook. So the page's
+    group is shown to hold every file `head` opens, the attempt record among them.
+- **S8-M-39. #164 is synced with `main`, and CodeRabbit's last two findings are fixed (measured 2026-12-18).**
+  - **The merge.** `origin/main` (`21c9b42`) is merged into `feat/contest-runner` as `65f9913`. Three conflicts,
+    each resolved as a union:
+    - CLAUDE.md: `main`'s E-TP-36 to E-TP-41, then this branch's E-TP-43;
+    - the guard's `ENTRIES`: both `synapse_kernel.deviation1` and `synapse_beacon`;
+    - `GATE_SURFACE.md`: regenerated (909 rows), not merged by hand.
+
+    The four sealed checkers and `sealed_add_only` pass. `tests/contest` and the guard passed 69 tests in 584 s.
+  - **CodeRabbit's two new threads** (2026-12-18T06:20Z), each checked in code:
+    - **The round's range** (Minor, confirmed). With a valid signature, `checked_round` accepted round -1, 0 or
+      2**64. The verifier's 8-byte encoding then raised `OverflowError`, which escaped the `ValueError` contract
+      and the command's refusal.
+      - **Fix (`e8b64b6`):** a round outside 1 to 2**64 - 1 is refused as "not a drand round".
+      - **Test:** the new assertions fail with `OverflowError` when the check is removed (measured) and pass with
+        it.
+    - **The action pins** (Minor). The contest job's checkout and setup-python are now pinned by SHA, the same
+      pins `web.yml` uses on `main`.
+  - **Status.** Both threads are answered and resolved, and `e8b64b6` is pushed. The contest and guard tests
+    passed 29 in 126 s after the fix; CI is running.
 
 ## The gate (approved 2026-12-12, S8-D-00)
 
