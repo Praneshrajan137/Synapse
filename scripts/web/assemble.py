@@ -77,7 +77,9 @@ PLANTS: Final[tuple[str, ...]] = (
     "vendor",
     "vendor-manifest",
     "contest-reference",
+    "contest-computation",
     "verifier",
+    "noble",
 )
 #: The third-party pins; a build reads them from the commit it builds, never the working tree.
 LOCK_PATH: Final[str] = "web/vendor.lock.json"
@@ -356,6 +358,17 @@ CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
         ),
     ),
     "contest-reference": (CONTEST_REFERENCE, _plant_contest_digest),
+    # The computation changed, not the reference: every day's cost one unit in the last place
+    # higher, so the first day differs and, through the chain, every later one (P7).
+    "contest-computation": (
+        "synapse_contest/run.py",
+        lambda d: _replace_once(
+            d,
+            b"    return math.fsum(float(v) for v in per_item)\n",
+            b"    return float(np.nextafter(math.fsum(float(v) for v in per_item), np.inf))\n",
+            "synapse_contest/run.py",
+        ),
+    ),
 }
 
 
@@ -380,7 +393,7 @@ def assemble(
         path, change = CONSISTENT_PLANTS[plant]
         files[path] = change(files[path])
     manifest = build_manifest(commit, commit, files, groups)
-    if plant in (None, "byte", "vendor", "vendor-manifest", "verifier"):
+    if plant in (None, "byte", "vendor", "vendor-manifest", "verifier", "noble"):
         real_tree = _git("rev-parse", f"{commit}^{{tree}}").decode().strip()
         computed = manifest["trees"]
         root = tree_id((m, n, o) for m, n, o in computed[""])
@@ -456,6 +469,13 @@ def assemble(
         (target,) = (out / "vendor" / "wheels").glob("numpy-*.whl")
         helper = Path(__file__).with_name("repack.py")
         subprocess.run([sys.executable, "-I", str(helper), str(target), str(target)], check=True)
+    if plant == "noble":
+        # One byte of a noble module the contest page imports, its size kept: the worker fetches
+        # each such module with its SRI hash and must refuse this one by name (P7).
+        target = out / "vendor" / "noble-curves" / "abstract" / "der.js"
+        flipped = bytearray(target.read_bytes())
+        flipped[flipped.index(b"export")] ^= 0x01
+        target.write_bytes(bytes(flipped))
     if plant == "verifier":
         # The served verifier no longer matches the manifest, the sealed sums or the import map's
         # integrity: the engine must refuse it, and the browser must refuse to import it.

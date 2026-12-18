@@ -80,6 +80,13 @@ jobs:
         run: |
           python -m synapse_web.parity --out "$RUNNER_TEMP/native.json"
           cmp "$RUNNER_TEMP/native.json" web/parity/native.json
+      - name: The contest rehearsal's reference reproduces on Linux, byte for byte
+        # All 120 days of the rehearsal (round 34052212, the stand-in commit), as the page compares
+        # them: a second native platform beside the laptop's (truth session 8, P7).
+        run: |
+          python -m synapse_contest.run --round tests/beacon/fixtures/quicknet-round-34052212.json \
+            --commit 2bae2aa5ca24802857f9b7dd204aa1400ade731a --upto 119 --out "$RUNNER_TEMP/contest.json"
+          cmp "$RUNNER_TEMP/contest.json" web/contest/native.json
       - name: Set up Python 3.12
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:

@@ -53,6 +53,19 @@ async function boot(group) {
     (done, total) => post({ type: 'progress', text: `Checked ${done} of ${total} files against the manifest` }),
   );
   files = checked.files;
+  if (group === 'contest') {
+    // The page imports the beacon verifier's noble modules itself, and WebKit does not hold an
+    // import map to its integrity (truth session 8, F-76). So the worker fetches each of them
+    // first, with the lock's SRI hash, which every engine enforces on fetch: a changed one is
+    // refused here, by name, before the page imports anything (P7).
+    for (const served of Object.keys(manifest.vendor ?? {}).filter((p) => p.startsWith('vendor/noble-')).sort()) {
+      try {
+        await (await self.fetch(new URL(served, SITE))).arrayBuffer();
+      } catch (error) {
+        throw new Refusal(served, `the browser refused it: its bytes are not the SHA-256 the lock pins (${error.message})`, manifest.commit);
+      }
+    }
+  }
   marks.verified = performance.now() - t0;
   post({ type: 'provenance', provenance: checked.provenance });
 

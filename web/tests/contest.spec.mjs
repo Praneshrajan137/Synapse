@@ -3,10 +3,13 @@
 // in the simulator, runs the days in the worker and compares every fingerprint d_k with the native
 // reference. Each check is shown failing on its plant: a changed reference digest, a changed served
 // byte, and a changed verifier, which the engine refuses and the import map's integrity refuses.
+import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 const LONG = 5 * 60 * 1000;
+// The commit the sites were built from, read from git: the page must name it (P7).
+const HEAD = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 
 async function settle(page, site, states) {
   await page.goto(`/${site}/contest/`);
@@ -23,6 +26,8 @@ test('the clean site verifies the round, agrees on the seed, and matches all 120
   expect(first.days).toBe('7');
   expect(first.mismatched).toBe('');
   expect(await page.locator('#seed-js').textContent()).toBe('1928133904864080040');
+  expect(first.buildCommit).toBe(HEAD);
+  await expect(page.locator('#build-commit')).toContainText(HEAD);
   const started = Date.now();
   await page.locator('#all-days').click();
   await page.waitForFunction(() => document.body.dataset.days === '120' || ['mismatch', 'error'].includes(document.body.dataset.state), null, {
@@ -45,6 +50,26 @@ test('a reference digest changed on day 3 is reported at day 3 and nowhere else'
   expect(result.mismatched).toBe('3');
   await expect(page.locator('#verdict')).toContainText('Days with a different fingerprint: 3.');
   await expect(page.locator('#day-rows tr[data-equal="false"] td').last()).toContainText('the digest is not');
+});
+
+test('a changed computation, not a changed reference, is caught from day 0, at the cost', async ({ page }) => {
+  // The contest's code changed with its manifest: the page boots, computes, and every day differs,
+  // the first one at a cost (each day's cost one unit in the last place higher), the rest through
+  // the chain (P7: only a changed reference had been shown).
+  const result = await settle(page, 'plant-contest-computation', ['verified', 'mismatch', 'refused', 'error']);
+  expect(result.error ?? '').toBe('');
+  expect(result.state).toBe('mismatch');
+  expect(result.mismatched).toBe('0,1,2,3,4,5,6');
+  await expect(page.locator('#day-rows tr[data-equal="false"] td').nth(2)).toContainText('/cost:');
+  expect(result.buildCommit).not.toBe(HEAD);
+});
+
+test('a changed noble module is refused by the worker, by name, before the page imports it', async ({ page }) => {
+  const result = await settle(page, 'plant-noble', ['verified', 'mismatch', 'refused', 'error']);
+  expect(result.state).toBe('refused');
+  expect(result.error).toContain('vendor/noble-curves/abstract/der.js');
+  expect(result.error).toContain('the browser refused it');
+  expect(await page.locator('#days').isHidden()).toBe(true);
 });
 
 test('one changed served byte makes the page refuse before any day runs', async ({ page }) => {

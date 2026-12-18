@@ -76,7 +76,18 @@ async function reveal(engine, lastDay) {
   return result;
 }
 
-const engine = startEngine({ group: 'contest', onProgress: status });
+const engine = startEngine({
+  group: 'contest',
+  onProgress: status,
+  // The commit this page's files were checked against, for a visitor to look up elsewhere: the
+  // page cannot vouch for itself (F-72, P7). It is not the stand-in commit inside the seed.
+  onProvenance: (p) => {
+    body.dataset.buildCommit = p.commit;
+    const line = $('build-commit');
+    line.textContent = `This page's files were checked against commit ${p.commit}; look it up on GitHub or Software Heritage. (The commit in the seed below is a separate stand-in.)`;
+    line.hidden = false;
+  },
+});
 let verifier;
 try {
   await engine.boot();
