@@ -44,6 +44,8 @@ from synapse_contest.engine import Ledger, run_days
 from synapse_kernel.release.scenario import arrival_hour
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from synapse_kernel.release.cells import Shock
     from synapse_kernel.release.engine import ReleasePolicy
     from synapse_kernel.release.observation import StoreObservation
@@ -327,7 +329,7 @@ class Game:
             f"keeps {spec.shelf_life_hours} hours)"
         )
 
-    def submit(self, quantities: dict[int, int]) -> dict[str, Any]:
+    def submit(self, quantities: Mapping[int, object]) -> dict[str, Any]:
         """Record the visitor's orders for the current decision; return the next state.
 
         Raises:
@@ -342,10 +344,15 @@ class Game:
         for item, quantity in quantities.items():
             if int(item) not in deciding:
                 raise ValueError(f"product {item} does not take orders now")
+            # A quantity arrives as the page sent it (``handle`` passes it through unchanged), so a
+            # bool, a string, None, NaN, infinity or a fraction is refused here, never truncated
+            # (CodeRabbit on #166). The range is checked before ``float()``, which a huge int
+            # would overflow.
             if (
                 isinstance(quantity, bool)
-                or int(quantity) != quantity
+                or not isinstance(quantity, (int, float))
                 or not 0 <= quantity <= 10_000
+                or not float(quantity).is_integer()
             ):
                 raise ValueError("an order is a whole number of units from 0 to 10,000")
             clean[int(item)] = int(quantity)
@@ -425,7 +432,7 @@ def handle(action: str, payload_json: str) -> str:
         _CURRENT["game"] = game
         out = game.state()
     elif action == "submit":
-        quantities = {int(k): int(v) for k, v in payload["quantities"].items()}
+        quantities = {int(k): v for k, v in payload["quantities"].items()}
         out = _CURRENT["game"].submit(quantities)
     elif action == "results":
         out = _CURRENT["game"].results()

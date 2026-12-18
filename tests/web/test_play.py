@@ -119,6 +119,24 @@ def test_the_worker_entry_point_speaks_canonical_json() -> None:
         play.handle("peek", "{}")
 
 
+def test_the_worker_entry_point_refuses_a_quantity_it_would_otherwise_truncate() -> None:
+    """A quantity reaches the check as the page sent it: 2.5 is refused, never recorded as 2.
+
+    CodeRabbit on #166: ``handle`` once converted each quantity with ``int()`` before ``submit``
+    checked it, so 2.5 became 2 and true became 1 on the worker's path. A refused submission
+    records nothing: the next whole quantity is still the first decision's.
+    """
+    first = json.loads(
+        play.handle("new", json.dumps({"seed": str(SEED), "days": 1, "advice": False}))
+    )
+    item = str(first["products"][0]["item"])
+    for bad in (2.5, True, "3", None, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="whole number"):
+            play.handle("submit", json.dumps({"quantities": {item: bad}}))
+    after = json.loads(play.handle("submit", json.dumps({"quantities": {item: 3}})))
+    assert after["number"] == 2
+
+
 def test_without_advice_no_suggestion_is_given() -> None:
     """P36: the arm the coin chose holds for the whole game; with advice off, none is computed."""
     game = play.Game(SEED, 1, advice=False)
