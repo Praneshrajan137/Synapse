@@ -122,6 +122,23 @@ const PLANTS = [
     (code) => code.replace('await engine.boot();', "await import('../vendor/noble-curves/utils.js');\n  await engine.boot();"),
     'vendor/noble-curves/utils.js before the check',
   ],
+  // A module the worker imports too: Chromium lists the page's fetch beside the worker's, whichever
+  // comes first (measured 2026-12-19). Here the page's comes first.
+  [
+    'an import() of a module the worker also imports',
+    (code) => code.replace('await engine.boot();', "await import('../vendor/noble-hashes/sha2.js');\n  await engine.boot();"),
+    'vendor/noble-hashes/sha2.js before the check',
+  ],
+  // The same, three seconds later, when the worker's own fetch of it is long done.
+  [
+    "the same import() after the worker's own fetch",
+    (code) =>
+      code.replace(
+        'await engine.boot();',
+        "await new Promise((resolve) => setTimeout(resolve, 3000));\n  await import('../vendor/noble-hashes/sha2.js');\n  await engine.boot();",
+      ),
+    'vendor/noble-hashes/sha2.js before the check',
+  ],
 ];
 
 for (const [what, rewrite, caught] of PLANTS) {
