@@ -116,13 +116,15 @@ def headers_for(rules: list[tuple[str, list[tuple[str, str]]]], path: str) -> li
 def served_file(sites: Path, request_path: str) -> tuple[Path, Path, str] | None:
     """The file the site handler serves for a request's path, or None for a 404.
 
-    It returns the site's folder, the file, and the file's path in the site, which the ``_headers``
-    rules are matched against. This is the one mapping from a request to a file: the handler serves
-    by it, and a guard that asks which file a fetch reached calls it. Each copy of it in a guard
-    missed a spelling: a doubled slash and a percent-escape (truth session 8, F-103), then an
-    encoded slash and an empty segment that ``..`` removes (F-104). The path is percent-decoded and
-    resolved on this file system, so on Windows a backslash also separates and case does not count.
-    A path that leaves its site, by ``..`` or by a link, is None.
+    It returns the site's folder, the file, and the file's path in the site. The ``_headers`` rules
+    are matched against that path, so a file's headers do not depend on how its path was spelled.
+    This is the one mapping from a request to a file: the handler serves by it, and the control
+    port answers from it which file a request reached (``POST /served``). The browser spec held a
+    copy of it, which missed a doubled slash and a percent-escape (truth session 8, F-103), then an
+    encoded slash and an encoded ``..`` (F-104). The path is percent-decoded and resolved on this
+    file system, so on Windows a backslash also separates, case does not count, and a trailing dot
+    or space is dropped (measured 2026-12-19). A path that leaves its site, by ``..`` or by a link,
+    is None.
     """
     site, _, rest = unquote(request_path).lstrip("/").partition("/")
     if not site:

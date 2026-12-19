@@ -111,10 +111,10 @@ def resolve(importer: str, specifier: str) -> str:
 
     Only a plainly spelled path is read: ``./`` and ``../`` first, then segments that ``SEGMENT``
     matches. The browser, the test server and any static host read such a path alike, so this
-    guard holds no copy of their rules. Each copy missed spellings that the test server serves
-    from ``vendor/``: a doubled slash and a percent-escape (truth session 8, F-103), then an empty
-    segment that ``..`` removes, an encoded slash, an encoded backslash, capitals and a trailing
-    dot or space (F-104). Any other spelling is refused, so it fails this guard whatever it reaches.
+    guard holds no copy of their rules. Its earlier copies read some spellings wrongly: an empty
+    segment that ``..`` removes passed it as an own file, and others failed it only by accident, as
+    own files that do not exist (truth session 8, F-103, F-104). Any other spelling is refused, so
+    it fails this guard whatever it reaches.
     """
     if specifier.startswith("/"):
         msg = (
@@ -439,11 +439,12 @@ def test_an_import_after_another_statement_on_its_line_is_read() -> None:
     assert foreign == {"vendor/z.js", "vendor/y.js", "repo/w.mjs"}
 
 
-#: Spellings of a path that the test server, on the Windows laptop, serves from ``vendor/`` or
-#: ``repo/`` (measured 2026-12-19, F-104): a doubled slash and a percent-escape (F-103); an empty
+#: Spellings that fetch a file from ``vendor/`` or ``repo/`` on the test server, on the Windows
+#: laptop (measured 2026-12-19, F-104): a doubled slash and a percent-escape (F-103); an empty
 #: segment that ``..`` removes, an encoded slash and an encoded ``..`` (CodeRabbit on #167); and an
 #: encoded backslash, a backslash, capitals, a trailing dot and a trailing space, which no review
-#: named. A copy of the browser's and the server's rules read each of the first five wrongly.
+#: named. F-103's reading took the fourth for the site's own ``z.js``, and the last five for own
+#: files that do not exist.
 OTHER_SPELLINGS = (
     "..//vendor/z.js",
     "../%76endor/z.js",
