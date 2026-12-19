@@ -23,11 +23,19 @@ function post(message) {
 }
 
 function guardFetches() {
-  self.fetch = (input, init = {}) => {
+  self.fetch = (input, init) => {
+    const options = init ?? {};
     const url = new URL(input instanceof Request ? input.url : String(input), self.location.href).href;
+    // The engine only ever reads: any other method is refused before it leaves (truth session 8,
+    // P7: a POST to a listed file would otherwise pass both this guard and the CSP). Only an absent
+    // method falls back to the Request's own, or GET. A given one, null included, is checked as
+    // fetch would send it: fetch sends null as the method "null" (CodeRabbit on #166).
+    const given = options.method !== undefined ? options.method : input instanceof Request ? input.method : 'GET';
+    const method = String(given).toUpperCase();
+    if (method !== 'GET') return Promise.reject(new TypeError(`the engine refused a ${method} to ${url}: it only reads`));
     const rule = allowed.get(url);
     if (!rule) return Promise.reject(new TypeError(`the engine refused ${url}: it is not in the manifest`));
-    return realFetch(url, rule.integrity ? { ...init, integrity: rule.integrity } : init);
+    return realFetch(url, rule.integrity ? { ...options, integrity: rule.integrity } : options);
   };
 }
 
@@ -118,12 +126,24 @@ async function budget() {
   return { result: JSON.parse(out), heap_bytes: pyodide._module.HEAP8.buffer.byteLength, resources };
 }
 
+// Stage D: one game of Play, entirely in this worker (synapse_web/play.py). No fetch happens here:
+// everything the game needs was loaded and checked at boot.
+const PLAY_ACTIONS = new Set(['new', 'submit', 'results']);
+async function play(action, payload) {
+  if (!PLAY_ACTIONS.has(action)) throw new Error(`unknown play action ${action}`);
+  pyodide.globals.set('_play_action', action);
+  pyodide.globals.set('_play_payload', JSON.stringify(payload ?? {}));
+  const out = await pyodide.runPythonAsync('from synapse_web import play as _play\n_play.handle(_play_action, _play_payload)');
+  return { result: JSON.parse(out) };
+}
+
 self.onmessage = async (event) => {
   const { id, type } = event.data;
   try {
     if (type === 'boot') post({ id, type: 'ready', ...(await boot(event.data.group)) });
     else if (type === 'parity') post({ id, type: 'parity', ...(await parity(event.data.checks)) });
     else if (type === 'budget') post({ id, type: 'budget', ...(await budget()) });
+    else if (type === 'play') post({ id, type: 'play', ...(await play(event.data.action, event.data.payload)) });
     else throw new Error(`unknown request ${type}`);
   } catch (err) {
     const message = String(err?.message ?? err);
