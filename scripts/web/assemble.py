@@ -85,6 +85,22 @@ PYTHON: Final[dict[str, tuple[str, ...]]] = {
         "synapse_web/frozen.py",
         "synapse_web/play.py",
     ),
+    # synapse_beacon's initializer: the contest command verifies its round with it, in a deferred
+    # import (S8-D-06). The page never runs that check, but the guard's rule counts every deferred
+    # import as one the worker can run. The initializer imports only the standard library.
+    "contest": (
+        "synapse_beacon/__init__.py",
+        "synapse_contest/__init__.py",
+        "synapse_contest/engine.py",
+        "synapse_contest/protocol.py",
+        "synapse_contest/run.py",
+        "synapse_contest/statistic.py",
+        "synapse_contest/world.py",
+        "synapse_web/__init__.py",
+        "synapse_web/boot.py",
+        "synapse_web/contest.py",
+        "synapse_web/frozen.py",
+    ),
 }
 #: Files under ``web/`` that build or test the site and are not served.
 NOT_SERVED: Final[tuple[str, ...]] = (
@@ -230,30 +246,28 @@ def page_groups(rev: str) -> dict[str, list[str]]:
         f"{DRY_RUN}/results/dry-run-W-d1.json",
         "web/parity/native.json",
     }
-    # What running the store needs (stage C's budget, and Play): W's world, its tables, the
-    # composition's parameters, and the files freeze W's run-time check reads. The kernel's whole
-    # tree is loaded here too, so its id is checked by content on these pages as well.
-    store = {
+    # What running the store needs (stage C's budget, Play and the contest): W's world, its
+    # tables, the composition's parameters, and the files freeze W's run-time check reads. The
+    # kernel's whole tree is loaded here too, so its id is checked by content on these pages too.
+    running = {
         *ls_files(rev, KERNEL),
-        *PYTHON["store"],
         *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-W"),
         "docs/truth/sealed/SHA256SUMS-W",
         "docs/truth/sealed/SHA256SUMS-C",
         "docs/truth/composition/params-W.json",
         "docs/truth/world/incumbent-report.json",
     }
-    # The contest rehearsal: the store's files, the beacon verifier and the blind words' sums
-    # that seal it (stamped in Bitcoin before the confirmatory run), the round, the reference.
-    # synapse_beacon's initializer: the contest command verifies its round with it, in a deferred
-    # import (S8-D-06). The page never runs that check, but every file its Python can import is in
-    # its group (tests/web/test_groups.py); the initializer imports only the standard library.
+    store = {*running, *PYTHON["store"]}
+    # The contest rehearsal: what running the store needs, the contest's own Python, the beacon
+    # verifier and the blind words' sums that seal it (stamped in Bitcoin before the confirmatory
+    # run), the round and the reference.
     contest = {
-        *store,
+        *running,
+        *PYTHON["contest"],
         VERIFIER,
         "docs/truth/proof/SHA256SUMS-BLIND",
         CONTEST_ROUND,
         CONTEST_REFERENCE,
-        "synapse_beacon/__init__.py",
     }
     return {"parity": sorted(parity), "store": sorted(store), "contest": sorted(contest)}
 
