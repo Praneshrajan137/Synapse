@@ -10,6 +10,7 @@ import json
 import os
 import socket
 import threading
+import time
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -108,6 +109,49 @@ def test_the_control_port_says_which_file_each_request_reached(tmp_path: Path) -
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_a_held_request_is_answered_late_and_alone(sites: tuple[Path, int, serve.Counter]) -> None:
+    """A plant's slow fetch (truth session 8, F-107): a request whose query holds ``hold=S`` is
+    answered S seconds late, and others are served meanwhile, so the browser's own record says
+    when the slow one started. Held by Playwright instead, WebKit's record moved its start to the
+    release, and Firefox's page.goto waited for it (measured 2026-12-19)."""
+    _root, port, counter = sites
+    started = time.monotonic()
+    held: list[tuple[int, bytes]] = []
+    slow = threading.Thread(target=lambda: held.append(_status(port, "/clean/ok.txt?hold=2")))
+    slow.start()
+    # The server counts a request before it holds it, so once it is counted, it is held.
+    deadline = started + 10
+    while True:
+        paths = counter.snapshot()["paths"]
+        assert isinstance(paths, list)
+        if "/clean/ok.txt?hold=2" in paths:
+            break
+        assert time.monotonic() < deadline, "the held request never reached the server"
+        time.sleep(0.01)
+    assert _status(port, "/clean/ok.txt") == (200, b"inside")
+    assert slow.is_alive(), "another request waited for the held one"
+    slow.join(timeout=10)
+    assert held == [(200, b"inside")]
+    assert time.monotonic() - started >= 2
+
+
+@pytest.mark.parametrize(
+    ("query", "seconds"),
+    [
+        ("", 0.0),
+        ("hold=2.5", 2.5),
+        ("a=1&hold=3", 3.0),
+        ("hold=1e9", 30.0),
+        ("hold=-1", 0.0),
+        ("hold=nan", 0.0),
+        ("hold=inf", 0.0),
+        ("hold=soon", 0.0),
+    ],
+)
+def test_a_hold_is_a_finite_number_of_seconds_at_most_thirty(query: str, seconds: float) -> None:
+    assert serve.hold_seconds(query) == seconds
 
 
 def test_the_server_refuses_a_link_out_of_a_site(sites: tuple[Path, int, serve.Counter]) -> None:
