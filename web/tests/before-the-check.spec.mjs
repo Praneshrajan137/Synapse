@@ -21,7 +21,8 @@ import { existsSync, readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 const WAIT = 4 * 60 * 1000;
-const FOREIGN = /^(vendor|repo)\//;
+// Any case: the laptop's file system serves VENDOR/ as vendor/.
+const FOREIGN = /^(vendor|repo)\//i;
 // The pages: each folder of the site that holds an index.html. Each starts an engine.
 const PAGES = readdirSync(new URL('../', import.meta.url), { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && existsSync(new URL(`../${entry.name}/index.html`, import.meta.url)))
@@ -44,16 +45,26 @@ const WORKER_OWN_IN_CHROMIUM = new Set([
 ]);
 
 // The page's record: each fetch from the site, as a served path with its start time, and the two
-// marks.
+// marks. A path is read as the test server reads a request (scripts/web/serve.py): each segment
+// percent-decoded, and the empty ones dropped. So '..//vendor/x.js' and '../%76endor/x.js' count
+// as the 'vendor/x.js' they fetch (F-103).
 async function record(page) {
   return page.evaluate(() => {
     const at = (name) => performance.getEntriesByName(name, 'mark')[0]?.startTime ?? null;
-    const site = `/${location.pathname.split('/')[1]}/`;
+    const decode = (part) => {
+      try {
+        return decodeURIComponent(part);
+      } catch {
+        return part;
+      }
+    };
+    const served = (url) => new URL(url).pathname.split('/').filter(Boolean).map(decode);
+    const site = served(location.href)[0];
     const fetched = performance
       .getEntriesByType('resource')
-      .map((entry) => ({ path: new URL(entry.name).pathname, start: entry.startTime }))
-      .filter(({ path }) => path.startsWith(site))
-      .map(({ path, start }) => ({ path: path.slice(site.length), start }));
+      .map((entry) => ({ parts: served(entry.name), start: entry.startTime }))
+      .filter(({ parts }) => parts.length > 1 && parts[0] === site)
+      .map(({ parts, start }) => ({ path: parts.slice(1).join('/'), start }));
     return { worker: at('synapse:worker'), checked: at('synapse:checked'), fetched };
   });
 }

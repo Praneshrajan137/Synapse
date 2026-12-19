@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import TYPE_CHECKING
+from urllib.parse import unquote
 
 import pytest
 
@@ -94,7 +95,12 @@ def site_reader(served: str) -> str:
 
 
 def resolve(importer: str, specifier: str) -> str:
-    """The served path a relative specifier names, from the served path of its importer."""
+    """The served path a relative specifier names, from the served path of its importer.
+
+    It is read as the test server reads a request (``scripts/web/serve.py``): percent-decoded, with
+    empty segments dropped by ``normpath``. So no other spelling of a file escapes (F-103).
+    """
+    specifier = unquote(specifier)
     if not specifier.startswith((".", "/")):
         msg = f"{importer} imports {specifier!r}, a bare name that no import map resolves here"
         raise ValueError(msg)
