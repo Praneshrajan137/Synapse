@@ -16,13 +16,20 @@
 // - Positive control: the contest page fetches the verifier and noble's SHA-256 after the check.
 //   So each engine's record is shown to list a page's module imports, and an empty list above is a
 //   measurement, not blindness.
+// - Which file each fetch reached is the test server's to say: its control port answers from the
+//   mapping the server serves by (scripts/web/serve.py, served_file). This spec held a copy of that
+//   mapping until F-104, and each copy missed spellings that reach vendor/: a doubled slash and a
+//   percent-escape (F-103), then an encoded slash and an encoded '..' (CodeRabbit on #167). On the
+//   laptop the server also serves vendor/ for capitals, an encoded backslash and a trailing dot or
+//   space (measured 2026-12-19).
 // Eight plants rewrite the contest page's module in flight, and each shows a rule failing.
 import { existsSync, readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 const WAIT = 4 * 60 * 1000;
-// Any case: the laptop's file system serves VENDOR/ as vendor/.
-const FOREIGN = /^(vendor|repo)\//i;
+// The test server's control port (playwright.config.mjs): the site's port plus one.
+const CONTROL = Number(process.env.SYNAPSE_WEB_PORT ?? 8787) + 1;
+const FOREIGN = /^(vendor|repo)\//;
 // The pages: each folder of the site that holds an index.html. Each starts an engine.
 const PAGES = readdirSync(new URL('../', import.meta.url), { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && existsSync(new URL(`../${entry.name}/index.html`, import.meta.url)))
@@ -44,29 +51,27 @@ const WORKER_OWN_IN_CHROMIUM = new Set([
   'vendor/noble-hashes/utils.js',
 ]);
 
-// The page's record: each fetch from the site, as a served path with its start time, and the two
-// marks. A path is read as the test server reads a request (scripts/web/serve.py): each segment
-// percent-decoded, and the empty ones dropped. So '..//vendor/x.js' and '../%76endor/x.js' count
-// as the 'vendor/x.js' they fetch (F-103).
+// The page's record: each fetch from the page's own origin, with its start time, and the two
+// marks. Each fetch is given as the path, in its site, of the file the test server served for it;
+// one that the server answered with a 404 ran nothing, and is left out.
 async function record(page) {
-  return page.evaluate(() => {
+  const seen = await page.evaluate(() => {
     const at = (name) => performance.getEntriesByName(name, 'mark')[0]?.startTime ?? null;
-    const decode = (part) => {
-      try {
-        return decodeURIComponent(part);
-      } catch {
-        return part;
-      }
-    };
-    const served = (url) => new URL(url).pathname.split('/').filter(Boolean).map(decode);
-    const site = served(location.href)[0];
     const fetched = performance
       .getEntriesByType('resource')
-      .map((entry) => ({ parts: served(entry.name), start: entry.startTime }))
-      .filter(({ parts }) => parts.length > 1 && parts[0] === site)
-      .map(({ parts, start }) => ({ path: parts.slice(1).join('/'), start }));
+      .map((entry) => ({ url: new URL(entry.name), start: entry.startTime }))
+      .filter(({ url }) => url.origin === location.origin)
+      .map(({ url, start }) => ({ request: url.pathname + url.search, start }));
     return { worker: at('synapse:worker'), checked: at('synapse:checked'), fetched };
   });
+  const response = await fetch(`http://127.0.0.1:${CONTROL}/served`, {
+    method: 'POST',
+    body: JSON.stringify(seen.fetched.map(({ request }) => request)),
+  });
+  expect(response.ok, 'the test server says which file each fetch reached').toBe(true);
+  const served = await response.json();
+  const fetched = seen.fetched.flatMap(({ start }, index) => (served[index] === null ? [] : [{ path: served[index], start }]));
+  return { ...seen, fetched };
 }
 
 // The fetches that break a rule, each as "<path> before the worker started" or
@@ -144,8 +149,8 @@ const PLANTS = [
     (code) => code.replace('await engine.boot();', "await import('../vendor/noble-hashes/sha2.js');\n  await engine.boot();"),
     'vendor/noble-hashes/sha2.js before the check',
   ],
-  // Another spelling of a served file. The test server decodes a request's path and drops its
-  // empty segments (scripts/web/serve.py), so each of these fetches noble-curves' utils.js.
+  // Another spelling of a served file. The test server decodes a request's path before it reads
+  // it (scripts/web/serve.py), so each of these fetches noble-curves' utils.js (F-103).
   [
     'an import() spelled with a doubled slash',
     (code) => code.replace('await engine.boot();', "await import('..//vendor/noble-curves/utils.js');\n  await engine.boot();"),
