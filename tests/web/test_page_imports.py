@@ -15,17 +15,19 @@ from outside by ``scripts.web.verify_served``. The worker's opening comment name
 and this test holds that list to the imports.
 
 What the guard reads (F-101, CodeRabbit on #167): every page the build serves, from the build's
-own list; every script element of each page, through Python's HTML parser and classified as the
-HTML standard classifies it (module, classic, or a data block that is not run); and every static
-import wherever a statement can start, which is a line's start or after a ``;``, a ``}`` or a
-comment. It is still a reading of the code. What the browser itself fetched before the check is
+own list; every script element of each page, through Python's HTML parser, of which it reads a
+module script and the import map, each type compared as the HTML standard compares it; and every
+static import wherever a statement can start, which is a line's start or after a ``;``, a ``}``
+or a comment. It is still a reading of the code. What the browser itself fetched before the check is
 measured in each engine by ``web/tests/before-the-check.spec.mjs``, which asks the test server
 which file each fetch reached.
 
 What the guard refuses: whatever its reading could get wrong (F-104, F-105). A path is read only
 when plainly spelled, since the browser and each host read the other spellings by rules of their
-own, and each copy of those rules here missed some. A classic script, a base element and an
-import map that maps a path each change what a page runs in a way this reading does not follow.
+own, and each copy of those rules here missed some. Any other script element (a classic script
+among them), a base element and an import map that maps a path each change what a page runs in
+a way this reading does not follow. So the guard keeps no table of the types a browser runs as a
+classic script, which could fall behind an engine: it refuses every type but those two.
 A refusal fails the guard, as a foreign module does.
 """
 
@@ -67,29 +69,10 @@ STATIC = re.compile(
 )
 #: ``import('...')`` with a literal path.
 DYNAMIC = re.compile(r"\bimport\(\s*['\"]([^'\"]+)['\"]\s*\)")
-#: The type values a browser runs as a classic script: the HTML standard's JavaScript MIME type
-#: essence matches. An absent or empty type is classic too; ``module`` is a module script; any
-#: other value (``importmap``, ``speculationrules``, JSON) is a data block, which is not run.
-CLASSIC_TYPES = frozenset(
-    {
-        "application/ecmascript",
-        "application/javascript",
-        "application/x-ecmascript",
-        "application/x-javascript",
-        "text/ecmascript",
-        "text/javascript",
-        "text/javascript1.0",
-        "text/javascript1.1",
-        "text/javascript1.2",
-        "text/javascript1.3",
-        "text/javascript1.4",
-        "text/javascript1.5",
-        "text/jscript",
-        "text/livescript",
-        "text/x-ecmascript",
-        "text/x-javascript",
-    }
-)
+#: A script element's type, as the HTML standard compares it: ASCII whitespace stripped from
+#: both ends, and ASCII letters compared without case (no other character is changed).
+ASCII_WHITESPACE = "\t\n\f\r "
+ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 #: Where a served path that is not the site's own comes from.
 FOREIGN = ("vendor/", "repo/")
 #: A plainly spelled segment of a path: lowercase letters, digits, ``_`` and ``-``, with ``.``
@@ -206,16 +189,19 @@ class _ScriptElements(HTMLParser):
 
 
 def script_kind(attrs: dict[str, str]) -> str:
-    """How a browser runs a script element: ``module``, ``classic``, or ``data`` (not run)."""
-    if "type" in attrs:
-        kind = attrs["type"].strip().lower()
-    elif attrs.get("language", "").strip():
-        kind = "text/" + attrs["language"].strip().lower()
-    else:
-        kind = ""
-    if kind == "" or kind in CLASSIC_TYPES:
-        return "classic"
-    return "module" if kind == "module" else "data"
+    """``module`` or ``importmap`` when a browser reads the element as one, else ``other``.
+
+    A browser reads it as one exactly when it has a ``type`` attribute that is ``module`` or
+    ``importmap`` with ASCII whitespace stripped and ASCII case ignored. Without a ``type``, an
+    element is a classic script or a type no browser runs, and either is ``other``. This guard
+    refuses every ``other``, so it never has to decide which types a browser runs as a classic
+    script (CodeRabbit on #167; measured 2026-12-19: a type with parameters runs in none of
+    Chromium 160, Firefox 162 and WebKit 27.2, nor does ``type="javascript"``).
+    """
+    if "type" not in attrs:
+        return "other"
+    kind = attrs["type"].strip(ASCII_WHITESPACE).translate(ASCII_LOWER)
+    return kind if kind in {"module", "importmap"} else "other"
 
 
 def check_import_map(page: str, text: str) -> None:
@@ -248,8 +234,8 @@ def check_import_map(page: str, text: str) -> None:
 
 def page_scripts(page: str, html: str) -> PageScripts:
     """Every script element of the page served at ``page``, refusing what this guard cannot follow:
-    a page it cannot read whole, a classic script, a base element, and an import map that maps a
-    path (F-105)."""
+    a page it cannot read whole, a script element but a module script and the import map (a
+    classic script among them), a base element, and an import map that maps a path (F-105)."""
     reader = _ScriptElements()
     reader.feed(html)
     reader.close()
@@ -271,16 +257,22 @@ def page_scripts(page: str, html: str) -> PageScripts:
     inline: list[str] = []
     for attrs, text in reader.found:
         kind = script_kind(attrs)
-        if kind == "classic":
+        if kind == "other":
             source = attrs.get("src", "inline")
+            if "type" in attrs:
+                spelled = f"type {attrs['type']!r}"
+            elif "language" in attrs:
+                spelled = f"language {attrs['language']!r}"
+            else:
+                spelled = "no type"
             msg = (
-                f"{page} has a classic script ({source}), which runs before any module and may "
-                "import(): this guard reads module scripts only"
+                f"{page} has a script element with {spelled} ({source}): this guard reads a module "
+                "script and the import map only, and refuses the rest, a classic script among "
+                "them, which runs before any module and may import()"
             )
             raise ValueError(msg)
-        if kind == "data":
-            if attrs.get("type", "").strip().lower() == "importmap":
-                check_import_map(page, text)
+        if kind == "importmap":
+            check_import_map(page, text)
             continue
         if "src" in attrs:
             modules.append(resolve(page, attrs["src"].strip()))
@@ -579,14 +571,33 @@ def test_a_page_this_guard_cannot_read_whole_is_refused(html: str) -> None:
         page_scripts("page/index.html", html)
 
 
-def test_a_data_block_and_an_import_map_are_read_but_not_run() -> None:
+def test_an_import_map_is_read_and_not_run() -> None:
     html = (
         '<script type="importmap">{"imports":{}}</script>'
-        '<script type="application/json">{"src":"../vendor/z.js"}</script>'
         '<script type="module" src="./a.mjs"></script>'
     )
     scripts = page_scripts("page/index.html", html)
-    assert scripts == PageScripts(modules=("page/a.mjs",), inline=(), elements=3)
+    assert scripts == PageScripts(modules=("page/a.mjs",), inline=(), elements=2)
+
+
+def test_a_data_block_is_refused_though_no_browser_runs_it() -> None:
+    """The guard keeps no table of the types a browser runs, so it refuses a data block too."""
+    html = '<script type="application/json">{"src":"../vendor/z.js"}</script>'
+    with pytest.raises(ValueError, match="type 'application/json'"):
+        page_scripts("page/index.html", html)
+
+
+def test_a_type_is_compared_as_the_html_standard_compares_it() -> None:
+    """ASCII whitespace stripped from both ends and ASCII case ignored, nothing else: a browser
+    strips no other whitespace (a no-break space before a type stopped it running in Chromium 160,
+    Firefox 162 and WebKit 27.2, measured 2026-12-19), and a parameter is part of the type."""
+    for spelled in ("module", " MODULE ", "\tModule\f"):
+        assert script_kind({"type": spelled}) == "module"
+    assert script_kind({"type": "\nimportMap\r"}) == "importmap"
+    for spelled in ("\u00a0module", "module;charset=utf-8", "text/module", "", "text/javascript"):
+        assert script_kind({"type": spelled}) == "other"
+    assert script_kind({"language": "module"}) == "other"
+    assert script_kind({}) == "other"
 
 
 def test_a_path_that_leaves_the_site_is_refused() -> None:
