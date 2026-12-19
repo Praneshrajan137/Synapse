@@ -87,6 +87,56 @@ def test_each_pages_group_holds_exactly_the_python_its_worker_can_run() -> None:
         assert not extra, f"the {group} group holds Python its worker cannot run: {extra}"
 
 
+#: Each page's script, and the module its worker runs for that page.
+PAGES: dict[str, tuple[str, str]] = {
+    "parity": ("web/parity/parity.mjs", "synapse_web/parity.py"),
+    "budget": ("web/budget/budget.mjs", "synapse_web/budget.py"),
+    "play": ("web/play/play.mjs", "synapse_web/play.py"),
+    "contest": ("web/contest/contest.mjs", "synapse_web/contest.py"),
+    "proof": ("web/proof/proof.mjs", "synapse_web/proofmap.py"),
+}
+
+
+def booted_group(script: str) -> str:
+    """The group a page's script boots: the ``group`` of its one ``startEngine`` call."""
+    found: list[str] = re.findall(r"startEngine\(\{\s*group:\s*'([a-z]+)'", script)
+    assert len(found) == 1, f"a page boots exactly one group, by a literal name: {found}"
+    return found[0]
+
+
+def test_each_page_boots_a_group_of_exactly_its_own_python() -> None:
+    """A page verifies, and so depends on, every file of the group it boots (truth session 8, F-97).
+
+    A group shared by two pages made each depend on the other's files: a Play-only file that failed
+    verification also stopped Budget, and the CI job that writes Budget's timing record
+    (CodeRabbit on #166). Each page now boots a group of exactly its own worker's Python.
+    """
+    groups = assemble.page_groups("HEAD")
+    data = sealed_listed()
+    assert {page for page in PAGES} == {
+        p.parent.name
+        for p in (ROOT / "web").glob("*/*.mjs")
+        if p.parent.name not in {"engine", "tests", "node_modules"}
+        and p.name == f"{p.parent.name}.mjs"
+    }
+    for page, (script, entry) in PAGES.items():
+        group = booted_group((ROOT / script).read_text(encoding="utf-8"))
+        lacking, extra = python_mismatch(set(groups[group]), (entry,), data)
+        assert not lacking, f"the {page} page boots {group!r}, which lacks {lacking}"
+        assert not extra, (
+            f"the {page} page boots {group!r}, which holds another page's Python: {extra}"
+        )
+
+
+def test_a_page_booting_a_shared_group_is_caught() -> None:
+    """The negative control: a page that boots a group holding another page's code is reported."""
+    assert booted_group("const e = startEngine({\n  group: 'play',\n  onProgress });") == "play"
+    planted = set(assemble.page_groups("HEAD")["play"]) | {"synapse_web/budget.py"}
+    lacking, extra = python_mismatch(planted, ("synapse_web/play.py",), sealed_listed())
+    assert lacking == []
+    assert extra == ["synapse_web/budget.py"]
+
+
 def test_a_group_without_the_contest_program_is_caught() -> None:
     """The negative control: Play's group as it was before its repair."""
     store = set(assemble.page_groups("HEAD")["store"])
