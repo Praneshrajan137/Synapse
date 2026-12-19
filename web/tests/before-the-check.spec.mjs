@@ -198,8 +198,10 @@ const PLANTS = [
     'vendor/noble-hashes/sha2.js before the check',
   ],
   // A fetch started before the check and still in flight when it passes: the browser lists a fetch
-  // only once it has finished (CodeRabbit on #167). The response is held until a second after the
-  // check. It is asked for by a query, which the server ignores, so no fetch of the worker's is held.
+  // only once it has finished (CodeRabbit on #167). The response is held until ten seconds after the
+  // check: held one second, Firefox's record listed it anyway, once, because the record was read late
+  // while the page was busy (measured 2026-12-19). It is asked for by a query, which the server
+  // ignores, so no fetch of the worker's is held.
   [
     'an import() still in flight when the check passes',
     (code) =>
@@ -216,7 +218,7 @@ const PLANTS = [
             await page.waitForFunction(() => performance.getEntriesByName('synapse:checked', 'mark').length > 0, null, {
               timeout: WAIT,
             });
-            await new Promise((resolve) => setTimeout(resolve, 1000));
+            await new Promise((resolve) => setTimeout(resolve, 10_000));
             await route.continue();
           } catch {
             // The page closed first, and nothing is left to answer.
