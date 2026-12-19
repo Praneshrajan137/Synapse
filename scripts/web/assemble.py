@@ -109,6 +109,30 @@ PYTHON: Final[dict[str, tuple[str, ...]]] = {
         "synapse_web/boot.py",
         "synapse_web/contest.py",
         "synapse_web/frozen.py",
+        "synapse_web/jsondiff.py",
+    ),
+    # The map's rebuild runs the attempt's own code: the confirmatory runner and its outputs, the
+    # challengers' runner (its parts' check hashes them), and the map's build, each listed in
+    # freeze C's sums or the blind words' sums.
+    "proof": (
+        "scripts/challengers/__init__.py",
+        "scripts/challengers/child.py",
+        "scripts/challengers/isolate.py",
+        "scripts/challengers/measure.py",
+        "scripts/confirm/__init__.py",
+        "scripts/confirm/outputs.py",
+        "scripts/confirm/run.py",
+        "scripts/proof_map/__init__.py",
+        "scripts/proof_map/__main__.py",
+        "scripts/proof_map/recompute.py",
+        "scripts/proof_map/render.py",
+        "scripts/proof_map/words.py",
+        "synapse_beacon/__init__.py",
+        "synapse_web/__init__.py",
+        "synapse_web/boot.py",
+        "synapse_web/frozen.py",
+        "synapse_web/jsondiff.py",
+        "synapse_web/proofmap.py",
     ),
 }
 #: Files under ``web/`` that build or test the site and are not served.
@@ -305,7 +329,7 @@ def page_groups(rev: str) -> dict[str, list[str]]:
     }
     proof = {
         *ls_files(rev, KERNEL),
-        *ls_files(rev, "synapse_web"),
+        *PYTHON["proof"],
         *ls_files(rev, "scripts/proof_map"),
         *ls_files(rev, "scripts/confirm"),
         *ls_files(rev, "scripts/challengers"),
@@ -326,7 +350,6 @@ def page_groups(rev: str) -> dict[str, list[str]]:
         *ls_files(rev, MAP_OUT),
         *attempt,
         VERIFIER,
-        "synapse_beacon/__init__.py",
     }
     return {
         "parity": sorted(parity),
