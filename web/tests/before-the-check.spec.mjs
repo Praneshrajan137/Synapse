@@ -22,7 +22,7 @@
 //   percent-escape (F-103), then an encoded slash and an encoded '..' (CodeRabbit on #167). On the
 //   laptop the server also serves vendor/ for capitals, an encoded backslash and a trailing dot or
 //   space (measured 2026-12-19).
-// Eight plants rewrite the contest page's module in flight, and each shows a rule failing.
+// Thirteen plants rewrite the contest page's module in flight, and each shows a rule failing.
 import { existsSync, readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
@@ -43,6 +43,15 @@ const AFTER_THE_CHECK = {
 // these in the page's record, once each (S8-M-51). They are tests/web/test_page_imports.py's
 // WORKER_UNCHECKED, without the one the worker imports by import(), which no engine lists in the
 // page's record.
+// What leaves a fetch out of the page's record, each one a failure rather than a pass (CodeRabbit
+// on #167): a record that filled up or was cleared, and a worker or a frame of the page's own,
+// whose fetches it does not list.
+const GAPS = {
+  full: 'the record of fetches filled up, so it may have dropped one',
+  cleared: 'the page cleared its record of fetches',
+  workers: "a worker besides the engine's, whose fetches the page's record does not list",
+  frames: "a frame, whose fetches the page's record does not list",
+};
 const WORKER_OWN_IN_CHROMIUM = new Set([
   'vendor/noble-hashes/_md.js',
   'vendor/noble-hashes/_u64.js',
@@ -185,10 +194,76 @@ const PLANTS = [
       ),
     'vendor/noble-hashes/sha2.js before the check',
   ],
+  // A fetch started before the check and still in flight when it passes: the browser lists a fetch
+  // only once it has finished (CodeRabbit on #167). The response is held until a second after the
+  // check. It is asked for by a query, which the server ignores, so no fetch of the worker's is held.
+  [
+    'an import() still in flight when the check passes',
+    (code) =>
+      code.replace(
+        'await engine.boot();',
+        "import('../vendor/noble-curves/utils.js?held').catch(() => null);\n  await engine.boot();",
+      ),
+    'vendor/noble-curves/utils.js before the check',
+    (page) =>
+      page.route(
+        (url) => url.search === '?held',
+        async (route) => {
+          try {
+            await page.waitForFunction(() => performance.getEntriesByName('synapse:checked', 'mark').length > 0, null, {
+              timeout: WAIT,
+            });
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+            await route.continue();
+          } catch {
+            // The page closed first, and nothing is left to answer.
+          }
+        },
+      ),
+  ],
+  // Four ways a fetch leaves no entry in the page's record: the page clears it, or fills the record
+  // first, or a worker or a frame of its own fetches it.
+  [
+    'an import() whose entry the page then clears',
+    (code) =>
+      code.replace(
+        'await engine.boot();',
+        "await import('../vendor/noble-curves/utils.js');\n  performance.clearResourceTimings();\n  await engine.boot();",
+      ),
+    GAPS.cleared,
+  ],
+  [
+    'an import() after the page has filled its record',
+    (code) =>
+      code.replace(
+        'await engine.boot();',
+        "performance.setResourceTimingBufferSize(0);\n  await import('../vendor/noble-curves/utils.js');\n  await engine.boot();",
+      ),
+    GAPS.full,
+  ],
+  [
+    'a second worker',
+    (code) =>
+      code.replace(
+        'await engine.boot();',
+        "new Worker(new URL('../engine/worker.mjs', import.meta.url), { type: 'module' });\n  await engine.boot();",
+      ),
+    GAPS.workers,
+  ],
+  [
+    'a frame that imports a module',
+    (code) =>
+      code.replace(
+        'await engine.boot();',
+        "document.body.append(Object.assign(document.createElement('iframe'), { srcdoc: '<script type=\"module\" src=\"../vendor/noble-curves/utils.js\"></script>' }));\n  await engine.boot();",
+      ),
+    GAPS.frames,
+  ],
 ];
 
-for (const [what, rewrite, caught] of PLANTS) {
+for (const [what, rewrite, caught, setup] of PLANTS) {
   test(`a contest page planted with ${what} is caught`, async ({ page, browserName }) => {
+    if (setup) await setup(page);
     let planted = false;
     await page.route('**/contest/contest.mjs', async (route) => {
       const response = await route.fetch();
