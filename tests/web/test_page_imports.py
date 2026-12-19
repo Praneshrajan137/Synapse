@@ -68,9 +68,16 @@ WORKER_UNCHECKED = frozenset(
 #: JavaScript as a full grammar reads it: tree-sitter's, which reads a comment, a string, a template
 #: and a regular expression where an engine does (truth session 8, F-110; CodeRabbit on #167).
 JAVASCRIPT = Parser(Language(tree_sitter_javascript.language()))
-#: A script element's type is read with ASCII case ignored and nothing else changed: whitespace
-#: around ``module`` or ``importmap`` is stripped by Firefox 162 and not by Chromium 160 or
-#: WebKit 27.2 (measured 2026-12-19), so a padded type is refused.
+#: What the grammar reads that a module does not have: an HTML-like comment, a classic script's
+#: syntax, and JSX, which no engine runs. Inside either it reads code as a comment or as text,
+#: where an engine reads the text otherwise (V8 refuses a module with an HTML-like comment,
+#: measured 2026-12-19), so a module with either is refused.
+NOT_MODULE_SYNTAX = "html_comment"
+NOT_MODULE_SYNTAX_PREFIX = "jsx_"
+#: A script element's type is read as the HTML standard reads ``module`` and ``importmap``: as
+#: written, with ASCII case ignored ("prepare the script element", steps 10, 12 and 13; checked
+#: 2026-12-19). Firefox 162 also strips whitespace around them, and Chromium 160 and WebKit 27.2
+#: do not (measured the same day), so a padded type is refused.
 ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 #: Where a served path that is not the site's own comes from.
 FOREIGN = ("vendor/", "repo/")
@@ -125,7 +132,7 @@ def resolve(importer: str, specifier: str) -> str:
 @dataclass(frozen=True)
 class ModuleImports:
     """A module's imports as the grammar parses them: the path of each static ``import`` and
-    ``export ... from``, the path of each ``import()`` with one string literal, and how many
+    ``export ... from``, the path of each ``import()`` whose path is a string literal, and how many
     ``import()`` calls have a computed path."""
 
     static: tuple[str, ...]
@@ -144,8 +151,8 @@ def _string_value(served: str, node: Node) -> str:
 
 
 def module_imports(served: str, text: str) -> ModuleImports:
-    """Every import of the module served at ``served``, refusing a module the grammar cannot parse
-    (a module no engine runs either, or one it would read otherwise)."""
+    """Every import of the module served at ``served``. A module the grammar cannot parse is
+    refused, as is one with syntax the grammar reads and a module does not have."""
     tree = JAVASCRIPT.parse(text.encode("utf-8"))
     if tree.root_node.has_error:
         msg = f"{served} does not parse as JavaScript, so this guard cannot read its imports"
@@ -156,6 +163,12 @@ def module_imports(served: str, text: str) -> ModuleImports:
     todo = [tree.root_node]
     while todo:
         node = todo.pop()
+        if node.type == NOT_MODULE_SYNTAX or node.type.startswith(NOT_MODULE_SYNTAX_PREFIX):
+            msg = (
+                f"{served} has {node.type!r}, which is not module syntax: the grammar reads it, "
+                "and an engine reads that text otherwise, so this guard cannot follow it"
+            )
+            raise ValueError(msg)
         if node.type in {"import_statement", "export_statement"}:
             source = node.child_by_field_name("source")
             if source is not None:
@@ -164,8 +177,9 @@ def module_imports(served: str, text: str) -> ModuleImports:
             function = node.child_by_field_name("function")
             if function is not None and function.type == "import":
                 arguments = node.child_by_field_name("arguments")
-                given = arguments.named_children if arguments is not None else []
-                if len(given) == 1 and given[0].type == "string":
+                given = [] if arguments is None else arguments.named_children
+                given = [argument for argument in given if argument.type != "comment"]
+                if given and given[0].type == "string":  # a path, then any options
                     dynamic.append(_string_value(served, given[0]))
                 else:
                     computed += 1
@@ -246,8 +260,10 @@ def script_kind(attrs: dict[str, str]) -> str:
     """``module`` or ``importmap`` when every engine reads the element as one, else ``other``.
 
     Every engine reads it as one when its ``type`` is ``module`` or ``importmap`` with ASCII case
-    ignored. With whitespace around it, Firefox 162 does and Chromium 160 and WebKit 27.2 do not
-    (measured 2026-12-19; CodeRabbit on #167), so that is ``other``. Without a ``type``, an element
+    ignored, as the HTML standard does (steps 10, 12 and 13 of "prepare the script element"). With
+    whitespace around it, Firefox 162 does and Chromium 160 and WebKit 27.2 do not (measured
+    2026-12-19; CodeRabbit on #167), so that is ``other``: the standard strips whitespace only in
+    its test for a classic script (step 11). Without a ``type``, an element
     is a classic script or a type no engine runs, and either is ``other``. This guard refuses every
     ``other``, so it never has to decide which types an engine runs as a classic script (measured
     the same day: a type with parameters runs in none of the three, nor does
@@ -725,10 +741,12 @@ def test_a_data_block_is_refused_though_no_browser_runs_it() -> None:
 
 
 def test_a_type_is_read_only_as_every_engine_reads_it() -> None:
-    """ASCII case is ignored, and nothing else. Whitespace around ``module`` or ``importmap`` is
-    read one way by Firefox 162, which strips it and runs the element, and another by Chromium 160
-    and WebKit 27.2, which do not run it (measured 2026-12-19; CodeRabbit on #167). So a padded
-    type is refused, as is a parameter or a no-break space, which no engine reads as either."""
+    """ASCII case is ignored, and nothing else, as the HTML standard reads ``module`` and
+    ``importmap`` (steps 10, 12 and 13 of "prepare the script element", checked 2026-12-19). Its
+    one stripping of whitespace is in the test for a classic script (step 11). Firefox 162 strips
+    whitespace around ``module`` and ``importmap`` too, and runs the element; Chromium 160 and
+    WebKit 27.2 do not run it (measured 2026-12-19; CodeRabbit on #167). So a padded type is
+    refused, as is a parameter or a no-break space, which no engine reads as either."""
     for spelled in ("module", "Module", "MODULE"):
         assert script_kind({"type": spelled}) == "module"
     assert script_kind({"type": "importMap"}) == "importmap"
