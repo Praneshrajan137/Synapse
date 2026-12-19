@@ -210,10 +210,24 @@ test('the results sentence agrees with the table: a tie is a tie, and a win is s
 // and the page is told that the first lose[action] answers to that action failed. Every request the
 // page sends the worker is logged in window.plantedLog, with its payload as text.
 async function plantLostAnswers(page, lose) {
+  await plantAnswers(page, { lose });
+}
+
+// Planted answers: the first lose[action] answers to an action arrive as errors, and the first
+// hold[action] are held until the test calls window.releaseHeld(), as a worker that stalls would
+// hold them (F-96).
+async function plantAnswers(page, { lose = {}, hold = {} }) {
   await page.addInitScript((planted) => {
-    const lose = { ...planted };
+    const lose = { ...planted.lose };
+    const hold = { ...planted.hold };
     const asked = new WeakMap();
     window.plantedLog = [];
+    window.heldAnswers = [];
+    window.releaseHeld = () => {
+      const held = window.heldAnswers.splice(0);
+      for (const deliver of held) deliver();
+      return held.length;
+    };
     const proto = Worker.prototype;
     const post = proto.postMessage;
     proto.postMessage = function postMessage(message, ...rest) {
@@ -247,11 +261,16 @@ async function plantLostAnswers(page, lose) {
             handler({ data: { id: event.data.id, type: 'error', message: `planted: the answer to ${action} was lost` } });
             return;
           }
+          if (event.data?.type !== 'error' && hold[action] > 0) {
+            hold[action] -= 1;
+            window.heldAnswers.push(() => handler(event));
+            return;
+          }
           handler(event);
         });
       },
     });
-  }, lose);
+  }, { lose, hold });
 }
 
 // A lost answer, planted before the page loads (CodeRabbit on #166): the worker acts on the
@@ -347,6 +366,9 @@ test('a start whose answer is lost is retried as the same game, by keyboard', as
   const retry = page.locator('#retry-start');
   await expect(retry).toBeVisible();
   await expect(retry).toBeFocused();
+  // A worker whose game is gone fails every retry, and the page cannot tell it apart from one that
+  // lost an answer, so the message also names the step after the retry (F-96).
+  await expect(page.locator('#busy')).toContainText('If that keeps failing, reload the page to start a new game.');
   await page.keyboard.press('Enter');
   await page.waitForFunction(
     (message) => document.body.dataset.state === 'playing' || document.body.dataset.error !== message,
@@ -409,4 +431,43 @@ test('Play has no serious accessibility violation, before and after a game', asy
   await playOneDayByKeyboard(page);
   const after = await new AxeBuilder({ page }).analyze();
   expect(after.violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => v.id)).toEqual([]);
+});
+
+// An answer that does not come (CodeRabbit on #166, F-96): a worker that stalls, or dies without an
+// error, left the page waiting in silence, the start included. After 20 seconds the page now says
+// so and names the next step, and it keeps waiting, so an answer that comes late still counts and
+// nothing is sent twice. Held here at the start and at the first order, then released.
+test('an answer that does not come is waited for out loud, and a late answer still counts', async ({ page }) => {
+  await plantAnswers(page, { hold: { new: 1, submit: 1 } });
+  await ready(page, `http://127.0.0.1:${STRICT.site}/clean/play/`);
+  const busy = page.locator('#busy');
+  const late = 'No answer yet after 20 seconds.';
+  const step = 'If nothing changes, reloading the page starts a new game.';
+  const waiting = () => page.evaluate(() => document.body.dataset.waiting);
+  const until = (check, arg = null) => page.waitForFunction(check, arg, { timeout: 3 * 60 * 1000 });
+
+  await page.locator('#start').click();
+  await expect(busy).toContainText(late, { timeout: 60_000 });
+  await expect(busy).toContainText(step);
+  await expect(busy).toBeVisible();
+  expect(await waiting()).toBe('long');
+  expect(await page.evaluate(() => window.releaseHeld())).toBe(1);
+  await until(() => document.body.dataset.state === 'playing' && document.body.dataset.decision === '1');
+  await expect(busy).toHaveText('');
+  expect(await waiting()).toBeUndefined();
+
+  for (const input of await page.locator('#order-rows input').all()) await input.fill('5');
+  await page.locator('#place').click();
+  await expect(busy).toContainText(late, { timeout: 60_000 });
+  expect(await page.evaluate(() => document.body.dataset.state)).toBe('playing');
+  expect(await page.evaluate(() => window.releaseHeld())).toBe(1);
+  await until(() => document.body.dataset.decision === '2');
+  await expect(busy).toHaveText('');
+  expect(await waiting()).toBeUndefined();
+
+  const log = await page.evaluate(() => window.plantedLog);
+  expect(log.map(({ action, number }) => [action, number])).toEqual([
+    ['new', null],
+    ['submit', 1],
+  ]);
 });
