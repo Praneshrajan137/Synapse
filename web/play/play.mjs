@@ -11,6 +11,10 @@ let game = null;
 // The decision on screen. An order carries its number, so that the worker can tell a resent order
 // from a new one: a retry after a failure never records an order twice (CodeRabbit on #166).
 let shown = 0;
+// The order sent and not yet followed by the next decision or the results. Once sent it stands as
+// sent, as the worker holds it: its inputs are locked, and a retry resends this copy, never what the
+// inputs say (CodeRabbit on #166). The next decision's fresh inputs, or the results, end it.
+let pending = null;
 
 function showOnly(...ids) {
   for (const id of sections) $(id).hidden = !ids.includes(id);
@@ -95,6 +99,7 @@ function renderDecision(state) {
   for (const node of document.querySelectorAll('.advice-column')) node.hidden = !game.advice;
   showOnly('coin', 'decision');
   shown = state.number;
+  pending = null;
   body.dataset.state = 'playing';
   body.dataset.decision = String(state.number);
   delete body.dataset.error;
@@ -141,6 +146,7 @@ function renderResults(results) {
     ? `The coin (draw ${game.draw}) chose to show you SYNAPSE's suggestions.`
     : `The coin (draw ${game.draw}) chose not to show you SYNAPSE's suggestions.`;
   game.results = results;
+  pending = null;
   showOnly('results');
   delete body.dataset.error;
   body.dataset.state = 'done';
@@ -182,27 +188,34 @@ $('start-form').addEventListener('submit', async (event) => {
 function failed(error) {
   body.dataset.state = 'error';
   body.dataset.error = error.message;
-  $('busy').textContent = `Something went wrong: ${error.message}`;
+  $('busy').textContent =
+    `Something went wrong: ${error.message}` +
+    (pending ? ' Your order stands as you sent it: press "Place these orders" to send it again.' : '');
 }
 
 $('order-form').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const quantities = {};
-  for (const input of $('order-rows').querySelectorAll('input')) {
-    const value = Number(input.value);
-    if (!Number.isInteger(value) || value < 0 || value > 10000) {
-      input.setCustomValidity('A whole number from 0 to 10,000');
-      input.reportValidity();
-      return;
+  if (pending === null) {
+    const inputs = $('order-rows').querySelectorAll('input');
+    const quantities = {};
+    for (const input of inputs) {
+      const value = Number(input.value);
+      if (!Number.isInteger(value) || value < 0 || value > 10000) {
+        input.setCustomValidity('A whole number from 0 to 10,000');
+        input.reportValidity();
+        return;
+      }
+      input.setCustomValidity('');
+      quantities[input.dataset.item] = value;
     }
-    input.setCustomValidity('');
-    quantities[input.dataset.item] = value;
+    pending = { quantities, number: shown };
+    for (const input of inputs) input.readOnly = true;
   }
   // A retry resends the same order under the same number. The worker answers a resent order
   // without recording it again; after the last order it answers with the end again, and the
   // results are asked for once more.
   try {
-    const state = await act('submit', { quantities, number: shown });
+    const state = await act('submit', pending);
     if (state.done) renderResults(await act('results', {}));
     else renderDecision(state);
   } catch (error) {
