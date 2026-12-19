@@ -116,16 +116,25 @@ def test_a_held_request_is_answered_late_and_alone(sites: tuple[Path, int, serve
     answered S seconds late, and others are served meanwhile, so the browser's own record says
     when the slow one started. Held by Playwright instead, WebKit's record moved its start to the
     release, and Firefox's page.goto waited for it (measured 2026-12-19)."""
-    _root, port, _counter = sites
+    _root, port, counter = sites
     started = time.monotonic()
     held: list[tuple[int, bytes]] = []
-    slow = threading.Thread(target=lambda: held.append(_status(port, "/clean/ok.txt?hold=0.6")))
+    slow = threading.Thread(target=lambda: held.append(_status(port, "/clean/ok.txt?hold=2")))
     slow.start()
+    # The server counts a request before it holds it, so once it is counted, it is held.
+    deadline = started + 10
+    while True:
+        paths = counter.snapshot()["paths"]
+        assert isinstance(paths, list)
+        if "/clean/ok.txt?hold=2" in paths:
+            break
+        assert time.monotonic() < deadline, "the held request never reached the server"
+        time.sleep(0.01)
     assert _status(port, "/clean/ok.txt") == (200, b"inside")
-    assert time.monotonic() - started < 0.5, "another request waited for the held one"
+    assert slow.is_alive(), "another request waited for the held one"
     slow.join(timeout=10)
     assert held == [(200, b"inside")]
-    assert time.monotonic() - started >= 0.6
+    assert time.monotonic() - started >= 2
 
 
 @pytest.mark.parametrize(
