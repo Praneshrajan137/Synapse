@@ -23,7 +23,11 @@
 //   percent-escape (F-103), then an encoded slash and an encoded '..' (CodeRabbit on #167). On the
 //   laptop the server also serves vendor/ for capitals, an encoded backslash and a trailing dot or
 //   space (measured 2026-12-19).
-// Eight plants rewrite the contest page's module in flight, and each shows a rule failing.
+// - The record is complete before it is read (CodeRabbit on #167). What leaves a fetch out of it
+//   fails here: a record that filled up or was cleared, any worker besides the engine's, and a
+//   frame. And a browser lists a fetch only once it has finished, so on a page with none of those,
+//   each request still open when the check is seen is waited for.
+// Fifteen plants rewrite the contest page's module in flight, and each shows a rule failing.
 import { existsSync, readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
@@ -45,6 +49,54 @@ const AFTER_THE_CHECK = {
 // these in the page's record, once each (S8-M-51). They are tests/web/test_page_imports.py's
 // WORKER_UNCHECKED, without the one the worker imports by import(), which no engine lists in the
 // page's record.
+// What leaves a fetch out of the page's record, each one a failure rather than a pass (CodeRabbit
+// on #167): a record that filled up or was cleared, and a worker of any kind or a frame of the
+// page's own, whose fetches it does not list. A service worker, such as an offline design would
+// add, fails here until its fetches are accounted for.
+const GAPS = {
+  full: 'the record of fetches filled up, so it may have dropped one',
+  cleared: 'the page cleared its record of fetches',
+  workers: "a worker besides the engine's, whose fetches the page's record does not list",
+  frames: "a frame, whose fetches the page's record does not list",
+  shared: "a shared worker, whose fetches the page's record does not list",
+  service: "a service worker, whose fetches the page's record does not list",
+  unwatched: 'the page was not watched from its start',
+};
+
+// Run in the page before any code of its own (record() reads what it notes): a record that fills
+// up, a record cleared, and each worker started, of any kind. A frame is seen from outside, by
+// Playwright, in checked().
+function watchTheRecord() {
+  const gaps = [];
+  Object.defineProperty(globalThis, '__synapseRecordGaps', { value: gaps });
+  performance.addEventListener('resourcetimingbufferfull', () => gaps.push('full'));
+  const clear = performance.clearResourceTimings.bind(performance);
+  performance.clearResourceTimings = () => {
+    gaps.push('cleared');
+    clear();
+  };
+  for (const [name, key] of [
+    ['Worker', 'worker'],
+    ['SharedWorker', 'shared'],
+  ]) {
+    const Original = globalThis[name];
+    if (!Original) continue;
+    globalThis[name] = class extends Original {
+      constructor(...args) {
+        super(...args);
+        gaps.push(key);
+      }
+    };
+  }
+  const container = navigator.serviceWorker;
+  if (container) {
+    const register = container.register.bind(container);
+    container.register = (...args) => {
+      gaps.push('service');
+      return register(...args);
+    };
+  }
+}
 const WORKER_OWN_IN_CHROMIUM = new Set([
   'vendor/noble-hashes/_md.js',
   'vendor/noble-hashes/_u64.js',
@@ -73,23 +125,44 @@ async function record(page) {
   expect(response.ok, 'the test server says which file each fetch reached').toBe(true);
   const served = await response.json();
   const fetched = seen.fetched.flatMap(({ start }, index) => (served[index] === null ? [] : [{ path: served[index], start }]));
-  return { ...seen, fetched };
+  return { ...seen, fetched, gaps: await gapsIn(page) };
+}
+
+// What leaves a fetch out of the page's record, as noted by watchTheRecord(). The engine starts one
+// worker: any other, of any kind, fetches outside the page's record.
+async function gapsIn(page) {
+  const noted = await page.evaluate(() => {
+    const gaps = globalThis.__synapseRecordGaps;
+    return gaps ? [...gaps] : ['unwatched'];
+  });
+  const workers = noted.filter((key) => key === 'worker').length;
+  const gaps = [...new Set(noted.filter((key) => key !== 'worker'))].map((key) => GAPS[key]);
+  if (workers > 1) gaps.push(GAPS.workers);
+  return gaps;
 }
 
 // The fetches that break a rule, each as "<path> before the worker started" or
 // "<path> before the check". In Chromium each of the worker's own modules is excused once, for the
 // worker's own fetch, and one that is not listed at all is reported as missing.
-function broken({ worker, checked, fetched }, browserName) {
+function broken({ worker, checked, fetched, gaps }, browserName) {
   const excused = new Set(browserName === 'chromium' ? WORKER_OWN_IN_CHROMIUM : []);
   const caught = [];
   for (const { path, start } of fetched.filter((entry) => FOREIGN.test(entry.path))) {
     if (start < worker) caught.push(`${path} before the worker started`);
     else if (start < checked && !excused.delete(path)) caught.push(`${path} before the check`);
   }
-  return [...caught, ...[...excused].map((path) => `${path} not listed for the worker (E-TP-48)`)];
+  return [...gaps, ...caught, ...[...excused].map((path) => `${path} not listed for the worker (E-TP-48)`)];
 }
 
 async function checked(page, name) {
+  const open = new Set();
+  let frames = 0;
+  page.on('request', (request) => open.add(request));
+  for (const event of ['requestfinished', 'requestfailed']) page.on(event, (request) => open.delete(request));
+  page.on('frameattached', () => {
+    frames += 1;
+  });
+  await page.addInitScript(watchTheRecord);
   await page.goto(`/clean/${name}/`);
   await page.waitForFunction(
     () =>
@@ -100,9 +173,24 @@ async function checked(page, name) {
   );
   const state = await page.evaluate(() => document.body.dataset.state ?? '');
   expect(['refused', 'error'], `the engine's check did not pass: ${state}`).not.toContain(state);
+  // The browser lists a fetch only once it has finished, so each request still open when the check
+  // is seen is waited for: a fetch the page started before the check is then in the record. A page
+  // with a gap already fails on it, and is not waited for: in Chromium, Playwright reports a shared
+  // worker's script request on the page and never reports it finished (measured 2026-12-19).
+  const pending = [...open];
+  if (frames === 0 && (await gapsIn(page)).length === 0) {
+    await expect
+      .poll(() => pending.filter((request) => open.has(request)).map((request) => request.url()), {
+        message: 'every request open when the check was seen has finished',
+        timeout: WAIT,
+      })
+      .toEqual([]);
+  }
   const seen = await record(page);
   expect(seen.worker, 'the page records when its engine started').not.toBeNull();
-  return seen;
+  // What was open when the check was seen, for a plant to assert that its fetch was in flight.
+  const openAtCheck = pending.map((request) => request.url());
+  return { ...seen, openAtCheck, gaps: frames === 0 ? seen.gaps : [...seen.gaps, GAPS.frames] };
 }
 
 test('every page of the site is walked', () => {
@@ -187,9 +275,92 @@ const PLANTS = [
       ),
     'vendor/noble-hashes/sha2.js before the check',
   ],
+  // A fetch started at the page's load event, seconds before the check, and still in flight when
+  // the check passes: a browser lists a fetch only once it has finished (CodeRabbit on #167). The
+  // test server answers it thirty seconds late (`?hold=30`, scripts/web/serve.py), so the browser's
+  // own record says when it started. Two other plants did not test the record (measured 2026-12-19):
+  // held by Playwright, Firefox's page.goto waited for it and WebKit's record dated it at its
+  // release; made in the check's own task, WebKit's record dated it after the check. The test
+  // asserts this one was in flight when the check was seen.
+  [
+    'a fetch still in flight when the check passes',
+    (code) =>
+      code.replace(
+        'await engine.boot();',
+        [
+          "const start = () => fetch('../vendor/noble-curves/utils.js?hold=30').catch(() => null);",
+          "if (document.readyState === 'complete') start();",
+          "else addEventListener('load', start, { once: true });",
+          'await engine.boot();',
+        ].join('\n  '),
+      ),
+    'vendor/noble-curves/utils.js before the check',
+    (seen) =>
+      expect(seen.openAtCheck ?? [], 'the held fetch was in flight when the check was seen').toContainEqual(
+        expect.stringContaining('?hold=30'),
+      ),
+  ],
+  // Six ways a fetch leaves no entry in the page's record: the page clears it, or fills the record
+  // first, or a worker of any kind or a frame of its own fetches it.
+  [
+    'an import() whose entry the page then clears',
+    (code) =>
+      code.replace(
+        'await engine.boot();',
+        "await import('../vendor/noble-curves/utils.js');\n  performance.clearResourceTimings();\n  await engine.boot();",
+      ),
+    GAPS.cleared,
+  ],
+  [
+    'an import() after the page has filled its record',
+    (code) =>
+      code.replace(
+        'await engine.boot();',
+        "performance.setResourceTimingBufferSize(0);\n  await import('../vendor/noble-curves/utils.js');\n  await engine.boot();",
+      ),
+    GAPS.full,
+  ],
+  [
+    'a second worker',
+    (code) =>
+      code.replace(
+        'await engine.boot();',
+        "new Worker(new URL('../engine/worker.mjs', import.meta.url), { type: 'module' });\n  await engine.boot();",
+      ),
+    GAPS.workers,
+  ],
+  [
+    'a frame that imports a module',
+    (code) =>
+      code.replace(
+        'await engine.boot();',
+        "document.body.append(Object.assign(document.createElement('iframe'), { srcdoc: '<script type=\"module\" src=\"../vendor/noble-curves/utils.js\"></script>' }));\n  await engine.boot();",
+      ),
+    GAPS.frames,
+  ],
+  [
+    'a shared worker',
+    (code) =>
+      code.replace(
+        'await engine.boot();',
+        "new SharedWorker(new URL('../engine/worker.mjs', import.meta.url), { type: 'module' });\n  await engine.boot();",
+      ),
+    GAPS.shared,
+  ],
+  // Playwright blocks a service worker's registration in these tests (playwright.config.mjs), so
+  // this plant shows the attempt alone caught.
+  [
+    'a service worker',
+    (code) =>
+      code.replace(
+        'await engine.boot();',
+        "navigator.serviceWorker.register(new URL('../engine/worker.mjs', import.meta.url), { type: 'module' }).catch(() => null);\n  await engine.boot();",
+      ),
+    GAPS.service,
+  ],
 ];
 
-for (const [what, rewrite, caught] of PLANTS) {
+for (const [what, rewrite, caught, premise] of PLANTS) {
   test(`a contest page planted with ${what} is caught`, async ({ page, browserName }) => {
     let planted = false;
     await page.route('**/contest/contest.mjs', async (route) => {
@@ -202,5 +373,6 @@ for (const [what, rewrite, caught] of PLANTS) {
     const seen = await checked(page, 'contest');
     expect(planted, 'the plant changed the module').toBe(true);
     expect(broken(seen, browserName)).toContain(caught);
+    premise?.(seen);
   });
 }

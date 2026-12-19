@@ -17,6 +17,10 @@
   path in its site of the file the site handler serves for it, or null for a 404. It answers from
   ``served_file``, the handler's own mapping, so a test that must know which file a fetch reached
   asks the server instead of copying its rules (truth session 8, F-104).
+* A request whose query holds ``hold=S`` is answered S seconds late, at most 30, and others are
+  served meanwhile: a plant's slow fetch, whose start the browser's own record then gives (F-107).
+  Held by Playwright instead, WebKit's record moved the start to the release, and Firefox's
+  ``page.goto`` waited for it (measured 2026-12-19). The site's own pages send no query.
 """
 
 from __future__ import annotations
@@ -24,10 +28,12 @@ from __future__ import annotations
 import argparse
 import http.server
 import json
+import math
 import threading
+import time
 from pathlib import Path
 from typing import Final
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 MIME: Final[dict[str, str]] = {
     ".html": "text/html; charset=utf-8",
@@ -43,6 +49,25 @@ MIME: Final[dict[str, str]] = {
     ".md": "text/plain; charset=utf-8",
     ".txt": "text/plain; charset=utf-8",
 }
+
+
+#: The longest a request may ask to be held: a plant's slow fetch, never a stalled test (F-107).
+MAX_HOLD: Final = 30.0
+
+
+def hold_seconds(query: str) -> float:
+    """How long a request asks to be held by ``hold=S`` in its query: S seconds when S is a finite
+    number above zero, at most MAX_HOLD, and otherwise none."""
+    asked = parse_qs(query).get("hold")
+    if not asked:
+        return 0.0
+    try:
+        seconds = float(asked[0])
+    except ValueError:
+        return 0.0
+    if not math.isfinite(seconds) or seconds <= 0:
+        return 0.0
+    return min(seconds, MAX_HOLD)
 
 
 class Server(http.server.ThreadingHTTPServer):
@@ -161,6 +186,7 @@ def make_site_handler(
                 self.send_error(404)
                 return
             folder, target, rest = found
+            time.sleep(hold_seconds(urlsplit(self.path).query))
             data = target.read_bytes()
             headers_file = folder / "_headers"
             rules = (
