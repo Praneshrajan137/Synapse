@@ -19,18 +19,25 @@ own list; every script element of each page, through Python's HTML parser and cl
 HTML standard classifies it (module, classic, or a data block that is not run); and every static
 import wherever a statement can start, which is a line's start or after a ``;``, a ``}`` or a
 comment. It is still a reading of the code. What the browser itself fetched before the check is
-measured in each engine by ``web/tests/before-the-check.spec.mjs``.
+measured in each engine by ``web/tests/before-the-check.spec.mjs``, which asks the test server
+which file each fetch reached.
+
+What the guard refuses: whatever its reading could get wrong (F-104, F-105). A path is read only
+when plainly spelled, since the browser and each host read the other spellings by rules of their
+own, and each copy of those rules here missed some. A classic script, a base element and an
+import map that maps a path each change what a page runs in a way this reading does not follow.
+A refusal fails the guard, as a foreign module does.
 """
 
 from __future__ import annotations
 
+import json
 import posixpath
 import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import TYPE_CHECKING
-from urllib.parse import unquote
 
 import pytest
 
@@ -85,6 +92,11 @@ CLASSIC_TYPES = frozenset(
 )
 #: Where a served path that is not the site's own comes from.
 FOREIGN = ("vendor/", "repo/")
+#: A plainly spelled segment of a path: lowercase letters, digits, ``_`` and ``-``, with ``.``
+#: only between them. The browser and every host read a path of these segments alike (F-104).
+SEGMENT = re.compile(r"[a-z0-9_-]+(?:\.[a-z0-9_-]+)*")
+#: A bare name an import map may map: no ``.`` or ``/`` first and no ``:``, so not a path or a URL.
+BARE_KEY = re.compile(r"@?[a-z0-9][a-z0-9._-]*(?:/[a-z0-9._-]+)*/?")
 #: A reader for planted pages that load nothing of their own.
 NO_FILES: dict[str, str] = {}
 
@@ -97,15 +109,31 @@ def site_reader(served: str) -> str:
 def resolve(importer: str, specifier: str) -> str:
     """The served path a relative specifier names, from the served path of its importer.
 
-    It is read as the test server reads a request (``scripts/web/serve.py``): percent-decoded, with
-    empty segments dropped by ``normpath``. So no other spelling of a file escapes (F-103).
+    Only a plainly spelled path is read: ``./`` and ``../`` first, then segments that ``SEGMENT``
+    matches. The browser, the test server and any static host read such a path alike, so this
+    guard holds no copy of their rules. Each copy missed spellings that the test server serves
+    from ``vendor/``: a doubled slash and a percent-escape (truth session 8, F-103), then an empty
+    segment that ``..`` removes, an encoded slash, an encoded backslash, capitals and a trailing
+    dot or space (F-104). Any other spelling is refused, so it fails this guard whatever it reaches.
     """
-    specifier = unquote(specifier)
-    if not specifier.startswith((".", "/")):
+    if specifier.startswith("/"):
+        msg = (
+            f"{importer} imports {specifier!r}, a path from the host's root, which hosts differ on"
+        )
+        raise ValueError(msg)
+    if not specifier.startswith(("./", "../")):
         msg = f"{importer} imports {specifier!r}, a bare name that no import map resolves here"
         raise ValueError(msg)
-    base = "" if specifier.startswith("/") else posixpath.dirname(importer)
-    target = posixpath.normpath(posixpath.join(base, specifier.lstrip("/")))
+    parts = specifier.split("/")
+    plain = [part for part in parts if part not in (".", "..")]
+    lead = len(parts) - len(plain)  # the dot segments, which must all come first
+    if parts[lead:] != plain or not plain or not all(SEGMENT.fullmatch(part) for part in plain):
+        msg = (
+            f"{importer} imports {specifier!r}, which is not plainly spelled: the browser and each "
+            "host read it by rules of their own, which this guard does not copy (F-104)"
+        )
+        raise ValueError(msg)
+    target = posixpath.normpath(posixpath.join(posixpath.dirname(importer), specifier))
     if target == ".." or target.startswith("../"):
         msg = f"{importer} imports {specifier!r}, which leaves the site"
         raise ValueError(msg)
@@ -140,25 +168,27 @@ def dynamic_imports(modules: Iterable[str], read: Callable[[str], str] = site_re
 
 @dataclass(frozen=True)
 class PageScripts:
-    """A page's script elements as a browser runs them: module scripts and classic scripts by
-    served path, inline module scripts by their text, and how many script elements were read."""
+    """A page's module scripts as a browser runs them: by served path, inline ones by their text,
+    and how many script elements were read."""
 
     modules: tuple[str, ...]
     inline: tuple[str, ...]
-    classic: tuple[str, ...]
     elements: int
 
 
 class _ScriptElements(HTMLParser):
-    """Each script element of a page: its attributes, and its text when it has no src."""
+    """Each script element of a page, its attributes and its text, and how many base elements."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.found: list[tuple[dict[str, str], str]] = []
+        self.bases = 0
         self._open: dict[str, str] | None = None
         self._text: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "base":
+            self.bases += 1
         if tag == "script":
             self._open = {}
             for name, value in attrs:  # as a browser does, the first of a repeated attribute
@@ -188,28 +218,63 @@ def script_kind(attrs: dict[str, str]) -> str:
     return "module" if kind == "module" else "data"
 
 
+def check_import_map(page: str, text: str) -> None:
+    """Refuse an import map that maps anything but a bare name (truth session 8, F-105).
+
+    An import map may map a path as well as a bare name, so a page's own ``./b.mjs`` could fetch
+    a third party's module. This guard reads a path as the page's own, so no path may be mapped.
+    """
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError as error:
+        msg = f"{page} has an import map this guard cannot read ({error})"
+        raise ValueError(msg) from error
+    if not isinstance(parsed, dict):
+        msg = f"{page} has an import map this guard cannot read (not an object)"
+        raise ValueError(msg)
+    scopes = parsed.get("scopes", {})
+    if not isinstance(scopes, dict):
+        msg = f"{page} has an import map this guard cannot read (scopes not an object)"
+        raise ValueError(msg)
+    for mapping in (parsed.get("imports", {}), *scopes.values()):
+        if not isinstance(mapping, dict):
+            msg = f"{page} has an import map this guard cannot read (a mapping not an object)"
+            raise ValueError(msg)
+        for key in mapping:
+            if not BARE_KEY.fullmatch(key):
+                msg = f"{page} has an import map that maps {key!r}, which is not a bare name"
+                raise ValueError(msg)
+
+
 def page_scripts(page: str, html: str) -> PageScripts:
-    """Every script element of the page served at ``page``."""
+    """Every script element of the page served at ``page``, refusing what this guard cannot follow:
+    a classic script, a base element, and an import map that maps a path (F-105)."""
     reader = _ScriptElements()
     reader.feed(html)
     reader.close()
+    if reader.bases:
+        msg = f"{page} has a base element, which moves every relative URL of the page"
+        raise ValueError(msg)
     modules: list[str] = []
     inline: list[str] = []
-    classic: list[str] = []
     for attrs, text in reader.found:
         kind = script_kind(attrs)
+        if kind == "classic":
+            source = attrs.get("src", "inline")
+            msg = (
+                f"{page} has a classic script ({source}), which runs before any module and may "
+                "import(): this guard reads module scripts only"
+            )
+            raise ValueError(msg)
         if kind == "data":
+            if attrs.get("type", "").strip().lower() == "importmap":
+                check_import_map(page, text)
             continue
         if "src" in attrs:
-            (modules if kind == "module" else classic).append(resolve(page, attrs["src"].strip()))
-        elif kind == "module":
+            modules.append(resolve(page, attrs["src"].strip()))
+        else:
             inline.append(text)
-    return PageScripts(
-        modules=tuple(modules),
-        inline=tuple(inline),
-        classic=tuple(classic),
-        elements=len(reader.found),
-    )
+    return PageScripts(modules=tuple(modules), inline=tuple(inline), elements=len(reader.found))
 
 
 def served_pages() -> list[str]:
@@ -222,9 +287,9 @@ def foreign_before_the_check(
     page: str, html: str, read: Callable[[str], str] = site_reader
 ) -> set[str]:
     """The third-party and repository modules a page runs before its own code can start the
-    engine: its classic scripts, and what its module scripts reach by static import."""
+    engine: its module scripts, and what they reach by static import."""
     scripts = page_scripts(page, html)
-    foreign = {path for path in (*scripts.classic, *scripts.modules) if path.startswith(FOREIGN)}
+    foreign = {path for path in scripts.modules if path.startswith(FOREIGN)}
     for entry in scripts.modules:
         if not entry.startswith(FOREIGN):
             foreign |= static_closure(entry, read)[1]
@@ -345,13 +410,20 @@ def test_an_inline_module_script_is_read() -> None:
     }
 
 
-def test_a_classic_script_from_outside_the_site_s_own_code_is_caught() -> None:
-    html = (
-        '<script src="../vendor/z.js"></script>'
-        '<script type="text/javascript" src="../repo/scripts/y.js"></script>'
-    )
-    found = foreign_before_the_check("page/index.html", html, NO_FILES.__getitem__)
-    assert found == {"vendor/z.js", "repo/scripts/y.js"}
+def test_every_classic_script_is_refused() -> None:
+    """A classic script runs while the page is parsed, before any module, and may ``import()``.
+
+    This guard reads module scripts only, so a classic script is refused, whatever its source: an
+    inline one, the site's own, or a third party's (truth session 8, F-105). The site has none.
+    """
+    own = {"page/theme.js": "import('../vendor/z.js');\n"}
+    for html in (
+        "<script>import('../vendor/z.js');</script>",
+        '<script src="./theme.js"></script>',
+        '<script type="text/javascript" src="../repo/scripts/y.js"></script>',
+    ):
+        with pytest.raises(ValueError, match="a classic script"):
+            foreign_before_the_check("page/index.html", html, own.__getitem__)
 
 
 def test_an_import_after_another_statement_on_its_line_is_read() -> None:
@@ -367,19 +439,88 @@ def test_an_import_after_another_statement_on_its_line_is_read() -> None:
     assert foreign == {"vendor/z.js", "vendor/y.js", "repo/w.mjs"}
 
 
-def test_a_path_spelled_another_way_is_read_as_the_server_serves_it() -> None:
-    """A doubled slash or a percent-escape names the file the test server serves.
+#: Spellings of a path that the test server, on the Windows laptop, serves from ``vendor/`` or
+#: ``repo/`` (measured 2026-12-19, F-104): a doubled slash and a percent-escape (F-103); an empty
+#: segment that ``..`` removes, an encoded slash and an encoded ``..`` (CodeRabbit on #167); and an
+#: encoded backslash, a backslash, capitals, a trailing dot and a trailing space, which no review
+#: named. A copy of the browser's and the server's rules read each of the first five wrongly.
+OTHER_SPELLINGS = (
+    "..//vendor/z.js",
+    "../%76endor/z.js",
+    "../%72epo/w.mjs",
+    "./../vendor//../z.js",
+    "../%2fvendor/z.js",
+    "./..%2fvendor/z.js",
+    "../vendor%5cz.js",
+    "../vendor\\\\z.js",
+    "../VENDOR/z.js",
+    "../vendor./z.js",
+    "../vendor /z.js",
+)
 
-    ``scripts/web/serve.py`` decodes a request's path and drops its empty segments before it serves
-    a file, so these three name ``vendor/`` and ``repo/`` files (truth session 8, F-103).
+
+def test_a_spelling_the_browser_or_a_host_could_read_another_way_is_refused() -> None:
+    """Each of them is refused, not read: a refused spelling fails this guard, whatever it reaches.
+
+    The site's own code spells every path plainly, and the next test holds it to that.
     """
-    planted = {
-        "page/a.mjs": (
-            "import '..//vendor/z.js';\nimport '../%76endor/y.js';\nimport '../%72epo/w.mjs';\n"
-        )
-    }
-    _own, foreign = static_closure("page/a.mjs", planted.__getitem__)
-    assert foreign == {"vendor/z.js", "vendor/y.js", "repo/w.mjs"}
+    for specifier in OTHER_SPELLINGS:
+        planted = {"page/a.mjs": f"import '{specifier}';\n", "z.js": ""}
+        with pytest.raises(ValueError, match="not plainly spelled"):
+            static_closure("page/a.mjs", planted.__getitem__)
+
+
+def test_a_specifier_is_relative_only_as_the_browser_reads_it() -> None:
+    """Only ``/``, ``./`` and ``../`` start a relative specifier: ``..%2f`` and ``.x/`` are bare.
+
+    The browser refuses to resolve ``..%2fvendor/x.js`` ("Failed to resolve module specifier",
+    measured 2026-12-19, F-104), so the guard refuses it too, before any decoding.
+    """
+    for specifier in ("..%2fvendor/x.js", ".x/y.js"):
+        with pytest.raises(ValueError, match="a bare name"):
+            static_closure("page/a.mjs", {"page/a.mjs": f"import '{specifier}';\n"}.__getitem__)
+
+
+def test_a_path_from_the_host_s_root_is_refused() -> None:
+    """``/x`` names the host's root: the site's own on the deployed host, the test server's above
+    every site. The two differ, so the guard does not read it (F-104)."""
+    with pytest.raises(ValueError, match="the host's root"):
+        resolve("page/a.mjs", "/vendor/z.js")
+
+
+def test_a_base_element_is_refused() -> None:
+    """A base element changes where each relative URL of the page leads, and this guard reads them
+    from the page's own URL (truth session 8, F-105)."""
+    html = '<base href="../vendor/"><script type="module" src="./z.js"></script>'
+    with pytest.raises(ValueError, match="a base element"):
+        foreign_before_the_check("page/index.html", html, {"page/z.js": ""}.__getitem__)
+
+
+def test_an_import_map_that_maps_a_path_is_refused() -> None:
+    """An import map may map a path as well as a bare name, and the page's own ``./b.mjs`` would
+    then fetch ``vendor/z.js``. This guard does not read where a mapped path leads, so only bare
+    names may be mapped, at the top level or in a scope (truth session 8, F-105)."""
+    module = '<script type="module">import "./b.mjs";</script>'
+    for mapping in (
+        '{"imports":{"./b.mjs":"../vendor/z.js"}}',
+        '{"imports":{"/page/":"/vendor/"}}',
+        '{"scopes":{"./":{"./b.mjs":"../vendor/z.js"}}}',
+        '{"imports":{"http://127.0.0.1/page/b.mjs":"../vendor/z.js"}}',
+        "{not json",
+    ):
+        html = f'<script type="importmap">{mapping}</script>{module}'
+        with pytest.raises(ValueError, match="import map"):
+            foreign_before_the_check("page/index.html", html, {"page/b.mjs": ""}.__getitem__)
+
+
+def test_an_import_map_of_bare_names_is_read() -> None:
+    """The positive control: the contest page's own form, bare prefixes with their integrity."""
+    mapping = (
+        '{"imports":{"@noble/hashes/":"../vendor/noble-hashes/"},'
+        '"integrity":{"../vendor/noble-hashes/sha2.js":"sha384-x"}}'
+    )
+    html = f'<script type="importmap">{mapping}</script><script type="module" src="./a.mjs">'
+    assert not foreign_before_the_check("page/index.html", html, {"page/a.mjs": ""}.__getitem__)
 
 
 def test_a_data_block_and_an_import_map_are_read_but_not_run() -> None:
@@ -389,7 +530,7 @@ def test_a_data_block_and_an_import_map_are_read_but_not_run() -> None:
         '<script type="module" src="./a.mjs"></script>'
     )
     scripts = page_scripts("page/index.html", html)
-    assert scripts == PageScripts(modules=("page/a.mjs",), inline=(), classic=(), elements=3)
+    assert scripts == PageScripts(modules=("page/a.mjs",), inline=(), elements=3)
 
 
 def test_a_path_that_leaves_the_site_is_refused() -> None:
