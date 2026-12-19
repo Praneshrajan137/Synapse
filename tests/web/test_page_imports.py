@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import TYPE_CHECKING
+from urllib.parse import unquote
 
 import pytest
 
@@ -94,7 +95,12 @@ def site_reader(served: str) -> str:
 
 
 def resolve(importer: str, specifier: str) -> str:
-    """The served path a relative specifier names, from the served path of its importer."""
+    """The served path a relative specifier names, from the served path of its importer.
+
+    It is read as the test server reads a request (``scripts/web/serve.py``): percent-decoded, with
+    empty segments dropped by ``normpath``. So no other spelling of a file escapes (F-103).
+    """
+    specifier = unquote(specifier)
     if not specifier.startswith((".", "/")):
         msg = f"{importer} imports {specifier!r}, a bare name that no import map resolves here"
         raise ValueError(msg)
@@ -356,6 +362,21 @@ def test_an_import_after_another_statement_on_its_line_is_read() -> None:
             "function f() {} import '../vendor/y.js';\n"
             "/* note */ export * from '../repo/w.mjs';\n"
         ),
+    }
+    _own, foreign = static_closure("page/a.mjs", planted.__getitem__)
+    assert foreign == {"vendor/z.js", "vendor/y.js", "repo/w.mjs"}
+
+
+def test_a_path_spelled_another_way_is_read_as_the_server_serves_it() -> None:
+    """A doubled slash or a percent-escape names the file the test server serves.
+
+    ``scripts/web/serve.py`` decodes a request's path and drops its empty segments before it serves
+    a file, so these three name ``vendor/`` and ``repo/`` files (truth session 8, F-103).
+    """
+    planted = {
+        "page/a.mjs": (
+            "import '..//vendor/z.js';\nimport '../%76endor/y.js';\nimport '../%72epo/w.mjs';\n"
+        )
     }
     _own, foreign = static_closure("page/a.mjs", planted.__getitem__)
     assert foreign == {"vendor/z.js", "vendor/y.js", "repo/w.mjs"}

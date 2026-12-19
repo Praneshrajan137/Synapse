@@ -8,18 +8,22 @@
 //   static import, an inline module's import and a classic script are all fetched by then.
 // - Before the check, the same holds in Firefox and WebKit, whose page record lists only the
 //   page's own fetches. Chromium's record also lists the worker's own module imports (measured
-//   2026-12-19, S8-M-51). There, the modules the worker itself imports cannot be told apart from
-//   the page's, and they are left out (WORKER_OWN_IN_CHROMIUM).
+//   2026-12-19, S8-M-51), with the same initiatorType as the page's, "script". But it lists a
+//   page's fetch of the same module again, beside the worker's, whichever comes first (measured
+//   2026-12-19, F-102). So there each of the worker's own modules is excused once, and a further
+//   fetch of it is the page's. That each is listed once is checked too: a Chromium that stopped
+//   listing them fails here instead of passing unseen.
 // - Positive control: the contest and proof pages fetch the verifier and noble's SHA-256 after the
 //   check.
 //   So each engine's record is shown to list a page's module imports, and an empty list above is a
 //   measurement, not blindness.
-// Two plants rewrite the contest page's module in flight, and each shows one rule failing.
+// Six plants rewrite the contest page's module in flight, and each shows a rule failing.
 import { existsSync, readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
 const WAIT = 4 * 60 * 1000;
-const FOREIGN = /^(vendor|repo)\//;
+// Any case: the laptop's file system serves VENDOR/ as vendor/.
+const FOREIGN = /^(vendor|repo)\//i;
 // The pages: each folder of the site that holds an index.html. Each starts an engine.
 const PAGES = readdirSync(new URL('../', import.meta.url), { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && existsSync(new URL(`../${entry.name}/index.html`, import.meta.url)))
@@ -31,8 +35,9 @@ const AFTER_THE_CHECK = {
   proof: ['repo/scripts/beacon/confirm_core.mjs', 'vendor/noble-hashes/sha2.js'],
 };
 // The worker's own third-party module imports, with the helpers they import. Chromium alone lists
-// these in the page's record (S8-M-51). They are tests/web/test_page_imports.py's WORKER_UNCHECKED,
-// without the one the worker imports by import(), which no engine lists in the page's record.
+// these in the page's record, once each (S8-M-51). They are tests/web/test_page_imports.py's
+// WORKER_UNCHECKED, without the one the worker imports by import(), which no engine lists in the
+// page's record.
 const WORKER_OWN_IN_CHROMIUM = new Set([
   'vendor/noble-hashes/_md.js',
   'vendor/noble-hashes/_u64.js',
@@ -42,31 +47,41 @@ const WORKER_OWN_IN_CHROMIUM = new Set([
 ]);
 
 // The page's record: each fetch from the site, as a served path with its start time, and the two
-// marks.
+// marks. A path is read as the test server reads a request (scripts/web/serve.py): each segment
+// percent-decoded, and the empty ones dropped. So '..//vendor/x.js' and '../%76endor/x.js' count
+// as the 'vendor/x.js' they fetch (F-103).
 async function record(page) {
   return page.evaluate(() => {
     const at = (name) => performance.getEntriesByName(name, 'mark')[0]?.startTime ?? null;
-    const site = `/${location.pathname.split('/')[1]}/`;
+    const decode = (part) => {
+      try {
+        return decodeURIComponent(part);
+      } catch {
+        return part;
+      }
+    };
+    const served = (url) => new URL(url).pathname.split('/').filter(Boolean).map(decode);
+    const site = served(location.href)[0];
     const fetched = performance
       .getEntriesByType('resource')
-      .map((entry) => ({ path: new URL(entry.name).pathname, start: entry.startTime }))
-      .filter(({ path }) => path.startsWith(site))
-      .map(({ path, start }) => ({ path: path.slice(site.length), start }));
+      .map((entry) => ({ parts: served(entry.name), start: entry.startTime }))
+      .filter(({ parts }) => parts.length > 1 && parts[0] === site)
+      .map(({ parts, start }) => ({ path: parts.slice(1).join('/'), start }));
     return { worker: at('synapse:worker'), checked: at('synapse:checked'), fetched };
   });
 }
 
 // The fetches that break a rule, each as "<path> before the worker started" or
-// "<path> before the check".
+// "<path> before the check". In Chromium each of the worker's own modules is excused once, for the
+// worker's own fetch, and one that is not listed at all is reported as missing.
 function broken({ worker, checked, fetched }, browserName) {
-  const foreign = fetched.filter(({ path }) => FOREIGN.test(path));
-  return [
-    ...foreign.filter(({ start }) => start < worker).map(({ path }) => `${path} before the worker started`),
-    ...foreign
-      .filter(({ start }) => start >= worker && start < checked)
-      .filter(({ path }) => !(browserName === 'chromium' && WORKER_OWN_IN_CHROMIUM.has(path)))
-      .map(({ path }) => `${path} before the check`),
-  ];
+  const excused = new Set(browserName === 'chromium' ? WORKER_OWN_IN_CHROMIUM : []);
+  const caught = [];
+  for (const { path, start } of fetched.filter((entry) => FOREIGN.test(entry.path))) {
+    if (start < worker) caught.push(`${path} before the worker started`);
+    else if (start < checked && !excused.delete(path)) caught.push(`${path} before the check`);
+  }
+  return [...caught, ...[...excused].map((path) => `${path} not listed for the worker (E-TP-48)`)];
 }
 
 async function checked(page, name) {
@@ -123,6 +138,35 @@ const PLANTS = [
     'an import() before the check',
     (code) => code.replace('await engine.boot();', "await import('../vendor/noble-curves/utils.js');\n  await engine.boot();"),
     'vendor/noble-curves/utils.js before the check',
+  ],
+  // A module the worker imports too: Chromium lists the page's fetch beside the worker's, whichever
+  // comes first (measured 2026-12-19). Here the page's comes first.
+  [
+    'an import() of a module the worker also imports',
+    (code) => code.replace('await engine.boot();', "await import('../vendor/noble-hashes/sha2.js');\n  await engine.boot();"),
+    'vendor/noble-hashes/sha2.js before the check',
+  ],
+  // Another spelling of a served file. The test server decodes a request's path and drops its
+  // empty segments (scripts/web/serve.py), so each of these fetches noble-curves' utils.js.
+  [
+    'an import() spelled with a doubled slash',
+    (code) => code.replace('await engine.boot();', "await import('..//vendor/noble-curves/utils.js');\n  await engine.boot();"),
+    'vendor/noble-curves/utils.js before the check',
+  ],
+  [
+    'an import() spelled with a percent-escape',
+    (code) => code.replace('await engine.boot();', "await import('../%76endor/noble-curves/utils.js');\n  await engine.boot();"),
+    'vendor/noble-curves/utils.js before the check',
+  ],
+  // The same, three seconds later, when the worker's own fetch of it is long done.
+  [
+    "the same import() after the worker's own fetch",
+    (code) =>
+      code.replace(
+        'await engine.boot();',
+        "await new Promise((resolve) => setTimeout(resolve, 3000));\n  await import('../vendor/noble-hashes/sha2.js');\n  await engine.boot();",
+      ),
+    'vendor/noble-hashes/sha2.js before the check',
   ],
 ];
 
