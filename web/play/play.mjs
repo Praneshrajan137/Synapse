@@ -8,6 +8,9 @@ const $ = (id) => document.getElementById(id);
 const body = document.body;
 const sections = ['intro', 'coin', 'decision', 'results'];
 let game = null;
+// The decision on screen. An order carries its number, so that the worker can tell a resent order
+// from a new one: a retry after a failure never records an order twice (CodeRabbit on #166).
+let shown = 0;
 
 function showOnly(...ids) {
   for (const id of sections) $(id).hidden = !ids.includes(id);
@@ -91,8 +94,10 @@ function renderDecision(state) {
   }
   for (const node of document.querySelectorAll('.advice-column')) node.hidden = !game.advice;
   showOnly('coin', 'decision');
+  shown = state.number;
   body.dataset.state = 'playing';
   body.dataset.decision = String(state.number);
+  delete body.dataset.error;
   rows.querySelector('input')?.focus();
 }
 
@@ -137,6 +142,7 @@ function renderResults(results) {
     : `The coin (draw ${game.draw}) chose not to show you SYNAPSE's suggestions.`;
   game.results = results;
   showOnly('results');
+  delete body.dataset.error;
   body.dataset.state = 'done';
   $('results-heading').focus();
 }
@@ -192,8 +198,11 @@ $('order-form').addEventListener('submit', async (event) => {
     input.setCustomValidity('');
     quantities[input.dataset.item] = value;
   }
+  // A retry resends the same order under the same number. The worker answers a resent order
+  // without recording it again; after the last order it answers with the end again, and the
+  // results are asked for once more.
   try {
-    const state = await act('submit', { quantities });
+    const state = await act('submit', { quantities, number: shown });
     if (state.done) renderResults(await act('results', {}));
     else renderDecision(state);
   } catch (error) {
