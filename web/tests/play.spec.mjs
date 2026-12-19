@@ -219,7 +219,10 @@ test('an answer lost after the worker acted is recovered by a retry, which recor
     proto.postMessage = function postMessage(message, ...rest) {
       if (!asked.has(this)) asked.set(this, new Map());
       asked.get(this).set(message?.id, message);
-      if (message?.type === 'play') window.plantedLog.push([message.action, message.payload?.number ?? null]);
+      if (message?.type === 'play') {
+        const { number = null, quantities = null } = message.payload ?? {};
+        window.plantedLog.push({ action: message.action, number, quantities });
+      }
       return post.call(this, message, ...rest);
     };
     let owner = proto;
@@ -263,6 +266,14 @@ test('an answer lost after the worker acted is recovered by a retry, which recor
   // The worker recorded order 1; the page was told the answer was lost.
   await until(() => document.body.dataset.state === 'error');
   expect(await now()).toMatchObject({ decision: '1', error: lost('submit') });
+  // The order stands as it was sent (CodeRabbit on #166): until it is answered the inputs are locked,
+  // and a visitor who tries to change a number changes nothing, so the retry cannot be refused.
+  const inputs = page.locator('#order-rows input');
+  for (const input of await inputs.all()) await expect(input).not.toBeEditable();
+  await inputs.first().focus();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('7');
+  expect(await inputs.first().inputValue()).toBe('5');
   await page.locator('#place').click();
   await until(
     (message) =>
@@ -294,8 +305,10 @@ test('an answer lost after the worker acted is recovered by a retry, which recor
   expect(seen.state).toBe('done');
   await expect(page.locator('#results')).toBeVisible();
   expect(await page.locator('#results-table tbody tr').count()).toBe(5);
-  // What the page asked, in order: each retry resent the same order under the same number.
-  expect(await page.evaluate(() => window.plantedLog)).toEqual([
+  // What the page asked, in order: each retry resent the same order under the same number, with the
+  // same quantities as first sent.
+  const log = await page.evaluate(() => window.plantedLog);
+  expect(log.map(({ action, number }) => [action, number])).toEqual([
     ['new', null],
     ['submit', 1],
     ['submit', 1],
@@ -306,6 +319,9 @@ test('an answer lost after the worker acted is recovered by a retry, which recor
     ['submit', 4],
     ['results', null],
   ]);
+  expect(log[2].quantities).toEqual(log[1].quantities);
+  expect(log[7].quantities).toEqual(log[5].quantities);
+  expect(Object.values(log[1].quantities)).toEqual([5, 5]);
 });
 
 test('with the CSP on, requests planted to another origin are refused, from the page and the worker', async ({ page }) => {
