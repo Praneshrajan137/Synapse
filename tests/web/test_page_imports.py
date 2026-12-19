@@ -549,6 +549,30 @@ def test_every_literal_import_in_the_worker_is_read() -> None:
     assert worker_runs_unchecked(planted.__getitem__) == {"vendor/x.js", "repo/y.mjs"}
 
 
+def test_a_literal_import_with_a_comment_or_options_in_its_parentheses_is_read() -> None:
+    """The grammar reads a comment inside the parentheses as one more node, so a literal path
+    with a comment before it, or with an options argument after it, is still a literal path."""
+    planted = {
+        WORKER: (
+            "await import(/* c */ '../vendor/w.js');\n"
+            "await import('../vendor/v.js', { with: { type: 'json' } });\n"
+        )
+    }
+    assert worker_runs_unchecked(planted.__getitem__) == {"vendor/w.js", "vendor/v.js"}
+
+
+def test_what_the_grammar_reads_but_a_module_does_not_have_is_refused() -> None:
+    """tree-sitter's grammar reads an HTML-like comment, which only a classic script has, and JSX,
+    which no engine runs. Where it reads either, an engine reads the text otherwise (V8 refuses a
+    module with an HTML-like comment, measured 2026-12-19), so the guard cannot follow it."""
+    for text in (
+        "x();\n--> import('../vendor/z.js');\n",
+        "const y = <a>import('../vendor/z.js')</a>;\n",
+    ):
+        with pytest.raises(ValueError, match="not module syntax"):
+            worker_runs_unchecked({WORKER: text}.__getitem__)
+
+
 def test_a_computed_import_in_the_worker_is_refused() -> None:
     """CodeRabbit on #167: an ``import()`` whose path is computed names no module this test can
     read, so the worker could run a third-party module its opening comment never names."""
