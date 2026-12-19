@@ -421,17 +421,26 @@ def test_an_inline_module_script_is_read() -> None:
     }
 
 
-def test_every_classic_script_is_refused() -> None:
+def test_every_script_but_a_module_script_or_the_import_map_is_refused() -> None:
     """A classic script runs while the page is parsed, before any module, and may ``import()``.
 
-    This guard reads module scripts only, so a classic script is refused, whatever its source: an
-    inline one, the site's own, or a third party's (truth session 8, F-105). The site has none.
+    This guard reads a module script and the import map only, so every other script element is
+    refused, whatever its source (an inline one, the site's own, or a third party's: truth session
+    8, F-105) and whatever its type. It keeps no table of the types a browser runs: a type with
+    parameters runs in none of Chromium 160, Firefox 162 and WebKit 27.2 (measured 2026-12-19, so
+    CodeRabbit's report on #167 that one does was wrong), and the table could still fall behind an
+    engine. The site has a module script and an import map only.
     """
     own = {"page/theme.js": "import('../vendor/z.js');\n"}
     for html in (
         "<script>import('../vendor/z.js');</script>",
         '<script src="./theme.js"></script>',
         '<script type="text/javascript" src="../repo/scripts/y.js"></script>',
+        '<script type="text/javascript;charset=utf-8" src="../repo/scripts/y.js"></script>',
+        '<script type="text/plain" src="../vendor/z.js"></script>',
+        '<script language="javascript1.6" src="../vendor/z.js"></script>',
+        '<script type="module;charset=utf-8" src="../vendor/z.js"></script>',
+        '<script type="importmap;x">{"imports": {"./a.mjs": "../vendor/z.js"}}</script>',
     ):
         with pytest.raises(ValueError, match="a classic script"):
             foreign_before_the_check("page/index.html", html, own.__getitem__)
