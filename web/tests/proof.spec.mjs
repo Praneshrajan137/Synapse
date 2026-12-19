@@ -3,7 +3,8 @@
 // The page verifies round 34714612's signature with the stamped verifier, derives two seeds again in
 // JavaScript, recomputes both worlds in the worker (synapse_web/proofmap.py) and rebuilds all eight
 // files of the map. Each check is shown failing on its plant: a part one unit in the last place
-// off, a published map file changed, and a changed served byte.
+// off, a published map file changed, a changed served byte, a changed noble module, and a manifest
+// that leaves the seal or the verifier out.
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
@@ -101,6 +102,31 @@ test('a sealed file that does not change by design is still refused by the blind
   expect(result.error).toContain('that docs/truth/proof/SHA256SUMS-BLIND seals');
   expect(await page.locator('#checks').isHidden()).toBe(true);
 });
+
+// The page hashes with noble's sha2.js, and imports the beacon verifier, which the blind words'
+// sums seal. A changed noble module is refused by the worker, by name, and never runs in the page
+// (F-98); a served manifest that leaves the seal or the verifier out of the page's group is refused
+// by name (F-99).
+test('a changed noble hash module is refused by name, and the page never runs it', async ({ page }) => {
+  const result = await settle(page, 'plant-noble-hashes');
+  expect(result.state).toBe('refused');
+  expect(result.error).toContain('vendor/noble-hashes/sha2.js');
+  expect(result.error).toContain('the browser refused it');
+  expect(await page.evaluate(() => globalThis.synapsePlantedSha2 ?? null)).toBeNull();
+  expect(await page.locator('#checks').isHidden()).toBe(true);
+});
+
+for (const [site, named] of [
+  ['plant-blind-unloaded', 'docs/truth/proof/SHA256SUMS-BLIND'],
+  ['plant-verifier-unloaded', 'scripts/beacon/confirm_core.mjs'],
+]) {
+  test(`a manifest that leaves out ${named} is refused by name`, async ({ page }) => {
+    const result = await settle(page, site);
+    expect(result.state).toBe('refused');
+    expect(result.error).toContain(named);
+    expect(await page.locator('#checks').isHidden()).toBe(true);
+  });
+}
 
 test('one changed served byte makes the page refuse before anything is computed', async ({ page }) => {
   const result = await settle(page, 'plant-byte');
