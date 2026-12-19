@@ -197,31 +197,30 @@ const PLANTS = [
       ),
     'vendor/noble-hashes/sha2.js before the check',
   ],
-  // A fetch started just before the check and still in flight when it passes: a browser lists a
-  // fetch only once it has finished (CodeRabbit on #167). The test server answers it ten seconds
-  // late (`?hold=10`, scripts/web/serve.py), so the browser's own record says when it started.
-  // Held by Playwright instead, WebKit's record moved its start to the release, and Firefox's
-  // page.goto waited for it, as it started before the load event (measured 2026-12-19). This one
-  // starts five milliseconds before the check's mark.
+  // A fetch started at the page's load event, seconds before the check, and still in flight when
+  // the check passes: a browser lists a fetch only once it has finished (CodeRabbit on #167). The
+  // test server answers it thirty seconds late (`?hold=30`, scripts/web/serve.py), so the browser's
+  // own record says when it started. Two other plants did not test the record (measured 2026-12-19):
+  // held by Playwright, Firefox's page.goto waited for it and WebKit's record dated it at its
+  // release; made in the check's own task, WebKit's record dated it after the check. The test
+  // asserts this one was in flight when the check was seen.
   [
     'a fetch still in flight when the check passes',
     (code) =>
       code.replace(
         'await engine.boot();',
         [
-          'const markWith = performance.mark.bind(performance);',
-          'performance.mark = (name, ...rest) => {',
-          "  if (name === 'synapse:checked') {",
-          "    fetch('../vendor/noble-curves/utils.js?hold=10').catch(() => null);",
-          '    const until = performance.now() + 5;',
-          '    while (performance.now() < until);',
-          '  }',
-          '  return markWith(name, ...rest);',
-          '};',
+          "const start = () => fetch('../vendor/noble-curves/utils.js?hold=30').catch(() => null);",
+          "if (document.readyState === 'complete') start();",
+          "else addEventListener('load', start, { once: true });",
           'await engine.boot();',
         ].join('\n  '),
       ),
     'vendor/noble-curves/utils.js before the check',
+    (seen) =>
+      expect(seen.openAtCheck ?? [], 'the held fetch was in flight when the check was seen').toContainEqual(
+        expect.stringContaining('?hold=30'),
+      ),
   ],
   // Six ways a fetch leaves no entry in the page's record: the page clears it, or fills the record
   // first, or a worker of any kind or a frame of its own fetches it.
@@ -281,7 +280,7 @@ const PLANTS = [
   ],
 ];
 
-for (const [what, rewrite, caught] of PLANTS) {
+for (const [what, rewrite, caught, premise] of PLANTS) {
   test(`a contest page planted with ${what} is caught`, async ({ page, browserName }) => {
     let planted = false;
     await page.route('**/contest/contest.mjs', async (route) => {
@@ -294,5 +293,6 @@ for (const [what, rewrite, caught] of PLANTS) {
     const seen = await checked(page, 'contest');
     expect(planted, 'the plant changed the module').toBe(true);
     expect(broken(seen, browserName)).toContain(caught);
+    premise?.(seen);
   });
 }
