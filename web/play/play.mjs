@@ -178,19 +178,29 @@ $('start-form').addEventListener('submit', async (event) => {
     ? `The coin (draw ${flip.draw}): you will see SYNAPSE's suggested order at every decision.`
     : `The coin (draw ${flip.draw}): you will not see SYNAPSE's suggestions in this game.`;
   showOnly('coin');
-  try {
-    renderDecision(await act('new', { seed: flip.seed, days, advice: flip.advice }));
-  } catch (error) {
-    failed(error);
-  }
+  await startGame();
 });
 
-function failed(error) {
+$('retry-start').addEventListener('click', startGame);
+
+function failed(error, next = '') {
   body.dataset.state = 'error';
   body.dataset.error = error.message;
-  $('busy').textContent =
-    `Something went wrong: ${error.message}` +
-    (pending ? ' Your order stands as you sent it: press "Place these orders" to send it again.' : '');
+  $('busy').textContent = `Something went wrong: ${error.message}${next ? ` ${next}` : ''}`;
+}
+
+// Starts the game the coin drew. A failed start leaves "Try again", which resends the same start:
+// the coin stands as drawn, and the worker, which installs a game all or nothing, begins the same
+// game (CodeRabbit on #166).
+async function startGame() {
+  $('retry-start').hidden = true;
+  try {
+    renderDecision(await act('new', { seed: game.seed, days: game.days, advice: game.advice }));
+  } catch (error) {
+    failed(error, 'The coin stands as drawn: press "Try again" to start this game.');
+    $('retry-start').hidden = false;
+    $('retry-start').focus();
+  }
 }
 
 $('order-form').addEventListener('submit', async (event) => {
@@ -219,7 +229,7 @@ $('order-form').addEventListener('submit', async (event) => {
     if (state.done) renderResults(await act('results', {}));
     else renderDecision(state);
   } catch (error) {
-    failed(error);
+    failed(error, pending ? 'Your order stands as you sent it: press "Place these orders" to send it again.' : '');
   }
 });
 

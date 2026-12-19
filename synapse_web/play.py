@@ -464,9 +464,12 @@ def handle(action: str, payload_json: str) -> str:
     """
     payload = json.loads(payload_json)
     if action == "new":
+        # All or nothing: the game is installed only once its first decision is computed, so a
+        # failed start leaves the game in place as it was, and the page's retry, which resends the
+        # same start, begins the same game (CodeRabbit on #166).
         game = Game(int(payload["seed"]), int(payload["days"]), bool(payload["advice"]))
-        _CURRENT["game"] = game
         out = game.state()
+        _CURRENT["game"] = game
     elif action == "submit":
         # The number lets a resent order be told from a new one (Game.submit).
         number = payload.get("number")
