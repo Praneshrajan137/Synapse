@@ -16,8 +16,11 @@ the run-time checks read as data.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+import pytest
 
 from scripts.web import assemble
 from tests.kernel.test_exactness_closure import imported_but_unscanned
@@ -100,3 +103,91 @@ def test_a_group_holding_another_pages_code_is_caught() -> None:
     lacking, extra = python_mismatch(planted, ENTRIES["store"], sealed_listed())
     assert lacking == []
     assert extra == ["synapse_contest/run.py", "synapse_web/parity.py"]
+
+
+#: The workflow that runs the pages in three browsers (truth session 8, F-91).
+WORKFLOW = ROOT / ".github" / "workflows" / "web.yml"
+
+
+def trigger_paths(text: str) -> dict[str, list[str]]:
+    """The ``paths`` patterns of each event under the workflow's ``on:``, as written.
+
+    A reader for this one file's shape, so that the native job needs no YAML library: two-space
+    events, four-space keys, six-space quoted patterns. It refuses a shape it does not know, so a
+    rewritten file cannot pass the check by yielding nothing.
+
+    Raises:
+        ValueError: No ``on:`` block, or an event whose ``paths:`` list holds no pattern.
+    """
+    _, found, rest = text.partition("\non:\n")
+    if not found:
+        raise ValueError("the workflow has no top-level on: block")
+    block = rest.split("\njobs:", 1)[0]
+    out: dict[str, list[str]] = {}
+    event = ""
+    listing = False
+    for line in block.splitlines():
+        if match := re.fullmatch(r"  ([a-z_]+):\s*", line):
+            event, listing = match.group(1), False
+        elif re.fullmatch(r"    paths:\s*", line):
+            listing = True
+            out[event] = []
+        elif listing and (match := re.fullmatch(r'      - "([^"]+)"\s*', line)):
+            out[event].append(match.group(1))
+        elif re.match(r"    \S", line):
+            listing = False
+    if not out or not all(out.values()):
+        raise ValueError(f"the workflow's paths lists could not be read: {out}")
+    return out
+
+
+def matches(path: str, pattern: str) -> bool:
+    """Whether GitHub's path filter ``pattern`` selects ``path``: ``**`` crosses folders, ``*``
+    does not."""
+    regex = re.escape(pattern).replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
+    return re.fullmatch(regex, path) is not None
+
+
+def uncovered(paths: Iterable[str], patterns: Iterable[str]) -> list[str]:
+    """The paths no pattern selects, in order."""
+    chosen = tuple(patterns)
+    return sorted(path for path in paths if not any(matches(path, p) for p in chosen))
+
+
+def test_the_browser_tests_run_on_every_file_a_page_loads() -> None:
+    """A change to any file a page loads runs the pages in three browsers (truth session 8, F-91).
+
+    The workflow's trigger was a list of folders. Eleven files the pages load matched none of them,
+    so a pull request that changed only one of them, such as the round the contest page checks or
+    the package parity imports, would never have run the pages it could break.
+    """
+    triggers = trigger_paths(WORKFLOW.read_text(encoding="utf-8"))
+    assert set(triggers) == {"pull_request", "push"}, triggers
+    loaded = set().union(*assemble.page_groups("HEAD").values())
+    for event, patterns in triggers.items():
+        missed = uncovered(loaded, patterns)
+        assert not missed, f"web.yml's {event} trigger misses files a page loads (F-91): {missed}"
+
+
+def test_a_file_outside_the_trigger_is_caught() -> None:
+    """The negative control: the reader finds both events, and a planted path no pattern selects
+    is reported, while one under a ``**`` folder and an exact path are not."""
+    text = (
+        'name: x\non:\n  pull_request:\n    paths:\n      - "web/**"\n      # a comment\n'
+        '      - "scripts/kernel/bench.py"\n  push:\n    branches: [main]\n    paths:\n'
+        '      - "web/**"\n  workflow_dispatch:\n\njobs:\n'
+    )
+    triggers = trigger_paths(text)
+    assert triggers == {
+        "pull_request": ["web/**", "scripts/kernel/bench.py"],
+        "push": ["web/**"],
+    }
+    planted = ["web/play/play.mjs", "scripts/kernel/bench.py", "tests/beacon/fixtures/round.json"]
+    assert uncovered(planted, triggers["pull_request"]) == ["tests/beacon/fixtures/round.json"]
+    assert uncovered(planted, triggers["push"]) == [
+        "scripts/kernel/bench.py",
+        "tests/beacon/fixtures/round.json",
+    ]
+    for unreadable in ("name: x\njobs:\n", "name: x\non:\n  push:\n    paths:\njobs:\n"):
+        with pytest.raises(ValueError):
+            trigger_paths(unreadable)
