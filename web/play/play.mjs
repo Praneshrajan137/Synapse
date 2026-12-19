@@ -153,13 +153,29 @@ function renderResults(results) {
   $('results-heading').focus();
 }
 
+// No answer is waited for in silence (CodeRabbit on #166, F-96). A worker that stalls, or dies
+// without an error, never answers, and the page cannot tell it from a slow one. So after
+// PATIENCE_MS the page says so and names the next step, and it keeps waiting: a late answer still
+// counts, and nothing is sent twice. Starting a new engine in the page would fetch its files again
+// after Play is ready, which Play never does. Whether a game should outlive its engine is the
+// operator's choice (truth session 8, F-96).
+const PATIENCE_MS = 20_000;
+
 async function act(action, payload) {
   $('busy').textContent = 'Preparing the next decision.';
   $('place').disabled = true;
+  const patience = setTimeout(() => {
+    body.dataset.waiting = 'long';
+    $('busy').textContent =
+      `No answer yet after ${PATIENCE_MS / 1000} seconds. On a slow device the simulator may still be ` +
+      'working, so you can keep waiting. If nothing changes, reloading the page starts a new game.';
+  }, PATIENCE_MS);
   try {
     const answer = await engine.play(action, payload);
     return answer.result;
   } finally {
+    clearTimeout(patience);
+    delete body.dataset.waiting;
     $('busy').textContent = '';
     $('place').disabled = false;
   }
@@ -183,10 +199,15 @@ $('start-form').addEventListener('submit', async (event) => {
 
 $('retry-start').addEventListener('click', startGame);
 
-function failed(error, next = '') {
+// Every failure names the next step, and the step after it: the page cannot tell an answer that was
+// lost from a worker whose game is gone, which fails every retry (F-96).
+function failed(error, retry = '') {
   body.dataset.state = 'error';
   body.dataset.error = error.message;
-  $('busy').textContent = `Something went wrong: ${error.message}${next ? ` ${next}` : ''}`;
+  const next = retry
+    ? `${retry} If that keeps failing, reload the page to start a new game.`
+    : 'Reload the page to start a new game.';
+  $('busy').textContent = `Something went wrong: ${error.message} ${next}`;
 }
 
 // Starts the game the coin drew. A failed start leaves "Try again", which resends the same start:
