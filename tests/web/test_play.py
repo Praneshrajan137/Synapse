@@ -20,9 +20,17 @@ from synapse_web import play
 SEED = seeds.explore_seed(70)
 
 
+def _canonical(message: object) -> str:
+    """A message to the worker in the repository's canonical JSON. NaN and infinity stay allowed:
+    the tests send them on purpose, to be refused."""
+    return json.dumps(message, sort_keys=True, separators=(",", ":"))
+
+
 class _Log:
     def __init__(self, inner: Any) -> None:
-        self.inner, self.orders, self.observations = inner, [], []
+        self.inner = inner
+        self.orders: list[np.ndarray[Any, Any]] = []
+        self.observations: list[Any] = []
 
     def start(self, replicates: int) -> None:
         self.inner.start(replicates)
@@ -111,7 +119,7 @@ def test_the_visitors_orders_are_checked() -> None:
 
 def test_the_worker_entry_point_speaks_canonical_json() -> None:
     first = json.loads(
-        play.handle("new", json.dumps({"seed": str(SEED), "days": 1, "advice": True}))
+        play.handle("new", _canonical({"seed": str(SEED), "days": 1, "advice": True}))
     )
     assert first["done"] is False and first["number"] == 1 and first["of"] == 4
     assert all(p["advice"] is not None for p in first["products"])
@@ -127,13 +135,13 @@ def test_the_worker_entry_point_refuses_a_quantity_it_would_otherwise_truncate()
     records nothing: the next whole quantity is still the first decision's.
     """
     first = json.loads(
-        play.handle("new", json.dumps({"seed": str(SEED), "days": 1, "advice": False}))
+        play.handle("new", _canonical({"seed": str(SEED), "days": 1, "advice": False}))
     )
     item = str(first["products"][0]["item"])
     for bad in (2.5, True, "3", None, float("nan"), float("inf")):
         with pytest.raises(ValueError, match="whole number"):
-            play.handle("submit", json.dumps({"quantities": {item: bad}}))
-    after = json.loads(play.handle("submit", json.dumps({"quantities": {item: 3}})))
+            play.handle("submit", _canonical({"quantities": {item: bad}}))
+    after = json.loads(play.handle("submit", _canonical({"quantities": {item: 3}})))
     assert after["number"] == 2
 
 

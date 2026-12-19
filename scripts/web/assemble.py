@@ -70,6 +70,47 @@ SEALED: Final[tuple[str, ...]] = (
     "docs/truth/sealed/SHA256SUMS-D1",
     "docs/truth/proof/SHA256SUMS-BLIND",
 )
+#: The repository Python outside the kernel that each group's worker can run:
+#: ``synapse_web.boot``, which ``web/engine/worker.mjs`` runs first on every page, the page's own
+#: entry modules, and every module those can import, deferred imports included. A page refuses to
+#: boot when any file of its group is missing or differs, so a group holds no code its worker
+#: cannot run: the parity page once depended on Play's (CodeRabbit on #166).
+#: ``tests/web/test_groups.py`` holds each list equal to that import closure, both ways.
+PYTHON: Final[dict[str, tuple[str, ...]]] = {
+    "parity": (
+        "scripts/kernel/__init__.py",
+        "scripts/kernel/bench.py",
+        "synapse_web/__init__.py",
+        "synapse_web/boot.py",
+        "synapse_web/frozen.py",
+        "synapse_web/parity.py",
+    ),
+    "store": (
+        "synapse_contest/__init__.py",
+        "synapse_contest/engine.py",
+        "synapse_web/__init__.py",
+        "synapse_web/boot.py",
+        "synapse_web/budget.py",
+        "synapse_web/frozen.py",
+        "synapse_web/play.py",
+    ),
+    # synapse_beacon's initializer: the contest command verifies its round with it, in a deferred
+    # import (S8-D-06). The page never runs that check, but the guard's rule counts every deferred
+    # import as one the worker can run. The initializer imports only the standard library.
+    "contest": (
+        "synapse_beacon/__init__.py",
+        "synapse_contest/__init__.py",
+        "synapse_contest/engine.py",
+        "synapse_contest/protocol.py",
+        "synapse_contest/run.py",
+        "synapse_contest/statistic.py",
+        "synapse_contest/world.py",
+        "synapse_web/__init__.py",
+        "synapse_web/boot.py",
+        "synapse_web/contest.py",
+        "synapse_web/frozen.py",
+    ),
+}
 #: Files under ``web/`` that build or test the site and are not served.
 NOT_SERVED: Final[tuple[str, ...]] = (
     "web/tests/",
@@ -204,15 +245,14 @@ def page_groups(rev: str) -> dict[str, list[str]]:
     """The repository files each page loads.
 
     ``parity`` loads every file of the kernel's tree, so that tree's id is checked by content, not
-    taken on trust; every file freeze W and deviation 1 list, which the run-time checks read; the
-    sealed sums; and the dry run's committed parts and results.
+    taken on trust; the Python its worker runs (:data:`PYTHON`); every file freeze W and deviation 1
+    list, which the run-time checks read; the sealed sums; and the dry run's committed parts and
+    results.
     """
     sealed = read_blobs(rev, SEALED)
     parity = {
         *ls_files(rev, KERNEL),
-        *ls_files(rev, "synapse_web"),
-        "scripts/kernel/__init__.py",
-        "scripts/kernel/bench.py",
+        *PYTHON["parity"],
         *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-W"),
         *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-D1"),
         *SEALED,
@@ -225,31 +265,28 @@ def page_groups(rev: str) -> dict[str, list[str]]:
         f"{DRY_RUN}/results/dry-run-W-d1.json",
         "web/parity/native.json",
     }
-    # What running the store needs (stage C's budget, and Play): W's world, its tables, the
-    # composition's parameters, and the files freeze W's run-time check reads. The kernel's whole
-    # tree is loaded here too, so its id is checked by content on these pages as well.
-    store = {
+    # What running the store needs (stage C's budget, Play and the contest): W's world, its
+    # tables, the composition's parameters, and the files freeze W's run-time check reads. The
+    # kernel's whole tree is loaded here too, so its id is checked by content on these pages too.
+    running = {
         *ls_files(rev, KERNEL),
-        *ls_files(rev, "synapse_web"),
-        *ls_files(rev, "synapse_contest"),
         *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-W"),
         "docs/truth/sealed/SHA256SUMS-W",
         "docs/truth/sealed/SHA256SUMS-C",
         "docs/truth/composition/params-W.json",
         "docs/truth/world/incumbent-report.json",
     }
-    # The contest rehearsal: the store's files, the beacon verifier and the blind words' sums
-    # that seal it (stamped in Bitcoin before the confirmatory run), the round, the reference.
-    # synapse_beacon's initializer: the contest command verifies its round with it, in a deferred
-    # import (S8-D-06). The page never runs that check, but every file its Python can import is in
-    # its group (tests/web/test_groups.py); the initializer imports only the standard library.
+    store = {*running, *PYTHON["store"]}
+    # The contest rehearsal: what running the store needs, the contest's own Python, the beacon
+    # verifier and the blind words' sums that seal it (stamped in Bitcoin before the confirmatory
+    # run), the round and the reference.
     contest = {
-        *store,
+        *running,
+        *PYTHON["contest"],
         VERIFIER,
         "docs/truth/proof/SHA256SUMS-BLIND",
         CONTEST_ROUND,
         CONTEST_REFERENCE,
-        "synapse_beacon/__init__.py",
     }
     # The confirmatory attempt's map, rebuilt in the browser (truth session 8, G): what the map's
     # build reads, measured with an audit hook on open (S8-M-36) and held to it by
