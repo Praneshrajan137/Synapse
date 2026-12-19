@@ -69,6 +69,47 @@ def test_the_server_refuses_every_path_out_of_a_site(
         assert _status(port, path)[0] == 404, path
 
 
+def test_the_server_s_mapping_reads_each_spelling_as_it_serves_it(
+    sites: tuple[Path, int, serve.Counter],
+) -> None:
+    """``served_file`` is the one mapping from a request to a file: the handler serves by it, and
+    the browser specs ask it which file each fetch reached (truth session 8, F-104). Each copy of
+    it in a guard missed a spelling, so each spelling here is served and mapped alike."""
+    root, port, _counter = sites
+    for path in ("/clean/ok.txt", "/clean//ok.txt", "/clean/%6fk.txt", "/clean/%2fok.txt"):
+        found = serve.served_file(root, path)
+        assert found is not None, path
+        assert found[2] == "/ok.txt", path
+        assert _status(port, path) == (200, b"inside"), path
+    for path in ("/clean/../beside.txt", "/../secret.txt", "/clean/missing.txt", "/clean/"):
+        assert serve.served_file(root, path) is None, path
+
+
+def test_the_control_port_says_which_file_each_request_reached(tmp_path: Path) -> None:
+    """``POST /served`` answers, for each request path, its file's path in its site, or null."""
+    root = tmp_path / "sites"
+    (root / "clean").mkdir(parents=True)
+    (root / "clean" / "ok.txt").write_bytes(b"inside")
+    counter = serve.Counter()
+    server = http.server.ThreadingHTTPServer(
+        ("127.0.0.1", 0), serve.make_control_handler(counter, root)
+    )
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+        asked = ["/clean/ok.txt", "/clean/%2fok.txt?x=1", "/clean/missing.txt", "/clean/../x"]
+        connection.request("POST", "/served", body=json.dumps(asked))
+        assert json.loads(connection.getresponse().read()) == ["ok.txt", "ok.txt", None, None]
+        counter.add("seen")
+        connection.request("POST", "/count")
+        assert json.loads(connection.getresponse().read()) == {"reset": True}
+        assert counter.snapshot() == {"total": 0, "paths": []}
+        connection.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def test_the_server_refuses_a_link_out_of_a_site(sites: tuple[Path, int, serve.Counter]) -> None:
     root, port, _counter = sites
     try:
