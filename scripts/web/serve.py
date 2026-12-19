@@ -186,6 +186,7 @@ def make_site_handler(
                 self.send_error(404)
                 return
             folder, target, rest = found
+            # not-a-retry: a plant's slow response, held as long as its own query asks (F-107)
             time.sleep(hold_seconds(urlsplit(self.path).query))
             data = target.read_bytes()
             headers_file = folder / "_headers"
