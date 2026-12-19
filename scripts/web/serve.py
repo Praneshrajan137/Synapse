@@ -13,6 +13,14 @@
   [...]}``, ``POST /reset`` zeroes it; the control port is a different origin, which pages never
   call. ``--foreign F`` also serves a "foreign origin" on port ``F`` that counts and answers 204 to
   anything, the target of planted cross-origin fetches.
+* ``POST /served`` on the control port, with a JSON list of request paths, answers for each the
+  path in its site of the file the site handler serves for it, or null for a 404. It answers from
+  ``served_file``, the handler's own mapping, so a test that must know which file a fetch reached
+  asks the server instead of copying its rules (truth session 8, F-104).
+* A request whose query holds ``hold=S`` is answered S seconds late, at most 30, and others are
+  served meanwhile: a plant's slow fetch, whose start the browser's own record then gives (F-107).
+  Held by Playwright instead, WebKit's record moved the start to the release, and Firefox's
+  ``page.goto`` waited for it (measured 2026-12-19). The site's own pages send no query.
 """
 
 from __future__ import annotations
@@ -20,10 +28,12 @@ from __future__ import annotations
 import argparse
 import http.server
 import json
+import math
 import threading
+import time
 from pathlib import Path
 from typing import Final
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 MIME: Final[dict[str, str]] = {
     ".html": "text/html; charset=utf-8",
@@ -39,6 +49,25 @@ MIME: Final[dict[str, str]] = {
     ".md": "text/plain; charset=utf-8",
     ".txt": "text/plain; charset=utf-8",
 }
+
+
+#: The longest a request may ask to be held: a plant's slow fetch, never a stalled test (F-107).
+MAX_HOLD: Final = 30.0
+
+
+def hold_seconds(query: str) -> float:
+    """How long a request asks to be held by ``hold=S`` in its query: S seconds when S is a finite
+    number above zero, at most MAX_HOLD, and otherwise none."""
+    asked = parse_qs(query).get("hold")
+    if not asked:
+        return 0.0
+    try:
+        seconds = float(asked[0])
+    except ValueError:
+        return 0.0
+    if not math.isfinite(seconds) or seconds <= 0:
+        return 0.0
+    return min(seconds, MAX_HOLD)
 
 
 class Server(http.server.ThreadingHTTPServer):
@@ -109,6 +138,33 @@ def headers_for(rules: list[tuple[str, list[tuple[str, str]]]], path: str) -> li
     return [(name, combined[name]) for name in order]
 
 
+def served_file(sites: Path, request_path: str) -> tuple[Path, Path, str] | None:
+    """The file the site handler serves for a request's path, or None for a 404.
+
+    It returns the site's folder, the file, and the file's path in the site. The ``_headers`` rules
+    are matched against that path, so a file's headers do not depend on how its path was spelled.
+    This is the one mapping from a request to a file: the handler serves by it, and the control
+    port answers from it which file a request reached (``POST /served``). The browser spec held a
+    copy of it, which missed a doubled slash and a percent-escape (truth session 8, F-103), then an
+    encoded slash and an encoded ``..`` (F-104). The path is percent-decoded and resolved on this
+    file system, so on Windows a backslash also separates, case does not count, and a trailing dot
+    or space is dropped (measured 2026-12-19). A path that leaves its site, by ``..`` or by a link,
+    is None.
+    """
+    site, _, rest = unquote(request_path).lstrip("/").partition("/")
+    if not site:
+        return None
+    folder = (sites / site).resolve()
+    if folder.parent != sites.resolve():
+        return None
+    if not rest or rest.endswith("/"):
+        rest += "index.html"
+    target = (folder / rest.lstrip("/")).resolve()
+    if folder not in target.parents or not target.is_file():
+        return None
+    return folder, target, "/" + target.relative_to(folder).as_posix()
+
+
 def make_site_handler(
     sites: Path, counter: Counter, csp: bool
 ) -> type[http.server.BaseHTTPRequestHandler]:
@@ -125,19 +181,13 @@ def make_site_handler(
             return parsed
 
         def do_GET(self) -> None:  # noqa: N802 (http.server's name)
-            path = unquote(urlsplit(self.path).path)
-            parts = path.lstrip("/").split("/", 1)
-            site, rest = (parts[0], "/" + (parts[1] if len(parts) > 1 else ""))
-            folder = (sites / site).resolve()
-            if rest.endswith("/"):
-                rest += "index.html"
-            target = (folder / rest.lstrip("/")).resolve()
-            if not site or folder.parent != sites.resolve() or folder not in target.parents:
+            found = served_file(sites, urlsplit(self.path).path)
+            if found is None:
                 self.send_error(404)
                 return
-            if not target.is_file():
-                self.send_error(404)
-                return
+            folder, target, rest = found
+            # not-a-retry: a plant's slow response, held as long as its own query asks (F-107)
+            time.sleep(hold_seconds(urlsplit(self.path).query))
             data = target.read_bytes()
             headers_file = folder / "_headers"
             rules = (
@@ -161,7 +211,13 @@ def make_site_handler(
     return Site
 
 
-def make_control_handler(counter: Counter) -> type[http.server.BaseHTTPRequestHandler]:
+def served_path(sites: Path, request: str) -> str | None:
+    """The path in its site of the file a request reaches, without its leading slash, or None."""
+    found = served_file(sites, urlsplit(request).path)
+    return None if found is None else found[2].lstrip("/")
+
+
+def make_control_handler(counter: Counter, sites: Path) -> type[http.server.BaseHTTPRequestHandler]:
     class Control(http.server.BaseHTTPRequestHandler):
         def _answer(self, body: object) -> None:
             data = json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -175,6 +231,14 @@ def make_control_handler(counter: Counter) -> type[http.server.BaseHTTPRequestHa
             self._answer(counter.snapshot())
 
         def do_POST(self) -> None:  # noqa: N802
+            if urlsplit(self.path).path == "/served":
+                length = int(self.headers.get("Content-Length") or 0)
+                asked = json.loads(self.rfile.read(length) or b"null")
+                if not isinstance(asked, list) or not all(isinstance(p, str) for p in asked):
+                    self.send_error(400, "a JSON list of request paths")
+                    return
+                self._answer([served_path(sites, request) for request in asked])
+                return
             counter.reset()
             self._answer({"reset": True})
 
@@ -218,7 +282,7 @@ def main(argv: list[str] | None = None) -> int:
     counter = Counter()
     servers = [
         Server((args.host, args.port), make_site_handler(args.sites, counter, not args.no_csp)),
-        Server(("127.0.0.1", args.control), make_control_handler(counter)),
+        Server(("127.0.0.1", args.control), make_control_handler(counter, args.sites)),
     ]
     if args.foreign is not None:
         servers.append(Server(("127.0.0.1", args.foreign), make_foreign_handler(counter)))

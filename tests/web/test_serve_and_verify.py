@@ -10,6 +10,7 @@ import json
 import os
 import socket
 import threading
+import time
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -67,6 +68,90 @@ def test_the_server_refuses_every_path_out_of_a_site(
         "/",
     ):
         assert _status(port, path)[0] == 404, path
+
+
+def test_the_server_s_mapping_reads_each_spelling_as_it_serves_it(
+    sites: tuple[Path, int, serve.Counter],
+) -> None:
+    """``served_file`` is the one mapping from a request to a file: the handler serves by it, and
+    the browser specs ask it which file each fetch reached (truth session 8, F-104). Each copy of
+    it in a guard missed a spelling, so each spelling here is served and mapped alike."""
+    root, port, _counter = sites
+    for path in ("/clean/ok.txt", "/clean//ok.txt", "/clean/%6fk.txt", "/clean/%2fok.txt"):
+        found = serve.served_file(root, path)
+        assert found is not None, path
+        assert found[2] == "/ok.txt", path
+        assert _status(port, path) == (200, b"inside"), path
+    for path in ("/clean/../beside.txt", "/../secret.txt", "/clean/missing.txt", "/clean/"):
+        assert serve.served_file(root, path) is None, path
+
+
+def test_the_control_port_says_which_file_each_request_reached(tmp_path: Path) -> None:
+    """``POST /served`` answers, for each request path, its file's path in its site, or null."""
+    root = tmp_path / "sites"
+    (root / "clean").mkdir(parents=True)
+    (root / "clean" / "ok.txt").write_bytes(b"inside")
+    counter = serve.Counter()
+    server = http.server.ThreadingHTTPServer(
+        ("127.0.0.1", 0), serve.make_control_handler(counter, root)
+    )
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+        asked = ["/clean/ok.txt", "/clean/%2fok.txt?x=1", "/clean/missing.txt", "/clean/../x"]
+        connection.request("POST", "/served", body=json.dumps(asked))
+        assert json.loads(connection.getresponse().read()) == ["ok.txt", "ok.txt", None, None]
+        counter.add("seen")
+        connection.request("POST", "/count")
+        assert json.loads(connection.getresponse().read()) == {"reset": True}
+        assert counter.snapshot() == {"total": 0, "paths": []}
+        connection.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_a_held_request_is_answered_late_and_alone(sites: tuple[Path, int, serve.Counter]) -> None:
+    """A plant's slow fetch (truth session 8, F-107): a request whose query holds ``hold=S`` is
+    answered S seconds late, and others are served meanwhile, so the browser's own record says
+    when the slow one started. Held by Playwright instead, WebKit's record moved its start to the
+    release, and Firefox's page.goto waited for it (measured 2026-12-19)."""
+    _root, port, counter = sites
+    started = time.monotonic()
+    held: list[tuple[int, bytes]] = []
+    slow = threading.Thread(target=lambda: held.append(_status(port, "/clean/ok.txt?hold=2")))
+    slow.start()
+    # The server counts a request before it holds it, so once it is counted, it is held.
+    deadline = started + 10
+    while True:
+        paths = counter.snapshot()["paths"]
+        assert isinstance(paths, list)
+        if "/clean/ok.txt?hold=2" in paths:
+            break
+        assert time.monotonic() < deadline, "the held request never reached the server"
+        time.sleep(0.01)
+    assert _status(port, "/clean/ok.txt") == (200, b"inside")
+    assert slow.is_alive(), "another request waited for the held one"
+    slow.join(timeout=10)
+    assert held == [(200, b"inside")]
+    assert time.monotonic() - started >= 2
+
+
+@pytest.mark.parametrize(
+    ("query", "seconds"),
+    [
+        ("", 0.0),
+        ("hold=2.5", 2.5),
+        ("a=1&hold=3", 3.0),
+        ("hold=1e9", 30.0),
+        ("hold=-1", 0.0),
+        ("hold=nan", 0.0),
+        ("hold=inf", 0.0),
+        ("hold=soon", 0.0),
+    ],
+)
+def test_a_hold_is_a_finite_number_of_seconds_at_most_thirty(query: str, seconds: float) -> None:
+    assert serve.hold_seconds(query) == seconds
 
 
 def test_the_server_refuses_a_link_out_of_a_site(sites: tuple[Path, int, serve.Counter]) -> None:

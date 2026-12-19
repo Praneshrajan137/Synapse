@@ -39,6 +39,7 @@ import base64
 import hashlib
 import json
 import shutil
+import struct
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -84,6 +85,22 @@ PYTHON: Final[dict[str, tuple[str, ...]]] = {
         "synapse_web/frozen.py",
         "synapse_web/play.py",
     ),
+    # synapse_beacon's initializer: the contest command verifies its round with it, in a deferred
+    # import (S8-D-06). The page never runs that check, but the guard's rule counts every deferred
+    # import as one the worker can run. The initializer imports only the standard library.
+    "contest": (
+        "synapse_beacon/__init__.py",
+        "synapse_contest/__init__.py",
+        "synapse_contest/engine.py",
+        "synapse_contest/protocol.py",
+        "synapse_contest/run.py",
+        "synapse_contest/statistic.py",
+        "synapse_contest/world.py",
+        "synapse_web/__init__.py",
+        "synapse_web/boot.py",
+        "synapse_web/contest.py",
+        "synapse_web/frozen.py",
+    ),
 }
 #: Files under ``web/`` that build or test the site and are not served.
 NOT_SERVED: Final[tuple[str, ...]] = (
@@ -101,11 +118,25 @@ PLANTS: Final[tuple[str, ...]] = (
     "memory",
     "vendor",
     "vendor-manifest",
+    "contest-reference",
+    "contest-computation",
+    "contest-statistic",
+    "verifier",
+    "noble",
+    "noble-hashes",
+    "blind-unloaded",
+    "verifier-unloaded",
 )
 #: The third-party pins; a build reads them from the commit it builds, never the working tree.
 LOCK_PATH: Final[str] = "web/vendor.lock.json"
 #: A key the ``vendor-manifest`` plant adds to the served manifest's vendor mapping.
 PLANTED_WHEEL: Final[str] = "vendor/wheels/numpy-0.0.0-planted.whl"
+#: The contest rehearsal's round and its native reference (truth session 8, stage E).
+CONTEST_ROUND: Final[str] = "tests/beacon/fixtures/quicknet-round-34052212.json"
+CONTEST_REFERENCE: Final[str] = "web/contest/native.json"
+VERIFIER: Final[str] = "scripts/beacon/confirm_core.mjs"
+#: The blind words' sums, which seal the verifier (stamped in Bitcoin before the confirmatory run).
+BLIND_SUMS: Final[str] = "docs/truth/proof/SHA256SUMS-BLIND"
 
 
 class AssembleError(RuntimeError):
@@ -220,19 +251,30 @@ def page_groups(rev: str) -> dict[str, list[str]]:
         f"{DRY_RUN}/results/dry-run-W-d1.json",
         "web/parity/native.json",
     }
-    # What running the store needs (stage C's budget, and Play): W's world, its tables, the
-    # composition's parameters, and the files freeze W's run-time check reads. The kernel's whole
-    # tree is loaded here too, so its id is checked by content on these pages as well.
-    store = {
+    # What running the store needs (stage C's budget, Play and the contest): W's world, its
+    # tables, the composition's parameters, and the files freeze W's run-time check reads. The
+    # kernel's whole tree is loaded here too, so its id is checked by content on these pages too.
+    running = {
         *ls_files(rev, KERNEL),
-        *PYTHON["store"],
         *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-W"),
         "docs/truth/sealed/SHA256SUMS-W",
         "docs/truth/sealed/SHA256SUMS-C",
         "docs/truth/composition/params-W.json",
         "docs/truth/world/incumbent-report.json",
     }
-    return {"parity": sorted(parity), "store": sorted(store)}
+    store = {*running, *PYTHON["store"]}
+    # The contest rehearsal: what running the store needs, the contest's own Python, the beacon
+    # verifier and the blind words' sums that seal it (stamped in Bitcoin before the confirmatory
+    # run), the round and the reference.
+    contest = {
+        *running,
+        *PYTHON["contest"],
+        VERIFIER,
+        "docs/truth/proof/SHA256SUMS-BLIND",
+        CONTEST_ROUND,
+        CONTEST_REFERENCE,
+    }
+    return {"parity": sorted(parity), "store": sorted(store), "contest": sorted(contest)}
 
 
 def _sri(data: bytes) -> str:
@@ -319,6 +361,29 @@ def _replace_once(data: bytes, old: bytes, new: bytes, where: str) -> bytes:
 
 
 #: Plants that change a repository file before the manifest is built (the manifest then agrees).
+def _plant_contest_digest(data: bytes) -> bytes:
+    """Day 3's digest in the contest reference, its last hex digit changed."""
+    digest = json.loads(data)["days"][3]["digest"]
+    changed = digest[:-1] + ("0" if digest[-1] != "0" else "1")
+    return _replace_once(
+        data, f'"digest":"{digest}"'.encode(), f'"digest":"{changed}"'.encode(), CONTEST_REFERENCE
+    )
+
+
+def _plant_contest_statistic(data: bytes) -> bytes:
+    """The contest reference's statistic, the upper end of its interval one unit in the last place
+    higher. The days are untouched, so the page must find the statistic, and only it, different."""
+    high = json.loads(data)["statistic"]["high"]
+    if not isinstance(high, float) or not 0.0 < high < float("inf"):
+        raise AssembleError(f"plant: the reference's upper end {high!r} is not a positive float")
+    # For a positive finite double, the next larger one is the next bit pattern.
+    (bits,) = struct.unpack("<Q", struct.pack("<d", high))
+    (changed,) = struct.unpack("<d", struct.pack("<Q", bits + 1))
+    return _replace_once(
+        data, f'"high":{high!r}'.encode(), f'"high":{changed!r}'.encode(), CONTEST_REFERENCE
+    )
+
+
 CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
     "frozen": (
         "synapse_kernel/release/objective.py",
@@ -354,6 +419,19 @@ CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
             "synapse_web/boot.py",
         ),
     ),
+    "contest-reference": (CONTEST_REFERENCE, _plant_contest_digest),
+    "contest-statistic": (CONTEST_REFERENCE, _plant_contest_statistic),
+    # The computation changed, not the reference: every day's cost one unit in the last place
+    # higher, so the first day differs and, through the chain, every later one (P7).
+    "contest-computation": (
+        "synapse_contest/run.py",
+        lambda d: _replace_once(
+            d,
+            b"    return math.fsum(float(v) for v in per_item)\n",
+            b"    return float(np.nextafter(math.fsum(float(v) for v in per_item), np.inf))\n",
+            "synapse_contest/run.py",
+        ),
+    ),
 }
 
 
@@ -378,7 +456,17 @@ def assemble(
         path, change = CONSISTENT_PLANTS[plant]
         files[path] = change(files[path])
     manifest = build_manifest(commit, commit, files, groups)
-    if plant in (None, "byte", "vendor", "vendor-manifest"):
+    if plant in (
+        None,
+        "byte",
+        "vendor",
+        "vendor-manifest",
+        "verifier",
+        "noble",
+        "noble-hashes",
+        "blind-unloaded",
+        "verifier-unloaded",
+    ):
         real_tree = _git("rev-parse", f"{commit}^{{tree}}").decode().strip()
         computed = manifest["trees"]
         root = tree_id((m, n, o) for m, n, o in computed[""])
@@ -432,6 +520,14 @@ def assemble(
             raise AssembleError("the vendor-manifest plant needs the vendor files")
         pinned = next(p for p in vendor_entries if p.startswith("vendor/wheels/numpy-"))
         vendor_entries[PLANTED_WHEEL] = dict(vendor_entries[pinned])
+    if plant in ("blind-unloaded", "verifier-unloaded"):
+        # The served manifest's groups without the blind words' sums, or without the beacon
+        # verifier they seal, everything else as built. The files the groups still list are the
+        # commit's, so they pass the blob, tree and commit checks: only a page that requires the
+        # seal itself can see that its verifier went uncompared (truth session 8, F-99).
+        left_out = BLIND_SUMS if plant == "blind-unloaded" else VERIFIER
+        for name, paths in manifest["groups"].items():
+            manifest["groups"][name] = [path for path in paths if path != left_out]
     manifest["vendor"] = vendor_entries
     manifest["static"] = served_static
     manifest["plant"] = plant
@@ -454,6 +550,31 @@ def assemble(
         (target,) = (out / "vendor" / "wheels").glob("numpy-*.whl")
         helper = Path(__file__).with_name("repack.py")
         subprocess.run([sys.executable, "-I", str(helper), str(target), str(target)], check=True)
+    if plant == "noble":
+        # One byte of a noble module the contest page imports, its size kept: the worker fetches
+        # each such module with its SRI hash and must refuse this one by name (P7).
+        target = out / "vendor" / "noble-curves" / "abstract" / "der.js"
+        flipped = bytearray(target.read_bytes())
+        flipped[flipped.index(b"export")] ^= 0x01
+        target.write_bytes(bytes(flipped))
+    if plant == "noble-hashes":
+        # noble's SHA-256, which the contest page uses itself, changed so that running it leaves a
+        # mark, its size kept: the opening line of its first comment becomes a statement. The
+        # worker runs it unchecked, as the engine's own code (checked from outside by
+        # verify_served); the page must never run it. The worker refuses it by name before the
+        # page imports it (truth session 8, F-98).
+        target = out / "vendor" / "noble-hashes" / "sha2.js"
+        data = target.read_bytes()
+        end = data.index(b"\n", data.index(b"\n") + 1) + 1
+        mark = b"globalThis.synapsePlantedSha2 = true; /**"
+        if not data.startswith(b"/**\n") or len(mark) >= end:
+            raise AssembleError("noble's sha2.js no longer opens as the noble-hashes plant expects")
+        target.write_bytes(mark + b" " * (end - 1 - len(mark)) + b"\n" + data[end:])
+    if plant == "verifier":
+        # The served verifier no longer matches the manifest, the sealed sums or the import map's
+        # integrity: the engine must refuse it, and the browser must refuse to import it.
+        target = out / "repo" / VERIFIER
+        target.write_bytes(target.read_bytes() + b"// planted\n")
     return manifest
 
 

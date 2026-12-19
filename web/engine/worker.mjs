@@ -4,9 +4,14 @@
 // Before Pyodide starts, every fetch the worker makes is held to the build's manifest: a repository
 // file must be listed (and is then checked by provenance.mjs), a third-party file must be listed
 // and is fetched with its SRI hash, so the browser itself refuses altered bytes; any other URL is
-// refused. Pyodide loads its own JavaScript half (pyodide.asm.mjs) by import(), which no fetch
-// sees; that file is pinned in the lock and checked by scripts/web/verify_served.py, not here.
-import { Refusal, verify } from './provenance.mjs';
+// refused. Module imports are not fetches, and a worker has no import map, so the modules the
+// worker imports run unchecked here, in every engine: noble's vendor/noble-hashes/legacy.js and
+// vendor/noble-hashes/sha2.js (with the helpers they import), which hash.mjs computes every check
+// with, and Pyodide's vendor/pyodide/pyodide.mjs, which loads Pyodide's JavaScript half
+// (pyodide.asm.mjs). They are the engine's own code, as this file is: each is pinned in the lock
+// and checked by scripts/web/verify_served.py, not here (truth session 8, F-98;
+// tests/web/test_page_imports.py holds this list to the imports).
+import { Refusal, VERIFYING, verify } from './provenance.mjs';
 
 const realFetch = self.fetch.bind(self);
 // The one NumPy wheel the lock pins (web/vendor.lock.json; tests/web/test_assemble.py holds the
@@ -57,6 +62,19 @@ async function boot(group) {
     (done, total) => post({ type: 'progress', text: `Checked ${done} of ${total} files against the manifest` }),
   );
   files = checked.files;
+  if (VERIFYING.has(group)) {
+    // The page imports the beacon verifier's noble modules itself, and WebKit does not hold an
+    // import map to its integrity (truth session 8, F-76). So the worker fetches each of them
+    // first, with the lock's SRI hash, which every engine enforces on fetch: a changed one is
+    // refused here, by name, before the page imports anything (P7).
+    for (const served of Object.keys(manifest.vendor ?? {}).filter((p) => p.startsWith('vendor/noble-')).sort()) {
+      try {
+        await (await self.fetch(new URL(served, SITE))).arrayBuffer();
+      } catch (error) {
+        throw new Refusal(served, `the browser refused it: its bytes are not the SHA-256 the lock pins (${error.message})`, manifest.commit);
+      }
+    }
+  }
   marks.verified = performance.now() - t0;
   post({ type: 'provenance', provenance: checked.provenance });
 
@@ -126,14 +144,20 @@ async function budget() {
   return { result: JSON.parse(out), heap_bytes: pyodide._module.HEAP8.buffer.byteLength, resources };
 }
 
-// Stage D: one game of Play, entirely in this worker (synapse_web/play.py). No fetch happens here:
-// everything the game needs was loaded and checked at boot.
-const PLAY_ACTIONS = new Set(['new', 'submit', 'results']);
-async function play(action, payload) {
-  if (!PLAY_ACTIONS.has(action)) throw new Error(`unknown play action ${action}`);
-  pyodide.globals.set('_play_action', action);
-  pyodide.globals.set('_play_payload', JSON.stringify(payload ?? {}));
-  const out = await pyodide.runPythonAsync('from synapse_web import play as _play\n_play.handle(_play_action, _play_payload)');
+// Stages D and E: one game of Play (synapse_web/play.py) and the contest's reveal
+// (synapse_web/contest.py), entirely in this worker. No fetch happens here: everything they need
+// was loaded and checked at boot. Each module answers only the actions listed for it.
+const ACTIONS = {
+  play: new Set(['new', 'submit', 'results']),
+  contest: new Set(['rehearsal', 'check']),
+};
+async function handle(module, action, payload) {
+  if (!Object.hasOwn(ACTIONS, module) || !ACTIONS[module].has(action)) {
+    throw new Error(`unknown ${module} action ${action}`);
+  }
+  pyodide.globals.set('_call_action', action);
+  pyodide.globals.set('_call_payload', JSON.stringify(payload ?? {}));
+  const out = await pyodide.runPythonAsync(`from synapse_web import ${module} as _m\n_m.handle(_call_action, _call_payload)`);
   return { result: JSON.parse(out) };
 }
 
@@ -143,7 +167,7 @@ self.onmessage = async (event) => {
     if (type === 'boot') post({ id, type: 'ready', ...(await boot(event.data.group)) });
     else if (type === 'parity') post({ id, type: 'parity', ...(await parity(event.data.checks)) });
     else if (type === 'budget') post({ id, type: 'budget', ...(await budget()) });
-    else if (type === 'play') post({ id, type: 'play', ...(await play(event.data.action, event.data.payload)) });
+    else if (type === 'play' || type === 'contest') post({ id, type, ...(await handle(type, event.data.action, event.data.payload)) });
     else throw new Error(`unknown request ${type}`);
   } catch (err) {
     const message = String(err?.message ?? err);
