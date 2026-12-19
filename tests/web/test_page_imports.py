@@ -341,10 +341,15 @@ def test_no_page_runs_a_third_party_or_repository_module_before_the_check() -> N
         )
 
 
+def worker_runs_unchecked(read: Callable[[str], str] = site_reader) -> set[str]:
+    """The third-party and repository modules the worker imports, so runs unchecked: by static
+    import, and by ``import()`` with a literal path, from any of its own modules."""
+    own, foreign = static_closure(WORKER, read)
+    return foreign | {path for path in dynamic_imports(own, read) if path.startswith(FOREIGN)}
+
+
 def test_the_worker_names_every_module_it_runs_unchecked() -> None:
-    own, foreign = static_closure(WORKER)
-    dynamic = {path for path in dynamic_imports(own) if path.startswith(FOREIGN)}
-    assert foreign | dynamic == WORKER_UNCHECKED
+    assert worker_runs_unchecked() == WORKER_UNCHECKED
     comment = opening_comment(site_reader(WORKER))
     for path in sorted(WORKER_UNCHECKED):
         assert path in comment, f"the worker's opening comment does not name {path}"
@@ -449,6 +454,50 @@ def test_an_import_after_another_statement_on_its_line_is_read() -> None:
     }
     _own, foreign = static_closure("page/a.mjs", planted.__getitem__)
     assert foreign == {"vendor/z.js", "vendor/y.js", "repo/w.mjs"}
+
+
+def test_an_import_with_a_comment_or_another_line_terminator_inside_is_read() -> None:
+    """CodeRabbit on #167: the scan's pattern read neither ``import /* c */ '...'`` nor a comment
+    holding a quote inside the braces. Nor did it read an import after a line terminator other
+    than LF, or after a space other than a tab or a space: JavaScript has more of each."""
+    planted = {
+        "page/a.mjs": (
+            "import /* c */ '../vendor/z.js';\n"
+            "import { a /* it's */ } from '../vendor/y.js';\n"
+            "x();\u2028import '../vendor/w.js';\n"
+            "x();\u00a0import '../vendor/v.js';\n"
+            "export /* c */ * from '../repo/u.mjs';\n"
+        ),
+    }
+    _own, foreign = static_closure("page/a.mjs", planted.__getitem__)
+    assert foreign == {"vendor/z.js", "vendor/y.js", "vendor/w.js", "vendor/v.js", "repo/u.mjs"}
+
+
+def test_a_module_that_does_not_parse_is_refused() -> None:
+    planted = {"page/a.mjs": "import { from '../vendor/z.js';\n"}
+    with pytest.raises(ValueError, match="does not parse"):
+        static_closure("page/a.mjs", planted.__getitem__)
+
+
+def test_every_literal_import_in_the_worker_is_read() -> None:
+    """A space or a comment may stand between ``import`` and its parenthesis."""
+    planted = {WORKER: "await import ('../vendor/x.js');\nawait import/* c */('../repo/y.mjs');\n"}
+    assert worker_runs_unchecked(planted.__getitem__) == {"vendor/x.js", "repo/y.mjs"}
+
+
+def test_a_computed_import_in_the_worker_is_refused() -> None:
+    """CodeRabbit on #167: an ``import()`` whose path is computed names no module this test can
+    read, so the worker could run a third-party module its opening comment never names."""
+    planted = {
+        WORKER: (
+            "import { a } from './b.mjs';\n"
+            "const p = '../vendor/noble-hashes/hmac.js';\n"
+            "await import(p);\n"
+        ),
+        "engine/b.mjs": "export const a = 1;\n",
+    }
+    with pytest.raises(ValueError, match="computed"):
+        worker_runs_unchecked(planted.__getitem__)
 
 
 #: Spellings that fetch a file from ``vendor/`` or ``repo/`` on the test server, on the Windows
@@ -587,14 +636,25 @@ def test_a_data_block_is_refused_though_no_browser_runs_it() -> None:
         page_scripts("page/index.html", html)
 
 
-def test_a_type_is_compared_as_the_html_standard_compares_it() -> None:
-    """ASCII whitespace stripped from both ends and ASCII case ignored, nothing else: a browser
-    strips no other whitespace (a no-break space before a type stopped it running in Chromium 160,
-    Firefox 162 and WebKit 27.2, measured 2026-12-19), and a parameter is part of the type."""
-    for spelled in ("module", " MODULE ", "\tModule\f"):
+def test_a_type_is_read_only_as_every_engine_reads_it() -> None:
+    """ASCII case is ignored, and nothing else. Whitespace around ``module`` or ``importmap`` is
+    read one way by Firefox 162, which strips it and runs the element, and another by Chromium 160
+    and WebKit 27.2, which do not run it (measured 2026-12-19; CodeRabbit on #167). So a padded
+    type is refused, as is a parameter or a no-break space, which no engine reads as either."""
+    for spelled in ("module", "Module", "MODULE"):
         assert script_kind({"type": spelled}) == "module"
-    assert script_kind({"type": "\nimportMap\r"}) == "importmap"
-    for spelled in ("\u00a0module", "module;charset=utf-8", "text/module", "", "text/javascript"):
+    assert script_kind({"type": "importMap"}) == "importmap"
+    for spelled in (
+        " module ",
+        "\tmodule\n",
+        "module\f",
+        " importmap ",
+        "\u00a0module",
+        "module;charset=utf-8",
+        "text/module",
+        "",
+        "text/javascript",
+    ):
         assert script_kind({"type": spelled}) == "other"
     assert script_kind({"language": "module"}) == "other"
     assert script_kind({}) == "other"
