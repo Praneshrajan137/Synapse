@@ -248,10 +248,22 @@ def check_import_map(page: str, text: str) -> None:
 
 def page_scripts(page: str, html: str) -> PageScripts:
     """Every script element of the page served at ``page``, refusing what this guard cannot follow:
-    a classic script, a base element, and an import map that maps a path (F-105)."""
+    a page it cannot read whole, a classic script, a base element, and an import map that maps a
+    path (F-105)."""
     reader = _ScriptElements()
     reader.feed(html)
     reader.close()
+    # A browser's parser and html.parser read alike only a page whose every "<script" is a whole
+    # element: one never closed, one in a comment, or a script whose text holds "<!--<script>" is
+    # read otherwise (measured 2026-12-19, CodeRabbit on #167). So each "<script" must be one.
+    started = html.lower().count("<script")
+    if len(reader.found) != started:
+        msg = (
+            f"{page} has {started} '<script' and {len(reader.found)} whole script elements: this "
+            "guard cannot read whole an element never closed, one in a comment, or a script that "
+            "holds '<!--<script>', which a browser reads otherwise"
+        )
+        raise ValueError(msg)
     if reader.bases:
         msg = f"{page} has a base element, which moves every relative URL of the page"
         raise ValueError(msg)
@@ -325,8 +337,7 @@ def test_every_served_page_and_every_script_element_is_seen() -> None:
         "contest/index.html",
     } <= set(pages), pages
     for page in pages:
-        html = site_reader(page)
-        assert page_scripts(page, html).elements == html.lower().count("<script"), page
+        page_scripts(page, site_reader(page))  # refuses a page whose every "<script" it cannot read
 
 
 def test_no_page_runs_a_third_party_or_repository_module_before_the_check() -> None:
@@ -522,7 +533,8 @@ def test_an_import_map_of_bare_names_is_read() -> None:
         '{"imports":{"@noble/hashes/":"../vendor/noble-hashes/"},'
         '"integrity":{"../vendor/noble-hashes/sha2.js":"sha384-x"}}'
     )
-    html = f'<script type="importmap">{mapping}</script><script type="module" src="./a.mjs">'
+    module = '<script type="module" src="./a.mjs"></script>'
+    html = f'<script type="importmap">{mapping}</script>{module}'
     read: list[str] = []
 
     def reader(path: str) -> str:
@@ -546,7 +558,9 @@ UNREADABLE = {
         '<script type="module">\nconst s = `<!--<script>\n</script>\n`; '
         "import '../vendor/x.js'; const t = `\n-->`;\n</script>"
     ),
-    "a script element in a comment": '<!-- <script type="module" src="../vendor/x.js"></script> -->',
+    "a script element in a comment": (
+        '<!-- <script type="module" src="../vendor/x.js"></script> -->'
+    ),
 }
 
 
