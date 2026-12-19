@@ -1,7 +1,7 @@
 // Play (truth session 8, stage D): the page side. The game runs in the engine's worker
 // (synapse_web/play.py); this file only shows it. After the engine reports ready, nothing here or
 // in the worker makes a network request: "Save my game" writes a file on this computer.
-import { startEngine } from '../engine/client.mjs';
+import { startEngine, waitingText } from '../engine/client.mjs';
 import { summary } from './summary.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -30,10 +30,26 @@ function clockTime(hour) {
   return `${String(hour).padStart(2, '0')}:00`;
 }
 
+// Whether a game's answer is awaited: the engine's silence is then reported where the game is
+// played, and any other silence in the engine's status line (F-96, F-111).
+let acting = false;
+
 const engine = startEngine({
   group: 'play',
   onProgress: (text) => {
     $('engine-status').textContent = text;
+  },
+  onWaiting: (seconds, step) => {
+    if (acting) {
+      $('busy').textContent = seconds
+        ? `No answer yet after ${seconds} seconds. On a slow device the simulator may still be working, ` +
+          'so you can keep waiting. If nothing changes, reloading the page starts a new game.'
+        : '';
+    } else if (seconds) {
+      $('engine-status').textContent = waitingText(seconds, step);
+    } else if (step) {
+      $('engine-status').textContent = step;
+    }
   },
   // What the engine checked these files against: a visitor can look the commit up on GitHub or
   // Software Heritage, which this page cannot vouch for itself (truth session 8, F-72, P7).
@@ -153,29 +169,19 @@ function renderResults(results) {
   $('results-heading').focus();
 }
 
-// No answer is waited for in silence (CodeRabbit on #166, F-96). A worker that stalls, or dies
-// without an error, never answers, and the page cannot tell it from a slow one. So after
-// PATIENCE_MS the page says so and names the next step, and it keeps waiting: a late answer still
-// counts, and nothing is sent twice. Starting a new engine in the page would fetch its files again
-// after Play is ready, which Play never does. Whether a game should outlive its engine is the
-// operator's choice (truth session 8, F-96).
-const PATIENCE_MS = 20_000;
-
+// No answer is waited for in silence (CodeRabbit on #166, F-96). The engine reports a silence
+// (engine/client.mjs), and the page says so where the game is played, names the next step, and
+// keeps waiting: a late answer still counts, and nothing is sent twice. Whether a game should
+// outlive its engine is the operator's choice (truth session 8, F-96).
 async function act(action, payload) {
   $('busy').textContent = 'Preparing the next decision.';
   $('place').disabled = true;
-  const patience = setTimeout(() => {
-    body.dataset.waiting = 'long';
-    $('busy').textContent =
-      `No answer yet after ${PATIENCE_MS / 1000} seconds. On a slow device the simulator may still be ` +
-      'working, so you can keep waiting. If nothing changes, reloading the page starts a new game.';
-  }, PATIENCE_MS);
+  acting = true;
   try {
     const answer = await engine.play(action, payload);
     return answer.result;
   } finally {
-    clearTimeout(patience);
-    delete body.dataset.waiting;
+    acting = false;
     $('busy').textContent = '';
     $('place').disabled = false;
   }
