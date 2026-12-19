@@ -382,6 +382,34 @@ def test_a_path_spelled_another_way_is_read_as_the_server_serves_it() -> None:
     assert foreign == {"vendor/z.js", "vendor/y.js", "repo/w.mjs"}
 
 
+def test_a_dot_segment_after_an_empty_one_is_read_as_the_browser_reads_it() -> None:
+    """CodeRabbit on #167 (F-104): the browser keeps an empty segment, so ``..`` removes it.
+
+    From ``page/a.mjs``, the browser requests ``vendor/z.js``. ``posixpath.normpath`` alone drops
+    the empty segment first, and reads ``z.js``. An encoded slash and an encoded ``..`` reach
+    ``vendor/`` through the server's decoding.
+    """
+    planted = {
+        "page/a.mjs": (
+            "import './../vendor//../z.js';\nimport '../%2fvendor/y.js';\n"
+            "import '..%2fvendor/x.js';\n"
+        )
+    }
+    _own, foreign = static_closure("page/a.mjs", planted.__getitem__)
+    assert foreign == {"vendor/z.js", "vendor/y.js", "vendor/x.js"}
+
+
+def test_a_path_that_names_vendor_or_repo_but_reads_elsewhere_is_refused() -> None:
+    """Where this reading of a path could differ from the browser's and the server's, it says so.
+
+    The laptop's file system serves ``VENDOR/`` as ``vendor/``, and a Linux host does not. The
+    browser spec measures what was fetched, with the server's own mapping (F-104).
+    """
+    planted = {"page/a.mjs": "import '../VENDOR/x.js';\n"}
+    with pytest.raises(ValueError, match="names vendor/ or repo/"):
+        static_closure("page/a.mjs", planted.__getitem__)
+
+
 def test_a_data_block_and_an_import_map_are_read_but_not_run() -> None:
     html = (
         '<script type="importmap">{"imports":{}}</script>'

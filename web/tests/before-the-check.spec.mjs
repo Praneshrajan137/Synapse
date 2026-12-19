@@ -16,7 +16,7 @@
 // - Positive control: the contest page fetches the verifier and noble's SHA-256 after the check.
 //   So each engine's record is shown to list a page's module imports, and an empty list above is a
 //   measurement, not blindness.
-// Six plants rewrite the contest page's module in flight, and each shows a rule failing.
+// Eight plants rewrite the contest page's module in flight, and each shows a rule failing.
 import { existsSync, readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
@@ -154,6 +154,18 @@ const PLANTS = [
   [
     'an import() spelled with a percent-escape',
     (code) => code.replace('await engine.boot();', "await import('../%76endor/noble-curves/utils.js');\n  await engine.boot();"),
+    'vendor/noble-curves/utils.js before the check',
+  ],
+  // An encoded slash, and an encoded '..': the server decodes the whole path before it resolves
+  // it, so each fetches noble-curves' utils.js (F-104).
+  [
+    'an import() spelled with an encoded slash',
+    (code) => code.replace('await engine.boot();', "await import('../%2fvendor/noble-curves/utils.js');\n  await engine.boot();"),
+    'vendor/noble-curves/utils.js before the check',
+  ],
+  [
+    "an import() spelled with an encoded '..'",
+    (code) => code.replace('await engine.boot();', "await import('..%2fvendor/noble-curves/utils.js');\n  await engine.boot();"),
     'vendor/noble-curves/utils.js before the check',
   ],
   // The same, three seconds later, when the worker's own fetch of it is long done.
