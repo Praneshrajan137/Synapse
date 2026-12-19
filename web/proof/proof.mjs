@@ -1,14 +1,20 @@
 // The proof page (truth session 8, G): the confirmatory attempt's map, rebuilt in the browser,
 // byte for byte. The engine's worker checks every file against the commit and the sealed sums, the
-// beacon verifier among them (sealed in SHA256SUMS-BLIND); only then does this page import the
-// verifier, through the contest page's own import map (one hash in the CSP covers both pages).
+// beacon verifier among them (sealed in SHA256SUMS-BLIND, which this page requires: F-99), and
+// fetches each noble module with the SRI hash the lock pins; only then does this page import the
+// verifier or noble's SHA-256, by import(), through the contest page's own import map (one hash in
+// the CSP covers both pages). It imports nothing third-party statically: a static import is loaded
+// before the worker's check, and a changed one would stop the whole page with no refusal by name
+// (F-98; tests/web/test_page_imports.py holds every page to this).
 // The map is rebuilt in the worker by synapse_web/proofmap.py, which mirrors
 // `python -m scripts.proof_map --check` with two substitutions, both named on the page (S8-D-07):
 // numpy's version is recorded rather than refused, and the round's signature is verified here,
 // with noble, rather than by py_ecc. The signature is read from the committed results: the
 // attempt boundary's one sanctioned exception, the map's own recompute.
 import { startEngine } from '../engine/client.mjs';
-import { sha256 } from '../vendor/noble-hashes/sha2.js';
+
+// noble's SHA-256, imported after the engine's check (F-98).
+let sha256;
 
 const VERIFIER = '../repo/scripts/beacon/confirm_core.mjs';
 const $ = (id) => document.getElementById(id);
@@ -165,6 +171,7 @@ try {
   throw error;
 }
 try {
+  ({ sha256 } = await import('../vendor/noble-hashes/sha2.js'));
   verifier = await import(VERIFIER);
 } catch (error) {
   fail('refused', `the beacon verifier did not load: ${error.message}`);

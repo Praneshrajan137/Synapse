@@ -1,0 +1,143 @@
+// What each page fetched before its engine's check, as the browser itself records it (truth
+// session 8, F-101). tests/web/test_page_imports.py reads the code; this measures, in each engine,
+// what the page fetched, whatever syntax fetched it. It reads the page's resource timing against
+// two marks that the engine's client sets (web/engine/client.mjs): `synapse:worker`, just before it
+// starts the worker, and `synapse:checked`, when the worker has checked every file.
+//
+// - Before the worker starts, no page has fetched anything from vendor/ or repo/, in any engine. A
+//   static import, an inline module's import and a classic script are all fetched by then.
+// - Before the check, the same holds in Firefox and WebKit, whose page record lists only the
+//   page's own fetches. Chromium's record also lists the worker's own module imports (measured
+//   2026-12-19, S8-M-51). There, the modules the worker itself imports cannot be told apart from
+//   the page's, and they are left out (WORKER_OWN_IN_CHROMIUM).
+// - Positive control: the contest and proof pages fetch the verifier and noble's SHA-256 after the
+//   check.
+//   So each engine's record is shown to list a page's module imports, and an empty list above is a
+//   measurement, not blindness.
+// Two plants rewrite the contest page's module in flight, and each shows one rule failing.
+import { existsSync, readdirSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+
+const WAIT = 4 * 60 * 1000;
+const FOREIGN = /^(vendor|repo)\//;
+// The pages: each folder of the site that holds an index.html. Each starts an engine.
+const PAGES = readdirSync(new URL('../', import.meta.url), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && existsSync(new URL(`../${entry.name}/index.html`, import.meta.url)))
+  .map((entry) => entry.name)
+  .sort();
+// What a page imports once its engine's check is done: the positive control.
+const AFTER_THE_CHECK = {
+  contest: ['repo/scripts/beacon/confirm_core.mjs', 'vendor/noble-hashes/sha2.js'],
+  proof: ['repo/scripts/beacon/confirm_core.mjs', 'vendor/noble-hashes/sha2.js'],
+};
+// The worker's own third-party module imports, with the helpers they import. Chromium alone lists
+// these in the page's record (S8-M-51). They are tests/web/test_page_imports.py's WORKER_UNCHECKED,
+// without the one the worker imports by import(), which no engine lists in the page's record.
+const WORKER_OWN_IN_CHROMIUM = new Set([
+  'vendor/noble-hashes/_md.js',
+  'vendor/noble-hashes/_u64.js',
+  'vendor/noble-hashes/legacy.js',
+  'vendor/noble-hashes/sha2.js',
+  'vendor/noble-hashes/utils.js',
+]);
+
+// The page's record: each fetch from the site, as a served path with its start time, and the two
+// marks.
+async function record(page) {
+  return page.evaluate(() => {
+    const at = (name) => performance.getEntriesByName(name, 'mark')[0]?.startTime ?? null;
+    const site = `/${location.pathname.split('/')[1]}/`;
+    const fetched = performance
+      .getEntriesByType('resource')
+      .map((entry) => ({ path: new URL(entry.name).pathname, start: entry.startTime }))
+      .filter(({ path }) => path.startsWith(site))
+      .map(({ path, start }) => ({ path: path.slice(site.length), start }));
+    return { worker: at('synapse:worker'), checked: at('synapse:checked'), fetched };
+  });
+}
+
+// The fetches that break a rule, each as "<path> before the worker started" or
+// "<path> before the check".
+function broken({ worker, checked, fetched }, browserName) {
+  const foreign = fetched.filter(({ path }) => FOREIGN.test(path));
+  return [
+    ...foreign.filter(({ start }) => start < worker).map(({ path }) => `${path} before the worker started`),
+    ...foreign
+      .filter(({ start }) => start >= worker && start < checked)
+      .filter(({ path }) => !(browserName === 'chromium' && WORKER_OWN_IN_CHROMIUM.has(path)))
+      .map(({ path }) => `${path} before the check`),
+  ];
+}
+
+async function checked(page, name) {
+  await page.goto(`/clean/${name}/`);
+  await page.waitForFunction(
+    () =>
+      performance.getEntriesByName('synapse:checked', 'mark').length > 0 ||
+      ['refused', 'error'].includes(document.body.dataset.state),
+    null,
+    { timeout: WAIT },
+  );
+  const state = await page.evaluate(() => document.body.dataset.state ?? '');
+  expect(['refused', 'error'], `the engine's check did not pass: ${state}`).not.toContain(state);
+  const seen = await record(page);
+  expect(seen.worker, 'the page records when its engine started').not.toBeNull();
+  return seen;
+}
+
+test('every page of the site is walked', () => {
+  expect(PAGES).toEqual(expect.arrayContaining(['budget', 'contest', 'parity', 'play', 'proof']));
+});
+
+for (const name of PAGES) {
+  test(`${name}: nothing from vendor/ or repo/ is fetched before the engine's check`, async ({ page, browserName }) => {
+    const seen = await checked(page, name);
+    expect(broken(seen, browserName)).toEqual([]);
+    const after = AFTER_THE_CHECK[name] ?? [];
+    if (after.length === 0) return;
+    await page.waitForFunction(
+      (paths) =>
+        paths.every((path) =>
+          performance.getEntriesByType('resource').some((entry) => new URL(entry.name).pathname.endsWith(`/${path}`)),
+        ),
+      after,
+      { timeout: WAIT },
+    );
+    const later = await record(page);
+    for (const path of after) {
+      const fetched = later.fetched.find((entry) => entry.path === path && entry.start >= later.checked);
+      expect(fetched, `${path} is in this engine's record, after the check`).toBeTruthy();
+    }
+  });
+}
+
+// Each rule shown failing: the contest page's own module, rewritten in flight. The page's module
+// is not pinned (only third-party and repository modules are), so the rewritten one runs.
+const PLANTS = [
+  [
+    'a static import',
+    (code) => `import '../vendor/noble-hashes/sha2.js';\n${code}`,
+    'vendor/noble-hashes/sha2.js before the worker started',
+  ],
+  [
+    'an import() before the check',
+    (code) => code.replace('await engine.boot();', "await import('../vendor/noble-curves/utils.js');\n  await engine.boot();"),
+    'vendor/noble-curves/utils.js before the check',
+  ],
+];
+
+for (const [what, rewrite, caught] of PLANTS) {
+  test(`a contest page planted with ${what} is caught`, async ({ page, browserName }) => {
+    let planted = false;
+    await page.route('**/contest/contest.mjs', async (route) => {
+      const response = await route.fetch();
+      const code = await response.text();
+      const body = rewrite(code);
+      planted = body !== code;
+      await route.fulfill({ response, body });
+    });
+    const seen = await checked(page, 'contest');
+    expect(planted, 'the plant changed the module').toBe(true);
+    expect(broken(seen, browserName)).toContain(caught);
+  });
+}

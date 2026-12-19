@@ -101,6 +101,37 @@ test('a changed noble module is refused by the worker, by name, before the page 
   expect(await page.locator('#days').isHidden()).toBe(true);
 });
 
+// The page itself must never run a changed noble module, and must refuse it by name (CodeRabbit on
+// #167, F-98). It used to import noble's SHA-256 statically, which is loaded before the engine's
+// check. Measured on 2026-12-19: Chromium 160, Firefox 162 and WebKit 27.2 each refused the page's
+// whole script by the import map's integrity, so the visitor saw "Loading and checking the
+// simulator." and no refusal by name. WebKit enforces the map on a static import but not on
+// import() (F-76), which is why the page imports noble only after the worker's check. The planted
+// module marks the global it runs in.
+test('a changed noble hash module is refused by name, and the page never runs it', async ({ page }) => {
+  const result = await settle(page, 'plant-noble-hashes', ['verified', 'mismatch', 'refused', 'error']);
+  expect(result.state).toBe('refused');
+  expect(result.error).toContain('vendor/noble-hashes/sha2.js');
+  expect(result.error).toContain('the browser refused it');
+  expect(await page.evaluate(() => globalThis.synapsePlantedSha2 ?? null)).toBeNull();
+  expect(await page.locator('#days').isHidden()).toBe(true);
+});
+
+// The blind words' sums seal the verifier this page runs. A served manifest that leaves either out
+// of the page's group passes the blob, tree and commit checks, since the files it does list are the
+// commit's, so the page must require the seal itself (CodeRabbit on #167, F-99).
+for (const [site, named] of [
+  ['plant-blind-unloaded', 'docs/truth/proof/SHA256SUMS-BLIND'],
+  ['plant-verifier-unloaded', 'scripts/beacon/confirm_core.mjs'],
+]) {
+  test(`a manifest that leaves out ${named} is refused by name`, async ({ page }) => {
+    const result = await settle(page, site, ['verified', 'mismatch', 'refused', 'error']);
+    expect(result.state).toBe('refused');
+    expect(result.error).toContain(named);
+    expect(await page.locator('#days').isHidden()).toBe(true);
+  });
+}
+
 test('one changed served byte makes the page refuse before any day runs', async ({ page }) => {
   const result = await settle(page, 'plant-byte', ['verified', 'mismatch', 'refused', 'error']);
   expect(result.state).toBe('refused');

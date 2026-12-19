@@ -1,14 +1,20 @@
 // The contest's reveal, rehearsed (truth session 8, stage E): the page side. The engine's worker
 // checks every file against the commit and the sealed sums, the beacon verifier among them (sealed
-// in SHA256SUMS-BLIND); only then does this page import the verifier. The page's import map pins
-// the SHA-256 of the verifier and of each module it imports; Chromium and Firefox enforce that,
-// WebKit as Playwright ships it does not (measured, truth session 8; Safari is unmeasured), so
-// there the worker's check is the one that holds.
+// in SHA256SUMS-BLIND), and fetches each noble module with the SRI hash the lock pins; only then
+// does this page import the verifier or noble's SHA-256, by import(). The page's import map pins
+// the SHA-256 of the verifier and of each module it imports. Chromium and Firefox enforce that on
+// every import; WebKit as Playwright ships it enforces it on a static import but not on import()
+// (measured, truth session 8, F-76 and F-98; Safari is unmeasured), so there the worker's check is
+// the one that holds. The page imports nothing third-party statically: a static import is loaded
+// before the worker's check, and a changed one stopped the whole page with no refusal by name
+// (CodeRabbit on #167, F-98; tests/web/test_page_imports.py holds every page to this).
 // The days are run in the worker (synapse_web/contest.py). After the last day the worker also
 // returns PREREG-1 section 8's one statistic, compared with the authors' exactly; this page derives
 // its generator's seed a second time, from the sealed text's label, independently of the Python.
 import { startEngine } from '../engine/client.mjs';
-import { sha256 } from '../vendor/noble-hashes/sha2.js';
+
+// noble's SHA-256, imported after the engine's check (F-98).
+let sha256;
 
 const VERIFIER = '../repo/scripts/beacon/confirm_core.mjs';
 const DEFAULT_LAST_DAY = 6;
@@ -140,6 +146,7 @@ try {
   throw error;
 }
 try {
+  ({ sha256 } = await import('../vendor/noble-hashes/sha2.js'));
   verifier = await import(VERIFIER);
 } catch (error) {
   fail('refused', `the beacon verifier did not load: ${error.message}`);
