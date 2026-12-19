@@ -11,7 +11,7 @@
 // (pyodide.asm.mjs). They are the engine's own code, as this file is: each is pinned in the lock
 // and checked by scripts/web/verify_served.py, not here (truth session 8, F-98;
 // tests/web/test_page_imports.py holds this list to the imports).
-import { Refusal, verify } from './provenance.mjs';
+import { Refusal, VERIFYING, verify } from './provenance.mjs';
 
 const realFetch = self.fetch.bind(self);
 // The one NumPy wheel the lock pins (web/vendor.lock.json; tests/web/test_assemble.py holds the
@@ -62,7 +62,7 @@ async function boot(group) {
     (done, total) => post({ type: 'progress', text: `Checked ${done} of ${total} files against the manifest` }),
   );
   files = checked.files;
-  if (group === 'contest') {
+  if (VERIFYING.has(group)) {
     // The page imports the beacon verifier's noble modules itself, and WebKit does not hold an
     // import map to its integrity (truth session 8, F-76). So the worker fetches each of them
     // first, with the lock's SRI hash, which every engine enforces on fetch: a changed one is
