@@ -16,7 +16,12 @@ from typing import Any
 
 import pytest
 
-from scripts.web.assemble import _git, _plant_contest_digest, _plant_contest_statistic
+from scripts.web.assemble import (
+    AssembleError,
+    _git,
+    _plant_contest_digest,
+    _plant_contest_statistic,
+)
 from synapse_contest import protocol, statistic
 from synapse_contest.run import reveal
 from synapse_web import contest
@@ -118,6 +123,19 @@ def test_the_statistic_plant_changes_one_unit_in_the_last_place_and_nothing_else
     ] == ["high"]
     # One unit in the last place: no double lies strictly between them.
     assert (high + changed) / 2 in (high, changed)
+
+
+@pytest.mark.parametrize("high", [-1.0, 0.0, float("inf"), 2])
+def test_the_statistic_plant_refuses_an_upper_end_that_is_not_a_positive_float(
+    high: object,
+) -> None:
+    """The plant's guard, planted (CodeRabbit on #167). The next bit pattern is the next larger
+    double only for a positive finite one, so any other upper end is refused, not planted wrong."""
+    reference = json.loads((ROOT / contest.REFERENCE).read_bytes())
+    reference["statistic"]["high"] = high
+    data = json.dumps(reference, sort_keys=True, separators=(",", ":")).encode()
+    with pytest.raises(AssembleError, match="is not a positive float"):
+        _plant_contest_statistic(data)
 
 
 def test_an_early_reveal_carries_no_statistic() -> None:
