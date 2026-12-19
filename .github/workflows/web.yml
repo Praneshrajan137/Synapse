@@ -38,6 +38,18 @@ on:
       - "scripts/challengers/**"
       - "scripts/beacon/**"
       - "synapse_beacon/**"
+      # The rest of what the pages load (truth session 8, F-91): the world's reports and the
+      # scripts freeze W and deviation 1 list, the package parity imports, and the round the
+      # contest page verifies. tests/web/test_groups.py holds these lists to every file a page
+      # loads.
+      - "docs/truth/world/**"
+      - "scripts/world/**"
+      - "scripts/kernel/__init__.py"
+      - "scripts/kernel/deviation_1.py"
+      - "scripts/kernel/tune_incumbent.py"
+      - "tests/beacon/fixtures/quicknet-round-34052212.json"
+      - "tests/kernel/release/test_deviation_1.py"
+      - "tests/kernel/release/test_deviation_1_freeze.py"
   push:
     branches: [main]
     paths:
@@ -61,6 +73,18 @@ on:
       - "scripts/challengers/**"
       - "scripts/beacon/**"
       - "synapse_beacon/**"
+      # The rest of what the pages load (truth session 8, F-91): the world's reports and the
+      # scripts freeze W and deviation 1 list, the package parity imports, and the round the
+      # contest page verifies. tests/web/test_groups.py holds these lists to every file a page
+      # loads.
+      - "docs/truth/world/**"
+      - "scripts/world/**"
+      - "scripts/kernel/__init__.py"
+      - "scripts/kernel/deviation_1.py"
+      - "scripts/kernel/tune_incumbent.py"
+      - "tests/beacon/fixtures/quicknet-round-34052212.json"
+      - "tests/kernel/release/test_deviation_1.py"
+      - "tests/kernel/release/test_deviation_1_freeze.py"
   workflow_dispatch:
 
 permissions:
