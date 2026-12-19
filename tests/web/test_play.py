@@ -145,6 +145,40 @@ def test_the_worker_entry_point_refuses_a_quantity_it_would_otherwise_truncate()
     assert after["number"] == 2
 
 
+def test_a_start_that_fails_installs_no_game(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A new game is installed all or nothing (CodeRabbit on #166).
+
+    ``new`` installed the game, then computed its first decision. Had that raised, a half-made game
+    stayed installed, and the next request acted on it. Now the game in place stays as it was.
+    """
+    previous = play.Game(SEED, 1, advice=False)
+    monkeypatch.setitem(play._CURRENT, "game", previous)
+    start = _canonical({"seed": str(SEED + 1), "days": 1, "advice": True})
+    real = play.Game.state
+
+    def broken(self: play.Game) -> dict[str, Any]:
+        raise RuntimeError("planted: the first decision could not be computed")
+
+    monkeypatch.setattr(play.Game, "state", broken)
+    with pytest.raises(RuntimeError, match="planted"):
+        play.handle("new", start)
+    assert play._CURRENT["game"] is previous
+    monkeypatch.setattr(play.Game, "state", real)
+    first = json.loads(play.handle("new", start))
+    assert first["number"] == 1
+    assert play._CURRENT["game"] is not previous
+
+
+def test_a_resent_start_begins_the_same_game() -> None:
+    """The page's retry after a failed start resends the same start, so it must give the same game:
+    the same first decision, byte for byte, and a game that has recorded nothing."""
+    start = _canonical({"seed": str(SEED), "days": 1, "advice": True})
+    first = play.handle("new", start)
+    again = play.handle("new", start)
+    assert again == first
+    assert play._CURRENT["game"].recorded == []
+
+
 def test_a_submission_that_fails_after_recording_leaves_the_game_as_it_was(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

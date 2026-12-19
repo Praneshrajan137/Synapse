@@ -206,12 +206,12 @@ test('the results sentence agrees with the table: a tie is a tie, and a win is s
   expect(said[3]).toBe('You lost 0.50 more than the better of the two on these six products.');
 });
 
-// A lost answer, planted before the page loads (CodeRabbit on #166): the worker acts on the
-// request, and the page is told it failed. The visitor's retry must be neither refused nor recorded
-// twice, at a decision and after the last one, when the answer lost is the results'.
-test('an answer lost after the worker acted is recovered by a retry, which records nothing twice', async ({ page }) => {
-  await page.addInitScript(() => {
-    const lose = { submit: 1, results: 1 };
+// Lost answers, planted before the page loads (CodeRabbit on #166): the worker acts on each request,
+// and the page is told that the first lose[action] answers to that action failed. Every request the
+// page sends the worker is logged in window.plantedLog, with its payload as text.
+async function plantLostAnswers(page, lose) {
+  await page.addInitScript((planted) => {
+    const lose = { ...planted };
     const asked = new WeakMap();
     window.plantedLog = [];
     const proto = Worker.prototype;
@@ -221,7 +221,8 @@ test('an answer lost after the worker acted is recovered by a retry, which recor
       asked.get(this).set(message?.id, message);
       if (message?.type === 'play') {
         const { number = null, quantities = null } = message.payload ?? {};
-        window.plantedLog.push({ action: message.action, number, quantities });
+        const payload = JSON.stringify(message.payload ?? null);
+        window.plantedLog.push({ action: message.action, number, quantities, payload });
       }
       return post.call(this, message, ...rest);
     };
@@ -250,7 +251,14 @@ test('an answer lost after the worker acted is recovered by a retry, which recor
         });
       },
     });
-  });
+  }, lose);
+}
+
+// A lost answer, planted before the page loads (CodeRabbit on #166): the worker acts on the
+// request, and the page is told it failed. The visitor's retry must be neither refused nor recorded
+// twice, at a decision and after the last one, when the answer lost is the results'.
+test('an answer lost after the worker acted is recovered by a retry, which records nothing twice', async ({ page }) => {
+  await plantLostAnswers(page, { submit: 1, results: 1 });
   await ready(page, `http://127.0.0.1:${STRICT.site}/clean/play/`);
   const now = () => page.evaluate(() => ({ ...document.body.dataset }));
   const until = (check, arg = null) => page.waitForFunction(check, arg, { timeout: 3 * 60 * 1000 });
@@ -322,6 +330,36 @@ test('an answer lost after the worker acted is recovered by a retry, which recor
   expect(log[2].quantities).toEqual(log[1].quantities);
   expect(log[7].quantities).toEqual(log[5].quantities);
   expect(Object.values(log[1].quantities)).toEqual([5, 5]);
+});
+
+// A start whose answer is lost (CodeRabbit on #166): the visitor must not be stranded on the coin.
+// The coin stands as drawn: "Try again" resends the same start, by keyboard, and the game begins.
+test('a start whose answer is lost is retried as the same game, by keyboard', async ({ page }) => {
+  await plantLostAnswers(page, { new: 1 });
+  await ready(page, `http://127.0.0.1:${STRICT.site}/clean/play/`);
+  const now = () => page.evaluate(() => ({ ...document.body.dataset }));
+  const lost = 'planted: the answer to new was lost';
+  await page.locator('#start').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.body.dataset.state === 'error', null, { timeout: 3 * 60 * 1000 });
+  const failed = await now();
+  expect(failed.error).toBe(lost);
+  const retry = page.locator('#retry-start');
+  await expect(retry).toBeVisible();
+  await expect(retry).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(
+    (message) => document.body.dataset.state === 'playing' || document.body.dataset.error !== message,
+    lost,
+    { timeout: 3 * 60 * 1000 },
+  );
+  const seen = await now();
+  expect(seen.error).toBeUndefined();
+  expect(seen).toMatchObject({ state: 'playing', decision: '1', coin: failed.coin });
+  await expect(retry).toBeHidden();
+  const log = await page.evaluate(() => window.plantedLog);
+  expect(log.map(({ action }) => action)).toEqual(['new', 'new']);
+  expect(log[1].payload).toBe(log[0].payload);
 });
 
 test('with the CSP on, requests planted to another origin are refused, from the page and the worker', async ({ page }) => {

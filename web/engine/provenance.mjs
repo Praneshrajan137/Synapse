@@ -39,6 +39,15 @@ const REQUIRED_SUMS = ['docs/truth/sealed/SHA256SUMS-W', 'docs/truth/sealed/SHA2
 const CHANGED_BY_DESIGN = {
   'docs/truth/proof/SHA256SUMS-BLIND': ['docs/truth/proof/map-inputs.json', 'docs/truth/log/session-07.md'],
 };
+// The pages that run the beacon verifier (the contest's rehearsal, and the proof page, which
+// verifies the confirmatory round's signature), which the blind words' sums seal (stamped in Bitcoin
+// before the confirmatory run). There the verifier must be loaded and compared with those sums,
+// which must be loaded too, whatever the manifest's groups say: the manifest is the host's to
+// serve, and one that left either out would still pass checks 1 to 3 (CodeRabbit on #167, F-99).
+// The worker sweeps the same pages' noble modules.
+export const VERIFYING = new Set(['contest', 'proof']);
+const VERIFIER = 'scripts/beacon/confirm_core.mjs';
+const BLIND = 'docs/truth/proof/SHA256SUMS-BLIND';
 
 export class Refusal extends Error {
   constructor(path, reason, commit = null) {
@@ -153,7 +162,11 @@ export async function verify(manifest, group, fetchBytes, onProgress = () => {})
   for (const required of REQUIRED_SUMS) {
     if (!files.has(required)) throw new Refusal(required, 'not loaded: the kernel is checked against it', commit);
   }
+  if (VERIFYING.has(group) && !files.has(BLIND)) {
+    throw new Refusal(BLIND, 'not loaded: it seals the beacon verifier this page runs', commit);
+  }
   const sealed = {};
+  const compared = new Map();
   for (const sumsPath of SEALED) {
     if (!files.has(sumsPath)) continue;
     let equal = 0;
@@ -171,6 +184,8 @@ export async function verify(manifest, group, fetchBytes, onProgress = () => {})
         throw new Refusal(name, `SHA-256 ${mine} is not the ${digest} that ${sumsPath} seals`, commit);
       }
       equal += 1;
+      if (!compared.has(sumsPath)) compared.set(sumsPath, new Set());
+      compared.get(sumsPath).add(name);
     }
     sealed[sumsPath] = {
       listed: sums.size,
@@ -178,6 +193,10 @@ export async function verify(manifest, group, fetchBytes, onProgress = () => {})
       changed_by_design: changed,
       sha256: sha256Hex(files.get(sumsPath)),
     };
+  }
+
+  if (VERIFYING.has(group) && !compared.get(BLIND)?.has(VERIFIER)) {
+    throw new Refusal(VERIFIER, `not loaded and compared with ${BLIND}, which seals it: this page runs it`, commit);
   }
 
   const kernel = manifest.anchors.kernel;

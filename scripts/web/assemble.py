@@ -156,6 +156,9 @@ PLANTS: Final[tuple[str, ...]] = (
     "contest-statistic",
     "verifier",
     "noble",
+    "noble-hashes",
+    "blind-unloaded",
+    "verifier-unloaded",
     "proof-part",
     "proof-map",
     "proof-blind",
@@ -168,6 +171,8 @@ PLANTED_WHEEL: Final[str] = "vendor/wheels/numpy-0.0.0-planted.whl"
 CONTEST_ROUND: Final[str] = "tests/beacon/fixtures/quicknet-round-34052212.json"
 CONTEST_REFERENCE: Final[str] = "web/contest/native.json"
 VERIFIER: Final[str] = "scripts/beacon/confirm_core.mjs"
+#: The blind words' sums, which seal the verifier (stamped in Bitcoin before the confirmatory run).
+BLIND_SUMS: Final[str] = "docs/truth/proof/SHA256SUMS-BLIND"
 #: What the confirmatory map is drawn from: the attempt's parts, results and checker's report
 #: (truth session 8, G). A build reads the inputs from the commit it builds.
 MAP_INPUTS: Final[str] = "docs/truth/proof/map-inputs.json"
@@ -560,7 +565,17 @@ def assemble(
         path, change = CONSISTENT_PLANTS[plant]
         files[path] = change(files[path])
     manifest = build_manifest(commit, commit, files, groups)
-    if plant in (None, "byte", "vendor", "vendor-manifest", "verifier", "noble"):
+    if plant in (
+        None,
+        "byte",
+        "vendor",
+        "vendor-manifest",
+        "verifier",
+        "noble",
+        "noble-hashes",
+        "blind-unloaded",
+        "verifier-unloaded",
+    ):
         real_tree = _git("rev-parse", f"{commit}^{{tree}}").decode().strip()
         computed = manifest["trees"]
         root = tree_id((m, n, o) for m, n, o in computed[""])
@@ -614,6 +629,14 @@ def assemble(
             raise AssembleError("the vendor-manifest plant needs the vendor files")
         pinned = next(p for p in vendor_entries if p.startswith("vendor/wheels/numpy-"))
         vendor_entries[PLANTED_WHEEL] = dict(vendor_entries[pinned])
+    if plant in ("blind-unloaded", "verifier-unloaded"):
+        # The served manifest's groups without the blind words' sums, or without the beacon
+        # verifier they seal, everything else as built. The files the groups still list are the
+        # commit's, so they pass the blob, tree and commit checks: only a page that requires the
+        # seal itself can see that its verifier went uncompared (truth session 8, F-99).
+        left_out = BLIND_SUMS if plant == "blind-unloaded" else VERIFIER
+        for name, paths in manifest["groups"].items():
+            manifest["groups"][name] = [path for path in paths if path != left_out]
     manifest["vendor"] = vendor_entries
     manifest["static"] = served_static
     manifest["plant"] = plant
@@ -643,6 +666,19 @@ def assemble(
         flipped = bytearray(target.read_bytes())
         flipped[flipped.index(b"export")] ^= 0x01
         target.write_bytes(bytes(flipped))
+    if plant == "noble-hashes":
+        # noble's SHA-256, which the contest page uses itself, changed so that running it leaves a
+        # mark, its size kept: the opening line of its first comment becomes a statement. The
+        # worker runs it unchecked, as the engine's own code (checked from outside by
+        # verify_served); the page must never run it. The worker refuses it by name before the
+        # page imports it (truth session 8, F-98).
+        target = out / "vendor" / "noble-hashes" / "sha2.js"
+        data = target.read_bytes()
+        end = data.index(b"\n", data.index(b"\n") + 1) + 1
+        mark = b"globalThis.synapsePlantedSha2 = true; /**"
+        if not data.startswith(b"/**\n") or len(mark) >= end:
+            raise AssembleError("noble's sha2.js no longer opens as the noble-hashes plant expects")
+        target.write_bytes(mark + b" " * (end - 1 - len(mark)) + b"\n" + data[end:])
     if plant == "verifier":
         # The served verifier no longer matches the manifest, the sealed sums or the import map's
         # integrity: the engine must refuse it, and the browser must refuse to import it.

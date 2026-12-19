@@ -4,9 +4,14 @@
 // Before Pyodide starts, every fetch the worker makes is held to the build's manifest: a repository
 // file must be listed (and is then checked by provenance.mjs), a third-party file must be listed
 // and is fetched with its SRI hash, so the browser itself refuses altered bytes; any other URL is
-// refused. Pyodide loads its own JavaScript half (pyodide.asm.mjs) by import(), which no fetch
-// sees; that file is pinned in the lock and checked by scripts/web/verify_served.py, not here.
-import { Refusal, verify } from './provenance.mjs';
+// refused. Module imports are not fetches, and a worker has no import map, so the modules the
+// worker imports run unchecked here, in every engine: noble's vendor/noble-hashes/legacy.js and
+// vendor/noble-hashes/sha2.js (with the helpers they import), which hash.mjs computes every check
+// with, and Pyodide's vendor/pyodide/pyodide.mjs, which loads Pyodide's JavaScript half
+// (pyodide.asm.mjs). They are the engine's own code, as this file is: each is pinned in the lock
+// and checked by scripts/web/verify_served.py, not here (truth session 8, F-98;
+// tests/web/test_page_imports.py holds this list to the imports).
+import { Refusal, VERIFYING, verify } from './provenance.mjs';
 
 const realFetch = self.fetch.bind(self);
 // The one NumPy wheel the lock pins (web/vendor.lock.json; tests/web/test_assemble.py holds the
@@ -39,9 +44,6 @@ function guardFetches() {
   };
 }
 
-// The pages that import the stamped beacon verifier: the contest's rehearsal and the proof page,
-// which verifies the confirmatory round's signature (truth session 8, G).
-const VERIFYING = new Set(['contest', 'proof']);
 
 async function boot(group) {
   const t0 = performance.now();
