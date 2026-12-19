@@ -22,7 +22,7 @@
 //   percent-escape (F-103), then an encoded slash and an encoded '..' (CodeRabbit on #167). On the
 //   laptop the server also serves vendor/ for capitals, an encoded backslash and a trailing dot or
 //   space (measured 2026-12-19).
-// Thirteen plants rewrite the contest page's module in flight, and each shows a rule failing.
+// Fifteen plants rewrite the contest page's module in flight, and each shows a rule failing.
 import { existsSync, readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
@@ -44,13 +44,16 @@ const AFTER_THE_CHECK = {
 // WORKER_UNCHECKED, without the one the worker imports by import(), which no engine lists in the
 // page's record.
 // What leaves a fetch out of the page's record, each one a failure rather than a pass (CodeRabbit
-// on #167): a record that filled up or was cleared, and a worker or a frame of the page's own,
-// whose fetches it does not list.
+// on #167): a record that filled up or was cleared, and a worker of any kind or a frame of the
+// page's own, whose fetches it does not list. A service worker, such as an offline design would
+// add, fails here until its fetches are accounted for.
 const GAPS = {
   full: 'the record of fetches filled up, so it may have dropped one',
   cleared: 'the page cleared its record of fetches',
   workers: "a worker besides the engine's, whose fetches the page's record does not list",
   frames: "a frame, whose fetches the page's record does not list",
+  shared: "a shared worker, whose fetches the page's record does not list",
+  service: "a service worker, whose fetches the page's record does not list",
 };
 const WORKER_OWN_IN_CHROMIUM = new Set([
   'vendor/noble-hashes/_md.js',
@@ -221,8 +224,8 @@ const PLANTS = [
         },
       ),
   ],
-  // Four ways a fetch leaves no entry in the page's record: the page clears it, or fills the record
-  // first, or a worker or a frame of its own fetches it.
+  // Six ways a fetch leaves no entry in the page's record: the page clears it, or fills the record
+  // first, or a worker of any kind or a frame of its own fetches it.
   [
     'an import() whose entry the page then clears',
     (code) =>
@@ -258,6 +261,24 @@ const PLANTS = [
         "document.body.append(Object.assign(document.createElement('iframe'), { srcdoc: '<script type=\"module\" src=\"../vendor/noble-curves/utils.js\"></script>' }));\n  await engine.boot();",
       ),
     GAPS.frames,
+  ],
+  [
+    'a shared worker',
+    (code) =>
+      code.replace(
+        'await engine.boot();',
+        "new SharedWorker(new URL('../engine/worker.mjs', import.meta.url), { type: 'module' });\n  await engine.boot();",
+      ),
+    GAPS.shared,
+  ],
+  [
+    'a service worker',
+    (code) =>
+      code.replace(
+        'await engine.boot();',
+        "navigator.serviceWorker.register(new URL('../engine/worker.mjs', import.meta.url), { type: 'module' }).catch(() => null);\n  await engine.boot();",
+      ),
+    GAPS.service,
   ],
 ];
 
