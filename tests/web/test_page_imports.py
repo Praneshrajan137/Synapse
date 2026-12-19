@@ -14,19 +14,25 @@ engine. They are the engine's own code, as the worker is: each is pinned in the 
 from outside by ``scripts.web.verify_served``. The worker's opening comment names each of them,
 and this test holds that list to the imports.
 
-What the guard reads (F-101, CodeRabbit on #167): every page the build serves, from the build's
-own list; every script element of each page, through Python's HTML parser and classified as the
-HTML standard classifies it (module, classic, or a data block that is not run); and every static
-import wherever a statement can start, which is a line's start or after a ``;``, a ``}`` or a
-comment. It is still a reading of the code. What the browser itself fetched before the check is
-measured in each engine by ``web/tests/before-the-check.spec.mjs``, which asks the test server
-which file each fetch reached.
+What the guard reads (F-101, F-110, CodeRabbit on #167): every page the build serves, from the
+build's own list; every script element of each page, through Python's HTML parser, of which it
+reads a module script and the import map, by a type every engine reads alike; and every import of
+each module a page loads, as a full JavaScript grammar parses it (tree-sitter's), so that a
+comment, a string, a line terminator or a space inside an import changes nothing. A pattern read
+them before, and missed imports the grammar reads. It is still a reading of the code. What the
+browser itself fetched before the check is measured in each engine by
+``web/tests/before-the-check.spec.mjs``, which asks the test server which file each fetch
+reached.
 
 What the guard refuses: whatever its reading could get wrong (F-104, F-105). A path is read only
 when plainly spelled, since the browser and each host read the other spellings by rules of their
-own, and each copy of those rules here missed some. A classic script, a base element and an
-import map that maps a path each change what a page runs in a way this reading does not follow.
-A refusal fails the guard, as a foreign module does.
+own, and each copy of those rules here missed some. Any other script element (a classic script
+among them), a base element and an import map that maps a path each change what a page runs in
+a way this reading does not follow, as do a module the grammar cannot parse, a module path
+spelled with an escape, and in the worker an ``import()`` whose path is computed. The guard keeps
+no table of the types a browser runs as a classic script, which could fall behind an engine: it
+refuses every type but those two, read as every engine reads them. A refusal fails the guard, as
+a foreign module does.
 """
 
 from __future__ import annotations
@@ -40,6 +46,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+import tree_sitter_javascript
+from tree_sitter import Language, Node, Parser
 
 from scripts.web.assemble import NOT_SERVED, ls_files
 
@@ -57,39 +65,20 @@ WORKER_UNCHECKED = frozenset(
         "vendor/pyodide/pyodide.mjs",
     }
 )
-#: ``import ... from '...'``, ``import '...'`` and ``export ... from '...'``, wherever a statement
-#: can start: a line's start, or after a ``;``, a ``}`` or a comment on the same line. A match
-#: inside a string or a comment can only add a module, so a misreading fails the test, never hides.
-STATIC = re.compile(
-    r"(?:^|(?<=[;}])|(?<=\*/))[ \t]*(?:import|export)\b"
-    r"(?:[^;'\"]*?\bfrom\b)?\s*['\"]([^'\"]+)['\"]",
-    re.MULTILINE,
-)
-#: ``import('...')`` with a literal path.
-DYNAMIC = re.compile(r"\bimport\(\s*['\"]([^'\"]+)['\"]\s*\)")
-#: The type values a browser runs as a classic script: the HTML standard's JavaScript MIME type
-#: essence matches. An absent or empty type is classic too; ``module`` is a module script; any
-#: other value (``importmap``, ``speculationrules``, JSON) is a data block, which is not run.
-CLASSIC_TYPES = frozenset(
-    {
-        "application/ecmascript",
-        "application/javascript",
-        "application/x-ecmascript",
-        "application/x-javascript",
-        "text/ecmascript",
-        "text/javascript",
-        "text/javascript1.0",
-        "text/javascript1.1",
-        "text/javascript1.2",
-        "text/javascript1.3",
-        "text/javascript1.4",
-        "text/javascript1.5",
-        "text/jscript",
-        "text/livescript",
-        "text/x-ecmascript",
-        "text/x-javascript",
-    }
-)
+#: JavaScript as a full grammar reads it: tree-sitter's, which reads a comment, a string, a template
+#: and a regular expression where an engine does (truth session 8, F-110; CodeRabbit on #167).
+JAVASCRIPT = Parser(Language(tree_sitter_javascript.language()))
+#: What the grammar reads that a module does not have: an HTML-like comment, a classic script's
+#: syntax, and JSX, which no engine runs. Inside either it reads code as a comment or as text,
+#: where an engine reads the text otherwise (V8 refuses a module with an HTML-like comment,
+#: measured 2026-12-19), so a module with either is refused.
+NOT_MODULE_SYNTAX = "html_comment"
+NOT_MODULE_SYNTAX_PREFIX = "jsx_"
+#: A script element's type is read as the HTML standard reads ``module`` and ``importmap``: as
+#: written, with ASCII case ignored ("prepare the script element", steps 10, 12 and 13; checked
+#: 2026-12-19). Firefox 162 also strips whitespace around them, and Chromium 160 and WebKit 27.2
+#: do not (measured the same day), so a padded type is refused.
+ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 #: Where a served path that is not the site's own comes from.
 FOREIGN = ("vendor/", "repo/")
 #: A plainly spelled segment of a path: lowercase letters, digits, ``_`` and ``-``, with ``.``
@@ -140,6 +129,64 @@ def resolve(importer: str, specifier: str) -> str:
     return target
 
 
+@dataclass(frozen=True)
+class ModuleImports:
+    """A module's imports as the grammar parses them: the path of each static ``import`` and
+    ``export ... from``, the path of each ``import()`` whose path is a string literal, and how many
+    ``import()`` calls have a computed path."""
+
+    static: tuple[str, ...]
+    dynamic: tuple[str, ...]
+    computed: int
+
+
+def _string_value(served: str, node: Node) -> str:
+    """A string literal's value. One spelled with an escape is refused: this guard reads a path
+    only when plainly spelled (F-104)."""
+    parts = node.named_children
+    if any(part.type != "string_fragment" for part in parts):
+        msg = f"{served} spells a module path with an escape, so it is not plainly spelled"
+        raise ValueError(msg)
+    return "".join((part.text or b"").decode("utf-8") for part in parts)
+
+
+def module_imports(served: str, text: str) -> ModuleImports:
+    """Every import of the module served at ``served``. A module the grammar cannot parse is
+    refused, as is one with syntax the grammar reads and a module does not have."""
+    tree = JAVASCRIPT.parse(text.encode("utf-8"))
+    if tree.root_node.has_error:
+        msg = f"{served} does not parse as JavaScript, so this guard cannot read its imports"
+        raise ValueError(msg)
+    static: list[str] = []
+    dynamic: list[str] = []
+    computed = 0
+    todo = [tree.root_node]
+    while todo:
+        node = todo.pop()
+        if node.type == NOT_MODULE_SYNTAX or node.type.startswith(NOT_MODULE_SYNTAX_PREFIX):
+            msg = (
+                f"{served} has {node.type!r}, which is not module syntax: the grammar reads it, "
+                "and an engine reads that text otherwise, so this guard cannot follow it"
+            )
+            raise ValueError(msg)
+        if node.type in {"import_statement", "export_statement"}:
+            source = node.child_by_field_name("source")
+            if source is not None:
+                static.append(_string_value(served, source))
+        elif node.type == "call_expression":
+            function = node.child_by_field_name("function")
+            if function is not None and function.type == "import":
+                arguments = node.child_by_field_name("arguments")
+                given = [] if arguments is None else arguments.named_children
+                given = [argument for argument in given if argument.type != "comment"]
+                if given and given[0].type == "string":  # a path, then any options
+                    dynamic.append(_string_value(served, given[0]))
+                else:
+                    computed += 1
+        todo.extend(node.children)
+    return ModuleImports(static=tuple(static), dynamic=tuple(dynamic), computed=computed)
+
+
 def static_closure(
     entry: str, read: Callable[[str], str] = site_reader
 ) -> tuple[set[str], set[str]]:
@@ -152,7 +199,7 @@ def static_closure(
         if served in own:
             continue
         own.add(served)
-        for specifier in STATIC.findall(read(served)):
+        for specifier in module_imports(served, read(served)).static:
             target = resolve(served, specifier)
             if target.startswith(FOREIGN):
                 foreign.add(target)
@@ -163,7 +210,11 @@ def static_closure(
 
 def dynamic_imports(modules: Iterable[str], read: Callable[[str], str] = site_reader) -> set[str]:
     """The served paths that the given modules import by ``import()`` with a literal path."""
-    return {resolve(served, spec) for served in modules for spec in DYNAMIC.findall(read(served))}
+    return {
+        resolve(served, spec)
+        for served in modules
+        for spec in module_imports(served, read(served)).dynamic
+    }
 
 
 @dataclass(frozen=True)
@@ -206,16 +257,22 @@ class _ScriptElements(HTMLParser):
 
 
 def script_kind(attrs: dict[str, str]) -> str:
-    """How a browser runs a script element: ``module``, ``classic``, or ``data`` (not run)."""
-    if "type" in attrs:
-        kind = attrs["type"].strip().lower()
-    elif attrs.get("language", "").strip():
-        kind = "text/" + attrs["language"].strip().lower()
-    else:
-        kind = ""
-    if kind == "" or kind in CLASSIC_TYPES:
-        return "classic"
-    return "module" if kind == "module" else "data"
+    """``module`` or ``importmap`` when every engine reads the element as one, else ``other``.
+
+    Every engine reads it as one when its ``type`` is ``module`` or ``importmap`` with ASCII case
+    ignored, as the HTML standard does (steps 10, 12 and 13 of "prepare the script element"). With
+    whitespace around it, Firefox 162 does and Chromium 160 and WebKit 27.2 do not (measured
+    2026-12-19; CodeRabbit on #167), so that is ``other``: the standard strips whitespace only in
+    its test for a classic script (step 11). Without a ``type``, an element
+    is a classic script or a type no engine runs, and either is ``other``. This guard refuses every
+    ``other``, so it never has to decide which types an engine runs as a classic script (measured
+    the same day: a type with parameters runs in none of the three, nor does
+    ``type="javascript"``).
+    """
+    if "type" not in attrs:
+        return "other"
+    kind = attrs["type"].translate(ASCII_LOWER)
+    return kind if kind in {"module", "importmap"} else "other"
 
 
 def check_import_map(page: str, text: str) -> None:
@@ -248,8 +305,8 @@ def check_import_map(page: str, text: str) -> None:
 
 def page_scripts(page: str, html: str) -> PageScripts:
     """Every script element of the page served at ``page``, refusing what this guard cannot follow:
-    a page it cannot read whole, a classic script, a base element, and an import map that maps a
-    path (F-105)."""
+    a page it cannot read whole, a script element but a module script and the import map (a
+    classic script among them), a base element, and an import map that maps a path (F-105)."""
     reader = _ScriptElements()
     reader.feed(html)
     reader.close()
@@ -271,16 +328,22 @@ def page_scripts(page: str, html: str) -> PageScripts:
     inline: list[str] = []
     for attrs, text in reader.found:
         kind = script_kind(attrs)
-        if kind == "classic":
+        if kind == "other":
             source = attrs.get("src", "inline")
+            if "type" in attrs:
+                spelled = f"type {attrs['type']!r}"
+            elif "language" in attrs:
+                spelled = f"language {attrs['language']!r}"
+            else:
+                spelled = "no type"
             msg = (
-                f"{page} has a classic script ({source}), which runs before any module and may "
-                "import(): this guard reads module scripts only"
+                f"{page} has a script element with {spelled} ({source}): this guard reads a module "
+                "script and the import map only, and refuses the rest, a classic script among "
+                "them, which runs before any module and may import()"
             )
             raise ValueError(msg)
-        if kind == "data":
-            if attrs.get("type", "").strip().lower() == "importmap":
-                check_import_map(page, text)
+        if kind == "importmap":
+            check_import_map(page, text)
             continue
         if "src" in attrs:
             modules.append(resolve(page, attrs["src"].strip()))
@@ -306,7 +369,7 @@ def foreign_before_the_check(
         if not entry.startswith(FOREIGN):
             foreign |= static_closure(entry, read)[1]
     for text in scripts.inline:
-        for specifier in STATIC.findall(text):
+        for specifier in module_imports(page, text).static:
             target = resolve(page, specifier)
             if target.startswith(FOREIGN):
                 foreign.add(target)
@@ -349,10 +412,24 @@ def test_no_page_runs_a_third_party_or_repository_module_before_the_check() -> N
         )
 
 
+def worker_runs_unchecked(read: Callable[[str], str] = site_reader) -> set[str]:
+    """The third-party and repository modules the worker imports, so runs unchecked: by static
+    import, and by ``import()`` with a literal path, from any of its own modules. An ``import()``
+    whose path is computed is refused, since this test could not name what it runs (CodeRabbit
+    on #167)."""
+    own, foreign = static_closure(WORKER, read)
+    for served in sorted(own):
+        if module_imports(served, read(served)).computed:
+            msg = (
+                f"{served} has an import() whose path is computed, so this test cannot name the "
+                "module the worker runs unchecked: import a literal path"
+            )
+            raise ValueError(msg)
+    return foreign | {path for path in dynamic_imports(own, read) if path.startswith(FOREIGN)}
+
+
 def test_the_worker_names_every_module_it_runs_unchecked() -> None:
-    own, foreign = static_closure(WORKER)
-    dynamic = {path for path in dynamic_imports(own) if path.startswith(FOREIGN)}
-    assert foreign | dynamic == WORKER_UNCHECKED
+    assert worker_runs_unchecked() == WORKER_UNCHECKED
     comment = opening_comment(site_reader(WORKER))
     for path in sorted(WORKER_UNCHECKED):
         assert path in comment, f"the worker's opening comment does not name {path}"
@@ -421,17 +498,26 @@ def test_an_inline_module_script_is_read() -> None:
     }
 
 
-def test_every_classic_script_is_refused() -> None:
+def test_every_script_but_a_module_script_or_the_import_map_is_refused() -> None:
     """A classic script runs while the page is parsed, before any module, and may ``import()``.
 
-    This guard reads module scripts only, so a classic script is refused, whatever its source: an
-    inline one, the site's own, or a third party's (truth session 8, F-105). The site has none.
+    This guard reads a module script and the import map only, so every other script element is
+    refused, whatever its source (an inline one, the site's own, or a third party's: truth session
+    8, F-105) and whatever its type. It keeps no table of the types a browser runs: a type with
+    parameters runs in none of Chromium 160, Firefox 162 and WebKit 27.2 (measured 2026-12-19, so
+    CodeRabbit's report on #167 that one does was wrong), and the table could still fall behind an
+    engine. The site has a module script and an import map only.
     """
     own = {"page/theme.js": "import('../vendor/z.js');\n"}
     for html in (
         "<script>import('../vendor/z.js');</script>",
         '<script src="./theme.js"></script>',
         '<script type="text/javascript" src="../repo/scripts/y.js"></script>',
+        '<script type="text/javascript;charset=utf-8" src="../repo/scripts/y.js"></script>',
+        '<script type="text/plain" src="../vendor/z.js"></script>',
+        '<script language="javascript1.6" src="../vendor/z.js"></script>',
+        '<script type="module;charset=utf-8" src="../vendor/z.js"></script>',
+        '<script type="importmap;x">{"imports": {"./a.mjs": "../vendor/z.js"}}</script>',
     ):
         with pytest.raises(ValueError, match="a classic script"):
             foreign_before_the_check("page/index.html", html, own.__getitem__)
@@ -448,6 +534,74 @@ def test_an_import_after_another_statement_on_its_line_is_read() -> None:
     }
     _own, foreign = static_closure("page/a.mjs", planted.__getitem__)
     assert foreign == {"vendor/z.js", "vendor/y.js", "repo/w.mjs"}
+
+
+def test_an_import_with_a_comment_or_another_line_terminator_inside_is_read() -> None:
+    """CodeRabbit on #167: the scan's pattern read neither ``import /* c */ '...'`` nor a comment
+    holding a quote inside the braces. Nor did it read an import after a line terminator other
+    than LF, or after a space other than a tab or a space: JavaScript has more of each."""
+    planted = {
+        "page/a.mjs": (
+            "import /* c */ '../vendor/z.js';\n"
+            "import { a /* it's */ } from '../vendor/y.js';\n"
+            "x();\u2028import '../vendor/w.js';\n"
+            "x();\u00a0import '../vendor/v.js';\n"
+            "export /* c */ * from '../repo/u.mjs';\n"
+        ),
+    }
+    _own, foreign = static_closure("page/a.mjs", planted.__getitem__)
+    assert foreign == {"vendor/z.js", "vendor/y.js", "vendor/w.js", "vendor/v.js", "repo/u.mjs"}
+
+
+def test_a_module_that_does_not_parse_is_refused() -> None:
+    planted = {"page/a.mjs": "import { from '../vendor/z.js';\n"}
+    with pytest.raises(ValueError, match="does not parse"):
+        static_closure("page/a.mjs", planted.__getitem__)
+
+
+def test_every_literal_import_in_the_worker_is_read() -> None:
+    """A space or a comment may stand between ``import`` and its parenthesis."""
+    planted = {WORKER: "await import ('../vendor/x.js');\nawait import/* c */('../repo/y.mjs');\n"}
+    assert worker_runs_unchecked(planted.__getitem__) == {"vendor/x.js", "repo/y.mjs"}
+
+
+def test_a_literal_import_with_a_comment_or_options_in_its_parentheses_is_read() -> None:
+    """The grammar reads a comment inside the parentheses as one more node, so a literal path
+    with a comment before it, or with an options argument after it, is still a literal path."""
+    planted = {
+        WORKER: (
+            "await import(/* c */ '../vendor/w.js');\n"
+            "await import('../vendor/v.js', { with: { type: 'json' } });\n"
+        )
+    }
+    assert worker_runs_unchecked(planted.__getitem__) == {"vendor/w.js", "vendor/v.js"}
+
+
+def test_what_the_grammar_reads_but_a_module_does_not_have_is_refused() -> None:
+    """tree-sitter's grammar reads an HTML-like comment, which only a classic script has, and JSX,
+    which no engine runs. Where it reads either, an engine reads the text otherwise (V8 refuses a
+    module with an HTML-like comment, measured 2026-12-19), so the guard cannot follow it."""
+    for text in (
+        "x();\n--> import('../vendor/z.js');\n",
+        "const y = <a>import('../vendor/z.js')</a>;\n",
+    ):
+        with pytest.raises(ValueError, match="not module syntax"):
+            worker_runs_unchecked({WORKER: text}.__getitem__)
+
+
+def test_a_computed_import_in_the_worker_is_refused() -> None:
+    """CodeRabbit on #167: an ``import()`` whose path is computed names no module this test can
+    read, so the worker could run a third-party module its opening comment never names."""
+    planted = {
+        WORKER: (
+            "import { a } from './b.mjs';\n"
+            "const p = '../vendor/noble-hashes/hmac.js';\n"
+            "await import(p);\n"
+        ),
+        "engine/b.mjs": "export const a = 1;\n",
+    }
+    with pytest.raises(ValueError, match="computed"):
+        worker_runs_unchecked(planted.__getitem__)
 
 
 #: Spellings that fetch a file from ``vendor/`` or ``repo/`` on the test server, on the Windows
@@ -570,14 +724,46 @@ def test_a_page_this_guard_cannot_read_whole_is_refused(html: str) -> None:
         page_scripts("page/index.html", html)
 
 
-def test_a_data_block_and_an_import_map_are_read_but_not_run() -> None:
+def test_an_import_map_is_read_and_not_run() -> None:
     html = (
         '<script type="importmap">{"imports":{}}</script>'
-        '<script type="application/json">{"src":"../vendor/z.js"}</script>'
         '<script type="module" src="./a.mjs"></script>'
     )
     scripts = page_scripts("page/index.html", html)
-    assert scripts == PageScripts(modules=("page/a.mjs",), inline=(), elements=3)
+    assert scripts == PageScripts(modules=("page/a.mjs",), inline=(), elements=2)
+
+
+def test_a_data_block_is_refused_though_no_browser_runs_it() -> None:
+    """The guard keeps no table of the types a browser runs, so it refuses a data block too."""
+    html = '<script type="application/json">{"src":"../vendor/z.js"}</script>'
+    with pytest.raises(ValueError, match="type 'application/json'"):
+        page_scripts("page/index.html", html)
+
+
+def test_a_type_is_read_only_as_every_engine_reads_it() -> None:
+    """ASCII case is ignored, and nothing else, as the HTML standard reads ``module`` and
+    ``importmap`` (steps 10, 12 and 13 of "prepare the script element", checked 2026-12-19). Its
+    one stripping of whitespace is in the test for a classic script (step 11). Firefox 162 strips
+    whitespace around ``module`` and ``importmap`` too, and runs the element; Chromium 160 and
+    WebKit 27.2 do not run it (measured 2026-12-19; CodeRabbit on #167). So a padded type is
+    refused, as is a parameter or a no-break space, which no engine reads as either."""
+    for spelled in ("module", "Module", "MODULE"):
+        assert script_kind({"type": spelled}) == "module"
+    assert script_kind({"type": "importMap"}) == "importmap"
+    for spelled in (
+        " module ",
+        "\tmodule\n",
+        "module\f",
+        " importmap ",
+        "\u00a0module",
+        "module;charset=utf-8",
+        "text/module",
+        "",
+        "text/javascript",
+    ):
+        assert script_kind({"type": spelled}) == "other"
+    assert script_kind({"language": "module"}) == "other"
+    assert script_kind({}) == "other"
 
 
 def test_a_path_that_leaves_the_site_is_refused() -> None:
