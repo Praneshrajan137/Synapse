@@ -329,16 +329,52 @@ class Game:
             f"keeps {spec.shelf_life_hours} hours)"
         )
 
-    def submit(self, quantities: Mapping[int, object]) -> dict[str, Any]:
-        """Record the visitor's orders for the current decision; return the next state.
+    def submit(self, quantities: Mapping[int, object], number: int | None = None) -> dict[str, Any]:
+        """Record the visitor's orders for decision ``number`` (counted from 1; the decision being
+        made when omitted); return the next state.
+
+        An order is recorded all or nothing, and it can be resent (CodeRabbit on #166). It stays
+        recorded only once the next state is computed. And when the page resends the last order
+        recorded, because its answer never arrived, the same orders get the current state again
+        and record nothing. So a retry never records an order twice, and after the last decision a
+        resend brings back the end, from which the page asks for the results again.
 
         Raises:
-            ValueError: A product that is not deciding now, or a quantity that is not a whole
+            ValueError: A decision that is neither the one being made nor the last one recorded;
+                the last one resent with other orders; a product that is not deciding then; or a
+                quantity that is not a whole number from 0 to 10,000.
+        """
+        made = len(self.recorded)
+        if number is None:
+            number = made + 1
+        if made and number == made:
+            if self._orders(made - 1, quantities) != self.recorded[-1]:
+                raise ValueError(
+                    f"order {number} is already in, with other quantities: it stands as first sent"
+                )
+            return self.state()
+        if made == len(self.decisions):
+            raise ValueError("every decision is made")
+        if number != made + 1:
+            raise ValueError(f"order {number} is not the one being made: order {made + 1} is")
+        self.recorded.append(self._orders(made, quantities))
+        computed = False
+        try:
+            state = self.state()
+            computed = True
+        finally:
+            if not computed:
+                self.recorded.pop()
+        return state
+
+    def _orders(self, k: int, quantities: Mapping[int, object]) -> dict[int, int]:
+        """Decision ``k``'s orders (counted from 0), checked, with 0 for every product not named.
+
+        Raises:
+            ValueError: A product that is not deciding then, or a quantity that is not a whole
                 number from 0 to 10,000.
         """
-        if len(self.recorded) == len(self.decisions):
-            raise ValueError("every decision is made")
-        supplier = self.world.suppliers[self.decisions[len(self.recorded)][2]].name
+        supplier = self.world.suppliers[self.decisions[k][2]].name
         deciding = {i for i in self.featured if self.world.items[i].supplier == supplier}
         clean: dict[int, int] = {}
         for item, quantity in quantities.items():
@@ -358,8 +394,7 @@ class Game:
             clean[int(item)] = int(quantity)
         for item in deciding:
             clean.setdefault(item, 0)
-        self.recorded.append(clean)
-        return self.state()
+        return clean
 
     def results(self) -> dict[str, Any]:
         """The six products' results in the visitor's store, the rule's and SYNAPSE's.
@@ -420,11 +455,12 @@ _CURRENT: dict[str, Game] = {}
 
 
 def handle(action: str, payload_json: str) -> str:
-    """The worker's entry point: ``new`` (seed, days, advice), ``submit`` (quantities) or
+    """The worker's entry point: ``new`` (seed, days, advice), ``submit`` (number, quantities) or
     ``results``; the answer is canonical JSON.
 
     Raises:
-        ValueError: An unknown action, or one the game refuses.
+        ValueError: An unknown action, an order that does not name its decision by number, or
+            one the game refuses.
     """
     payload = json.loads(payload_json)
     if action == "new":
@@ -432,8 +468,12 @@ def handle(action: str, payload_json: str) -> str:
         _CURRENT["game"] = game
         out = game.state()
     elif action == "submit":
+        # The number lets a resent order be told from a new one (Game.submit).
+        number = payload.get("number")
+        if isinstance(number, bool) or not isinstance(number, int):
+            raise ValueError("an order names the decision it answers, by its number")
         quantities = {int(k): v for k, v in payload["quantities"].items()}
-        out = _CURRENT["game"].submit(quantities)
+        out = _CURRENT["game"].submit(quantities, number)
     elif action == "results":
         out = _CURRENT["game"].results()
     else:

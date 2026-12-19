@@ -206,6 +206,124 @@ test('the results sentence agrees with the table: a tie is a tie, and a win is s
   expect(said[3]).toBe('You lost 0.50 more than the better of the two on these six products.');
 });
 
+// A lost answer, planted before the page loads (CodeRabbit on #166): the worker acts on the
+// request, and the page is told it failed. The visitor's retry must be neither refused nor recorded
+// twice, at a decision and after the last one, when the answer lost is the results'.
+test('an answer lost after the worker acted is recovered by a retry, which records nothing twice', async ({ page }) => {
+  await page.addInitScript(() => {
+    const lose = { submit: 1, results: 1 };
+    const asked = new WeakMap();
+    window.plantedLog = [];
+    const proto = Worker.prototype;
+    const post = proto.postMessage;
+    proto.postMessage = function postMessage(message, ...rest) {
+      if (!asked.has(this)) asked.set(this, new Map());
+      asked.get(this).set(message?.id, message);
+      if (message?.type === 'play') {
+        const { number = null, quantities = null } = message.payload ?? {};
+        window.plantedLog.push({ action: message.action, number, quantities });
+      }
+      return post.call(this, message, ...rest);
+    };
+    let owner = proto;
+    let slot = Object.getOwnPropertyDescriptor(owner, 'onmessage');
+    while (!slot) {
+      owner = Object.getPrototypeOf(owner);
+      slot = Object.getOwnPropertyDescriptor(owner, 'onmessage');
+    }
+    Object.defineProperty(proto, 'onmessage', {
+      configurable: true,
+      get() {
+        return slot.get.call(this);
+      },
+      set(handler) {
+        const worker = this;
+        slot.set.call(this, (event) => {
+          const request = asked.get(worker)?.get(event.data?.id);
+          const action = request?.type === 'play' ? request.action : '';
+          if (event.data?.type !== 'error' && lose[action] > 0) {
+            lose[action] -= 1;
+            handler({ data: { id: event.data.id, type: 'error', message: `planted: the answer to ${action} was lost` } });
+            return;
+          }
+          handler(event);
+        });
+      },
+    });
+  });
+  await ready(page, `http://127.0.0.1:${STRICT.site}/clean/play/`);
+  const now = () => page.evaluate(() => ({ ...document.body.dataset }));
+  const until = (check, arg = null) => page.waitForFunction(check, arg, { timeout: 3 * 60 * 1000 });
+  const place = async () => {
+    for (const input of await page.locator('#order-rows input').all()) await input.fill('5');
+    await page.locator('#place').click();
+  };
+  const lost = (action) => `planted: the answer to ${action} was lost`;
+
+  await page.locator('#start').click();
+  await until(() => document.body.dataset.state === 'playing' && document.body.dataset.decision === '1');
+  await place();
+  // The worker recorded order 1; the page was told the answer was lost.
+  await until(() => document.body.dataset.state === 'error');
+  expect(await now()).toMatchObject({ decision: '1', error: lost('submit') });
+  // The order stands as it was sent (CodeRabbit on #166): until it is answered the inputs are locked,
+  // and a visitor who tries to change a number changes nothing, so the retry cannot be refused.
+  const inputs = page.locator('#order-rows input');
+  for (const input of await inputs.all()) await expect(input).not.toBeEditable();
+  await inputs.first().focus();
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('7');
+  expect(await inputs.first().inputValue()).toBe('5');
+  await page.locator('#place').click();
+  await until(
+    (message) =>
+      document.body.dataset.state === 'playing'
+        ? document.body.dataset.decision !== '1'
+        : document.body.dataset.error !== message,
+    lost('submit'),
+  );
+  let seen = await now();
+  expect(seen.error).toBeUndefined();
+  expect(seen).toMatchObject({ state: 'playing', decision: '2' });
+  for (const k of [3, 4]) {
+    await place();
+    await until((n) => document.body.dataset.state === 'error' || document.body.dataset.decision === String(n), k);
+    expect(await now()).toMatchObject({ state: 'playing', decision: String(k) });
+  }
+  await expect(page.locator('#decision-title')).toContainText('Order 4 of 4');
+  await place();
+  // The worker recorded the last order; the results' answer was lost.
+  await until(() => document.body.dataset.state === 'error');
+  expect(await now()).toMatchObject({ decision: '4', error: lost('results') });
+  await page.locator('#place').click();
+  await until(
+    (message) => document.body.dataset.state === 'done' || document.body.dataset.error !== message,
+    lost('results'),
+  );
+  seen = await now();
+  expect(seen.error).toBeUndefined();
+  expect(seen.state).toBe('done');
+  await expect(page.locator('#results')).toBeVisible();
+  expect(await page.locator('#results-table tbody tr').count()).toBe(5);
+  // What the page asked, in order: each retry resent the same order under the same number, with the
+  // same quantities as first sent.
+  const log = await page.evaluate(() => window.plantedLog);
+  expect(log.map(({ action, number }) => [action, number])).toEqual([
+    ['new', null],
+    ['submit', 1],
+    ['submit', 1],
+    ['submit', 2],
+    ['submit', 3],
+    ['submit', 4],
+    ['results', null],
+    ['submit', 4],
+    ['results', null],
+  ]);
+  expect(log[2].quantities).toEqual(log[1].quantities);
+  expect(log[7].quantities).toEqual(log[5].quantities);
+  expect(Object.values(log[1].quantities)).toEqual([5, 5]);
+});
+
 test('with the CSP on, requests planted to another origin are refused, from the page and the worker', async ({ page }) => {
   await ready(page, `http://127.0.0.1:${STRICT.site}/clean/play/`);
   await counter(STRICT.control, 'POST');
