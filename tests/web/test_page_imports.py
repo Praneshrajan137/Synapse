@@ -13,6 +13,13 @@ A worker has no import map, so the modules the worker itself imports run uncheck
 engine. They are the engine's own code, as the worker is: each is pinned in the lock and checked
 from outside by ``scripts.web.verify_served``. The worker's opening comment names each of them,
 and this test holds that list to the imports.
+
+What the guard reads (F-101, CodeRabbit on #167): every page the build serves, from the build's
+own list; every script element of each page, through Python's HTML parser and classified as the
+HTML standard classifies it (module, classic, or a data block that is not run); and every static
+import wherever a statement can start, which is a line's start or after a ``;``, a ``}`` or a
+comment. It is still a reading of the code. What the browser itself fetched before the check is
+measured in each engine by ``web/tests/before-the-check.spec.mjs``.
 """
 
 from __future__ import annotations
@@ -20,6 +27,7 @@ from __future__ import annotations
 import posixpath
 import re
 from dataclasses import dataclass
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -41,15 +49,39 @@ WORKER_UNCHECKED = frozenset(
         "vendor/pyodide/pyodide.mjs",
     }
 )
-#: ``import ... from '...'``, ``import '...'`` and ``export ... from '...'``, starting a line.
+#: ``import ... from '...'``, ``import '...'`` and ``export ... from '...'``, wherever a statement
+#: can start: a line's start, or after a ``;``, a ``}`` or a comment on the same line. A match
+#: inside a string or a comment can only add a module, so a misreading fails the test, never hides.
 STATIC = re.compile(
-    r"^[ \t]*(?:import|export)\b(?:[^;'\"]*?\bfrom\b)?\s*['\"]([^'\"]+)['\"]",
+    r"(?:^|(?<=[;}])|(?<=\*/))[ \t]*(?:import|export)\b"
+    r"(?:[^;'\"]*?\bfrom\b)?\s*['\"]([^'\"]+)['\"]",
     re.MULTILINE,
 )
 #: ``import('...')`` with a literal path.
 DYNAMIC = re.compile(r"\bimport\(\s*['\"]([^'\"]+)['\"]\s*\)")
-#: A page's module scripts.
-SCRIPT = re.compile(r"<script\b[^>]*\btype=\"module\"[^>]*\bsrc=\"([^\"]+)\"")
+#: The type values a browser runs as a classic script: the HTML standard's JavaScript MIME type
+#: essence matches. An absent or empty type is classic too; ``module`` is a module script; any
+#: other value (``importmap``, ``speculationrules``, JSON) is a data block, which is not run.
+CLASSIC_TYPES = frozenset(
+    {
+        "application/ecmascript",
+        "application/javascript",
+        "application/x-ecmascript",
+        "application/x-javascript",
+        "text/ecmascript",
+        "text/javascript",
+        "text/javascript1.0",
+        "text/javascript1.1",
+        "text/javascript1.2",
+        "text/javascript1.3",
+        "text/javascript1.4",
+        "text/javascript1.5",
+        "text/jscript",
+        "text/livescript",
+        "text/x-ecmascript",
+        "text/x-javascript",
+    }
+)
 #: Where a served path that is not the site's own comes from.
 FOREIGN = ("vendor/", "repo/")
 #: A reader for planted pages that load nothing of their own.
@@ -111,10 +143,67 @@ class PageScripts:
     elements: int
 
 
+class _ScriptElements(HTMLParser):
+    """Each script element of a page: its attributes, and its text when it has no src."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.found: list[tuple[dict[str, str], str]] = []
+        self._open: dict[str, str] | None = None
+        self._text: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "script":
+            self._open = {}
+            for name, value in attrs:  # as a browser does, the first of a repeated attribute
+                self._open.setdefault(name, value or "")
+            self._text = []
+
+    def handle_data(self, data: str) -> None:
+        if self._open is not None:
+            self._text.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "script" and self._open is not None:
+            self.found.append((self._open, "".join(self._text)))
+            self._open = None
+
+
+def script_kind(attrs: dict[str, str]) -> str:
+    """How a browser runs a script element: ``module``, ``classic``, or ``data`` (not run)."""
+    if "type" in attrs:
+        kind = attrs["type"].strip().lower()
+    elif attrs.get("language", "").strip():
+        kind = "text/" + attrs["language"].strip().lower()
+    else:
+        kind = ""
+    if kind == "" or kind in CLASSIC_TYPES:
+        return "classic"
+    return "module" if kind == "module" else "data"
+
+
 def page_scripts(page: str, html: str) -> PageScripts:
     """Every script element of the page served at ``page``."""
-    modules = tuple(resolve(page, src) for src in SCRIPT.findall(html))
-    return PageScripts(modules=modules, inline=(), classic=(), elements=len(modules))
+    reader = _ScriptElements()
+    reader.feed(html)
+    reader.close()
+    modules: list[str] = []
+    inline: list[str] = []
+    classic: list[str] = []
+    for attrs, text in reader.found:
+        kind = script_kind(attrs)
+        if kind == "data":
+            continue
+        if "src" in attrs:
+            (modules if kind == "module" else classic).append(resolve(page, attrs["src"].strip()))
+        elif kind == "module":
+            inline.append(text)
+    return PageScripts(
+        modules=tuple(modules),
+        inline=tuple(inline),
+        classic=tuple(classic),
+        elements=len(reader.found),
+    )
 
 
 def served_pages() -> list[str]:
