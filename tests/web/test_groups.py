@@ -32,7 +32,8 @@ ROOT = Path(__file__).resolve().parents[2]
 #: Each group's entry modules: what its pages' worker runs.
 ENTRIES: dict[str, tuple[str, ...]] = {
     "parity": ("synapse_web/parity.py",),
-    "store": ("synapse_web/budget.py", "synapse_web/play.py"),
+    "budget": ("synapse_web/budget.py",),
+    "play": ("synapse_web/play.py",),
     "contest": ("synapse_web/contest.py",),
     "proof": ("synapse_web/proofmap.py",),
 }
@@ -139,18 +140,18 @@ def test_a_page_booting_a_shared_group_is_caught() -> None:
 
 def test_a_group_without_the_contest_program_is_caught() -> None:
     """The negative control: Play's group as it was before its repair."""
-    store = set(assemble.page_groups("HEAD")["store"])
-    before = {path for path in store if not path.startswith("synapse_contest/")}
-    lacking = import_closure(ENTRIES["store"]) - before
+    play = set(assemble.page_groups("HEAD")["play"])
+    before = {path for path in play if not path.startswith("synapse_contest/")}
+    lacking = import_closure(ENTRIES["play"]) - before
     # Play runs the contest's day-by-day engine (and its package initializer), not its world.
     assert lacking == {"synapse_contest/__init__.py", "synapse_contest/engine.py"}
 
 
 def test_a_group_holding_another_pages_code_is_caught() -> None:
-    """The negative control for the other direction: the store group with code it cannot run."""
-    store = set(assemble.page_groups("HEAD")["store"])
-    planted = store | {"synapse_web/parity.py", "synapse_contest/run.py"}
-    lacking, extra = python_mismatch(planted, ENTRIES["store"], sealed_listed())
+    """The negative control for the other direction: Play's group with code it cannot run."""
+    play = set(assemble.page_groups("HEAD")["play"])
+    planted = play | {"synapse_web/parity.py", "synapse_contest/run.py"}
+    lacking, extra = python_mismatch(planted, ENTRIES["play"], sealed_listed())
     assert lacking == []
     assert extra == ["synapse_contest/run.py", "synapse_web/parity.py"]
 

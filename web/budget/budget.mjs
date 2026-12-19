@@ -23,7 +23,7 @@ function pageBytes() {
   return { transfer, decoded };
 }
 
-const engine = startEngine({ group: 'store', onProgress: (text) => { status.textContent = text; } });
+const engine = startEngine({ group: 'budget', onProgress: (text) => { status.textContent = text; } });
 try {
   body.dataset.state = 'loading';
   const ready = await engine.boot();

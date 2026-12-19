@@ -85,12 +85,19 @@ PYTHON: Final[dict[str, tuple[str, ...]]] = {
         "synapse_web/frozen.py",
         "synapse_web/parity.py",
     ),
-    "store": (
+    # One group per page (truth session 8, F-97): Budget and Play once shared a group, so a file
+    # only Play runs could stop Budget.
+    "budget": (
+        "synapse_web/__init__.py",
+        "synapse_web/boot.py",
+        "synapse_web/budget.py",
+        "synapse_web/frozen.py",
+    ),
+    "play": (
         "synapse_contest/__init__.py",
         "synapse_contest/engine.py",
         "synapse_web/__init__.py",
         "synapse_web/boot.py",
-        "synapse_web/budget.py",
         "synapse_web/frozen.py",
         "synapse_web/play.py",
     ),
@@ -300,7 +307,8 @@ def page_groups(rev: str) -> dict[str, list[str]]:
         "docs/truth/composition/params-W.json",
         "docs/truth/world/incumbent-report.json",
     }
-    store = {*running, *PYTHON["store"]}
+    budget = {*running, *PYTHON["budget"]}
+    play = {*running, *PYTHON["play"]}
     # The contest rehearsal: what running the store needs, the contest's own Python, the beacon
     # verifier and the blind words' sums that seal it (stamped in Bitcoin before the confirmatory
     # run), the round and the reference.
@@ -353,7 +361,8 @@ def page_groups(rev: str) -> dict[str, list[str]]:
     }
     return {
         "parity": sorted(parity),
-        "store": sorted(store),
+        "budget": sorted(budget),
+        "play": sorted(play),
         "contest": sorted(contest),
         "proof": sorted(proof),
     }

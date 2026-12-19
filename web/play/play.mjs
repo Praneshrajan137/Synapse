@@ -31,7 +31,7 @@ function clockTime(hour) {
 }
 
 const engine = startEngine({
-  group: 'store',
+  group: 'play',
   onProgress: (text) => {
     $('engine-status').textContent = text;
   },
