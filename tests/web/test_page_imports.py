@@ -515,13 +515,45 @@ def test_an_import_map_that_maps_a_path_is_refused() -> None:
 
 
 def test_an_import_map_of_bare_names_is_read() -> None:
-    """The positive control: the contest page's own form, bare prefixes with their integrity."""
+    """The positive control: the contest page's own form, bare prefixes with their integrity, and
+    the page's module read after it (CodeRabbit on #167: a control that read no module showed
+    only that the map was not refused)."""
     mapping = (
         '{"imports":{"@noble/hashes/":"../vendor/noble-hashes/"},'
         '"integrity":{"../vendor/noble-hashes/sha2.js":"sha384-x"}}'
     )
     html = f'<script type="importmap">{mapping}</script><script type="module" src="./a.mjs">'
-    assert not foreign_before_the_check("page/index.html", html, {"page/a.mjs": ""}.__getitem__)
+    read: list[str] = []
+
+    def reader(path: str) -> str:
+        read.append(path)
+        return ""
+
+    assert not foreign_before_the_check("page/index.html", html, reader)
+    assert read == ["page/a.mjs"]
+
+
+# Three fragments that the browsers read otherwise than html.parser does (measured 2026-12-19 in
+# Chromium, Firefox and WebKit, against CPython 3.11.15). A script element never closed is in the
+# browser's document, and html.parser reports none. A script holding "<!--<script>" goes on, in the
+# browser, past the first "</script>" to the next: html.parser stops at the first, so it misses the
+# static import after it, which the browser's module would fetch. A comment holds no element for
+# either, but its "<script" is counted, so it is refused too: the guard reads a page whole or not
+# at all.
+UNREADABLE = {
+    "a script element never closed": '<script type="module" src="./a.mjs">',
+    "a script that holds <!--<script>": (
+        '<script type="module">\nconst s = `<!--<script>\n</script>\n`; '
+        "import '../vendor/x.js'; const t = `\n-->`;\n</script>"
+    ),
+    "a script element in a comment": '<!-- <script type="module" src="../vendor/x.js"></script> -->',
+}
+
+
+@pytest.mark.parametrize("html", UNREADABLE.values(), ids=list(UNREADABLE))
+def test_a_page_this_guard_cannot_read_whole_is_refused(html: str) -> None:
+    with pytest.raises(ValueError, match="cannot read whole"):
+        page_scripts("page/index.html", html)
 
 
 def test_a_data_block_and_an_import_map_are_read_but_not_run() -> None:
