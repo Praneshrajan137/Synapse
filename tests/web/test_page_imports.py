@@ -392,11 +392,22 @@ def test_a_dot_segment_after_an_empty_one_is_read_as_the_browser_reads_it() -> N
     planted = {
         "page/a.mjs": (
             "import './../vendor//../z.js';\nimport '../%2fvendor/y.js';\n"
-            "import '..%2fvendor/x.js';\n"
+            "import './..%2fvendor/x.js';\n"
         )
     }
     _own, foreign = static_closure("page/a.mjs", planted.__getitem__)
     assert foreign == {"vendor/z.js", "vendor/y.js", "vendor/x.js"}
+
+
+def test_a_specifier_is_relative_only_as_the_browser_reads_it() -> None:
+    """Only ``/``, ``./`` and ``../`` start a relative specifier: ``..%2f`` and ``.x/`` are bare.
+
+    The browser refuses to resolve ``..%2fvendor/x.js`` ("Failed to resolve module specifier",
+    measured 2026-12-19, F-104), so the guard refuses it too, before any decoding.
+    """
+    for specifier in ("..%2fvendor/x.js", ".x/y.js"):
+        with pytest.raises(ValueError, match="a bare name"):
+            static_closure("page/a.mjs", {"page/a.mjs": f"import '{specifier}';\n"}.__getitem__)
 
 
 def test_a_path_that_names_vendor_or_repo_but_reads_elsewhere_is_refused() -> None:

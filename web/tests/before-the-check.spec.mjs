@@ -157,7 +157,9 @@ const PLANTS = [
     'vendor/noble-curves/utils.js before the check',
   ],
   // An encoded slash, and an encoded '..': the server decodes the whole path before it resolves
-  // it, so each fetches noble-curves' utils.js (F-104).
+  // it, so each fetches noble-curves' utils.js (F-104). A specifier is relative only when it
+  // starts with '/', './' or '../', so the second starts with './': '..%2f' alone is a bare name,
+  // which the browser refuses to resolve (measured 2026-12-19).
   [
     'an import() spelled with an encoded slash',
     (code) => code.replace('await engine.boot();', "await import('../%2fvendor/noble-curves/utils.js');\n  await engine.boot();"),
@@ -165,7 +167,7 @@ const PLANTS = [
   ],
   [
     "an import() spelled with an encoded '..'",
-    (code) => code.replace('await engine.boot();', "await import('..%2fvendor/noble-curves/utils.js');\n  await engine.boot();"),
+    (code) => code.replace('await engine.boot();', "await import('./..%2fvendor/noble-curves/utils.js');\n  await engine.boot();"),
     'vendor/noble-curves/utils.js before the check',
   ],
   // The same, three seconds later, when the worker's own fetch of it is long done.
