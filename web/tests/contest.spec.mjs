@@ -101,10 +101,13 @@ test('a changed noble module is refused by the worker, by name, before the page 
   expect(await page.locator('#days').isHidden()).toBe(true);
 });
 
-// The page itself must never run a changed noble module (CodeRabbit on #167, F-98). It used to
-// import noble's SHA-256 statically, which runs before the engine's check: WebKit ran the changed
-// module, and Chromium and Firefox refused the page's whole script by the import map's integrity,
-// so the visitor saw no refusal by name. The planted module marks the global it runs in.
+// The page itself must never run a changed noble module, and must refuse it by name (CodeRabbit on
+// #167, F-98). It used to import noble's SHA-256 statically, which is loaded before the engine's
+// check. Measured on 2026-12-19: Chromium 160, Firefox 162 and WebKit 27.2 each refused the page's
+// whole script by the import map's integrity, so the visitor saw "Loading and checking the
+// simulator." and no refusal by name. WebKit enforces the map on a static import but not on
+// import() (F-76), which is why the page imports noble only after the worker's check. The planted
+// module marks the global it runs in.
 test('a changed noble hash module is refused by name, and the page never runs it', async ({ page }) => {
   const result = await settle(page, 'plant-noble-hashes', ['verified', 'mismatch', 'refused', 'error']);
   expect(result.state).toBe('refused');

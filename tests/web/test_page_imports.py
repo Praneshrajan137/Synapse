@@ -1,11 +1,13 @@
 """What runs before the engine's check (truth session 8, F-98).
 
-A module's static imports are loaded and run before any of its own code, so a page's static
-imports run before its engine has checked anything. No page may therefore statically import a
-third-party or repository module. The contest and proof pages import those only once the
-engine's worker has fetched each with the SRI hash the lock pins, which every engine enforces on
-a fetch. WebKit does not enforce an import map's integrity, so a static import there runs a
-changed module before anything refuses it (CodeRabbit on #167).
+A module's static imports are loaded before any of its own code runs, so a page's static imports
+come before its engine has checked anything. No page may therefore statically import a
+third-party or repository module: the contest and proof pages import those by ``import()``, once
+the engine's worker has fetched each with the SRI hash the lock pins, which every engine enforces
+on a fetch. A static import of a changed module was refused in all three engines by the page's
+import map, which stopped the page's whole script with no refusal by name (measured 2026-12-19;
+CodeRabbit on #167). And WebKit does not enforce the map on ``import()`` (F-76), so without the
+worker's check first, a changed module would run there.
 
 A worker has no import map, so the modules the worker itself imports run unchecked in every
 engine. They are the engine's own code, as the worker is: each is pinned in the lock and checked
