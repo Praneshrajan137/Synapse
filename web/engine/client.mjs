@@ -1,6 +1,10 @@
 // The page's side of the engine: start the worker, ask it things, hear its progress.
 
 export function startEngine({ group, onProgress = () => {}, onProvenance = () => {} }) {
+  // Two marks in the page's own timeline, which nothing sends anywhere: when the worker starts, and
+  // when its check is done. web/tests/before-the-check.spec.mjs measures each page's fetches against
+  // them in every engine: nothing from vendor/ or repo/ before the check (truth session 8, F-101).
+  performance.mark('synapse:worker');
   const worker = new Worker(new URL('./worker.mjs', import.meta.url), { type: 'module' });
   const pending = new Map();
   let next = 1;
@@ -35,7 +39,11 @@ export function startEngine({ group, onProgress = () => {}, onProvenance = () =>
     });
   }
   return {
-    boot: () => call('boot', { group }),
+    boot: () =>
+      call('boot', { group }).then((answer) => {
+        performance.mark('synapse:checked');
+        return answer;
+      }),
     parity: (checks) => call('parity', { checks }),
     budget: () => call('budget'),
     play: (action, payload) => call('play', { action, payload }),
