@@ -124,6 +124,8 @@ PLANTS: Final[tuple[str, ...]] = (
     "verifier",
     "noble",
     "noble-hashes",
+    "blind-unloaded",
+    "verifier-unloaded",
 )
 #: The third-party pins; a build reads them from the commit it builds, never the working tree.
 LOCK_PATH: Final[str] = "web/vendor.lock.json"
@@ -133,6 +135,8 @@ PLANTED_WHEEL: Final[str] = "vendor/wheels/numpy-0.0.0-planted.whl"
 CONTEST_ROUND: Final[str] = "tests/beacon/fixtures/quicknet-round-34052212.json"
 CONTEST_REFERENCE: Final[str] = "web/contest/native.json"
 VERIFIER: Final[str] = "scripts/beacon/confirm_core.mjs"
+#: The blind words' sums, which seal the verifier (stamped in Bitcoin before the confirmatory run).
+BLIND_SUMS: Final[str] = "docs/truth/proof/SHA256SUMS-BLIND"
 
 
 class AssembleError(RuntimeError):
@@ -452,7 +456,17 @@ def assemble(
         path, change = CONSISTENT_PLANTS[plant]
         files[path] = change(files[path])
     manifest = build_manifest(commit, commit, files, groups)
-    if plant in (None, "byte", "vendor", "vendor-manifest", "verifier", "noble", "noble-hashes"):
+    if plant in (
+        None,
+        "byte",
+        "vendor",
+        "vendor-manifest",
+        "verifier",
+        "noble",
+        "noble-hashes",
+        "blind-unloaded",
+        "verifier-unloaded",
+    ):
         real_tree = _git("rev-parse", f"{commit}^{{tree}}").decode().strip()
         computed = manifest["trees"]
         root = tree_id((m, n, o) for m, n, o in computed[""])
@@ -506,6 +520,14 @@ def assemble(
             raise AssembleError("the vendor-manifest plant needs the vendor files")
         pinned = next(p for p in vendor_entries if p.startswith("vendor/wheels/numpy-"))
         vendor_entries[PLANTED_WHEEL] = dict(vendor_entries[pinned])
+    if plant in ("blind-unloaded", "verifier-unloaded"):
+        # The served manifest's groups without the blind words' sums, or without the beacon
+        # verifier they seal, everything else as built. The files the groups still list are the
+        # commit's, so they pass the blob, tree and commit checks: only a page that requires the
+        # seal itself can see that its verifier went uncompared (truth session 8, F-99).
+        left_out = BLIND_SUMS if plant == "blind-unloaded" else VERIFIER
+        for name, paths in manifest["groups"].items():
+            manifest["groups"][name] = [path for path in paths if path != left_out]
     manifest["vendor"] = vendor_entries
     manifest["static"] = served_static
     manifest["plant"] = plant

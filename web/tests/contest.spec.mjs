@@ -117,6 +117,21 @@ test('a changed noble hash module is refused by name, and the page never runs it
   expect(await page.locator('#days').isHidden()).toBe(true);
 });
 
+// The blind words' sums seal the verifier this page runs. A served manifest that leaves either out
+// of the page's group passes the blob, tree and commit checks, since the files it does list are the
+// commit's, so the page must require the seal itself (CodeRabbit on #167, F-99).
+for (const [site, named] of [
+  ['plant-blind-unloaded', 'docs/truth/proof/SHA256SUMS-BLIND'],
+  ['plant-verifier-unloaded', 'scripts/beacon/confirm_core.mjs'],
+]) {
+  test(`a manifest that leaves out ${named} is refused by name`, async ({ page }) => {
+    const result = await settle(page, site, ['verified', 'mismatch', 'refused', 'error']);
+    expect(result.state).toBe('refused');
+    expect(result.error).toContain(named);
+    expect(await page.locator('#days').isHidden()).toBe(true);
+  });
+}
+
 test('one changed served byte makes the page refuse before any day runs', async ({ page }) => {
   const result = await settle(page, 'plant-byte', ['verified', 'mismatch', 'refused', 'error']);
   expect(result.state).toBe('refused');
