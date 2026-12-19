@@ -169,6 +169,7 @@ PLANTS: Final[tuple[str, ...]] = (
     "proof-part",
     "proof-map",
     "proof-blind",
+    "stall",
 )
 #: The third-party pins; a build reads them from the commit it builds, never the working tree.
 LOCK_PATH: Final[str] = "web/vendor.lock.json"
@@ -693,6 +694,16 @@ def assemble(
         # integrity: the engine must refuse it, and the browser must refuse to import it.
         target = out / "repo" / VERIFIER
         target.write_bytes(target.read_bytes() + b"// planted\n")
+    if plant == "stall":
+        # The engine stalls after its check, where WebKit's did once on CI (truth session 8, F-111):
+        # Pyodide never finishes starting, and no error is raised. Every page must say it is still
+        # waiting, not wait in silence.
+        target = out / "engine" / "worker.mjs"
+        start = b"pyodide = await loadPyodide({ indexURL: new URL('vendor/pyodide/', SITE).href });"
+        data = target.read_bytes()
+        if data.count(start) != 1:
+            raise AssembleError("the worker no longer starts Pyodide as the stall plant expects")
+        target.write_bytes(data.replace(start, b"pyodide = await new Promise(() => {}); // planted: a stall"))
     return manifest
 
 
