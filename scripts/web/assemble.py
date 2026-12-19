@@ -123,6 +123,7 @@ PLANTS: Final[tuple[str, ...]] = (
     "contest-statistic",
     "verifier",
     "noble",
+    "noble-hashes",
 )
 #: The third-party pins; a build reads them from the commit it builds, never the working tree.
 LOCK_PATH: Final[str] = "web/vendor.lock.json"
@@ -451,7 +452,7 @@ def assemble(
         path, change = CONSISTENT_PLANTS[plant]
         files[path] = change(files[path])
     manifest = build_manifest(commit, commit, files, groups)
-    if plant in (None, "byte", "vendor", "vendor-manifest", "verifier", "noble"):
+    if plant in (None, "byte", "vendor", "vendor-manifest", "verifier", "noble", "noble-hashes"):
         real_tree = _git("rev-parse", f"{commit}^{{tree}}").decode().strip()
         computed = manifest["trees"]
         root = tree_id((m, n, o) for m, n, o in computed[""])
@@ -534,6 +535,19 @@ def assemble(
         flipped = bytearray(target.read_bytes())
         flipped[flipped.index(b"export")] ^= 0x01
         target.write_bytes(bytes(flipped))
+    if plant == "noble-hashes":
+        # noble's SHA-256, which the contest page uses itself, changed so that running it leaves a
+        # mark, its size kept: the opening line of its first comment becomes a statement. The
+        # worker runs it unchecked, as the engine's own code (checked from outside by
+        # verify_served); the page must never run it. The worker refuses it by name before the
+        # page imports it (truth session 8, F-98).
+        target = out / "vendor" / "noble-hashes" / "sha2.js"
+        data = target.read_bytes()
+        end = data.index(b"\n", data.index(b"\n") + 1) + 1
+        mark = b"globalThis.synapsePlantedSha2 = true; /**"
+        if not data.startswith(b"/**\n") or len(mark) >= end:
+            raise AssembleError("noble's sha2.js no longer opens as the noble-hashes plant expects")
+        target.write_bytes(mark + b" " * (end - 1 - len(mark)) + b"\n" + data[end:])
     if plant == "verifier":
         # The served verifier no longer matches the manifest, the sealed sums or the import map's
         # integrity: the engine must refuse it, and the browser must refuse to import it.

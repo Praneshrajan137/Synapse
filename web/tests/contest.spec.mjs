@@ -101,6 +101,19 @@ test('a changed noble module is refused by the worker, by name, before the page 
   expect(await page.locator('#days').isHidden()).toBe(true);
 });
 
+// The page itself must never run a changed noble module (CodeRabbit on #167, F-98). It used to
+// import noble's SHA-256 statically, which runs before the engine's check: WebKit ran the changed
+// module, and Chromium and Firefox refused the page's whole script by the import map's integrity,
+// so the visitor saw no refusal by name. The planted module marks the global it runs in.
+test('a changed noble hash module is refused by name, and the page never runs it', async ({ page }) => {
+  const result = await settle(page, 'plant-noble-hashes', ['verified', 'mismatch', 'refused', 'error']);
+  expect(result.state).toBe('refused');
+  expect(result.error).toContain('vendor/noble-hashes/sha2.js');
+  expect(result.error).toContain('the browser refused it');
+  expect(await page.evaluate(() => globalThis.synapsePlantedSha2 ?? null)).toBeNull();
+  expect(await page.locator('#days').isHidden()).toBe(true);
+});
+
 test('one changed served byte makes the page refuse before any day runs', async ({ page }) => {
   const result = await settle(page, 'plant-byte', ['verified', 'mismatch', 'refused', 'error']);
   expect(result.state).toBe('refused');
