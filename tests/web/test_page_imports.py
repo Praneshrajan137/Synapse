@@ -345,13 +345,20 @@ def test_an_inline_module_script_is_read() -> None:
     }
 
 
-def test_a_classic_script_from_outside_the_site_s_own_code_is_caught() -> None:
-    html = (
-        '<script src="../vendor/z.js"></script>'
-        '<script type="text/javascript" src="../repo/scripts/y.js"></script>'
-    )
-    found = foreign_before_the_check("page/index.html", html, NO_FILES.__getitem__)
-    assert found == {"vendor/z.js", "repo/scripts/y.js"}
+def test_every_classic_script_is_refused() -> None:
+    """A classic script runs while the page is parsed, before any module, and may ``import()``.
+
+    This guard reads module scripts only, so a classic script is refused, whatever its source: an
+    inline one, the site's own, or a third party's (truth session 8, F-105). The site has none.
+    """
+    own = {"page/theme.js": "import('../vendor/z.js');\n"}
+    for html in (
+        "<script>import('../vendor/z.js');</script>",
+        '<script src="./theme.js"></script>',
+        '<script type="text/javascript" src="../repo/scripts/y.js"></script>',
+    ):
+        with pytest.raises(ValueError, match="a classic script"):
+            foreign_before_the_check("page/index.html", html, own.__getitem__)
 
 
 def test_an_import_after_another_statement_on_its_line_is_read() -> None:
@@ -367,36 +374,35 @@ def test_an_import_after_another_statement_on_its_line_is_read() -> None:
     assert foreign == {"vendor/z.js", "vendor/y.js", "repo/w.mjs"}
 
 
-def test_a_path_spelled_another_way_is_read_as_the_server_serves_it() -> None:
-    """A doubled slash or a percent-escape names the file the test server serves.
+#: Spellings of a path that the test server, on the Windows laptop, serves from ``vendor/`` or
+#: ``repo/`` (measured 2026-12-19, F-104): a doubled slash and a percent-escape (F-103); an empty
+#: segment that ``..`` removes, an encoded slash and an encoded ``..`` (CodeRabbit on #167); and an
+#: encoded backslash, a backslash, capitals, a trailing dot and a trailing space, which no review
+#: named. A copy of the browser's and the server's rules read each of the first five wrongly.
+OTHER_SPELLINGS = (
+    "..//vendor/z.js",
+    "../%76endor/z.js",
+    "../%72epo/w.mjs",
+    "./../vendor//../z.js",
+    "../%2fvendor/z.js",
+    "./..%2fvendor/z.js",
+    "../vendor%5cz.js",
+    "../vendor\\\\z.js",
+    "../VENDOR/z.js",
+    "../vendor./z.js",
+    "../vendor /z.js",
+)
 
-    ``scripts/web/serve.py`` decodes a request's path and drops its empty segments before it serves
-    a file, so these three name ``vendor/`` and ``repo/`` files (truth session 8, F-103).
+
+def test_a_spelling_the_browser_or_a_host_could_read_another_way_is_refused() -> None:
+    """Each of them is refused, not read: a refused spelling fails this guard, whatever it reaches.
+
+    The site's own code spells every path plainly, and the next test holds it to that.
     """
-    planted = {
-        "page/a.mjs": (
-            "import '..//vendor/z.js';\nimport '../%76endor/y.js';\nimport '../%72epo/w.mjs';\n"
-        )
-    }
-    _own, foreign = static_closure("page/a.mjs", planted.__getitem__)
-    assert foreign == {"vendor/z.js", "vendor/y.js", "repo/w.mjs"}
-
-
-def test_a_dot_segment_after_an_empty_one_is_read_as_the_browser_reads_it() -> None:
-    """CodeRabbit on #167 (F-104): the browser keeps an empty segment, so ``..`` removes it.
-
-    From ``page/a.mjs``, the browser requests ``vendor/z.js``. ``posixpath.normpath`` alone drops
-    the empty segment first, and reads ``z.js``. An encoded slash and an encoded ``..`` reach
-    ``vendor/`` through the server's decoding.
-    """
-    planted = {
-        "page/a.mjs": (
-            "import './../vendor//../z.js';\nimport '../%2fvendor/y.js';\n"
-            "import './..%2fvendor/x.js';\n"
-        )
-    }
-    _own, foreign = static_closure("page/a.mjs", planted.__getitem__)
-    assert foreign == {"vendor/z.js", "vendor/y.js", "vendor/x.js"}
+    for specifier in OTHER_SPELLINGS:
+        planted = {"page/a.mjs": f"import '{specifier}';\n", "z.js": ""}
+        with pytest.raises(ValueError, match="not plainly spelled"):
+            static_closure("page/a.mjs", planted.__getitem__)
 
 
 def test_a_specifier_is_relative_only_as_the_browser_reads_it() -> None:
@@ -410,15 +416,46 @@ def test_a_specifier_is_relative_only_as_the_browser_reads_it() -> None:
             static_closure("page/a.mjs", {"page/a.mjs": f"import '{specifier}';\n"}.__getitem__)
 
 
-def test_a_path_that_names_vendor_or_repo_but_reads_elsewhere_is_refused() -> None:
-    """Where this reading of a path could differ from the browser's and the server's, it says so.
+def test_a_path_from_the_host_s_root_is_refused() -> None:
+    """``/x`` names the host's root: the site's own on the deployed host, the test server's above
+    every site. The two differ, so the guard does not read it (F-104)."""
+    with pytest.raises(ValueError, match="the host's root"):
+        resolve("page/a.mjs", "/vendor/z.js")
 
-    The laptop's file system serves ``VENDOR/`` as ``vendor/``, and a Linux host does not. The
-    browser spec measures what was fetched, with the server's own mapping (F-104).
-    """
-    planted = {"page/a.mjs": "import '../VENDOR/x.js';\n"}
-    with pytest.raises(ValueError, match="names vendor/ or repo/"):
-        static_closure("page/a.mjs", planted.__getitem__)
+
+def test_a_base_element_is_refused() -> None:
+    """A base element changes where each relative URL of the page leads, and this guard reads them
+    from the page's own URL (truth session 8, F-105)."""
+    html = '<base href="../vendor/"><script type="module" src="./z.js"></script>'
+    with pytest.raises(ValueError, match="a base element"):
+        foreign_before_the_check("page/index.html", html, {"page/z.js": ""}.__getitem__)
+
+
+def test_an_import_map_that_maps_a_path_is_refused() -> None:
+    """An import map may map a path as well as a bare name, and the page's own ``./b.mjs`` would
+    then fetch ``vendor/z.js``. This guard does not read where a mapped path leads, so only bare
+    names may be mapped, at the top level or in a scope (truth session 8, F-105)."""
+    module = '<script type="module">import "./b.mjs";</script>'
+    for mapping in (
+        '{"imports":{"./b.mjs":"../vendor/z.js"}}',
+        '{"imports":{"/page/":"/vendor/"}}',
+        '{"scopes":{"./":{"./b.mjs":"../vendor/z.js"}}}',
+        '{"imports":{"http://127.0.0.1/page/b.mjs":"../vendor/z.js"}}',
+        "{not json",
+    ):
+        html = f'<script type="importmap">{mapping}</script>{module}'
+        with pytest.raises(ValueError, match="import map"):
+            foreign_before_the_check("page/index.html", html, {"page/b.mjs": ""}.__getitem__)
+
+
+def test_an_import_map_of_bare_names_is_read() -> None:
+    """The positive control: the contest page's own form, bare prefixes with their integrity."""
+    mapping = (
+        '{"imports":{"@noble/hashes/":"../vendor/noble-hashes/"},'
+        '"integrity":{"../vendor/noble-hashes/sha2.js":"sha384-x"}}'
+    )
+    html = f'<script type="importmap">{mapping}</script><script type="module" src="./a.mjs">'
+    assert not foreign_before_the_check("page/index.html", html, {"page/a.mjs": ""}.__getitem__)
 
 
 def test_a_data_block_and_an_import_map_are_read_but_not_run() -> None:
