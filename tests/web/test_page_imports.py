@@ -19,10 +19,13 @@ from __future__ import annotations
 
 import posixpath
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+
+from scripts.web.assemble import NOT_SERVED, ls_files
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
@@ -49,6 +52,8 @@ DYNAMIC = re.compile(r"\bimport\(\s*['\"]([^'\"]+)['\"]\s*\)")
 SCRIPT = re.compile(r"<script\b[^>]*\btype=\"module\"[^>]*\bsrc=\"([^\"]+)\"")
 #: Where a served path that is not the site's own comes from.
 FOREIGN = ("vendor/", "repo/")
+#: A reader for planted pages that load nothing of their own.
+NO_FILES: dict[str, str] = {}
 
 
 def site_reader(served: str) -> str:
@@ -95,16 +100,47 @@ def dynamic_imports(modules: Iterable[str], read: Callable[[str], str] = site_re
     return {resolve(served, spec) for served in modules for spec in DYNAMIC.findall(read(served))}
 
 
-def page_entries() -> list[str]:
-    """Every module script of every page, as served paths."""
-    entries = []
-    for html in sorted(SITE.glob("*/index.html")):
-        page = html.parent.name
-        for src in SCRIPT.findall(html.read_text(encoding="utf-8")):
-            entries.append(resolve(f"{page}/index.html", src))
-    for src in SCRIPT.findall((SITE / "index.html").read_text(encoding="utf-8")):
-        entries.append(resolve("index.html", src))
-    return entries
+@dataclass(frozen=True)
+class PageScripts:
+    """A page's script elements as a browser runs them: module scripts and classic scripts by
+    served path, inline module scripts by their text, and how many script elements were read."""
+
+    modules: tuple[str, ...]
+    inline: tuple[str, ...]
+    classic: tuple[str, ...]
+    elements: int
+
+
+def page_scripts(page: str, html: str) -> PageScripts:
+    """Every script element of the page served at ``page``."""
+    modules = tuple(resolve(page, src) for src in SCRIPT.findall(html))
+    return PageScripts(modules=modules, inline=(), classic=(), elements=len(modules))
+
+
+def served_pages() -> list[str]:
+    """Every page the site serves, as served paths: the build's own list, so none is skipped."""
+    served = [path for path in ls_files("HEAD", "web") if not path.startswith(NOT_SERVED)]
+    return [path.removeprefix("web/") for path in served if path.endswith(".html")]
+
+
+def foreign_before_the_check(
+    page: str, html: str, read: Callable[[str], str] = site_reader
+) -> set[str]:
+    """The third-party and repository modules a page runs before its own code can start the
+    engine: its classic scripts, and what its module scripts reach by static import."""
+    scripts = page_scripts(page, html)
+    foreign = {path for path in (*scripts.classic, *scripts.modules) if path.startswith(FOREIGN)}
+    for entry in scripts.modules:
+        if not entry.startswith(FOREIGN):
+            foreign |= static_closure(entry, read)[1]
+    for text in scripts.inline:
+        for specifier in STATIC.findall(text):
+            target = resolve(page, specifier)
+            if target.startswith(FOREIGN):
+                foreign.add(target)
+            else:
+                foreign |= static_closure(target, read)[1]
+    return foreign
 
 
 def opening_comment(text: str) -> str:
@@ -117,17 +153,27 @@ def opening_comment(text: str) -> str:
     return "\n".join(lines)
 
 
-def test_every_page_is_seen() -> None:
-    """The pages the next test walks are the site's pages: a new page cannot skip it."""
-    pages = {entry.split("/")[0] for entry in page_entries()}
-    assert pages >= {"parity", "budget", "play", "contest"}, pages
+def test_every_served_page_and_every_script_element_is_seen() -> None:
+    """The pages the next test walks are the pages the build serves, and every script element
+    of each is read: a new page, or a script element written in another form, cannot skip it."""
+    pages = served_pages()
+    assert {
+        "index.html",
+        "parity/index.html",
+        "budget/index.html",
+        "play/index.html",
+        "contest/index.html",
+    } <= set(pages), pages
+    for page in pages:
+        html = site_reader(page)
+        assert page_scripts(page, html).elements == html.lower().count("<script"), page
 
 
-def test_no_page_statically_imports_a_third_party_or_repository_module() -> None:
-    for entry in page_entries():
-        _own, foreign = static_closure(entry)
+def test_no_page_runs_a_third_party_or_repository_module_before_the_check() -> None:
+    for page in served_pages():
+        foreign = foreign_before_the_check(page, site_reader(page))
         assert not foreign, (
-            f"{entry} loads {sorted(foreign)} by static import, which runs before the engine's "
+            f"{page} loads {sorted(foreign)} before its own code runs, so before the engine's "
             "check: import it after boot instead (F-98)"
         )
 
@@ -181,6 +227,59 @@ def test_a_worker_import_left_unnamed_is_caught() -> None:
     dynamic = {p for p in dynamic_imports(own, planted.__getitem__) if p.startswith(FOREIGN)}
     assert foreign | dynamic == {"vendor/noble-hashes/sha2.js", "vendor/pyodide/pyodide.mjs"}
     assert "vendor/noble-hashes/sha2.js" not in opening_comment(planted[WORKER])
+
+
+def test_every_form_of_a_module_script_element_is_read() -> None:
+    """CodeRabbit on #167 (F-101): attributes in either order, quoted either way or not at all,
+    in any case, with spaces around the equals sign."""
+    html = (
+        "<script src='./a.mjs' type=module></script>\n"
+        '<SCRIPT TYPE="Module" SRC="./b.mjs"></SCRIPT>\n'
+        '<script type="module" src="./c.mjs"></script>\n'
+        "<script\n  type = 'module'\n  src = ./d.mjs ></script>\n"
+    )
+    scripts = page_scripts("page/index.html", html)
+    assert scripts.modules == ("page/a.mjs", "page/b.mjs", "page/c.mjs", "page/d.mjs")
+    assert scripts.elements == 4
+
+
+def test_an_inline_module_script_is_read() -> None:
+    html = '<script type="module">import { x } from "../vendor/z.js";</script>'
+    assert foreign_before_the_check("page/index.html", html, NO_FILES.__getitem__) == {
+        "vendor/z.js"
+    }
+
+
+def test_a_classic_script_from_outside_the_site_s_own_code_is_caught() -> None:
+    html = (
+        '<script src="../vendor/z.js"></script>'
+        '<script type="text/javascript" src="../repo/scripts/y.js"></script>'
+    )
+    found = foreign_before_the_check("page/index.html", html, NO_FILES.__getitem__)
+    assert found == {"vendor/z.js", "repo/scripts/y.js"}
+
+
+def test_an_import_after_another_statement_on_its_line_is_read() -> None:
+    """CodeRabbit on #167 (F-101): a static import may follow a ``;``, a ``}`` or a comment."""
+    planted = {
+        "page/a.mjs": (
+            "const x = 1; import { a } from '../vendor/z.js';\n"
+            "function f() {} import '../vendor/y.js';\n"
+            "/* note */ export * from '../repo/w.mjs';\n"
+        ),
+    }
+    _own, foreign = static_closure("page/a.mjs", planted.__getitem__)
+    assert foreign == {"vendor/z.js", "vendor/y.js", "repo/w.mjs"}
+
+
+def test_a_data_block_and_an_import_map_are_read_but_not_run() -> None:
+    html = (
+        '<script type="importmap">{"imports":{}}</script>'
+        '<script type="application/json">{"src":"../vendor/z.js"}</script>'
+        '<script type="module" src="./a.mjs"></script>'
+    )
+    scripts = page_scripts("page/index.html", html)
+    assert scripts == PageScripts(modules=("page/a.mjs",), inline=(), classic=(), elements=3)
 
 
 def test_a_path_that_leaves_the_site_is_refused() -> None:
