@@ -16,7 +16,7 @@
 // - Positive control: the contest page fetches the verifier and noble's SHA-256 after the check.
 //   So each engine's record is shown to list a page's module imports, and an empty list above is a
 //   measurement, not blindness.
-// Four plants rewrite the contest page's module in flight, and each shows a rule failing.
+// Six plants rewrite the contest page's module in flight, and each shows a rule failing.
 import { existsSync, readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
@@ -132,6 +132,18 @@ const PLANTS = [
     'an import() of a module the worker also imports',
     (code) => code.replace('await engine.boot();', "await import('../vendor/noble-hashes/sha2.js');\n  await engine.boot();"),
     'vendor/noble-hashes/sha2.js before the check',
+  ],
+  // Another spelling of a served file. The test server decodes a request's path and drops its
+  // empty segments (scripts/web/serve.py), so each of these fetches noble-curves' utils.js.
+  [
+    'an import() spelled with a doubled slash',
+    (code) => code.replace('await engine.boot();', "await import('..//vendor/noble-curves/utils.js');\n  await engine.boot();"),
+    'vendor/noble-curves/utils.js before the check',
+  ],
+  [
+    'an import() spelled with a percent-escape',
+    (code) => code.replace('await engine.boot();', "await import('../%76endor/noble-curves/utils.js');\n  await engine.boot();"),
+    'vendor/noble-curves/utils.js before the check',
   ],
   // The same, three seconds later, when the worker's own fetch of it is long done.
   [

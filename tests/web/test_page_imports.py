@@ -361,6 +361,21 @@ def test_an_import_after_another_statement_on_its_line_is_read() -> None:
     assert foreign == {"vendor/z.js", "vendor/y.js", "repo/w.mjs"}
 
 
+def test_a_path_spelled_another_way_is_read_as_the_server_serves_it() -> None:
+    """A doubled slash or a percent-escape names the file the test server serves.
+
+    ``scripts/web/serve.py`` decodes a request's path and drops its empty segments before it serves
+    a file, so these three name ``vendor/`` and ``repo/`` files (truth session 8, F-103).
+    """
+    planted = {
+        "page/a.mjs": (
+            "import '..//vendor/z.js';\nimport '../%76endor/y.js';\nimport '../%72epo/w.mjs';\n"
+        )
+    }
+    _own, foreign = static_closure("page/a.mjs", planted.__getitem__)
+    assert foreign == {"vendor/z.js", "vendor/y.js", "repo/w.mjs"}
+
+
 def test_a_data_block_and_an_import_map_are_read_but_not_run() -> None:
     html = (
         '<script type="importmap">{"imports":{}}</script>'
