@@ -8,12 +8,15 @@
 //   static import, an inline module's import and a classic script are all fetched by then.
 // - Before the check, the same holds in Firefox and WebKit, whose page record lists only the
 //   page's own fetches. Chromium's record also lists the worker's own module imports (measured
-//   2026-12-19, S8-M-51). There, the modules the worker itself imports cannot be told apart from
-//   the page's, and they are left out (WORKER_OWN_IN_CHROMIUM).
+//   2026-12-19, S8-M-51), with the same initiatorType as the page's, "script". But it lists a
+//   page's fetch of the same module again, beside the worker's, whichever comes first (measured
+//   2026-12-19, F-102). So there each of the worker's own modules is excused once, and a further
+//   fetch of it is the page's. That each is listed once is checked too: a Chromium that stopped
+//   listing them fails here instead of passing unseen.
 // - Positive control: the contest page fetches the verifier and noble's SHA-256 after the check.
 //   So each engine's record is shown to list a page's module imports, and an empty list above is a
 //   measurement, not blindness.
-// Two plants rewrite the contest page's module in flight, and each shows one rule failing.
+// Four plants rewrite the contest page's module in flight, and each shows a rule failing.
 import { existsSync, readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
@@ -29,8 +32,9 @@ const AFTER_THE_CHECK = {
   contest: ['repo/scripts/beacon/confirm_core.mjs', 'vendor/noble-hashes/sha2.js'],
 };
 // The worker's own third-party module imports, with the helpers they import. Chromium alone lists
-// these in the page's record (S8-M-51). They are tests/web/test_page_imports.py's WORKER_UNCHECKED,
-// without the one the worker imports by import(), which no engine lists in the page's record.
+// these in the page's record, once each (S8-M-51). They are tests/web/test_page_imports.py's
+// WORKER_UNCHECKED, without the one the worker imports by import(), which no engine lists in the
+// page's record.
 const WORKER_OWN_IN_CHROMIUM = new Set([
   'vendor/noble-hashes/_md.js',
   'vendor/noble-hashes/_u64.js',
@@ -55,16 +59,16 @@ async function record(page) {
 }
 
 // The fetches that break a rule, each as "<path> before the worker started" or
-// "<path> before the check".
+// "<path> before the check". In Chromium each of the worker's own modules is excused once, for the
+// worker's own fetch, and one that is not listed at all is reported as missing.
 function broken({ worker, checked, fetched }, browserName) {
-  const foreign = fetched.filter(({ path }) => FOREIGN.test(path));
-  return [
-    ...foreign.filter(({ start }) => start < worker).map(({ path }) => `${path} before the worker started`),
-    ...foreign
-      .filter(({ start }) => start >= worker && start < checked)
-      .filter(({ path }) => !(browserName === 'chromium' && WORKER_OWN_IN_CHROMIUM.has(path)))
-      .map(({ path }) => `${path} before the check`),
-  ];
+  const excused = new Set(browserName === 'chromium' ? WORKER_OWN_IN_CHROMIUM : []);
+  const caught = [];
+  for (const { path, start } of fetched.filter((entry) => FOREIGN.test(entry.path))) {
+    if (start < worker) caught.push(`${path} before the worker started`);
+    else if (start < checked && !excused.delete(path)) caught.push(`${path} before the check`);
+  }
+  return [...caught, ...[...excused].map((path) => `${path} not listed for the worker (E-TP-48)`)];
 }
 
 async function checked(page, name) {
