@@ -9,9 +9,11 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import re
 import subprocess
 import sys
 import tarfile
+import tomllib
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -314,6 +316,30 @@ def test_a_commit_without_an_assembler_is_refused_by_name(
         assemble.main(["--out", str(tmp_path / "site"), "--commit", commit])
     assert exported == []
     assert not (tmp_path / "site").exists()
+
+
+def test_a_python_without_extraction_filters_is_refused_by_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Python's tarfile gained its extraction filters in 3.11.4, while ``pyproject.toml`` allowed
+    3.11.0. Without them, writing out another commit's code, which the assembler and
+    verify_served both do, raised a TypeError. It is refused by name, before any file is written
+    (truth session 8, F-127; reported by CodeRabbit on #170)."""
+    head = assemble._git("rev-parse", "HEAD").decode().strip()
+    monkeypatch.delattr(tarfile, "data_filter")
+    into = tmp_path / "rules"
+    into.mkdir()
+    with pytest.raises(assemble.AssembleError, match=r"Python 3\.11\.4"):
+        assemble.export_own_code(head, into)
+    assert list(into.iterdir()) == []
+
+
+def test_the_declared_python_has_extraction_filters() -> None:
+    """The floor ``pyproject.toml`` declares is one whose tarfile can filter (F-127)."""
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    floor = re.fullmatch(r">=\s*(\d+)\.(\d+)(?:\.(\d+))?", project["requires-python"])
+    assert floor is not None, project["requires-python"]
+    assert tuple(int(part or 0) for part in floor.groups()) >= (3, 11, 4)
 
 
 def test_head_s_site_is_built_by_this_checkout_in_this_process(
