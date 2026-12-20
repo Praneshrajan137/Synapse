@@ -130,6 +130,21 @@ carry their label by convention, as in session 7:
     branch (`ff61791`), and E-TP-45 records the trap.
   - Next: Play merges once green; then the contest check, G and the close.
 
+- **2026-12-20, about 06:55Z. Play is merged; the contest check is in its last review; G, the follow-up and F-108
+  wait behind it, each passing locally.**
+  - #166 (Play) merged at 05:29:31Z on 2026-12-19, as `2648c8d`, the head of `main` since.
+  - **#167, the contest check,** is at `1f0a677`. CodeRabbit is reviewing that head, and its CI is running.
+  - **The findings since the last State entry,** F-89 to F-117, are in the section "Landing, continued (2026-12-18
+    evening to 2026-12-20)". Each is fixed red first, or recorded as open with its reason.
+  - **G, the map in the browser** (`feat/proof-in-browser`, local), is at `2da3fab`, with #167's head merged in. Its
+    native checks pass at `c2e4d12` (207 passed, 2 skipped), and its guard, lint and `doc_truth` on the merge.
+  - **The follow-up** (`fix/play-survives-its-worker`, local, F-96, F-97, F-111, F-113, F-115) is at `a1ac301`. Its
+    whole browser suite is running in three engines.
+  - **F-108** (`fix/vendor-from-the-lock`, local) is fixed red first: `d488d66` red, `d02579a` and `3f20324` green
+    in Chromium (S8-M-73). Its native suite is running.
+  - Next: #167 merges once its review and CI are clean; then G and F-108 open, each synced with `main`; then the
+    follow-up; then the close.
+
 ## Decisions of this session
 
 - **S8-D-00 (2026-12-12, 06:51Z). The gate, approved through plan mode.**
@@ -271,6 +286,22 @@ carry their label by convention, as in session 7:
     - Changing the list. That is forbidden.
   - **Would prove it wrong:** a reading of the list's description under which a third listed file may change. Or
     inputs that name results other than the sealed attempt's while the page still passes.
+
+- **S8-D-11 (2026-12-20). Each engine call's patience is ten times its longest healthy silence, and at least 20 s
+  (F-113).**
+  - **The rule.** A call's patience is the longer of 20 s and ten times its longest healthy silence on this laptop,
+    in the slowest of Chromium 160, Firefox 162 and WebKit 27.2, rounded up. It was fixed before the measurement
+    (S8-M-71).
+  - **Why ten is reasoned, not measured.** The slowest device that matters, a phone, was not measured (S8-D-04).
+    CI's WebKit and a phone are plausibly 2 to 8 times slower than the laptop.
+  - **Rejected alternatives.**
+    - One patience for every call. At 20 s, healthy parity and contest runs told the visitor they were still
+      waiting (F-113).
+    - No patience at all. A stalled engine then waits in silence (F-111).
+    - Progress posted from inside each long computation. It is the better design, and goes to session 9: it needs a
+      progress callback through four Python modules and their tests, and session 9 owns the phone.
+  - **Would prove it wrong:** a device whose healthy silence in some call exceeds a tenth of that call's patience.
+    Session 9 measures the phone.
 
 ## Stages
 
@@ -1550,6 +1581,1156 @@ session (S8-M-43, **checked**).
     (inferred). A sensitivity interval at 14 days was suggested (reported). Being outside the sealed text, it
     would be reported only as exploratory.
 
+
+### Landing, continued (2026-12-18 evening to 2026-12-20)
+
+- **F-89 Every page loaded every other page's Python, so any page could refuse on code it never runs (reported
+  by CodeRabbit 2026-12-18; measured).**
+  - **The finding.** CodeRabbit's third review of #166 raised an architecture finding, minor: the parity page's
+    group selected every file under `synapse_web`, which now held `play.py`. So a mismatched `play.py` would stop
+    the parity check.
+  - **Measured, it was wider.** I measured with the group test's own import closure:
+    - on Play's branch, the parity group held `budget.py` and `play.py`;
+    - the store group (budget and Play) held `parity.py` and five contest modules it never imports;
+    - by G's branch, the parity group held five other pages' modules: `budget`, `contest`, `jsondiff`, `play`
+      and `proofmap`.
+
+    Each new page widened every group.
+  - **Why it matters.** A page refuses to boot when any file of its group is missing or differs. So a page that
+    depends on code it never runs can be stopped by a stale or partial deploy of another page. It then reports
+    that no check ran, although its own inputs were intact.
+  - **Narrowing costs nothing.**
+    - Provenance recomputes each tree id from its entries, so loading fewer files weakens no check.
+    - The kernel's whole tree stays loaded on purpose, because the page shows its tree id.
+    - Every file a sealed list names stays, as data for the run-time checks. The challenger, confirm and map
+      scripts G loads are all on freeze C's list or the blind list.
+  - **The fix (Play's branch, `df4a5a1`).**
+    - `assemble.PYTHON` lists each group's Python: `synapse_web.boot`, which the worker runs first on every page;
+      the page's entry modules; and every module those can import.
+    - `tests/web/test_groups.py` holds each list equal to that closure in both directions, and every group must
+      declare its entry modules.
+    - Both new tests failed before the fix.
+    - The contest check and G declare their own lists.
+  - **The test caught the next mistake at once.** When the contest check merged Play's fix, its contest group,
+    built on the store group, lacked `contest.py` and four contest modules. The test named all five before any
+    browser ran.
+- **F-90 Play's exchange between page and worker was not safe to repeat (reported by CodeRabbit 2026-12-18T15:58Z;
+  measured red 2026-12-19).**
+  - **The symptom.** CodeRabbit's fourth review of #166 rated it trivial: after a failure, the visitor could be
+    refused, or have an order counted twice.
+  - **Reproduced first.** Commit `14e6105` adds five tests, run on the code as it stood.
+    - Natively, all four new tests failed:
+      - the rollback test recorded `[{65: 2, 93: 2}]`;
+      - the resend was refused, "product 65 does not take orders now";
+      - the last resend was refused, "every decision is made";
+      - an order without a number was not refused.
+    - In Chromium, a lost answer was planted after the worker acted. The retry was refused, "product 65 does not
+      take orders now": the worker tried to record decision 1's order again, at decision 2.
+  - **Cause (proven by switching it on and off with the same tests).** Two things had to be true together.
+    1. `Game.submit` recorded before computing the next state, so it was not atomic.
+    2. A request carried no identity, so a retry could not be told from a new order.
+
+    The page's only recovery was to submit again.
+  - **Why it was made.** The worker runs on the same computer, so the exchange was designed as if it could not
+    fail, and failure was never specified.
+  - **Why it survived.** Every test exercised a successful game or a refused input. None let the worker act and
+    then lost its answer.
+  - **Why no one saw it.** P7 and CodeRabbit's earlier rounds read inputs and outputs, not what a repeated
+    request does.
+  - **The class, searched.** Play's game is the only state any page's worker keeps:
+    - the contest worker computes each request afresh from its inputs, so `check(upto)` is idempotent by
+      construction;
+    - parity and the budget keep no state;
+    - the proof page's two requests, `head` and `map`, are computed afresh too (read on G, 2026-12-19).
+  - **Fix, at the level of design (`ac5e287`).**
+    - An order is recorded all or nothing.
+    - Every order names its decision by number, and the worker refuses one that does not.
+    - A resend of the last order, with the same quantities, gets the current state and records nothing.
+    - After the last decision, a resend brings back the end, so the results can be asked for again.
+    - Other quantities under that number, or any other number, are refused, so nothing is silently dropped.
+    - The page sends the number on screen, and clears a stale error once a retry succeeds.
+    - Reloading starts a new game, by design: nothing is kept outside the worker's memory.
+  - **The guard.**
+    - The five tests: the four native ones, plus the browser test that plants a lost answer at the message
+      boundary in three engines, at decision 1 and at the results.
+    - The browser test checks the exact sequence of requests: submit 1, 1, 2, 3, 4, results, submit 4,
+      results.
+  - **A first fix that treated the symptom, replaced before any commit.** My first change kept the worker's
+    rollback and added a page-side flag, `turn.mjs`, so that after the last order a retry would ask only for the
+    results. It covered the two failure paths the review named. It did not cover an answer lost in transport after
+    the worker had recorded, because the page still could not tell the worker which order it was resending. Naming
+    each order by its decision makes every retry safe, wherever the failure happened, with no state in the page.
+    The flag and its browser test were deleted unrun. The rollback and its native test were kept.
+  - **Considered and not pursued.**
+    - A timeout on the page's calls. No hang has been observed, and any fixed limit would be arbitrary while the
+      phone's speed is unknown (S8-D-04).
+    - Re-enabling Start after a failed `new`. Reloading already recovers, since nothing was recorded.
+- **S8-M-45 How failures are best investigated, and where this session's practice already stands (read
+  2026-12-19, for the operator's mandate of that day).**
+  - **Sources, read at the primary page through a fetch, 2026-12-19:**
+    - Cloudflare's postmortem of its 18 November 2025 outage (blog.cloudflare.com/18-november-2025-outage/);
+    - Richard Cook, "How Complex Systems Fail" (how.complexsystems.fail; copyright 1998 to 2000), points 7 and 8.
+  - **Reported only, from search results:**
+    - Leveson's CAST, which treats a loss as a failure of control across software, people and organisation
+      rather than a chain of failures;
+    - Card's critique in BMJ Quality & Safety (2017): "five whys" forces a single pathway and a single root.
+  - **A first diagnosis that was confident and wrong.** Cloudflare's team first suspected a very large attack.
+    - Two observations fitted that story:
+      - its status page, hosted elsewhere, went down at the same time, by coincidence;
+      - the failure came and went, which the post calls very unusual for an internal error.
+    - It came and went because a database cluster was being updated gradually. The five-minute job that built a
+      configuration file produced a good file or a bad one, depending on which part of the cluster ran it.
+    - The real cause was a permissions change that doubled that file past a fixed limit. Impact began at 11:20 UTC,
+      and the team was confident of the file at 13:37.
+  - **What it says about this session's findings.**
+    - A coincidence that fits a story is not evidence. F-78 (a stray server) and F-87 (a listen backlog) were
+      harness failures that could have been read as product failures. Each was told apart only by measuring
+      the harness itself.
+    - An intermittent failure points to a partly changed state. F-88 appeared only when Play's tests ran before
+      the proof check in one process, an order that alphabetical test order gave on one branch only.
+    - Cook's point 7, that there is no single root cause, matches what F-88 and F-90 needed:
+      - F-90 needed two conditions together: an order recorded before the next step was computed, and no
+        identity on a request;
+      - F-88 needed three: a copy, Python's cache, and a run-time check that lists dunders.
+    - Cook's point 8, hindsight, is why each finding here records why its weakness made sense when it was
+      written.
+  - **Where the best method stops, and what this project does beyond it.** CAST and Cook analyse a loss after
+    it happens. Here, every cause found becomes a switch the next session can flip:
+    - a plant or a red-first test that puts the cause back and shows the weakness return (S8-M-34, F-88, F-89,
+      F-90);
+    - a CLAUDE.md error pattern that the next session reads before it starts.
+
+    What is not yet mechanical: a check that every finding marked removed names a guard that cites it. Session
+    9's prompt proposes it.
+- **State at 2026-12-19, about 04:20Z (resumed after the session ended overnight).**
+  - **The overnight stop.** Play's three-engine run on `df4a5a1` had passed 43 of 51 tests, failed none, and was
+    still running when the session ended. The 8 remaining tests, all in WebKit, never ran. No server was left
+    listening on 8901 to 8913 (measured).
+  - **The contest check.**
+    - Its native run on the merged group change passed: 124 passed and 2 skipped, and `mypy --strict` was clean
+      on 29 files.
+    - That change is committed as `427582a`.
+  - **Play, F-90.**
+    - Tests red first in `14e6105`: natively 4 failed; in Chromium the lost-answer test failed.
+    - The fix, `ac5e287`: natively 12 of 12 passed. The four sealed checkers and `sealed_add_only` pass, ruff is
+      clean, and `mypy --strict` is clean on `synapse_web` and `tests/web`.
+    - The three-engine suite began at 04:06:40Z.
+  - **Preservation.** `15f381d03b8eebcc`, unchanged by S7-M-03's recipe. The main checkout is still at `f78914c`, with
+    only `.kiro/settings/` untracked.
+  - **G.** The contest check merged in cleanly. Its contest and proof groups now declare their Python, and the
+    group test passes, 4 of 4. Not yet committed.
+- **F-91 Eleven files the pages load could change without the pages being run (measured 2026-12-19; latent).**
+  - **How it was found.** It was the Mandate's question for F-89's cause, scope set by folder: where else does it
+    live? `web.yml` starts the browser tests only when a changed file matches one of its 18 path patterns, and
+    those are folders.
+  - **Measured on G.** Of the 328 files the four page groups load, 11 match no pattern, for either
+    `pull_request` or `push`:
+    - **nine on a sealed list,** held as data for the run-time checks:
+      - `docs/truth/world/fit-report.json`, `incumbent-report.json` and `incumbent-report-d1.json`;
+      - `scripts/kernel/tune_incumbent.py` and `scripts/kernel/deviation_1.py`;
+      - `scripts/world/__init__.py` and `scripts/world/fit_release_world.py`;
+      - deviation 1's two tests;
+    - **two on none:**
+      - `scripts/kernel/__init__.py`, which parity imports;
+      - `tests/beacon/fixtures/quicknet-round-34052212.json`, the round the contest page verifies.
+  - **Latent, not live.** Each was last changed before `web.yml` existed (it was created at `2be93b7`,
+    2026-12-12). So no pull request has yet skipped the pages this way.
+  - **What its return would look like.** A pull request that touched only one of these files would pass without
+    the browser tests. Its breakage would then surface on a later, unrelated pull request. That is the signature
+    of this cause.
+  - **The rest of the class, measured.** P7 found one instance before this: the exactness guard ran only in
+    `kernel.yml`, which a change to `synapse_web/` alone does not trigger. Today, every one of the 71 files the
+    guard scans triggers `kernel.yml` or `web.yml`, for both events.
+  - **The fix, on G.**
+    - `web.yml`'s triggers name the eleven files and their folders.
+    - `tests/web/test_groups.py` reads both trigger lists and holds them to the union of the groups. It is shown
+      failing first, with the eleven files named.
+    - Its negative control plants an uncovered path, and an unreadable workflow.
+- **F-92. The retry re-read the order from inputs the visitor could still change (measured 2026-12-19).**
+  - **How it was found.** CodeRabbit's fifth review of #166, at 04:28:39Z on `ac5e287`, rated it Minor.
+  - **The weakness.** F-90 made the worker answer a resent order without recording it again. But the page rebuilt
+    each retry from inputs that stayed editable after a lost answer. A visitor who changed a number then resent the
+    old decision number with new quantities. The worker refused that as a changed order, and the page kept no copy
+    to recover with.
+  - **The cause.** F-90's fix was incomplete, on the page's side, and my diagnosis of F-90 did not reach this half.
+    An idempotent exchange has two halves: a worker that answers a repeat, and a page that repeats exactly what it
+    sent. The page held the number of the order but not the order itself.
+  - **The proof, red then green.**
+    - Red: `f963350`. After the planted loss, the test checks that every input is locked, that typing changes
+      nothing, and that each retry's quantities equal the first send's. On the old page, Chromium failed at
+      `not.toBeEditable()` (Received: editable).
+    - Green: `a5118d5`. The page keeps `pending = { quantities, number }` and locks the inputs with `readOnly`, so
+      they stay focusable and announced. A retry resends the copy, and the failure message says the order stands
+      as sent.
+  - **Measured on `a5118d5`:** `play.spec.mjs` passed 27 of 27 (9 in each engine); `tests/web` passed 47 with 2
+    skipped.
+  - **The class.** No other page keeps state across requests (F-90's search), so this is its only instance.
+  - **Where it is recorded.** On the review thread, `discussion_r4986224591`, which is resolved. E-TP-47 on G names
+    both halves.
+- **F-93. The kernel's comparison with the legacy harness does not run when the legacy side changes (measured
+  2026-12-19; latent; for the operator).**
+  - **How it was found.** It is F-91's cause, sought one workflow further. `kernel.yml` is path-filtered too.
+    Measured over its tests' import closure, by the guard's own import walk:
+    - the closure is 190 files, from 43 test files;
+    - 48 of them match none of its trigger patterns: 23 in `orchestrator/`, 9 in `agents/inventory_sentinel/`,
+      8 in `agents/disruption_shield/`, 6 in `agents/sustainability_agent/`, and 2 in `scripts/proof_map/`, which
+      is blind-listed;
+    - two tests reach them through `uplift/`: `tests/kernel/test_legacy_parity.py` and
+      `tests/kernel/test_sentinel_parity.py`;
+    - two dynamic imports are not settled by a literal (`uplift/consensus_arm.py:1104` and
+      `agents/inventory_sentinel/models/__init__.py:27`), so the true closure may be larger.
+  - **Why it matters.** `kernel.yml`'s `parity` job ("Kernel equals the legacy harness to the bit") is the only
+    place those tests run:
+    - the verdict runs `tests/uplift`, `tests/verify`, `orchestrator/tests` and the sentinel's tests, not these
+      two;
+    - `ci.yml` does not run `tests/kernel`.
+
+    So a change to the legacy side, the side that still evolves, does not run the comparison. A break would
+    surface on a later, unrelated kernel change.
+  - **Latent.** Five merges since `kernel.yml` was created (`807a8dd`, 2026-11-18) touched those folders: #154,
+    #156, #157, #159 and #165. None changed a file in the 48.
+  - **Not fixed here, and why.** It is outside session 8's surfaces, and fixing it is the operator's choice on two
+    counts:
+    - **cost:** the `parity` job installs every agent's requirements and has a 45-minute limit, so triggering it
+      on `agents/` and `orchestrator/` runs it on most product pull requests;
+    - **meaning:** whether "the kernel equals the legacy harness" must hold forever. If it must, a legacy change
+      must run the comparison. If it was a port-time check, the test should pin a snapshot of the legacy side
+      instead.
+  - **The class-level fix, for whichever is chosen.** A repository gate that computes, for each path-filtered
+    workflow, the import closure of what its jobs run, and fails on any file that does not trigger it. That is
+    `tests/web/test_groups.py`'s trigger test generalised. It is named in session 9's prompt as a stretch item.
+- **F-94. A failed start stranded the visitor, and could leave a half-made game (measured 2026-12-19).**
+  - **How it was found.** CodeRabbit's sixth review of #166, at 04:45:05Z on `a5118d5`: an architecture finding,
+    rated trivial.
+  - **The weakness, confirmed in code.**
+    - **The page:** Start is disabled before the request, and on failure the page only reported the error. The
+      reset control appears only after results, so the visitor was left on the coin screen.
+    - **The worker:** `handle("new")` installed the game before computing its first decision.
+  - **The cause.** It is F-90's, at the third of Play's three actions. My class search for F-90 checked every other
+    page's worker, which keeps no state, but not each of Play's own actions. So the search's scope was too narrow,
+    and the reviewer found the instance it missed. That is a wrong diagnosis of the class's extent, recorded as such.
+  - **The proof, red then green.**
+    - **Red,** `70ba8c2`. Natively, a start whose first decision fails must leave the game in place: failed, because
+      the half-made game was installed. In Chromium, with the first answer to `new` planted as lost, a focused "Try
+      again" must appear: failed, element not found.
+    - **Green,** `71eb99a`.
+      - The worker installs a game all or nothing.
+      - The page keeps the coin as drawn and offers "Try again", which resends the same start. A native test pins
+        that a resent start gives the same game, byte for byte.
+      - A failed start cannot be used to draw the coin again.
+  - **Measured on `71eb99a`:**
+    - `play.spec.mjs` passed 30 of 30, 10 in each engine, by keyboard for the new test;
+    - `tests/web` and the guard passed 66, with 2 skipped;
+    - the sealed checks pass.
+  - **The class, now closed for Play.** All three actions, `new`, `submit` and `results`, are safe to repeat. The
+    other pages' workers keep no state, re-read on G: contest (`rehearsal`, `check`), proof (`head`, `map`), parity
+    and the budget.
+  - **Where it is recorded.** On #166, issuecomment-7861328997.
+- **F-95. No page tells a visitor what to do after a failure (read 2026-12-19; not fixed; for session 9).**
+  - **How it was found.** The Mandate's search for root B, failure outside the design, past Play. On each page,
+    every `catch` was read: `contest.mjs`, `proof.mjs`, `parity.mjs`, `budget.mjs`, and Play's boot.
+  - **What it is.** Those pages run on load and hold no visitor state, so a reload recovers completely. But the
+    message only says "The check could not run: ...", or "The simulator could not start: ...". A visitor who is not
+    technical is left without a next step. A refusal ("Refused: ...") is different and correct: reloading will not
+    change a file that differs from the published one.
+  - **Why not here.** It is a plain-words gap, not a wrong result. Fixing it touches five pages on three branches,
+    two of them already on `main`. Session 9 owns the public site's words and its three cold readers, who are the
+    right test of them.
+  - **Recorded in** session 9's prompt.
+- **F-96. Play's game lives only in its worker, and a silent worker stranded it (reported by CodeRabbit
+  2026-12-19, 05:13Z, at `71eb99a`, rated Trivial; confirmed by reading, then measured).**
+  - **The weakness.** `web/engine/client.mjs` rejects every pending request when the worker raises an error, but it
+    sets no deadline. A worker that stalls, or dies without an error event, left the page waiting in silence.
+    Reloading starts afresh and loses the game. My lost-answer tests plant an explicit error, so they covered a
+    different failure.
+  - **Measured red** at `92b7d6b`, in Chromium: with the start's answer held, `#busy` still read "Preparing the next
+    decision." after 60 s. Separately, the start retry's message named no step after a retry that keeps failing.
+  - **The cause, below the missing deadline.** The game's only copy of its history is in the worker. The page cannot
+    tell a slow worker from a stalled one, nor a lost answer from a worker whose game is gone.
+  - **A diagnosis of my own that turned out wrong, caught before building.** My first design (issuecomment-7861591411)
+    replaced a stalled engine with a fresh one and replayed the game. A fresh engine fetches the site's files after
+    Play is ready, which acceptance item 4 forbids (the test server's counter checks it). I re-read the acceptance and
+    the spec's header before implementing, and corrected the design in public (issuecomment-7861909356).
+  - **The fix in this session, the part within the rules (`63f5593`).**
+    - After 20 seconds without an answer, the page says so. It says a slow device may still be working, and that
+      reloading starts a new game. It keeps waiting, so a late answer still counts and nothing is sent twice.
+    - Every failure message names the step after a retry that keeps failing.
+    - The class it removes: a wait with no word and no next step.
+  - **What stays open, the operator's choice: should a game outlive its engine?**
+    - **(A)** an in-page restart that fetches the site's files again after ready, then replays from the page's memory;
+    - **(B)** the game's start and orders kept in the tab's session storage (never sent, erased when the tab closes),
+      replayed after a reload. This also covers a phone that discards the tab, and matches the page's own words: "Your
+      game stays in this browser tab." **Recommended.**
+  - **Accepted for #166's merge,** on the record: issuecomment-7861591411.
+- **F-97. Budget boots Play's files (reported by CodeRabbit 2026-12-19, 05:13Z, rated Trivial; confirmed).**
+  - **The weakness.** Budget and Play boot one group, `store`. So a Play-only file that fails verification also
+    stops Budget, and the CI job that writes the timing record.
+  - **The cause.** E-TP-46's, one level finer: F-89 held each group to its worker's closure, but that group was drawn
+    per pair of pages, not per page.
+  - **The fix (the follow-up pull request).** One group per page, and `tests/web/test_groups.py` holds each to its
+    own page's closure.
+  - **Accepted for #166's merge,** on the same comment.
+- **S8-M-46 #166 (Play) merged (measured 2026-12-19).**
+  - **Its head:** `71eb99a`. All 28 checks passed and 5 were skipped. CodeRabbit's checks passed, and no review
+    thread was open.
+  - **Its last two reviews:**
+    - the fifth found F-92, the sixth found F-94; both were fixed red first;
+    - the reassessment kept F-96 and F-97, which are accepted for this merge on the record
+      (issuecomment-7861591411), with the follow-up design. The description was updated to say so, at 05:28:58Z.
+  - **The merge:** at 05:29:31Z, as `2648c8d`, by `--match-head-commit` with the head taken from git.
+- **F-98. The contest page imported a third-party module before the engine's check (reported by CodeRabbit on #167,
+  2026-12-19 05:46Z, Major, security; measured).**
+  - **The report.** `web/contest/contest.mjs:11` imported noble's `sha2.js` statically. The report's premise: WebKit
+    does not enforce the import map's integrity, so a changed `sha2.js` would run in the page before the worker's
+    SRI sweep refused it.
+  - **Measured red** at `ba3003c`, with the new `noble-hashes` plant. The plant changes `sha2.js`, keeping its
+    18,997 bytes, so that running it sets a global.
+    - In all three engines the page stopped at "Loading and checking the simulator.", with no refusal by name.
+    - The traces show why: Chromium 160, Firefox 162 **and WebKit 27.2** each refused the static import by the
+      import map's integrity. WebKit's words were "Failed integrity metadata check".
+  - **A premise that turned out wrong, CodeRabbit's and mine.** I predicted that WebKit would run the changed module.
+    It refused it. WebKit 27.2 enforces the map on a static import, but not on `import()`: S8-M-22, measured again in
+    every three-engine run by the verifier test. E-TP-42 had generalised from that one dynamic-import measurement to
+    "the map's integrity is not enforced"; it now records both.
+  - **The real weakness.** A silent one: a changed third-party module stopped the page's whole script, so the visitor
+    was told nothing. The design says that the worker refuses a changed module by name before the page imports it.
+    For a static import, that order was impossible.
+  - **The cause.** The order "check, then import" was kept by convention for the verifier (`import()` after boot),
+    and nothing held it for every import. Cause 3's class, scope by enumeration: E-TP-46.
+  - **The fix (`c016ea1`).** `sha2.js` is imported by `import()` after boot, beside the verifier.
+  - **The guard: `tests/web/test_page_imports.py`.**
+    - It walks every page's static imports and fails on any third-party or repository module. It has five negative
+      controls.
+    - A worker has no import map, so the worker's own imports run unchecked in every engine. They are the engine's own
+      code, checked from outside by `verify_served`: noble's `legacy.js` and `sha2.js`, and Pyodide's `pyodide.mjs`.
+    - The worker's opening comment named only `pyodide.asm.mjs`. It now names each module, and the test holds the
+      list to the imports.
+  - **G's proof page has the same static import.** The guard meets it when G syncs with `main`.
+- **F-99. The contest page's claim, that its verifier is the one the Blind sums seal, rested on a manifest the page
+  did not check (reported by CodeRabbit on #167, 2026-12-19, an architecture finding rated trivial; confirmed by
+  reading).**
+  - **The weakness.** `web/engine/provenance.mjs` requires freeze W's and freeze C's sums, and skips any other sealed
+    sums file a group does not load. A served manifest whose contest group left out
+    `docs/truth/proof/SHA256SUMS-BLIND`, or the verifier, would pass the blob, tree and commit checks, since what it
+    does list is the commit's. The page would then show the verified round with the seal never compared.
+  - **The cause.** Cause 1's class, a description standing in for the thing described. The guarantee was written on
+    the page and in the worker's header, but enforced only by the build's choice of group contents, which the host
+    serves.
+  - **The fix.** The pages that run the verifier (`VERIFYING`, now one set in `provenance.mjs`, which the worker's
+    noble sweep also uses) require the Blind sums loaded, and the verifier loaded and compared with them, whatever
+    the manifest says.
+  - **The guard.** Two plants, `blind-unloaded` and `verifier-unloaded`, one per refusal path, each refused by name
+    in three engines.
+- **F-100. On a browser that does not hold `import()` to the import map, the page runs the verifier from its own
+  fetch, not the bytes the worker checked (CodeRabbit on #167, 2026-12-19, architecture, minor; inferred from
+  S8-M-22).**
+  - **Why it exists.** In Chromium and Firefox the page's import is held to the pinned hash, the same bytes the
+    worker checked. In Playwright's WebKit, `import()` is not held to the map, so the two are bound only by the host
+    serving one URL the same bytes twice.
+  - **Why it is not fixed here.** A host that serves different bytes to two fetches of one URL is a host rewriting what
+    it serves. F-72 records that the page cannot detect that from inside: the commit shown, checked against GitHub or
+    Software Heritage, and `verify_served` from outside, are the checks for it.
+  - **What would fix the disclosure, for session 9.** A canary module in the import map with a deliberately wrong
+    hash, imported by `import()`. If it loads, the page says that this browser does not bind its own imports to the
+    check. Safari itself is unmeasured (F-85).
+- **S8-M-47. The contest check at `c016ea1`, F-98's fix (measured 2026-12-19).**
+  - The full browser suite, every page in three engines: **84 of 84** in 23.1 min (06:12:20 to 06:35:28Z).
+  - Natively: `tests/web`, `tests/contest` and the guard, 137 passed and 2 skipped in 7:12. `mypy --strict` is clean
+    on 15 code files and 16 test files; ruff and format are clean; the four sealed checkers exit 0; `sealed_add_only`
+    is OK.
+- **S8-M-48. F-99, red then green (measured 2026-12-19).**
+  - **Red at `ff03707`, in Chromium:** both new plants, `blind-unloaded` and `verifier-unloaded`, showed "verified".
+  - **Green at `3ccca41`, in Chromium:** the clean site and both plants passed, 3 of 3 in 41.9 s.
+  - **Natively at `3ccca41`:** 141 passed and 2 skipped in 6:49, the 4 new guard cases included. mypy (15 and 16
+    files), ruff and format (36 files) are clean, the sealed checkers exit 0, `sealed_add_only` is OK, and `doc_truth`
+    is 20/20.
+  - **The full browser suite at `3ccca41`:** 90 of 90 in 20.0 min (06:38:38 to 06:58:40Z), F-98's and F-99's plants included in each engine.
+- **S8-M-49. A clean merge that does not parse (measured 2026-12-19, about 06:50Z).** I previewed G's merge with
+  #167's head using `git merge-tree`. `web/engine/worker.mjs` merged with no conflict, into a module that declares
+  `VERIFYING` twice: #167 imports it from `provenance.mjs`, while G defines its own. `node --check` on the preview gave
+  `SyntaxError: Identifier 'VERIFYING' has already been declared`. Git saw two edits on different lines. Every page
+  would fail at its first test, so the browser suite catches it. It is resolved by hand at G's merge: one set, in
+  `provenance.mjs`, holding both pages.
+- **S8-M-50. G takes #167's guard and its seal requirement (measured 2026-12-19, about 07:00 to 07:25Z).**
+  - **The merge.** `fdf5149` merges `3ccca41` into G, ahead of #167's merge to main. The two conflicts resolve as
+    unions. The worker's duplicate `VERIFYING` (S8-M-49) is removed by hand, and `provenance.mjs`'s set holds both
+    pages that run the verifier.
+  - **F-98, the class reaching a second page.** At `fdf5149`, `tests/web/test_page_imports.py` failed on
+    `proof/proof.mjs` ("loads ['vendor/noble-hashes/sha2.js'] by static import"), the guard's first catch beyond the
+    page it was written for. At `51a160c`, in Chromium, the proof page with `plant-noble-hashes` never settled: the
+    test's 2.5 min ran out. Fixed at `98d670d`, as on the contest page.
+  - **F-99 on the proof page, switched off and on.** With the proof page taken out of `VERIFYING` at a temporary
+    commit, `b7ad62e`, which was not kept:
+    - `plant-blind-unloaded` gave "error";
+    - `plant-verifier-unloaded` gave **"verified"**. The proof page would have shown the confirmatory map verified
+      with its verifier never compared to the seal.
+    With the page in the set, both are refused by name. At `98d670d`, in Chromium, 6 of 6 passed: the noble plant
+    and both seal plants, on both pages.
+  - **The full suite in three engines, and native, at `98d670d`:** not completed. The runs that started at 07:14Z stopped with the session at its usage limit: the browser run after test 16 of 114, all 16 passing, and the native run before its first result line (read from `g/browser-98d670d.log` and `g/native-98d670d.log`). They are superseded by the runs at `ea2ed27` (S8-M-53).
+- **S8-M-51. Resource timing, per engine (measured 2026-12-19, about 07:35Z).** I ran a temporary probe on the clean
+  contest page at `3ccca41`; it was deleted after the run.
+  - **All three engines** list the page's module imports, with `initiatorType` "script", including `import()` after
+    boot.
+  - **Chromium also lists the dedicated worker's own module imports:** `provenance.mjs`, `hash.mjs`, and noble's
+    `legacy.js`, `sha2.js`, `_md.js`, `utils.js` and `_u64.js`, at 312 to 374 ms, just after `worker.mjs` at 308 ms.
+  - **Firefox and WebKit** list only `worker.mjs`, as "other".
+- **F-101. The import guard read HTML and JavaScript by regular expression (CodeRabbit on #167 at `3ccca41`, thread
+  PRRT_kwDOR7DHks7GclOV, Minor; reported, valid by reading).** It missed:
+  - `<script src=... type=module>`, an unquoted `type=module` and single quotes;
+  - inline module scripts and classic scripts;
+  - an import after another statement on its line, such as `const x = 1; import ... from '../vendor/z.js'`.
+
+  **Plan, red first.**
+  - **The instance:**
+    - `html.parser` for every script element, classified as the HTML spec does;
+    - imports found after a statement boundary, `(?:^|(?<=[;}])|(?<=\*/))[ \t]*(?:import|export)...`;
+    - pages taken from every served `.html` file;
+    - one plant per form.
+  - **The class, the browser's own record:**
+    - `client.mjs` marks `synapse:worker` before `new Worker` and `synapse:checked` when boot resolves;
+    - a new spec reads `performance.getEntriesByType('resource')`;
+    - **rule 1, all engines:** no `vendor/` or `repo/` fetch before the worker starts;
+    - **rule 2:** none before the check, except the worker's own unchecked closure in Chromium (S8-M-51);
+    - **positive control:** `sha2.js` and `confirm_core.mjs` after the check, on the contest page and the proof page;
+    - **negative controls,** by `page.route`: a prepended static import, and an early `import()` after `startEngine`.
+- **F-100 extended (CodeRabbit on #167, thread PRRT_kwDOR7DHks7GclOY, Major): `sha2.js` by `import()` is not held in
+  WebKit to the pinned bytes, under mixed responses. Decision: record, do not fix.**
+  - **Read:** nothing pins the page's own modules. `web/contest/index.html:10` has no integrity, and the import map's
+    integrity keys are only `../repo/...` and `../vendor/...`.
+  - **Read:** nothing pins the worker either. `client.mjs:4` builds it from a URL, and no import map or integrity
+    applies to a worker script.
+  - So a host that serves different bytes to different requests can swap `contest.mjs` or `worker.mjs` in every
+    engine. That is F-72's class, and its defence is outside the page: the commit shown, checked on GitHub or
+    Software Heritage, or the files run from that commit.
+  - Reply on the thread with this, and resolve it.
+- **State at the stop (2026-12-19, about 07:45Z; usage limit).**
+  - **#167:** head `3ccca41` pushed, CI 31 passing and 0 failing, the two threads above open, not merged.
+  - **G (`s8-proof`, local):**
+    - `fdf5149`, the merge of `3ccca41`, worker resolved by hand;
+    - `51a160c`, red tests;
+    - `98d670d`, the fix;
+    - its full browser suite (`g/browser-98d670d.log`) and native run (`g/native-98d670d.log`) were still running.
+    - It needs #167's F-101 changes merged in too, and the browser-record spec on `/proof/`.
+  - **Follow-up (`s8-sturdy`):** unchanged at `63f5593`.
+  - **Record (`s8-record`):** unchanged at `9b0c653`.
+- **State at the resume (2026-12-19, by 10:05Z).** Nothing had moved while the session was stopped: #167 still at
+  `3ccca41` with its two threads open, G at `98d670d`, the follow-up at `63f5593`, the record at `9b0c653`. G's two
+  interrupted runs were not read as results, and were run again at G's later head (S8-M-53).
+- **F-101, fixed (2026-12-19, 10:05 to 10:20Z).**
+  - **The reading.** Red at `0a0dbf0`: 6 of 12 failed, with the old regex behind the new `page_scripts` interface.
+    Green at `3b81f6d`, 12 of 12:
+    - pages from the build's own served list;
+    - `html.parser`, classified as the HTML standard does;
+    - a classic script from `vendor/` or `repo/` caught, and inline modules scanned (an inline classic script, or
+      one of the site's own, was not read: F-105);
+    - imports found after `;`, `}` or `*/`;
+    - a count of every script element. On the real contest page the old reading saw 1 of 2 elements, missing the
+      import map.
+  - **The class: a guard that reads code sees only the forms it was written for.** `web/tests/before-the-check.spec.mjs`
+    reads each page's resource timing against two marks the client sets, `synapse:worker` and `synapse:checked`.
+    - **The rules:** nothing from `vendor/` or `repo/` before the worker starts, in all three engines; and nothing
+      before the check, leaving out only the worker's own five noble modules in Chromium (S8-M-51).
+    - **The controls:** a positive control (the verifier and `sha2.js` after the check, on the contest page) and
+      two plants rewriting `contest.mjs` in flight (a static import; an `import()` before boot).
+    - **Red at `b5859f6`:** the clean contest page timed out in Chromium, since no marks existed.
+    - **Green at `da6a185`:** 21 of 21 in three engines, in 3.5 min.
+    - **The second plant is the case the static guard cannot see:** an early `import()`.
+  - **E-TP-48** (`fa374d2`) records S8-M-51.
+  - **The cause.** Cause 3's class, scope by enumeration, at its finest grain: the guard's scope was the syntax its
+    patterns knew. Removed for the property itself, which is now measured in each engine.
+- **G after F-101.**
+  - **`520dff9`** merges `fa374d2`. The only conflict is CLAUDE.md's trap list, resolved as a union (44 to 47, then
+    48).
+  - **`ea2ed27`** adds the proof page to the spec's positive control.
+  - **The follow-up's merge with `ea2ed27`** was previewed read-only first: no conflict, and every merged module
+    parses. Its group test already lists the proof page, since the follow-up was built on G. It was merged at
+    `9fc6506` (11:16Z), and every module parses there too.
+- **S8-M-52. The contest check at `fa374d2` (measured 2026-12-19).**
+  - **The full browser suite, every page in three engines:** 111 of 111 in 46.6 min (10:21:05 to 11:07:52Z),
+    sharing the laptop with two native runs. Chromium's clean parity test took 4.6 min, against 1.7 min alone.
+  - **Natively:** 146 passed and 2 skipped in 17:45. mypy (15 and 16 files), ruff and format (36) are clean, the
+    sealed checkers exit 0, `sealed_add_only` is OK, and `doc_truth` is 20/20.
+  - **Pushed** 11:12Z, after the description update at 11:12:38Z. Both of the round's threads were answered and
+    resolved: `discussion_r4987535064` (F-101) and `discussion_r4987535126` (F-100 extended).
+- **S8-M-53. G at `ea2ed27`, natively (measured 2026-12-19).** 168 passed and 2 skipped in 15:57 (10:43 to 11:00Z,
+  beside the contest check's browser suite). mypy (17 and 17 files), ruff and format (39) are clean, the sealed
+  checkers exit 0, `sealed_add_only` is OK, and `doc_truth` is 20/20. The full browser suite started at about 11:10Z
+  (`g/browser-ea2ed27.log`).
+- **F-102. In Chromium the before-the-check spec excused the worker's own modules by path (CodeRabbit on #167 at
+  `fa374d2`, 11:24:21Z, thread PRRT_kwDOR7DHks7Gei_u, Minor; confirmed by measurement).**
+  - **The weakness.** A page that imported one of the worker's five noble modules before its check passed in
+    Chromium, since the spec excused those paths whoever fetched them. Firefox and WebKit list only the page's
+    fetches, and caught it.
+  - **The cause.** My note on S8-M-51 said that in Chromium the worker's modules "cannot be told apart" from the
+    page's. I never measured that. Cause 2's class: behaviour assumed, not measured. It led to an exemption by path,
+    cause 3's form.
+  - **Measured (2026-12-19, about 11:30 to 11:36Z), by two temporary probes deleted after the runs:**
+    - **The label.** In all three engines the page's module fetches and, in Chromium, the worker's static imports
+      carry initiatorType "script", and `worker.mjs` itself "other". So the label cannot tell them apart.
+    - **The count.** Chromium lists a page's fetch of a module the worker also imports as an entry of its own,
+      with its full transfer size, in either order:
+      - the page's `import()` before boot came first: `sha2.js` at 619 ms, the worker's at 863 ms;
+      - the page's `import()` three seconds after the worker's own fetch: the worker's at 444 ms, the page's at
+        3332 ms.
+  - **Red at `8227ac6`:** the two plants, one per order, both passed unseen in Chromium (`Received array: []`), and
+    the two older plants were caught.
+  - **Green at `255db2e`:**
+    - in Chromium each of the worker's modules is excused once, and a further fetch of it is the page's;
+    - a module that is not listed at all is reported, so a Chromium that stopped listing them fails;
+    - the spec passed 27 of 27 in three engines in 2.0 min (11:40:05 to 11:42:05Z);
+    - the missing-module report was shown firing by a temporary edit, not kept, that named `noble-hashes/hmac.js`,
+      which the worker never imports.
+  - **E-TP-48** now says to subtract the worker's imports once each, never by path. `doc_truth` is 20/20.
+  - **Pushed** at 11:43Z, after the description update at 11:43:23Z. Answered and resolved: `discussion_r4987645677`.
+- **S8-M-54. The follow-up at `9fc6506`, natively (measured 2026-12-19).** 170 passed and 2 skipped in 18:27 (11:15:51
+  to 11:35:57Z, beside G's browser suite). mypy (17 and 17 files), ruff and format (39) are clean, the sealed checkers
+  exit 0, `sealed_add_only` is OK, and `doc_truth` is 20/20.
+- **F-103. Both import guards identified a fetch by the text of its path (found 2026-12-19, about 11:45Z, by asking
+  where else F-102's cause lives; measured).**
+  - **The weakness.** `scripts/web/serve.py` decodes a request's path and drops its empty segments before it serves a
+    file (read, lines 128 to 136). So `..//vendor/x.js` and `../%76endor/x.js` fetch the file `../vendor/x.js`
+    names. The browser spec read a fetch's raw path, and the static guard decoded nothing (`posixpath.normpath`
+    already collapsed a doubled slash).
+  - **The cause.** A guard's identity of a resource differed from the server's: a description, the path's text,
+    standing in for the thing, the file served. Root A.
+  - **Red at `610d74d`:**
+    - in all three engines, two plants imported noble-curves' `utils.js` before the check, one spelled with a
+      doubled slash and one with a percent-escape. Neither was seen: the record showed only the module's own import
+      of noble-hashes' `utils.js`, which the import map spells normally;
+    - the static guard's new negative control failed with `KeyError: '%72epo/w.mjs'`: it read the escaped path as
+      one of the site's own modules. On a real page it would crash on a missing file rather than name the import.
+  - **Green at `6d52b86`:**
+    - `resolve()` percent-decodes a specifier before `normpath`;
+    - the spec decodes each segment of a fetch's path, drops the empty ones, and matches `vendor/` and `repo/` in any
+      case, since the laptop's file system serves either case;
+    - the static guard passed 13 of 13, and the spec 33 of 33 in three engines in 2.4 min (11:48:59 to 11:51:24Z).
+  - **Pushed** at 11:52Z, after the description update at 11:52:01Z. CodeRabbit's review of `255db2e`, at 11:50:34Z,
+    opened no thread.
+- **S8-M-55. G after #167's last fixes (measured 2026-12-19).**
+  - **The whole suite at `ea2ed27`:** 138 of 138 in 38.4 min (11:12:20 to 11:50:51Z), the proof page's eight tests
+    passing in each engine.
+  - **The merge, `f843c49`:**
+    - it merges `6d52b86`, with two conflicts, each resolved as the contest check's text plus G's own lines;
+    - CLAUDE.md keeps E-TP-44 to E-TP-47 and takes E-TP-48's new wording;
+    - the spec takes the contest check's text, plus the proof page in its walk and its positive control. Checked by
+      `diff` against each side.
+  - **At `f843c49`:**
+    - the before-the-check spec passed 36 of 36 in three engines in 2.6 min;
+    - the static guards passed 19;
+    - `doc_truth` is 20/20.
+  - **The proof page alone, each engine in turn, with nothing else running (11:58:25 to 11:59:22Z):**
+    - the page took 13.9 s in Chromium, 19.8 s in Firefox and 13.5 s in WebKit;
+    - the rebuild alone took 9.5 s, 12.3 s and 8.9 s.
+
+    An earlier run's WebKit figures, 37.1 s and 23.2 s, were taken while the laptop was shared. So the sharing is the
+    likely cause. That is inferred from one run of each, not isolated further.
+  - **The follow-up**, merged with `f843c49` at `a09b64d` with no conflict. Every module parses. Its whole suite
+    started at about 12:01Z (`q5/browser-a09b64d.log`).
+- **S8-M-56. The follow-up's whole suite at `a09b64d` (measured 2026-12-19).** 153 of 153 in three engines in 23.7 min
+  (12:01:02 to 12:24:44Z), the proof page's tests included (`q5/browser-a09b64d.log`).
+- **F-104. F-103's fix gave each guard a copy of another component's rules, and each copy missed spellings
+  (CodeRabbit on #167 at `6d52b86`, 12:01:05Z, two Minor threads, PRRT_kwDOR7DHks7Ge4HS and PRRT_kwDOR7DHks7Ge4HT;
+  measured).**
+  - **The weakness.**
+    - The static guard read `./../vendor//../z.js` from `page/a.mjs` as the site's own `z.js`. `posixpath.normpath`
+      drops the empty segment before `..` removes it; the browser keeps it, and requests `vendor/z.js`.
+    - The browser spec decoded each segment after splitting, so an encoded slash (`../%2fvendor/...`) and an
+      encoded `..` (`./..%2fvendor/...`) reached `vendor/` unseen.
+  - **The cause, proven by measurement (2026-12-19, about 12:15Z).** The test server on the laptop serves
+    `vendor/x.js` for ten spellings of its path: an encoded slash, an encoded `..`, a doubled slash, capitals in the
+    path and in the site, an encoded backslash (`%5c`), a trailing dot, a trailing space, and `..` through the site.
+    Node's WHATWG URL parser rewrites some spellings (a backslash, a tab, `%2e%2e`) and keeps others as written (`%2f`,
+    `%76`, capitals, a trailing dot, empty segments) (`q4/f104/urls.mjs`, `served.py`). A guard's copy of these rules
+    missed two spellings at F-103 and three more here, and measurement found three that no review named. So the
+    weakness is the copy, not any one rule. Root A again: a description of the thing (the path's text, read by
+    copied rules) standing in for the thing (the file served).
+  - **Diagnosis corrected on the way.** The encoded-`..` plant was first spelled `..%2fvendor/...`. Every engine
+    refused it ("Failed to resolve module specifier"): a module specifier is relative only when it starts with `/`,
+    `./` or `../`, so `..%2f` is a bare name. The static guard had decoded before testing that, and read it as
+    `vendor/x.js`. The plant now starts with `./`.
+  - **Red, at `11bffc3`, `42a5297` and `de955a9`:**
+    - the encoded slash, missed in all three engines (`q4/red-f104.log`); the encoded `..`, missed in all three
+      (`q4/red-f104b.log`);
+    - the static guard on eleven spellings: it passed `./../vendor//../z.js`, read `..%2fvendor/z.js` as vendor,
+      and failed the encoded backslash, the backslash, capitals and the trailing dot and space only by accident, as a
+      `KeyError` for an own file that does not exist;
+    - the server tests: no `served_file`, and no `POST /served`.
+  - **Removed at the design level, at `8d96dca`:**
+    - `scripts/web/serve.py` has one mapping, `served_file`, which the site handler serves by. The control port
+      answers from it which file each request reached (`POST /served`);
+    - the browser spec asks it about every fetch the page recorded, and holds no reading of a path of its own;
+    - the static guard, which cannot ask a server, reads only plainly spelled paths and refuses every other
+      spelling, F-103's included. It also refuses a path from the host's root, which the deployed host and the test
+      server read differently;
+    - CLAUDE.md E-TP-49: ask the server, never copy its rules.
+  - **Green:** the static guard 18 of 18, the server tests 6 passed and 1 skipped, and the before-the-check spec 39
+    of 39 in three engines in 2.5 min (12:28:23 to 12:30:54Z, `q4/green-f104.log`).
+  - **A departure from the review's wording, stated in the reply.** It asked for `..//vendor/z.js` to be read as
+    `vendor/z.js`. It is refused: reading it means copying a host's rules, and the deployed host's are not measured.
+  - **Where else the cause could live (read, 2026-12-19).**
+    - The worker's fetch guard keys its allowlist by the browser's own parse of each URL, `new URL(...).href`, on both
+      sides (`web/engine/worker.mjs:33-43`). It holds no copy, and a fetch spelled any other way is refused as "not
+      in the manifest".
+    - `scripts/web/verify_served.py` joins only the manifest's own paths, which `assemble` writes.
+    - `tests/web/test_groups.py` and `scripts/web/assemble.py` read no request paths.
+
+    So the two guards were the only copies.
+- **F-105. Three page elements change what a page runs, and the static guard read none of them (found 2026-12-19,
+  about 12:20Z, by asking where else F-104's cause lives).**
+  - A classic script runs while the page is parsed, before any module, and may `import()`. The guard returned no
+    foreign module for an inline classic script, or for one of the site's own.
+  - A base element moves every relative URL of the page.
+  - An import map may map a path as well as a bare name, so a page's own `./b.mjs` could fetch `vendor/z.js`.
+  - **Red at `de955a9`:** each passed the guard. **Refused at `8d96dca`.** The site has none of them (read: every
+    page's script elements). The contest page's import map maps two bare prefixes, which is read.
+  - **The browser spec's rule catches each, measured (2026-12-19, 12:49 to 12:50Z).** A temporary probe, deleted
+    after the run and never committed, planted each on the contest page on the server with the CSP off; the CSP
+    would block each planted inline script before any fetch. In all three engines, each made the page fetch
+    `vendor/noble-curves/utils.js` before the worker started, and the spec's rule, with the server's mapping, listed
+    it: 9 of 9 (`q4/f105/probe.log`, `zz-probe-f105.spec.mjs`).
+- **S8-M-57. The contest check at `8d96dca` and `9fdb763` (measured 2026-12-19).**
+  - The before-the-check spec: 39 of 39 in three engines in 2.5 min (12:28:23 to 12:30:54Z).
+  - Native at `8d96dca`: 154 passed and 2 skipped in 7:37 (from 12:31:25Z). `mypy --strict` is clean on 17 code files
+    and 16 test files, and ruff and format on 36 files. The four sealed checkers and `sealed_add_only` pass, and
+    `doc_truth` is 20/20 (`q4/native-8d96dca.log`).
+  - `9fdb763` corrects three comments that overstated which earlier copy read which spelling wrongly; it changes no
+    code. Its two test files passed again: 24, with 1 skipped.
+  - Description v6 at 12:42:18Z, pushed at 12:42:21Z. Both threads were answered and resolved:
+    `discussion_r4987889584` (A, with the departure from the review's wording stated) and `discussion_r4987889742` (B).
+- **S8-M-58. G and the follow-up after F-104 and F-105 (measured 2026-12-19).**
+  - G merged `8d96dca` at `ef7117c` with no conflict, and `9fdb763` at `4e31f77`. Every module parses. Its static
+    guards, group tests and server tests passed 30, with 1 skipped. Its before-the-check spec passed 42 of 42 in three
+    engines in 3.0 min (12:35:58 to 12:39:02Z), with the proof page and its positive control. The proof page's import
+    map maps bare names only, so the plain-spelling guard reads it.
+  - The follow-up merged G at `4f13ed4` and `d60ec69`, with no conflict. Its static tests passed 32, with 1 skipped,
+    and its before-the-check spec 42 of 42 in 2.7 min (12:44:03 to 12:46:54Z): Play and Budget, each booting a group
+    of its own, fetch nothing from `vendor/` or `repo/` before the check.
+- **S8-M-59. G's native checks at `4e31f77` (measured 2026-12-19).** 176 passed and 2 skipped in 6:56 (from
+  12:42:50Z). `mypy --strict` is clean on 19 code files and 17 test files, and ruff and format on 39 files. The four
+  sealed checkers and `sealed_add_only` pass, and `doc_truth` is 20/20 (`g/native-4e31f77.log`).
+- **CodeRabbit's review of `9fdb763` (2026-12-19, 12:54Z; review 6423690109).** Three items, outside threads.
+  In the resolved thread on F-104, it also retracted its instruction to accept empty path segments: "Refusing them
+  also prevents the reported bypass" (4987950471, 12:58Z).
+- **F-106. The import guard read a page short, and passed (reported Minor; confirmed and widened).**
+  - **The weakness (measured 2026-12-19).** The positive control's module script was never closed, and
+    `html.parser` reports a script element only at its end tag. So the control passed without reading its module:
+    `read == []` where `page/a.mjs` was expected (red at `e0b4fa7`).
+  - **The cause: the guard trusted `html.parser`'s reading, and where it differs from a browser's, read less with
+    no warning.** The served pages were held to a count of their `<script`, but fixtures were not. Each difference was measured in
+    Chromium 160, Firefox 162 and WebKit 27.2, against CPython 3.11.15:
+    - a script element never closed: each browser's document holds it; `html.parser` reports none;
+    - a script that holds `<!--<script>`: each browser reads its text past the first `</script>` to the next (the
+      HTML tokenizer's escaped states). `html.parser` stops at the first, so the text it never reads can hold a
+      static import. `node --check` parses that whole text as a module, so a browser would fetch the import;
+    - a script element in a comment: neither reads one, but its `<script` is counted.
+  - **What it read correctly, measured the same way:** of 47 attribute sets (types, languages, case, whitespace,
+    parameters, duplicates), every one a browser runs, the guard reads as classic or module, never as data. Where
+    they differ, the guard reads more (a no-break space stripped, `" module "` read as a module where Chromium and
+    WebKit run nothing), which is safe.
+  - **The fix, design level (`2c7cb2f`).** `page_scripts` refuses a page unless each `<script` in its text is a
+    whole script element. Every reading is held to it, fixtures included, and the served pages' count is that refusal.
+    With the fix alone, the unclosed control was refused by the guard itself ("2 '<script' and 1 whole script
+    elements"). Closed, it reads `page/a.mjs`.
+  - **Green:** the guard's tests 21 of 21; `test_serve_and_verify` 6 passed and 1 skipped; ruff, format and mypy
+    clean (scripts in the session scratchpad, `q6/parse.mjs`, `q6/types.mjs`, `q6/types.py`).
+- **S8-M-60. F-107's red, in three engines (measured 2026-12-19).**
+  - Against the spec before the fix, at `d955af2` (13:20:16 to 13:27:14Z, beside G's browser suite): 20 of 21 failed.
+    Each failure was the missing expectation, with the check passed: `Received array: []` for every plant except two
+    in Chromium, which listed only other fetches (`q6/red-record.log`).
+  - The in-flight plant held by Playwright's route ten seconds, at `9f71aaf` (13:28:24 to 13:30:01Z): Chromium and
+    WebKit failed; Firefox passed again (`q6/red-inflight.log`).
+  - A probe (15:24 to 15:25:47Z, a spec file deleted after the run, never committed), measured in milliseconds after
+    the test started:
+
+    | Engine | Check's mark | Held fetch's start in the record | `page.goto` returned | Record read |
+    |---|---|---|---|---|
+    | Chromium | 15,415 | not listed (in flight) | 3,343 | 15,483 |
+    | Firefox | 21,122 | 6,407 (before the mark) | 31,231 | 31,282 |
+    | WebKit | 12,301 | 22,324 (the release) | 22,354 | 22,466 |
+
+  - The server's hold, red then green, at `8ded26d` and `58a33f6`: `test_serve_and_verify` failed on the hold (the held
+    request came back in 0.03 s; `hold_seconds` missing), then passed 15, with 1 skipped. ruff, format and
+    `mypy --strict` are clean.
+  - The in-flight plant held by the server, at `3039041` (15:31 to 15:33:00Z): failed in all three engines,
+    `Received array: []` in each (`q6/red-inflight2.log`).
+  - The in-flight plant re-planted at the load event and held thirty seconds, at `1f5c031` (16:02:20 to 16:03:28Z):
+    failed in all three engines, `Received array: []` in each, on the rule's own expectation
+    (`q6/red-inflight3.log`).
+- **State at the resume (2026-12-19, about 15:23Z; the desktop app had restarted).**
+  - **#167:** pushed head `9fdb763`, its six threads resolved. Local, not pushed: `e0b4fa7` and `2c7cb2f` (F-106),
+    and F-107's red commits `43c5989`, `d955af2` and `9f71aaf`.
+  - **F-107's red runs** had finished before the restart (S8-M-60).
+  - **G's full browser suite** at `4e31f77` was cut short by the restart, and is run again later (S8-M-61).
+  - **The follow-up** at `d60ec69` and **the record** at `9b0c653`, unchanged.
+  - No server was left listening on ports 8900 to 8999 (measured).
+- **S8-M-61. G's full browser suite at `4e31f77`, cut short (measured 2026-12-19).** It ran from 12:54:28Z until the
+  desktop app restarted, at about 13:43Z (the log's last write). 138 passed: Chromium 52 of 52, Firefox 52 of 52, and
+  WebKit 34. Two failed at the restart, each in 0 ms: Play's spec could not
+  start `git rev-parse HEAD`, and the proof spec's worker process exited with code 3221225794 (0xC0000142, a process
+  that could not start). WebKit's 16 other Play and proof tests did not run. G's suite is run again after it merges #167's final head (`g/browser-4e31f77.log`).
+- **A false claim, caught before the push (2026-12-19, about 15:40Z).** A commit's message said `mypy --strict` was
+  clean on the strengthened hold test while mypy had reported an error: `in` on the counter's `dict[str, object]`
+  value. My command chained the checks through `| tail -1`, whose exit code hid mypy's. The commit was local; it was
+  amended with the fix (`36545eb` became `10ecc19`), and each check was then read by its own exit code. The
+  native-check script redirects rather than pipes, so its exit codes, and every result it gave, stand (read).
+- **S8-M-62. The first run of F-107's fix: 58 of 60 (measured 2026-12-19, 15:35:49 to 15:51:28Z, 15.6 min).** The
+  fixed spec (blob `12c6441`, never committed) against sites built at `3039041`, in three engines. Two failed:
+  - **Chromium, the shared-worker plant, after 4.2 min:** the wait for open requests timed out on
+    `engine/worker.mjs`, the shared worker's script. Playwright reported it on the page and never reported it
+    finished (S8-M-63). The page had a gap already, and should not have been waited for.
+  - **WebKit, the in-flight plant, after 24.0 s:** the wait held for the fetch, and WebKit's record then dated it
+    after the check. The plant made its fetch in the check's own task, which is after the check in every engine
+    (S8-M-63, F-107's note). The plant was at fault, not the rule.
+  - Everything else passed, including Firefox's shared worker (12.5 s), and the in-flight plant in Chromium
+    (20.5 s) and Firefox (23.2 s), each waiting out the ten-second hold (`q6/green-record.log`).
+- **S8-M-63. What Playwright reports, and when each engine dates a held fetch (measured 2026-12-19, 15:54:03 to
+  16:01:38Z, two probe files deleted after the run, never committed; `q6/probe/probe-bc.log`).** On the contest page:
+  - **Requests reported on the page.** With no plant, 125 in each engine, every one under the main frame, the
+    dedicated worker's 95 fetches included. So a request's frame cannot tell the page's own from its worker's.
+  - **A shared worker's script.** Chromium reports it on the page and never reports it finished (still open 12 s
+    after the check). Firefox does not report it. WebKit reports it, and it finishes. A second dedicated worker's
+    requests and a frame's are reported and finish in all three.
+  - **A held fetch's start in the record, against the check's mark:**
+
+    | Engine | Made in the mark's own task | Made at the load event |
+    |---|---|---|
+    | Chromium | 5 ms before | 9,498 ms before |
+    | Firefox | 5 ms before | 9,874 ms before |
+    | WebKit | 60 ms after | 8,860 ms before |
+
+    Made at load, the fetch was open when the check was seen in all three engines.
+- **F-107. The browser spec read the page's record as complete, and it is not (reported Minor, "unverified";
+  confirmed and widened).**
+  - **The weakness.** The spec read the page's record of fetches as soon as the check was seen. A browser lists a
+    fetch only once it has finished, so a fetch the page started before the check, still in flight, was not yet
+    listed, and passed.
+  - **The cause: the rule trusted a record whose completeness nothing checked.** The same cause lets a fetch pass
+    whenever the page's record leaves it out. There are six more ways, each planted: the page clears its entries;
+    the page fills its record first; a second worker; a shared worker; a service worker; a frame. The site's CSP
+    allows each (`worker-src 'self'`; a srcdoc frame inherits `script-src 'self'`).
+  - **The red (S8-M-60).** Each page's check passed, and the spec's list lacked the plant's own fetch or gap:
+    - the entry the page cleared: missed in all three engines;
+    - the fetch after the page filled its record: missed in all three. Chromium flagged only the worker's own
+      entries, which were dropped too;
+    - a second worker: missed in Firefox and WebKit. Chromium listed that worker's static imports (E-TP-48);
+    - a frame, a shared worker and a service worker: missed in all three;
+    - the fetch still in flight: missed in all three, both as first planted (`3039041`) and as re-planted at the
+      load event, about nine seconds before the check (`1f5c031`, 16:02:20 to 16:03:28Z).
+  - **A diagnosis that was wrong.** The in-flight plant was first held by Playwright's route (`43c5989`), and
+    Firefox's old spec caught it. I said the spec had read the record late while the page was busy, and held the
+    response ten seconds instead of one (`9f71aaf`). Firefox caught it again, so that was wrong. A probe measured
+    the cause (15:24Z, deleted after): Firefox's and WebKit's `page.goto` returned only after the held fetch
+    finished, because a fetch started before the load event delays it, and WebKit's record gave its start as its
+    release by Playwright, after the check. So that plant tested the browsers' load events, not the record. The
+    test server now holds a response when a plant asks (`?hold=S`, at most 30 seconds; `8ded26d` red,
+    `58a33f6`), and the browser's own record says when it started.
+  - **A plant whose premise was wrong.** The next plant (`3039041`) made its fetch five milliseconds before the
+    check's mark, in the mark's own task. It was red in all three engines, and with the fix applied WebKit's record
+    dated the fetch after the mark (S8-M-62): 60 ms after, measured by a probe (S8-M-63). Not a hole in the rule: the page sets the mark in
+    `boot().then(...)`, once the worker has answered (`web/engine/client.mjs`, read), so a fetch made in that task is
+    made after the check passed, in every engine. Chromium and Firefox flagged it only because the plant's 5 ms wait
+    put its start before the mark. The plant now starts its fetch at the load event, seconds before the check, holds
+    it thirty seconds, and asserts that it was open when the check was seen (`1f5c031`).
+  - **A first fix that waited on what Playwright cannot see finish.** The fix first waited, on every page, for each
+    request open at the check. On Chromium's shared-worker plant it timed out after four minutes (S8-M-62):
+    Playwright reports a shared worker's script on the page and never reports it finished. Firefox does not report
+    it, and WebKit reports it finished (S8-M-63). The same probe showed that a request's frame cannot tell the
+    page's own from its worker's: Playwright files all 95 of the worker's fetches under the main frame. So the wait
+    is now for a page with no gap, whose record can be complete. A page with a gap fails on the gap, and needs no
+    wait.
+  - **The fix, design level (`09ca436`).** What the record cannot list is a failure, and the record is made
+    complete before it is read:
+    - an init script, run before the page's code, notes a record that fills up or is cleared, and each worker
+      started, of any kind; a frame is seen from outside, by Playwright;
+    - each gap is reported beside the rule's own findings, so every page's walk fails on one;
+    - on a page with no gap, each request still open when the check is seen is waited for (Playwright's own request
+      events, from before the page loads).
+  - **The green (S8-M-64):** 60 of 60 in three engines in 11.8 min (16:04:10 to 16:16:05Z): every page with no gap, and each plant caught. The in-flight plant's fetch was open at the check and waited for in each engine (31.7, 31.5 and 32.5 s).
+  - **What stays open.**
+    - The wait covers each request Playwright has heard of when the check is seen. A fetch made in the last
+      moments before the check, still in flight, might not yet be reported then; this boundary is not measured.
+      The plant's fetch starts seconds earlier.
+    - A worker that a worker starts is not seen by the page's init script; the engine's worker starts none (read).
+    - Playwright blocks service-worker registration in these tests (`serviceWorkers: 'block'`), so that plant shows
+      the attempt caught, not a service worker's fetch.
+    - The init script guards the page's own code as written: code that calls the prototype's method, or removes the
+      listener, would pass. It guards against the site's mistakes, not a page built to evade its test (F-72).
+- **S8-M-64. F-107's green, in three engines (measured 2026-12-19).** The fixed spec (blob `17a311b`, committed
+  unchanged as `09ca436`) against sites built at `3039041`: `web/tests/before-the-check.spec.mjs` passed
+  **60 of 60** in 11.8 min (16:04:10 to 16:16:05Z): the walk; the four pages, each with no gap; and all fifteen
+  plants, each caught, the seven new ones by their own gap or fetch. The in-flight plant's fetch was open when the
+  check was seen in each engine, and was waited for (31.7, 31.5 and 32.5 s) (`q6/green-record2.log`).
+- **S8-M-65. #167's native checks at `09ca436` (measured 2026-12-19).** `tests/web`, `tests/contest` and the
+  exactness guard: 166 passed and 2 skipped in 14:19 (16:16:41 to 16:33:24Z; 7:37 at `8d96dca`, the difference
+  not explained). `mypy --strict` is clean on 17 code files and 16 test files, and ruff and format on 36 files.
+  The four sealed checkers and `sealed_add_only` pass, and `doc_truth` is 20/20 (`q6/native-09ca436.log`).
+- **A project rule I broke, caught by CI (2026-12-19, 16:34Z).** At `09ca436` the hooks job failed (run 50511791503):
+  `jitter-enforcement` (ADR-016) found the test server's hold, a fixed-delay `time.sleep` without
+  `# not-a-retry: <reason>`. The rule is right, and the marker was added (`b9b3e32`; the hook fails on the old file,
+  exit 1, and passes on the new, exit 0). My native checks never ran the hooks job's step, which runs over the whole
+  tree every hook that no other job mirrors. A local mirror of that step (`close/hooks_job.py`) now runs in them: at
+  `b9b3e32` all four such hooks pass, and on `09ca436`'s `serve.py` the jitter hook fails as CI's did.
+- **CodeRabbit's review of `b9b3e32` (2026-12-19, 16:48Z; review 6424963394).** One inline item (Minor, F-109) and
+  one architecture item (Trivial, F-108).
+- **F-108. A third-party file and its manifest entry, changed together, pass under the same commit id (reported
+  Trivial for one symptom; widened and measured 2026-12-19).**
+  - **The report.** The contest page's sweep of the noble modules picks the served manifest's `vendor` keys by a raw
+    prefix, and the fetch guard allows each key's normalised URL. So a served key such as
+    `vendor/noble-x/../../../y` makes the worker request a same-origin URL outside the third-party files. The CSP and
+    the GET-only guard bound it. Read: true.
+  - **Widened.** Nothing in the page checks the manifest's `vendor` section:
+    - `verify` checks the repository files against the commit;
+    - the worker takes every third-party path and its SRI hash from the served manifest;
+    - the lock that pins them (`web/vendor.lock.json`) is not served (`NOT_SERVED`), so no page can read it.
+
+    The worker's header says the browser "refuses altered bytes". It refuses bytes that differ from the served
+    manifest, not from the commit.
+  - **Measured 2026-12-19** (a scratchpad probe, Chromium 160, a site built at `3039041`). The NumPy wheel was
+    repacked with an archive comment: a valid wheel, with other bytes. Its manifest entry's SHA-256, size and SRI
+    hash were changed to match. The parity page said "Every file matched", ran NumPy 2.4.6, and showed commit
+    `3039041`, as the clean site did.
+    - A repository file changed with its manifest entry changes the commit id the page shows. A third-party file
+      does not, and those files are the code that computes every number (F-77).
+  - **Inside F-72?** A host that rewrites the page's code can fake everything, and `verify_served` checks third-party
+    files from outside. But `provenance.mjs`'s own header says that a host rewriting a file and the manifest together
+    makes the page compute a different commit id. For third-party files, a change to data alone suffices: no code
+    changes.
+  - **The fix, in its own pull request after G and the follow-up:**
+    - the lock becomes a checked repository file of every page;
+    - the worker takes every third-party path and SRI hash from the checked lock, and refuses a manifest whose
+      `vendor` section differs;
+    - the sweep requests the lock's noble paths.
+
+    Then a changed third-party file needs a changed lock, which changes the commit id. A plant that changes the wheel
+    and its manifest entry together must be refused in three engines.
+- **F-109. The import guard skipped a script element by a table of the types a browser runs (reported Minor; the
+  report measured false; the table removed, `f8f27f6`).**
+  - **The report.** `script_kind` matched the whole type against the HTML standard's JavaScript types, so it read
+    `text/javascript;charset=utf-8` as data and skipped it. The report said a browser compares the MIME essence and
+    runs it.
+  - **Measured 2026-12-19** (34 `type` and `language` values, in Chromium 160, Firefox 162 and WebKit 27.2). No
+    engine runs a type with parameters. My own recollection that Chromium runs `type="javascript"` was also wrong:
+    none does. The guard said "classic" for every value that runs in some engine. It disagreed only on two values
+    that no engine runs, and refused both.
+  - **What was real.** The guard was sound only through that table, which nothing held to the engines.
+  - **The fix.** The guard reads a module script and the import map, its type compared as the standard compares it,
+    and refuses every other script element, naming its type.
+    - Red at `8cb0bdd`: five plants passed with nothing refused.
+    - A new comparison test is red on the old classifier.
+    - E-TP-50 records the rule.
+    - **Corrected by the seventh review (below):** "its type compared as the standard compares it" was itself wrong.
+      `f8f27f6` stripped ASCII whitespace from `module` and `importmap`, which the standard does not do, and which
+      Chromium and WebKit do not do either.
+- **CodeRabbit's review of `f8f27f6` (2026-12-19, 17:15Z; review 6425104144).** Three Minor threads on
+  `tests/web/test_page_imports.py`, each confirmed, widened, and fixed red first (F-110, and F-109 corrected). A second
+  review at 17:18Z (6425116984) had an empty body.
+- **S8-M-66. How each engine reads `module` and `importmap` (measured 2026-12-19; `q7/module-types.out`).**
+  Chromium 160 and WebKit 27.2 do not run `type=" module "`, `"\tmodule\n"` or `"module\f"`, and do not apply
+  `" importmap "` or `"\nimportmap\t"`. Firefox 162 strips the whitespace, and runs or applies each. All three run
+  `Module` and `MODULE` and apply `ImportMap`. None reads either word after a no-break space.
+  - **The standard, checked the same day** (the built-in browser; "prepare the script element", in the page updated
+    18 December 2026):
+    - step 10 takes the type attribute's value as written;
+    - step 11 sets "classic" when the type string, or the value with leading and trailing ASCII whitespace stripped,
+      is a JavaScript MIME type essence match;
+    - steps 12 and 13 compare the type string with "module" and "importmap" by an ASCII case-insensitive match,
+      with no stripping.
+
+    So Chromium and WebKit follow the standard, and Firefox does not. A subagent's first summary of the page said
+    step 10 strips. Its verbatim re-read, and my own check, say it does not.
+- **S8-M-67. The grammar, probed (2026-12-19; `q7/`).** tree-sitter 0.25.2 with tree-sitter-javascript 0.25.0:
+  - reads both of the review's forms, an import after U+2028 or a no-break space, an import after a hashbang or a
+    BOM, a regular expression that holds a quote, and an `import()` in a template;
+  - flags a missing node as an error (`has_error`), so a module missing a parenthesis is refused;
+  - reads `a <!--b` as module code. But at a line's start it reads `<!--` or `-->` as an HTML-like comment (a
+    classic script's syntax), and it reads JSX. Inside either, it reads code as a comment or as text.
+  - **V8 (Node 24.11.0), the same forms as modules:** any HTML-like comment is refused ("HTML comments are not
+    allowed in modules"), on a continued line too. A continued line that looks like JSX runs as comparisons, which
+    the grammar also reads as code. So no hidden call was found. The guard refuses an HTML-like comment and JSX
+    anyway, rather than rely on that reasoning.
+  - A comment inside `import(...)` is one more node in the arguments, so the guard skips comments, and reads the
+    first argument as the path when it is a string, before any options.
+- **Downloads (S7-D-04's grant), 2026-12-19.**
+  - From PyPI, with `pip download --no-deps --only-binary=:all:`, into `q7/wheels/`:
+    - `tree_sitter-0.25.2-cp311-cp311-win_amd64.whl`, 127304 bytes, sha256 `56ac6602c7d09c2c507c55e58dc7026b8988e0475bd0002f8a386cce5e8e8adc`;
+    - `tree_sitter_javascript-0.25.0-cp310-abi3-win_amd64.whl`, 62975 bytes, sha256 `e5ed840f5bd4a3f0272e441d19429b26eedc257abe5574c8546da6b556865e3c`.
+
+    Both are MIT, typed (`py.typed`), with no runtime dependencies (read from each wheel's METADATA). They were
+    installed into the laptop's `.venv` from those files only (`--no-deps --no-index`). CI installs the same
+    versions from PyPI, pinned with upper bounds, as `web.yml` pins the job's other test dependencies.
+  - CI's kept results for the WebKit failure (run 50514828694, artifact `web-test-results-webkit`, 17977205 bytes),
+    by `gh run download`, into a new folder, `q7/ci-webkit-f8f27f6/`. They were read with `python -I`.
+- **F-110. The import guard read JavaScript with a pattern (reported Minor, two threads; widened; fixed
+  `94ee254` red, `b89d886` green, `7ab15fc` red, `2e3ee42` green).**
+  - **The reports.** `import /* c */ '../vendor/z.js';` and `import { a /* it's */ } from '../vendor/z.js';` are not
+    read. In the worker, `const p = '...'; await import(p)` is invisible.
+  - **Widened, measured.** The pattern also missed an import after U+2028 or a no-break space, read a module that does
+    not parse, and missed a literal `import ('...')` or `import/* c */('...')`.
+  - **The cause.** JavaScript's lexical grammar (comments, strings, templates, regular expressions, line terminators,
+    spaces) decides what is code, and no single pattern follows it. Each earlier fix (F-101: a statement after `;`,
+    `}` or a comment) added one more context to the pattern, and the review found the next.
+  - **The fix, for the whole class.** The guard parses each module with tree-sitter's JavaScript grammar, and reads
+    every `import`, `export ... from` and `import()` from the tree. It refuses:
+    - a module the grammar cannot parse;
+    - a module with an HTML-like comment or JSX;
+    - a path spelled with an escape;
+    - in the worker, an `import()` whose path is not a string literal.
+
+    The site's own modules all parse, and its guard results are unchanged: no page imports anything foreign before
+    the check, and the worker's unchecked list is the same three modules.
+  - **Its limit.** It is still a reading: the grammar is not any engine's parser. Where it could read text otherwise
+    than an engine, as code where an engine has a comment or the reverse, the guard refuses what it can name (an
+    HTML-like comment, JSX). For the rest, what the browser fetched before the check is measured in each engine by
+    `before-the-check.spec.mjs`.
+- **F-111. WebKit's clean parity test stalled for 18 minutes on CI (measured 2026-12-19; open).** Run 50514828694 at
+  `f8f27f6`, job 155866875083, `ubuntu-24.04`, WebKit 27.2 (`q7/webkit-f8f27f6.log`, `q7/ci-webkit-f8f27f6/`).
+  - **What it showed.** The page passed every provenance check, then stayed at "Starting Python (Pyodide)" until the
+    spec's 18-minute wait ran out.
+  - **The trace.** All 197 requests were answered 200. The last was the NumPy wheel, 3.2 s after the page opened,
+    received in 9.3 ms, and nothing was pending after it. The worker posts "Checking the kernel in memory" after
+    `loadPackage` and the file writes, and it never did. So it stalled inside `pyodide.loadPackage`, after the
+    wheel's download: while unpacking it, or loading and linking NumPy's WebAssembly libraries.
+  - **Not this branch.** `f8f27f6` changed no web code. The contest's clean test before it, and the `ulp` plant after
+    it, booted the same engine in WebKit and passed (44.7 s and 41.4 s).
+  - **How often.** In 27 runs of `web.yml` (all to 2026-12-19), this is the only such stall. The other failure, run
+    49306642787 on 2026-12-14, was the native job. Each WebKit job boots Pyodide and NumPy about ten times. No local
+    WebKit run has stalled.
+  - **Trigger, permission, cause.**
+    - The trigger is a stall inside `loadPackage` in WebKit.
+    - The permission is that no step of the boot is bounded or announced: the page waits in silence, as Play did
+      before F-96's fix.
+    - The cause is unknown. It would be settled by timing each phase of `loadPackage` in WebKit on Linux (unpack;
+      each library's compile and instantiate) over many boots, and by reading Pyodide's and WebKit's trackers for
+      such a hang.
+  - **What is done.** The red is named in #167's description. The new head reruns CI. F-96's "wait out loud" is
+    widened, in the follow-up, from Play to every page's boot.
+- **S8-M-68. #167 at `2e3ee42` (2026-12-19).**
+  - Native: `tests/web/test_page_imports.py` 29 passed. These pass, each by its own exit code: `mypy --strict` on
+    `tests/web`, ruff, ruff format, `doc_truth`, `gate_surface --check`, `workflow_shape_truth`, the four sealed
+    checkers, `sealed_add_only`, and the hooks mirror (jitter 1107 files, contract 6, KV-cache 3, colour 2).
+  - Description v11 applied, then pushed (`f8f27f6..2e3ee42`).
+  - The three threads were each answered (comments 4989119592, 4989119811, 4989120041) and resolved. The third
+    corrects, in public, my earlier claim about the standard.
+- **S8-M-69. The native checks at `2e3ee42` (2026-12-19, 17:46 to 17:55Z, exit 0).** pytest: 174 passed, 2 skipped.
+  `mypy --strict` passed on 17 and on 16 source files. ruff, ruff format, the four sealed checkers, `sealed_add_only`
+  and `doc_truth` (56 PASS, 0 FAIL, 12 SKIP; 20/20 doc claims) all passed. The hooks mirror passed: jitter 1107 files,
+  contract 6, KV-cache 3, colour 2. CI at `2e3ee42`: 31 passed, 0 failed, 5 skipped, WebKit included (read through
+  the app at 18:05Z).
+- **F-112. The worker's inventory left unread any own module reached by `import()` (CodeRabbit's review of `2e3ee42`,
+  2026-12-19 17:55Z, Minor; fixed).**
+  - **What.** `worker_runs_unchecked` took the static closure from the worker. Then it read each own module's
+    `import()` targets, but kept only the foreign ones. So an own module reached by `import()` was never opened: what
+    it imported ran unnamed, and a computed `import()` inside it was never refused.
+  - **Red, `8352abc`.** Two plants:
+    - The worker imports `./extra.mjs` by `import()`. That module imports noble's `hmac.js`, reaches `./deeper.mjs` by
+      `import()` (which re-exports the beacon verifier), and imports the worker back. The guard returned `set()`
+      where two modules run.
+    - A computed `import()` inside `./extra.mjs` was not refused.
+  - **Fix, `8ee9c11` (class).** One reading. `static_closure(..., dynamic=True)` follows static imports, and
+    `import()` with a literal path, from every own module it reaches by either kind. It refuses a computed `import()`
+    in each and stops at a foreign module. Each own module is read once, so a cycle ends. The second reading,
+    `dynamic_imports`, is removed.
+  - **Results.** The guard's 31 tests pass. ruff, ruff format and `mypy --strict` exit 0. The thread was answered
+    (comment 4991444962) and resolved.
+  - **No live instance.** The worker's only `import()` is Pyodide's (`worker.mjs`, line 82).
+  - **Cause 3's class.** A reading that follows some edges and not others; F-110 was its first instance.
+  - **Where else.** The kernel guard does not have it. `imported_but_unscanned` requires the target of every edge,
+    static or by name, to be scanned, and reports a target that literals do not settle (read,
+    `tests/kernel/test_exactness_closure.py`, lines 627 to 660). The pages' check reads only static imports by design:
+    only those run before the check, and `before-the-check.spec.mjs` measures the rest in three engines.
+- **S8-M-70. The follow-up's red and green for F-111's permission (2026-12-19, `s8-sturdy`).**
+  - **The plant.** `stall` (in `scripts/web/assemble.py`, `PLANTS`) makes the served worker await a promise that
+    never settles, in place of `loadPyodide`. It is the step where WebKit stalled on CI, and no error is raised.
+  - **The spec.** `web/tests/waiting.spec.mjs` opens every page of the site on the stall site at once. The pages are
+    the site's own folders, so a new page is held to the spec without being listed.
+  - **Red, `4acf01b`, Chromium.** All five pages showed "Starting Python (Pyodide)", and none set
+    `data-waiting="long"` or said it was waiting within 45 s: 10 of 10 fields failed.
+  - **Green, `6d273e5`.** The engine client times every wait. While a call is pending, 20 s with no word from the
+    worker sets `data-waiting="long"` and reports, through `onWaiting`, the last step the worker named. The default
+    report is the page's status line. Play reports a wait for a game's answer where the game is played, in F-96's
+    words. Its own timer is gone.
+  - **Results.** `waiting.spec.mjs`: 6 of 6 passed in three engines (1.3 min). `play.spec.mjs`: 33 of 33 passed in
+    three engines (5.0 min), F-96's test included.
+- **F-113. My first fix for F-111 would have told visitors to reload working pages (found 2026-12-20 by reading,
+  before measuring; in the follow-up, unmerged).**
+  - **What.** The client at `6d273e5` gives every call one patience, 20 s. But the long calls (parity, the budget,
+    the contest's reveal, the map's rebuild) are each one Python call that posts nothing until it ends
+    (`worker.mjs`, lines 124 to 160). A healthy run can be silent for longer than 20 s. The page would then say "If
+    nothing changes, reload the page", and reloading throws away minutes of work.
+  - **A second flaw, the same cause.** The waiting text names the last step the worker posted. During a long call,
+    that is still the boot's "Checking the kernel in memory", not what the page is doing.
+  - **The cause.** What a call does, and how long it may be silent, is known to the page and the worker, not to the
+    client that times it. The probe (S8-M-71) measures it.
+- **S8-D-11. Each call's patience (2026-12-20; my choice, fixed before the measurement).**
+  - **The rule.** A call's patience is the longer of 20 s and 10 times its longest healthy silence. That silence is
+    measured on this laptop, in the slowest of Chromium, Firefox and WebKit.
+  - **Why 10 is reasoned, not measured.** The slowest device that matters, a phone, was not measured (S8-D-04).
+    CI's WebKit and a phone are plausibly 2 to 8 times slower than the laptop.
+  - **The step.** Each long call names its own step, so the waiting text names what the engine was doing.
+  - **What it leaves for session 9.** Progress inside each long computation would make every silence short, and show
+    a visitor how far the work has gone. It needs a progress callback through four Python modules and their tests,
+    so it goes to session 9, which owns the phone.
+- **S8-M-71. Each call's longest healthy silence, measured (2026-12-20, from 05:13Z; `s8-sturdy` at `6d273e5`, the
+  client with one 20 s patience).**
+  - **How.** An uncommitted probe spec, `web/tests/zz-probe-silence.spec.mjs`, kept in the scratchpad as
+    `q5/zz-probe-silence.spec.mjs`. It wraps the page's `Worker.postMessage` and `onmessage` from before the page
+    loads, and timestamps every message both ways. It charges each silence while a call is pending to the call last
+    sent (every page's calls are sequential). It counts each time `data-waiting="long"` is set.
+  - **The flows.** It runs each page's healthy flow on the clean site, in Chromium 160, Firefox 162 and WebKit 27.2,
+    one engine at a time: Play's boot, a game started and two decisions; parity's seven checks; the budget; the
+    contest's rehearsal and all 120 days; and the proof page's rebuild.
+  - **The machine.** The laptop was on mains power, Balanced plan, Intel i5-12450HX. The operator's OneDrive and Disk
+    Cleanup were running, and the native suite took 15:06 against 8:07 the evening before. So these silences may be
+    longer than an idle laptop's, which only lengthens the patience the rule gives.
+- **F-114. The page guard accepted an `import()` run before the engine's check, and E-TP-42 said it held pages to
+  importing "after its engine's check" (CodeRabbit's review of `8ee9c11`, 2026-12-20 05:03Z, Minor; fixed).**
+  - **What.** `foreign_before_the_check` read static imports only. An `import()` of a third-party module placed before
+    the engine's boot passed it, and a computed `import()` in a page was never refused. The browser spec
+    (`before-the-check.spec.mjs`) measures a literal case in three engines; the static guard did not, so the
+    sentence in CLAUDE.md claimed more than the guard held.
+  - **Red, `878ddfb` (measured).** Seven planted forms, each a page whose order does not show the check done: an
+    `import()` before the boot; inside a function; after a boot not awaited; after a boot whose failure is caught and
+    not rethrown; after the boot of something not bound to `startEngine`; an own module imported early that imports a
+    third-party module statically; a helper module's top-level `import()`. The guard returned `set()` for each, and
+    did not refuse a computed `import()`. 8 failed; the positive control passed (vacuously).
+  - **Fix, `521fd2e` (class).** An `import()` counts as after the check only in the one form a module's own order
+    proves: a top-level statement, outside any function or class, after a top-level `await engine.boot();` (alone,
+    or in a `try` whose `catch` ends by throwing, with no `finally`), where `engine` is a top-level `const` bound to
+    `startEngine(...)`. Every other `import()` is "early" and is followed through the site's own modules, as static
+    imports are. A computed `import()` in a page is refused, so the contest page (and G's proof page) import the
+    verifier by its literal path, the same URL and import-map key. E-TP-42 now says what the guard reads, and that
+    its earlier sentence overclaimed.
+  - **Tried to break it on the real page (measured, in memory).** The contest page with its two imports moved before
+    the boot: both found. With its boot's failure swallowed: both found. As served: none.
+  - **Results.** The guard's 40 tests pass; ruff, ruff format, `mypy --strict tests/web` and `doc_truth` exit 0.
+    Pushed 2026-12-20 ~05:24Z; the thread was answered (comment 4991541361) and resolved. G merged it as `c2e4d12`
+    (its 40 tests pass there, the proof page among them).
+  - **Cause 3's class again.** A reading that follows some edges and not others, and a sentence that names more than
+    the reading holds. Its third instance after F-110 and F-112.
+- **S8-M-71, the results (measured 2026-12-20, 05:13 to 05:37Z and 05:38 to 05:40Z; `q5/silence-probe.jsonl`,
+  `q5/silence-probe-results.jsonl`; method above).** Each call's longest silence while it was pending, in seconds:
+
+  | Call | Chromium 160 | Firefox 162 | WebKit 27.2 | Slowest | S8-D-11's patience |
+  |---|---|---|---|---|---|
+  | boot (every page; always after "Starting Python (Pyodide)") | 6.528 | 8.536 | 6.686 | 8.536 | 90 s |
+  | play (new 8.909, submit 0.690, results 0.971, each the slowest engine's) | 8.909 | 6.691 | 7.967 | 8.909 | 90 s |
+  | parity (all seven checks, one call) | 261.254 | 328.253 | 188.261 | 328.253 | 55 min |
+  | budget | 15.742 | 21.349 | 17.809 | 21.349 | 4 min |
+  | contest:rehearsal | 0.233 | 0.392 | 0.239 | 0.392 | 20 s |
+  | contest:check (all 120 days) | 80.315 | 102.710 | 94.147 | 102.710 | 18 min |
+  | proofmap:head | 1.076 | 1.938 | 1.235 | 1.938 | 20 s |
+  | proofmap:map | 24.256 | 32.895 | 20.277 | 32.895 | 6 min |
+
+  - **The rule's arithmetic.** Ten times the slowest, at least 20 s, rounded up (never down) to 5 s below two minutes
+    and to whole minutes above. So parity's 3282.5 s became 55 min.
+  - **A second run, for Play's results.** The first run placed two of a game's four decisions, so it never reached
+    `results`. A whole game was played in each engine afterwards, alone on the laptop (05:38 to 05:40Z).
+  - **Conditions.** During the first run my own short work ran alongside: the page guard's tests (twice), ruff,
+    `mypy --strict tests/web` (twice), `doc_truth`, two merges and a fetch. Each lasted seconds. Any slowing it
+    caused only lengthens the patience the rule gives.
+  - **F-113, measured.** In Firefox, the first run's alarm count was valid (F-115, next). There the 20 s client said
+    "still waiting" once on each of four healthy pages: parity, the budget, the contest and the proof page. Only Play
+    was quiet. In Chromium and WebKit the count was 0, but there the watch could not see (F-115), so 0 is not
+    evidence there.
+- **F-115. The watch I wrote for F-113's guard was blind in two engines (found 2026-12-20 by the probe; in the
+  follow-up, unmerged; fixed before it was committed).**
+  - **What.** The watch, and the probe's own count, started a `MutationObserver` on `document.documentElement` from a
+    Playwright init script. Measured at 05:38Z by a third probe (`q5/zz-probe-init.spec.mjs`, uncommitted):
+    - In Chromium and WebKit, `document.documentElement` was `null` at that point (`readyState` "loading").
+      `observe(null)` threw a TypeError, so the watch never started, and a set `data-waiting` went unseen.
+    - In Firefox the root already existed ("HTML"), and the same watch saw the change.
+    - A watch on `document` itself saw it in all three.
+  - **How it showed.** Through a 261 s silence in Chromium, the first probe counted no alarm, while Firefox's rows
+    counted one on each long page.
+  - **Fix (class).** The watch observes `document` and reads each record's target. `waiting.spec.mjs` becomes its
+    positive control: on the stall site, the watch must see the alarm in every engine. So the guard is shown able to
+    fail before any result rests on it.
+  - **Cause 2's class.** Behaviour assumed, not measured: an engine's state at init time, taken as the same in all
+    three. And a guard whose failure was never shown, which the positive control now makes impossible to miss.
+- **F-116. The page guard took any `startEngine` as the engine's (CodeRabbit's reply to `521fd2e`, comment
+  4991547416, 2026-12-20 05:30Z; fixed).**
+  - **What.** F-114's fix accepted an `import()` after `await engine.boot();` where `engine` was a top-level `const`
+    bound to a call of anything named `startEngine`. A module with a `startEngine` of its own, whose `boot` checks
+    nothing, passed it.
+  - **Red, `78febe4` (measured).** Two plants: CodeRabbit's module, and one that imports its `startEngine` from
+    another own module. The guard returned `set()` for both. (The red's first commit had a line over 100 characters;
+    amended before it was pushed.)
+  - **Fix, `0d4865c`.** The module must import `startEngine`, by that name and without renaming, from
+    `engine/client.mjs`. A module that also declares the name fails before any of its code runs, so each top-level
+    use is then the client's.
+  - **Tried on the real contest page (in memory).** As served: nothing found. With a `startEngine` of its own, or the
+    client's renamed on import: both imports found.
+  - **What the guard still does not read, said in its place.** It reads a page's form, not whether its code is
+    honest. A module that replaced `engine.boot`, or the `Worker` the client builds, before the boot would pass it.
+    Those are changes to our own pages, which review sees; `before-the-check.spec.mjs` measures in each engine what
+    a page actually fetches before its check.
+  - **Results.** 42 passed; ruff, format, `mypy --strict tests/web`, `doc_truth` exit 0. Pushed with the red at
+    ~05:49Z; replied in the thread (comment 4991599881), which stays resolved.
+  - **Cause 3, its fourth instance.** A reading that takes a name for the thing it binds.
+- **F-117. The page guard took an engine a `try` declared itself for the real one (CodeRabbit's review 6428741358 of
+  `8984f8b`, comment 4991726642, 2026-12-20 06:28Z; fixed).**
+  - **What.** The guard accepted a `try` whose body held `await engine.boot();` anywhere, and compared only the
+    name. A body that declared its own `engine` first, or hoisted a function of that name and gave it a `boot`,
+    ended the `try` without the real engine booting; the import after it then ran before the check.
+  - **Measured in Node 24** (the session scratchpad's `lock/shadow/a.mjs`): the hoisted form ran past the `try` with the real engine
+    never booted.
+  - **Red, `46f6c7d`.** Two plants beside the binding cases, CodeRabbit's and the hoisted form: the guard returned
+    `set()` for both.
+  - **Fix, `1f0a677`.** A `try` counts only when `await engine.boot();` is its only statement, so it declares
+    nothing. The real pages' `try` blocks hold the boot alone. 44 passed; ruff, format, `mypy --strict tests/web`,
+    `doc_truth` exit 0. E-TP-42 and the guard's docstrings say the form exactly. Pushed ~06:33Z; replied in the
+    thread (comment 4991741551).
+  - **The same review's architecture item** was F-108, confirmed and answered on the pull request
+    (issuecomment-7881966500): fixed on its own branch, to open once #167 merges.
+  - **Cause 3, its fifth instance.** The same grain as F-116: a name taken for what it binds, here across a block's
+    scope. A review of `1f0a677` was requested at 06:35:42Z.
+- **S8-M-72. F-113's red and green, and F-115's positive control (2026-12-20, `s8-sturdy`).**
+  - **The guard.** Each page's healthy-run test watches `data-waiting` from before the page loads
+    (`web/tests/waiting-watch.mjs`) and fails if it was ever set: parity's clean test, the budget's 3-s test, the
+    contest's 120 days, the proof page's rebuild, and Play's day by keyboard.
+  - **F-115's positive control, at the 20 s client (`6d273e5`'s sites).** `waiting.spec.mjs`, now also asserting
+    that the watch saw the alarm on the stall site: 6 of 6 in three engines, 2.1 min (05:39:24 to 05:41:38Z).
+  - **Red, `c116c95`, Chromium, 05:41:38 to 05:49:16Z.** contest: failed, "a healthy run never says it is still
+    waiting (F-113)", expected 0, received 1, every other assertion passed; parity: the same. Budget, Play and
+    proof passed: in Chromium their silences stayed under 20 s on that run (the proof page's rebuild took 24 s in
+    the probe, on a busier laptop). G's native checks ran alongside.
+  - **Green, `a1ac301`.** CALLS in `engine/client.mjs`, by S8-D-11 on S8-M-71; a call with no entry is refused; a
+    silence runs from the worker's last word; each long call names its step. Checked first against a fake clock
+    (the session scratchpad's `q5/client-check2.mjs`, uncommitted): a quiet boot reported at 90 s, not 89 s; a short call sent while
+    parity runs does not shorten parity's 55 min; a word from the worker ends the report; with nothing pending,
+    nothing is timed.
+  - **The whole suite at `a1ac301`, three engines:** pending when this entry was written (2026-12-20, about 06:55Z); the next State entry gives it.
+
+#### F-108, fixed in its own pull request (2026-12-20)
+
+- **Branch `fix/vendor-from-the-lock`** (worktree `s8-lock`, local). Cut at #167's head `8984f8b`, to be moved onto
+  main once #167 merges; main `2648c8d` is an ancestor of `8984f8b`, so the trees agree.
+- **The cause, widened by asking where else it lives:** the page took three served manifest fields that no commit
+  binds: `vendor` (every third-party path and SRI hash the worker fetched by), and `anchors.kernel` and
+  `anchors.confirmatory_commit` (shown as the simulator's folder and the confirmatory run's commit). `anchors.sealed`
+  was already pinned (P7). `groups` stays the host's: F-99 requires the files a page's trust rests on. `plant` is a
+  test label and vouches for nothing.
+- **S8-M-73, red** (Chromium 160, sites at `d488d66`, 06:11:39Z): the plants `vendor-both`, `vendor-manifest`,
+  `lock-unloaded` and `anchors` each reached `done` where the tests expect `refused` (4 failed). A probe at
+  about 06:15Z:
+  - `plant-vendor-both`: done, verdict equal, commit `d488d66`, the clean commit, with the repacked wheel loaded;
+  - `plant-anchors`: done, and the page labelled "The simulator's folder (synapse_kernel)" with `908dc9fe...`,
+    which is `git rev-parse HEAD:synapse_web`, not the kernel's `d9018729...`.
+
+  Natively at `d488d66`, `test_every_page_loads_the_lock` failed (contest, parity and store lacked it), and so did
+  `test_the_page_pins_the_same_anchors_and_lock_as_the_build`.
+- **The page's logic, checked in Node** before the browser run: its mapping of the real lock equals
+  `assemble.lock_vendor_mapping`'s, 23 files. Each case was refused and named: an entry changed, an entry added,
+  the section missing, a `__proto__` key, the lock unloaded, both anchors changed, and a `__proto__` anchor.
+- **Green `d02579a`:** native `test_assemble` 15 passed, and with `test_groups` and the import guard 61; ruff,
+  format, both `mypy --strict` runs and `doc_truth` (20/20) pass, each by its own exit code. In Chromium 160, on
+  sites built at `d02579a` (06:23:31 to 06:25:41Z), 11 of 11 passed in 2.0 min: the four plants, each refused by
+  name; parity's byte, vendor and reference plants; the contest's `noble` and `noble-hashes` plants; and Play's
+  whole day by keyboard and with the CSP on.
+- **`3f20324`:** the worker's refusal said a refused URL was "not in the manifest", the rule before F-108. It now
+  names the rule it holds fetches to: neither a file of the page's group nor one the checked lock pins. The import
+  guard and the builder's tests pass (57).
+- **Still to measure:** the native suite at `3f20324`, and the whole browser suite in three engines once #167 has merged and `main` is merged in; pending when this entry was written (2026-12-20, about 06:55Z); the next State entry gives it.
 
 ## The gate (approved 2026-12-12, S8-D-00)
 
