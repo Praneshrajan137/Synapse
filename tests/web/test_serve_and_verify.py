@@ -44,7 +44,8 @@ def sites(tmp_path: Path) -> Iterator[tuple[Path, int, serve.Counter]]:
 
 @pytest.fixture
 def served_site(tmp_path: Path) -> Iterator[str]:
-    """This commit's site, built from git and served over HTTP by the test server, as a host would."""
+    """This commit's site, built from git and served over HTTP by the test server, as a host
+    would."""
     root = tmp_path / "sites"
     assemble.assemble(root / "clean")
     handler = serve.make_site_handler(root, serve.Counter(), True)

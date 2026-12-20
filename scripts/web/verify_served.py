@@ -14,14 +14,25 @@ what git (or the commit's vendor lock) says it is. ``_headers`` is not fetched (
 reads it as configuration and does not serve it): instead every page and the worker script
 must be answered with exactly the headers that file gives them, the content security policy
 among them. Any difference is printed and the exit status is 1.
+
+What a commit's site holds is decided by that commit's own rules (its page groups, its manifest,
+what it serves), and those rules change between commits, while a deployed site lags or leads the
+clone that checks it. So the command checks a site with the verifier of the commit the site names,
+read from git, never with this clone's own (F-120): :func:`check` exports that commit's
+``scripts/web`` and runs its :func:`verify` in a fresh isolated interpreter, with git run in this
+clone. A commit from before this command existed has no verifier, and is refused.
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
+import subprocess
 import sys
+import tarfile
+import tempfile
 import urllib.request
 from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import urljoin
@@ -44,6 +55,21 @@ DETERMINED: Final[tuple[str, ...]] = (
     "anchors",
 )
 
+
+#: Runs one commit's own :func:`verify`, from its exported ``scripts/web``, with git in the clone.
+#: Arguments: the export's root, the clone's root, the site's root, and a lock for tests (or "").
+_AT_COMMIT: Final[str] = """
+import json, sys
+from pathlib import Path
+
+rules, clone, base, lock = sys.argv[1:5]
+sys.path.insert(0, rules)
+from scripts.web import assemble, verify_served
+
+assemble.ROOT = Path(clone)
+problems = verify_served.verify(base, lock=json.loads(lock) if lock else None)
+print(json.dumps(problems, sort_keys=True, separators=(",", ":")))
+"""
 
 #: The served file holding the headers rules; a host reads it and does not serve it.
 HEADERS_FILE: Final[str] = "_headers"
@@ -143,11 +169,50 @@ def verify(
 
 
 def check(base: str, lock: Mapping[str, Any] | None = None) -> list[str]:
-    """Every difference between the site served at ``base`` and the commit its manifest names.
+    """Every difference between the site served at ``base`` and the commit its manifest names,
+    found by that commit's own :func:`verify` (F-120).
 
     ``lock`` is for tests, as in :func:`verify`.
     """
-    return verify(base, lock=lock)
+    base = base if base.endswith("/") else base + "/"
+    served = json.loads(get(urljoin(base, "manifest.json"))[0])
+    commit = str(served.get("commit", "")) if isinstance(served, dict) else ""
+    try:
+        assemble._git("cat-file", "-e", f"{commit}^{{commit}}")
+    except assemble.AssembleError:
+        return [
+            f"the served commit {commit} is not in this clone: fetch it, or the site is not ours"
+        ]
+    try:
+        assemble._git("cat-file", "-e", f"{commit}:scripts/web/verify_served.py")
+    except assemble.AssembleError:
+        return [f"the served commit {commit} has no scripts/web/verify_served.py to check it with"]
+    archive = assemble._git("archive", "--format=tar", commit, "scripts/web")
+    with tempfile.TemporaryDirectory(prefix="synapse-verify-") as rules:
+        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            tar.extractall(rules, filter="data")
+        done = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-c",
+                _AT_COMMIT,
+                rules,
+                str(assemble.ROOT),
+                base,
+                "" if lock is None else json.dumps(lock, sort_keys=True, separators=(",", ":")),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    if done.returncode != 0:
+        last = (done.stderr.strip().splitlines() or ["no output"])[-1]
+        return [f"commit {commit}'s own verifier did not finish: {last}"]
+    problems = json.loads(done.stdout.strip().splitlines()[-1])
+    if not isinstance(problems, list) or not all(isinstance(p, str) for p in problems):
+        return [f"commit {commit}'s own verifier gave no list of differences"]
+    return problems
 
 
 def main(argv: list[str] | None = None) -> int:
