@@ -417,6 +417,75 @@ def test_no_page_runs_a_third_party_or_repository_module_before_the_check() -> N
         )
 
 
+#: A planted page's module, the engine it starts, and the check's boot as the pages write it.
+ENGINE = "import { startEngine } from '../engine/client.mjs';\nconst engine = startEngine({});\n"
+BOOT = "try {\n  await engine.boot();\n} catch (error) {\n  fail(error);\n  throw error;\n}\n"
+LATE_PAGE = {
+    "engine/client.mjs": "export function startEngine() {}\n",
+    "page/b.mjs": "import '../vendor/y.js';\n",
+    "page/c.mjs": "await import('../vendor/z.js');\n",
+}
+
+
+def foreign_before_the_check_of(entry: str) -> set[str]:
+    """A planted page whose one module script is ``entry``."""
+    planted = {**LATE_PAGE, "page/a.mjs": entry}
+    html = '<script type="module" src="./a.mjs"></script>'
+    return foreign_before_the_check("page/index.html", html, planted.__getitem__)
+
+
+def test_an_import_after_the_engine_s_check_is_not_counted() -> None:
+    """The positive control: the form the pages use, and the bare boot."""
+    assert foreign_before_the_check_of(ENGINE + BOOT + "await import('../vendor/z.js');\n") == set()
+    assert foreign_before_the_check_of(
+        ENGINE + "await engine.boot();\nconst { z } = await import('../vendor/z.js');\n"
+    ) == set()
+
+
+@pytest.mark.parametrize(
+    ("entry", "found"),
+    [
+        (ENGINE + "await import('../vendor/z.js');\n" + BOOT, {"vendor/z.js"}),
+        (
+            ENGINE + "async function later() {\n  return import('../vendor/z.js');\n}\n" + BOOT,
+            {"vendor/z.js"},
+        ),
+        (ENGINE + "engine.boot();\nawait import('../vendor/z.js');\n", {"vendor/z.js"}),
+        (
+            ENGINE + "try {\n  await engine.boot();\n} catch (error) {\n  fail(error);\n}\n"
+            "await import('../vendor/z.js');\n",
+            {"vendor/z.js"},
+        ),
+        (
+            "const engine = other();\nawait engine.boot();\nawait import('../vendor/z.js');\n",
+            {"vendor/z.js"},
+        ),
+        (ENGINE + "await import('./b.mjs');\n" + BOOT, {"vendor/y.js"}),
+        ("import './c.mjs';\n" + ENGINE + BOOT, {"vendor/z.js"}),
+    ],
+    ids=[
+        "before-the-boot",
+        "in-a-function",
+        "boot-not-awaited",
+        "boot-failure-caught",
+        "not-the-engine",
+        "own-module-imported-early",
+        "helper-module-top-level",
+    ],
+)
+def test_an_import_the_guard_cannot_show_runs_after_the_check_is_counted(
+    entry: str, found: set[str]
+) -> None:
+    """CodeRabbit on #167: the page guard read static imports only, so an ``import()`` before the
+    engine's check passed it (the browser spec measures that case, in three engines)."""
+    assert foreign_before_the_check_of(entry) == found
+
+
+def test_a_computed_import_in_a_page_is_refused() -> None:
+    with pytest.raises(ValueError, match="computed"):
+        foreign_before_the_check_of(ENGINE + BOOT + "const p = '../vendor/z.js';\nawait import(p);\n")
+
+
 def worker_runs_unchecked(read: Callable[[str], str] = site_reader) -> set[str]:
     """The third-party and repository modules the worker imports, so runs unchecked: by static
     import, and by ``import()`` with a literal path, from every own module it reaches either way.
