@@ -165,3 +165,80 @@ def test_the_gate_reads_both_versions_of_an_allowed_edit(
     _git(repo, "add", "-A")
     _git(repo, "commit", "-q", "-m", "an edit")
     assert (_gate(repo, base) == 0) is passes
+
+
+def _gate_run(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, "-m", "scripts.audit.sealed_add_only", *args],
+        cwd=repo,
+        env={**os.environ, "PYTHONPATH": str(ROOT)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _a_rewrite_on_a_branch(repo: Path) -> str:
+    """A commit on branch ``pr`` that rewrites DEVIATIONS.md's earlier text; the checkout is left on
+    ``main``, which that commit never touched."""
+    _git(repo, "checkout", "-q", "-b", "pr")
+    (repo / "docs" / "truth" / "sealed" / "DEVIATIONS.md").write_bytes(b"# Deviations\n\n- 1. x\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "a rewrite")
+    rewrite = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "checkout", "-q", "main")
+    return rewrite
+
+
+def test_the_gate_judges_the_commit_head_names_not_the_checkout(tmp_path: Path) -> None:
+    """F-126: `seals.yml` runs on `pull_request`, so a pull request ran its own copy of this gate and
+    could move what it guards. `seals-base.yml` runs main's copy, which must judge the pull
+    request's commit as git objects, without checking it out: `--head` names that commit."""
+    repo = _repo(tmp_path)
+    base = _git(repo, "rev-parse", "HEAD")
+    rewrite = _a_rewrite_on_a_branch(repo)
+    assert _gate_run(repo, base).returncode == 0, "the checkout itself changed nothing"
+    judged = _gate_run(repo, base, "--head", rewrite)
+    assert judged.returncode == 1, judged.stdout + judged.stderr
+    assert "DEVIATIONS.md" in judged.stdout
+    assert f"judged {rewrite}" in judged.stdout
+    unchanged = _gate_run(repo, base, "--head", base)
+    assert unchanged.returncode == 0, unchanged.stdout + unchanged.stderr
+    assert f"judged {base}" in unchanged.stdout
+
+
+def test_a_push_named_by_head_that_rewrites_history_fails(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    base = _git(repo, "rev-parse", "HEAD")
+    rewrite = _a_rewrite_on_a_branch(repo)
+    assert _gate_run(repo, rewrite, "--push", "--head", base).returncode == 1
+
+
+@pytest.mark.parametrize(
+    "head",
+    ["no-such-revision", "--output=elsewhere", "-h", "HEAD:docs", "HEAD^{tree}", ""],
+    ids=["unknown", "option-shaped", "short-option", "a-tree-path", "a-tree", "empty"],
+)
+def test_a_head_that_is_not_a_commit_is_refused_by_name(tmp_path: Path, head: str) -> None:
+    repo = _repo(tmp_path)
+    base = _git(repo, "rev-parse", "HEAD")
+    refused = _gate_run(repo, base, "--head", head)
+    assert refused.returncode == 2, refused.stdout + refused.stderr
+    assert "is not a commit" in refused.stdout
+
+
+def test_an_annotated_tag_is_refused_by_its_type(tmp_path: Path) -> None:
+    """A name that peels to a commit is not one: the head must be a commit itself (F-125's lesson)."""
+    repo = _repo(tmp_path)
+    base = _git(repo, "rev-parse", "HEAD")
+    _git(repo, "tag", "-a", "-m", "a tag", "v-tag", base)
+    tag = _git(repo, "rev-parse", "v-tag")
+    refused = _gate_run(repo, base, "--head", tag)
+    assert refused.returncode == 2, refused.stdout + refused.stderr
+    assert "is not a commit" in refused.stdout
+
+
+def test_head_needs_its_value(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    base = _git(repo, "rev-parse", "HEAD")
+    assert _gate_run(repo, base, "--head").returncode == 2
