@@ -121,6 +121,7 @@ PLANTS: Final[tuple[str, ...]] = (
     "vendor-both",
     "lock-unloaded",
     "anchors",
+    "groups-outside",
     "contest-reference",
     "contest-computation",
     "contest-statistic",
@@ -134,6 +135,13 @@ PLANTS: Final[tuple[str, ...]] = (
 LOCK_PATH: Final[str] = "web/vendor.lock.json"
 #: A key the ``vendor-manifest`` plant adds to the served manifest's vendor mapping.
 PLANTED_WHEEL: Final[str] = "vendor/wheels/numpy-0.0.0-planted.whl"
+#: Paths the ``groups-outside`` plant adds to every served group. Each resolves outside ``repo/``,
+#: in one of the three spellings a URL parser normalises: "..", a backslash, a percent-encoded "..".
+OUTSIDE_REPO: Final[tuple[str, ...]] = (
+    "../planted-outside-1",
+    "..\\planted-outside-2",
+    "%2e%2e/planted-outside-3",
+)
 #: The contest rehearsal's round and its native reference (truth session 8, stage E).
 CONTEST_ROUND: Final[str] = "tests/beacon/fixtures/quicknet-round-34052212.json"
 CONTEST_REFERENCE: Final[str] = "web/contest/native.json"
@@ -479,6 +487,7 @@ def assemble(
         "vendor-both",
         "lock-unloaded",
         "anchors",
+        "groups-outside",
         "verifier",
         "noble",
         "noble-hashes",
@@ -568,6 +577,12 @@ def assemble(
         }[plant]
         for name, paths in manifest["groups"].items():
             manifest["groups"][name] = [path for path in paths if path != left_out]
+    if plant == "groups-outside":
+        # The served groups list paths that resolve outside repo/, its files and ids as built. A
+        # worker that allowed its group's paths unchecked would fetch each before any check
+        # refused it: a request outside the boundary the page promises (CodeRabbit on #169).
+        for name, paths in manifest["groups"].items():
+            manifest["groups"][name] = [*paths, *OUTSIDE_REPO]
     if plant == "anchors":
         # The served manifest's anchors changed, its files and ids as built: another loaded folder
         # named as the kernel's, and the build's own commit as the confirmatory one. A page that

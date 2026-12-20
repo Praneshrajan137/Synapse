@@ -13,6 +13,10 @@ const CLEAN = manifest('clean');
 // commit the page already checks): truth session 8, P7.
 const HEAD = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 
+// The test server's control port (playwright.config.mjs): the site's port plus one.
+const CONTROL = Number(process.env.SYNAPSE_WEB_PORT ?? 8787) + 1;
+const OUTSIDE_REPO = ['../planted-outside-1', '..\\planted-outside-2', '%2e%2e/planted-outside-3'];
+
 async function settle(page, site, query = '') {
   await page.goto(`/${site}/parity/${query}`);
   await page.waitForFunction(() => ['done', 'refused', 'error'].includes(document.body.dataset.state), null, {
@@ -91,6 +95,16 @@ test('plant "lock-unloaded": the served groups leave out the lock, so the page r
   expect(state.state).toBe('refused');
   expect(state.error).toContain('web/vendor.lock.json');
   expect(state.error).toContain('not loaded');
+  expect(await rows(page)).toEqual([]);
+});
+
+test('plant "groups-outside": the served groups list paths outside repo/, so the worker refuses them before fetching any', async ({ page }) => {
+  await fetch(`http://127.0.0.1:${CONTROL}/count`, { method: 'POST' });
+  const state = await settle(page, 'plant-groups-outside', '?checks=constants');
+  const { paths } = await (await fetch(`http://127.0.0.1:${CONTROL}/count`)).json();
+  expect(paths.filter((path) => path.includes('planted-outside'))).toEqual([]);
+  expect(state.state).toBe('refused');
+  for (const path of OUTSIDE_REPO) expect(state.error).toContain(path);
   expect(await rows(page)).toEqual([]);
 });
 
