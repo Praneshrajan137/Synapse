@@ -168,9 +168,9 @@ def verify(
     return problems
 
 
-def check(base: str, lock: Mapping[str, Any] | None = None) -> list[str]:
-    """Every difference between the site served at ``base`` and the commit its manifest names,
-    found by that commit's own :func:`verify` (F-120).
+def check(base: str, lock: Mapping[str, Any] | None = None) -> tuple[str, list[str]]:
+    """The commit the site served at ``base`` names, and every difference between the site and
+    that commit, found by that commit's own :func:`verify` (F-120).
 
     ``lock`` is for tests, as in :func:`verify`.
     """
@@ -180,13 +180,15 @@ def check(base: str, lock: Mapping[str, Any] | None = None) -> list[str]:
     try:
         assemble._git("cat-file", "-e", f"{commit}^{{commit}}")
     except assemble.AssembleError:
-        return [
+        return commit, [
             f"the served commit {commit} is not in this clone: fetch it, or the site is not ours"
         ]
     try:
         assemble._git("cat-file", "-e", f"{commit}:scripts/web/verify_served.py")
     except assemble.AssembleError:
-        return [f"the served commit {commit} has no scripts/web/verify_served.py to check it with"]
+        return commit, [
+            f"the served commit {commit} has no scripts/web/verify_served.py to check it with"
+        ]
     archive = assemble._git("archive", "--format=tar", commit, "scripts/web")
     with tempfile.TemporaryDirectory(prefix="synapse-verify-") as rules:
         with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
@@ -208,18 +210,18 @@ def check(base: str, lock: Mapping[str, Any] | None = None) -> list[str]:
         )
     if done.returncode != 0:
         last = (done.stderr.strip().splitlines() or ["no output"])[-1]
-        return [f"commit {commit}'s own verifier did not finish: {last}"]
+        return commit, [f"commit {commit}'s own verifier did not finish: {last}"]
     problems = json.loads(done.stdout.strip().splitlines()[-1])
     if not isinstance(problems, list) or not all(isinstance(p, str) for p in problems):
-        return [f"commit {commit}'s own verifier gave no list of differences"]
-    return problems
+        return commit, [f"commit {commit}'s own verifier gave no list of differences"]
+    return commit, problems
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m scripts.web.verify_served")
     parser.add_argument("url", help="the site's root, e.g. https://example.pages.dev/")
     args = parser.parse_args(argv)
-    problems = check(args.url)
+    _, problems = check(args.url)
     summary = {"url": args.url, "exact": not problems, "problems": problems}
     print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
     return 0 if not problems else 1

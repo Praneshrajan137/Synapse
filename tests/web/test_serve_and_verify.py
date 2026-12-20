@@ -42,18 +42,23 @@ def sites(tmp_path: Path) -> Iterator[tuple[Path, int, serve.Counter]]:
         server.server_close()
 
 
+#: No third-party files: the test sites are built without them.
+NO_VENDOR: dict[str, Any] = {"sources": []}
+
+
 @pytest.fixture
-def served_site(tmp_path: Path) -> Iterator[str]:
+def served_site(tmp_path: Path) -> Iterator[tuple[str, serve.Counter]]:
     """This commit's site, built from git and served over HTTP by the test server, as a host
-    would."""
+    would, with the server's count of every request it answered."""
     root = tmp_path / "sites"
     assemble.assemble(root / "clean")
-    handler = serve.make_site_handler(root, serve.Counter(), True)
+    counter = serve.Counter()
+    handler = serve.make_site_handler(root, counter, True)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        yield f"http://127.0.0.1:{server.server_address[1]}/clean/"
+        yield f"http://127.0.0.1:{server.server_address[1]}/clean/", counter
     finally:
         server.shutdown()
         server.server_close()
@@ -290,14 +295,15 @@ def test_the_outside_check_compares_the_whole_manifest(tmp_path: Path) -> None:
 
 
 def test_a_site_is_judged_by_its_own_commit_s_rules_not_by_this_clone_s(
-    served_site: str, monkeypatch: pytest.MonkeyPatch
+    served_site: tuple[str, serve.Counter], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """F-120 (CodeRabbit on #168): the rules that say what a commit's site holds change between
     commits, and a site lags the clone that checks it, or leads it. Here this process's own rules
     are changed, as a newer clone's or an older one's would be, and the honest site this commit
     built must still be exact: the check reads the served commit's own rules from git."""
-    no_vendor: dict[str, Any] = {"sources": []}
-    assert verify_served.check(served_site, no_vendor) == []
+    url, _ = served_site
+    head = assemble._git("rev-parse", "HEAD").decode().strip()
+    assert verify_served.check(url, NO_VENDOR) == (head, [])
     rules = assemble.page_groups
 
     def newer(rev: str) -> dict[str, list[str]]:
@@ -312,4 +318,75 @@ def test_a_site_is_judged_by_its_own_commit_s_rules_not_by_this_clone_s(
 
     for clone in (newer, older):
         monkeypatch.setattr(assemble, "page_groups", clone)
-        assert verify_served.check(served_site, no_vendor) == [], clone.__name__
+        assert verify_served.check(url, NO_VENDOR) == (head, []), clone.__name__
+
+
+def test_one_check_reads_the_served_manifest_once(served_site: tuple[str, serve.Counter]) -> None:
+    """The commit a manifest names chooses the verifier, so that verifier must judge that same
+    manifest. A second read could name another commit, from a deploy landing mid-check or a host
+    answering each request differently, and one commit's rules would judge another's site, which
+    is F-120 again (S8-M-83)."""
+    url, counter = served_site
+    counter.reset()
+    result = verify_served.check(url, NO_VENDOR)
+    reads = [path for path in counter.snapshot()["paths"] if str(path).endswith("manifest.json")]
+    assert len(reads) == 1, reads
+    assert result[1] == []
+
+
+#: A full object name of the right shape, which no commit has.
+NOT_A_COMMIT_HERE = "0123456789abcdef" * 2 + "01234567"
+
+
+@pytest.mark.parametrize(
+    ("named", "refusal", "git_runs"),
+    [
+        pytest.param("--remote=file:///elsewhere", "names no commit", False, id="an-option"),
+        pytest.param("HEAD", "names no commit", False, id="a-symbolic-name"),
+        pytest.param("170c423", "names no commit", False, id="an-abbreviated-name"),
+        pytest.param(7, "names no commit", False, id="not-a-string"),
+        pytest.param(NOT_A_COMMIT_HERE, "not in the history", True, id="outside-the-history"),
+    ],
+)
+def test_only_a_full_commit_of_the_checked_out_history_has_its_verifier_run(
+    named: object, refusal: str, git_runs: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The commit a served manifest names chooses which verifier runs, and a verifier is code. So
+    the name must be a full object name, which git can read as nothing else, and the commit must
+    be in the history checked out here (HEAD's), which whoever runs the check already runs. GitHub
+    serves a fork's commit to anyone who fetches it by name, so "in this clone" is not enough
+    (S8-M-83). Each is refused by name before any file of the commit is read."""
+    calls: list[tuple[str, ...]] = []
+
+    def git(*args: str, data: bytes | None = None) -> bytes:
+        calls.append(args)
+        if args[0] == "merge-base":
+            raise assemble.AssembleError("git merge-base: not an ancestor")
+        if args[0] == "archive":
+            raise AssertionError(f"the commit's files were read: git {' '.join(args)}")
+        return b""
+
+    manifest = json.dumps({"commit": named}).encode("utf-8")
+    monkeypatch.setattr(assemble, "_git", git)
+    monkeypatch.setattr(verify_served, "get", lambda url: (manifest, {}))
+    _, problems = verify_served.check("http://site.test/", NO_VENDOR)
+    assert len(problems) == 1, problems
+    assert refusal in problems[0], problems
+    assert bool(calls) is git_runs, calls
+
+
+def test_the_command_prints_the_commit_it_judged(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An old commit's site is exact for that old commit. So the command must say which commit it
+    judged, to be compared with the one expected (main, on GitHub or Software Heritage)."""
+    judged = "ab" * 20
+
+    def check(base: str, lock: object = None) -> tuple[str, list[str]]:
+        return judged, []
+
+    monkeypatch.setattr(verify_served, "check", check)
+    assert verify_served.main(["http://site.test/"]) == 0
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["commit"] == judged, printed
+    assert printed["exact"] is True, printed
