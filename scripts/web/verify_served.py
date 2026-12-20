@@ -32,12 +32,10 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import io
 import json
 import re
 import subprocess
 import sys
-import tarfile
 import tempfile
 import urllib.request
 from pathlib import Path
@@ -233,10 +231,8 @@ def check(base: str, lock: Mapping[str, Any] | None = None) -> tuple[str, list[s
         return commit, [
             f"the served commit {commit} has no scripts/web/verify_served.py to check it with"
         ]
-    archive = assemble._git("archive", "--format=tar", commit, "scripts/web")
     with tempfile.TemporaryDirectory(prefix="synapse-verify-") as rules:
-        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-            tar.extractall(rules, filter="data")
+        assemble.export_own_code(commit, Path(rules))
         manifest = Path(rules) / "served-manifest.json"
         manifest.write_bytes(read)
         done = subprocess.run(
