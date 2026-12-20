@@ -9,6 +9,13 @@ import map, which stopped the page's whole script with no refusal by name (measu
 CodeRabbit on #167). And WebKit does not enforce the map on ``import()`` (F-76), so without the
 worker's check first, a changed module would run there.
 
+So an ``import()`` counts as after the check only in the one form a module's own order proves: in
+a statement at the module's top level, outside any function or class, after a top-level statement
+that awaits the engine's boot, ``await engine.boot();``, alone or in a ``try`` whose ``catch`` ends
+by throwing, where ``engine`` is a top-level ``const`` bound to ``startEngine(...)``. Top-level
+statements run in order, and a failed boot stops the module there. Every other ``import()`` counts
+as before the check, followed through the site's own modules (CodeRabbit on #167).
+
 A worker has no import map, so the modules the worker itself imports run unchecked in every
 engine. They are the engine's own code, as the worker is: each is pinned in the lock and checked
 from outside by ``scripts.web.verify_served``. The worker's opening comment names each of them,
@@ -27,11 +34,11 @@ reached.
 What the guard refuses: whatever its reading could get wrong (F-104, F-105). A path is read only
 when plainly spelled, since the browser and each host read the other spellings by rules of their
 own, and each copy of those rules here missed some. Any other script element (a classic script
-among them), a base element and an import map that maps a path each change what a page runs in
-a way this reading does not follow, as do a module the grammar cannot parse, a module path
-spelled with an escape, and in the worker an ``import()`` whose path is computed. The guard keeps
-no table of the types a browser runs as a classic script, which could fall behind an engine: it
-refuses every type but those two, read as every engine reads them. A refusal fails the guard, as
+among them), a base element and an import map that maps a path each change what a page runs in a
+way this reading does not follow, as do a module the grammar cannot parse, a module path spelled
+with an escape, and an ``import()`` whose path is computed, in a page or in the worker. The guard
+keeps no table of the types a browser runs as a classic script, which could fall behind an engine:
+it refuses every type but those two, read as every engine reads them. A refusal fails the guard, as
 a foreign module does.
 """
 
@@ -74,6 +81,23 @@ JAVASCRIPT = Parser(Language(tree_sitter_javascript.language()))
 #: measured 2026-12-19), so a module with either is refused.
 NOT_MODULE_SYNTAX = "html_comment"
 NOT_MODULE_SYNTAX_PREFIX = "jsx_"
+#: What runs when it is called, or when a class is built, not where it is written: an ``import()``
+#: inside one runs at a time this guard cannot read (CodeRabbit on #167).
+CALLED_LATER = frozenset(
+    {
+        "arrow_function",
+        "class",
+        "class_body",
+        "class_declaration",
+        "class_static_block",
+        "field_definition",
+        "function_declaration",
+        "function_expression",
+        "generator_function",
+        "generator_function_declaration",
+        "method_definition",
+    }
+)
 #: A script element's type is read as the HTML standard reads ``module`` and ``importmap``: as
 #: written, with ASCII case ignored ("prepare the script element", steps 10, 12 and 13; checked
 #: 2026-12-19). Firefox 162 also strips whitespace around them, and Chromium 160 and WebKit 27.2
@@ -132,12 +156,14 @@ def resolve(importer: str, specifier: str) -> str:
 @dataclass(frozen=True)
 class ModuleImports:
     """A module's imports as the grammar parses them: the path of each static ``import`` and
-    ``export ... from``, the path of each ``import()`` whose path is a string literal, and how many
-    ``import()`` calls have a computed path."""
+    ``export ... from``, the path of each ``import()`` whose path is a string literal, how many
+    ``import()`` calls have a computed path, and the paths of the literal ``import()`` calls this
+    guard cannot show run after the engine's check (``early``)."""
 
     static: tuple[str, ...]
     dynamic: tuple[str, ...]
     computed: int
+    early: tuple[str, ...] = ()
 
 
 def _string_value(served: str, node: Node) -> str:
@@ -150,6 +176,93 @@ def _string_value(served: str, node: Node) -> str:
     return "".join((part.text or b"").decode("utf-8") for part in parts)
 
 
+def _named(node: Node | None) -> list[Node]:
+    """A node's named children, comments left out."""
+    return [] if node is None else [c for c in node.named_children if c.type != "comment"]
+
+
+def _engines(root: Node) -> set[str]:
+    """The names a module's top level binds, by ``const``, to ``startEngine(...)``."""
+    names: set[str] = set()
+    for statement in _named(root):
+        if statement.type != "lexical_declaration" or statement.children[0].type != "const":
+            continue
+        for declarator in _named(statement):
+            name = declarator.child_by_field_name("name")
+            value = declarator.child_by_field_name("value")
+            function = None if value is None else value.child_by_field_name("function")
+            if (
+                name is not None
+                and name.type == "identifier"
+                and value is not None
+                and value.type == "call_expression"
+                and function is not None
+                and function.text == b"startEngine"
+            ):
+                names.add((name.text or b"").decode("utf-8"))
+    return names
+
+
+def _awaits_boot(statement: Node, engines: set[str]) -> bool:
+    """Whether a statement is ``await engine.boot();``, for an engine the module's top level
+    bound."""
+    inside = _named(statement) if statement.type == "expression_statement" else []
+    if len(inside) != 1 or inside[0].type != "await_expression":
+        return False
+    awaited = _named(inside[0])
+    if len(awaited) != 1 or awaited[0].type != "call_expression":
+        return False
+    call = awaited[0]
+    function = call.child_by_field_name("function")
+    if function is None or function.type != "member_expression":
+        return False
+    owner = function.child_by_field_name("object")
+    method = function.child_by_field_name("property")
+    return (
+        owner is not None
+        and owner.type == "identifier"
+        and (owner.text or b"").decode("utf-8") in engines
+        and method is not None
+        and method.text == b"boot"
+        and not _named(call.child_by_field_name("arguments"))
+    )
+
+
+def _checked_after(root: Node) -> int | None:
+    """Where a module's own order proves its engine's check done: the end of its first top-level
+    statement that is ``await engine.boot();``, alone or in a ``try`` that holds it and whose
+    ``catch`` ends by throwing. Top-level statements run in order, and a failed boot stops the
+    module at that statement. ``None`` when no statement has either form."""
+    engines = _engines(root)
+    for statement in _named(root):
+        if _awaits_boot(statement, engines):
+            return statement.end_byte
+        if statement.type == "try_statement" and statement.child_by_field_name("finalizer") is None:
+            body = statement.child_by_field_name("body")
+            handler = statement.child_by_field_name("handler")
+            rest = _named(None if handler is None else handler.child_by_field_name("body"))
+            if (
+                any(_awaits_boot(inner, engines) for inner in _named(body))
+                and rest
+                and rest[-1].type == "throw_statement"
+            ):
+                return statement.end_byte
+    return None
+
+
+def _after_the_check(node: Node, checked_after: int | None) -> bool:
+    """Whether an ``import()`` runs after the engine's check, as its module's own order proves: in
+    a top-level statement after the boot (:func:`_checked_after`), outside any function or class."""
+    if checked_after is None:
+        return False
+    statement = node
+    while statement.parent is not None and statement.parent.type != "program":
+        statement = statement.parent
+        if statement.type in CALLED_LATER:
+            return False
+    return statement.start_byte >= checked_after
+
+
 def module_imports(served: str, text: str) -> ModuleImports:
     """Every import of the module served at ``served``. A module the grammar cannot parse is
     refused, as is one with syntax the grammar reads and a module does not have."""
@@ -157,8 +270,10 @@ def module_imports(served: str, text: str) -> ModuleImports:
     if tree.root_node.has_error:
         msg = f"{served} does not parse as JavaScript, so this guard cannot read its imports"
         raise ValueError(msg)
+    checked_after = _checked_after(tree.root_node)
     static: list[str] = []
     dynamic: list[str] = []
+    early: list[str] = []
     computed = 0
     todo = [tree.root_node]
     while todo:
@@ -181,10 +296,14 @@ def module_imports(served: str, text: str) -> ModuleImports:
                 given = [argument for argument in given if argument.type != "comment"]
                 if given and given[0].type == "string":  # a path, then any options
                     dynamic.append(_string_value(served, given[0]))
+                    if not _after_the_check(node, checked_after):
+                        early.append(dynamic[-1])
                 else:
                     computed += 1
         todo.extend(node.children)
-    return ModuleImports(static=tuple(static), dynamic=tuple(dynamic), computed=computed)
+    return ModuleImports(
+        static=tuple(static), dynamic=tuple(dynamic), computed=computed, early=tuple(early)
+    )
 
 
 def static_closure(
@@ -366,20 +485,37 @@ def served_pages() -> list[str]:
 def foreign_before_the_check(
     page: str, html: str, read: Callable[[str], str] = site_reader
 ) -> set[str]:
-    """The third-party and repository modules a page runs before its own code can start the
-    engine: its module scripts, and what they reach by static import."""
+    """The third-party and repository modules a page can run before its engine's check: its module
+    scripts, what they import statically, and what they import by ``import()`` where this guard
+    cannot show the check done (``ModuleImports.early``), followed through every own module so
+    reached. A module's static imports all run before its own code, so before its boot. An
+    ``import()`` whose path is computed is refused: this guard could tell neither what nor when it
+    runs (CodeRabbit on #167)."""
     scripts = page_scripts(page, html)
     foreign = {path for path in scripts.modules if path.startswith(FOREIGN)}
-    for entry in scripts.modules:
-        if not entry.startswith(FOREIGN):
-            foreign |= static_closure(entry, read)[1]
-    for text in scripts.inline:
-        for specifier in module_imports(page, text).static:
-            target = resolve(page, specifier)
+    found = [(page, module_imports(page, text)) for text in scripts.inline]
+    todo = [path for path in scripts.modules if not path.startswith(FOREIGN)]
+    seen: set[str] = set()
+    while found or todo:
+        if not found:
+            served = todo.pop()
+            if served not in seen:
+                seen.add(served)
+                found.append((served, module_imports(served, read(served))))
+            continue
+        served, imports = found.pop()
+        if imports.computed:
+            msg = (
+                f"{served} has an import() whose path is computed, so this guard can tell neither "
+                "what nor when it runs: import a literal path"
+            )
+            raise ValueError(msg)
+        for specifier in (*imports.static, *imports.early):
+            target = resolve(served, specifier)
             if target.startswith(FOREIGN):
                 foreign.add(target)
             else:
-                foreign |= static_closure(target, read)[1]
+                todo.append(target)
     return foreign
 
 
@@ -437,9 +573,12 @@ def foreign_before_the_check_of(entry: str) -> set[str]:
 def test_an_import_after_the_engine_s_check_is_not_counted() -> None:
     """The positive control: the form the pages use, and the bare boot."""
     assert foreign_before_the_check_of(ENGINE + BOOT + "await import('../vendor/z.js');\n") == set()
-    assert foreign_before_the_check_of(
-        ENGINE + "await engine.boot();\nconst { z } = await import('../vendor/z.js');\n"
-    ) == set()
+    assert (
+        foreign_before_the_check_of(
+            ENGINE + "await engine.boot();\nconst { z } = await import('../vendor/z.js');\n"
+        )
+        == set()
+    )
 
 
 @pytest.mark.parametrize(
@@ -483,7 +622,9 @@ def test_an_import_the_guard_cannot_show_runs_after_the_check_is_counted(
 
 def test_a_computed_import_in_a_page_is_refused() -> None:
     with pytest.raises(ValueError, match="computed"):
-        foreign_before_the_check_of(ENGINE + BOOT + "const p = '../vendor/z.js';\nawait import(p);\n")
+        foreign_before_the_check_of(
+            ENGINE + BOOT + "const p = '../vendor/z.js';\nawait import(p);\n"
+        )
 
 
 def worker_runs_unchecked(read: Callable[[str], str] = site_reader) -> set[str]:
