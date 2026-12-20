@@ -21,11 +21,11 @@ clone that checks it. So the command judges a site with the verifier of the comm
 never with this clone's own (F-120). :func:`check` reads the served manifest once, exports that
 commit's ``scripts/web`` from git, and runs its :func:`verify` on the manifest it read, in a fresh
 isolated interpreter with git run in this clone. The commit chooses which code runs, so it must be
-named in full and be in the history checked out here (HEAD's), which whoever runs the check
-already runs: GitHub serves a fork's commit to anyone who fetches it by name. A commit with no
-verifier, or with one that reads the manifest itself, is refused by name. The command prints the
-commit it judged: an old commit's site is exact for that old commit, so compare it with the
-commit you expect (main, on GitHub or Software Heritage).
+named in full, be a commit (not a tag that names one), and be in the history checked out here
+(HEAD's), which whoever runs the check already runs: GitHub serves a fork's commit to anyone who
+fetches it by name. A commit with no verifier, or with one that reads the manifest itself, is
+refused by name. The command prints the commit it judged: an old commit's site is exact for that
+old commit, so compare it with the commit you expect (main, on GitHub or Software Heritage).
 """
 
 from __future__ import annotations
@@ -210,11 +210,15 @@ def check(base: str, lock: Mapping[str, Any] | None = None) -> tuple[str, list[s
         return "", [f"the served manifest names no commit (a full object name): {named!r:.80}"]
     commit = named
     try:
-        assemble._git("cat-file", "-e", f"{commit}^{{commit}}")
+        # The object's own type: "^{commit}", the ancestry and a path in its tree all peel an
+        # annotated tag to its commit, so only this refuses a tag's name (CodeRabbit on #170).
+        kind = assemble._git("cat-file", "-t", commit).decode("ascii", errors="replace").strip()
     except assemble.AssembleError:
         return commit, [
             f"the served commit {commit} is not in this clone: pull main, or the site is not ours"
         ]
+    if kind != "commit":
+        return commit, [f"the served manifest names a {kind}, not a commit: {commit}"]
     try:
         assemble._git("merge-base", "--is-ancestor", commit, "HEAD")
     except assemble.AssembleError:

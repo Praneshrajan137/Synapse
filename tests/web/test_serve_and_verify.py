@@ -362,6 +362,8 @@ def test_only_a_full_commit_of_the_checked_out_history_has_its_verifier_run(
 
     def git(*args: str, data: bytes | None = None) -> bytes:
         calls.append(args)
+        if args[:2] == ("cat-file", "-t"):
+            return b"commit\n"
         if args[0] == "merge-base":
             raise assemble.AssembleError("git merge-base: not an ancestor")
         if args[0] == "archive":
@@ -375,6 +377,57 @@ def test_only_a_full_commit_of_the_checked_out_history_has_its_verifier_run(
     assert len(problems) == 1, problems
     assert refusal in problems[0], problems
     assert bool(calls) is git_runs, calls
+
+
+def test_a_manifest_that_is_not_json_is_refused_by_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Bytes that are not JSON are a refusal of what was served, before git runs, not a crash."""
+    calls: list[tuple[str, ...]] = []
+
+    def git(*args: str, data: bytes | None = None) -> bytes:
+        calls.append(args)
+        return b""
+
+    monkeypatch.setattr(assemble, "_git", git)
+    monkeypatch.setattr(verify_served, "get", lambda url: (b"{", {}))
+    assert verify_served.check("http://site.test/", NO_VENDOR) == (
+        "",
+        ["the served manifest.json is not JSON"],
+    )
+    assert calls == []
+
+
+def test_an_annotated_tag_is_refused_before_any_file_of_it_is_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A full name of an annotated tag passes every check that peels: ``^{commit}``, the ancestry,
+    a path in its tree. So it would have run its commit's verifier, and been printed as the commit
+    judged (CodeRabbit on #170). It is refused by its type. The tag is a real one, made in a clone
+    that shares this clone's objects, so this clone gains nothing."""
+    head = assemble._git("rev-parse", "HEAD").decode().strip()
+    clone = tmp_path / "clone"
+    assemble._git("clone", "-q", "--shared", "--no-checkout", str(assemble.ROOT), str(clone))
+    monkeypatch.setattr(assemble, "ROOT", clone)
+    assemble._git("update-ref", "HEAD", head)
+    identity = ("-c", "user.name=synapse-test", "-c", "user.email=synapse-test")
+    assemble._git(*identity, "tag", "-a", "-m", "planted", "planted-annotated-tag", head)
+    tag = assemble._git("rev-parse", "planted-annotated-tag").decode().strip()
+    assert tag != head
+    assert assemble._git("rev-parse", f"{tag}^{{commit}}").decode().strip() == head
+    real = assemble._git
+    calls: list[tuple[str, ...]] = []
+
+    def git(*args: str, data: bytes | None = None) -> bytes:
+        calls.append(args)
+        return real(*args, data=data)
+
+    manifest = json.dumps({"commit": tag}).encode("utf-8")
+    monkeypatch.setattr(assemble, "_git", git)
+    monkeypatch.setattr(verify_served, "get", lambda url: (manifest, {}))
+    assert verify_served.check("http://site.test/", NO_VENDOR) == (
+        tag,
+        [f"the served manifest names a tag, not a commit: {tag}"],
+    )
+    assert not any(call[0] in {"merge-base", "archive"} for call in calls), calls
 
 
 def test_the_command_prints_the_commit_it_judged(
