@@ -42,6 +42,22 @@ def sites(tmp_path: Path) -> Iterator[tuple[Path, int, serve.Counter]]:
         server.server_close()
 
 
+@pytest.fixture
+def served_site(tmp_path: Path) -> Iterator[str]:
+    """This commit's site, built from git and served over HTTP by the test server, as a host would."""
+    root = tmp_path / "sites"
+    assemble.assemble(root / "clean")
+    handler = serve.make_site_handler(root, serve.Counter(), True)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}/clean/"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def _status(port: int, path: str, method: str = "GET") -> tuple[int, bytes]:
     """The path is sent exactly as written: ``http.client`` does not normalise ``..``."""
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
@@ -270,3 +286,29 @@ def test_the_outside_check_compares_the_whole_manifest(tmp_path: Path) -> None:
     assert problems == [
         "engine/worker.mjs is not served with the Content-Security-Policy _headers gives"
     ]
+
+
+def test_a_site_is_judged_by_its_own_commit_s_rules_not_by_this_clone_s(
+    served_site: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F-120 (CodeRabbit on #168): the rules that say what a commit's site holds change between
+    commits, and a site lags the clone that checks it, or leads it. Here this process's own rules
+    are changed, as a newer clone's or an older one's would be, and the honest site this commit
+    built must still be exact: the check reads the served commit's own rules from git."""
+    no_vendor: dict[str, Any] = {"sources": []}
+    assert verify_served.check(served_site, no_vendor) == []
+    rules = assemble.page_groups
+
+    def newer(rev: str) -> dict[str, list[str]]:
+        """A later commit's rules: a page whose file this commit does not hold."""
+        return {**rules(rev), "later": ["synapse_web/a_page_of_a_later_commit.py"]}
+
+    def older(rev: str) -> dict[str, list[str]]:
+        """An earlier commit's rules: one page fewer."""
+        groups = rules(rev)
+        del groups[sorted(groups)[-1]]
+        return groups
+
+    for clone in (newer, older):
+        monkeypatch.setattr(assemble, "page_groups", clone)
+        assert verify_served.check(served_site, no_vendor) == [], clone.__name__

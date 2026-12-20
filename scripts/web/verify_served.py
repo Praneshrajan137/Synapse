@@ -142,11 +142,19 @@ def verify(
     return problems
 
 
+def check(base: str, lock: Mapping[str, Any] | None = None) -> list[str]:
+    """Every difference between the site served at ``base`` and the commit its manifest names.
+
+    ``lock`` is for tests, as in :func:`verify`.
+    """
+    return verify(base, lock=lock)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m scripts.web.verify_served")
     parser.add_argument("url", help="the site's root, e.g. https://example.pages.dev/")
     args = parser.parse_args(argv)
-    problems = verify(args.url)
+    problems = check(args.url)
     summary = {"url": args.url, "exact": not problems, "problems": problems}
     print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
     return 0 if not problems else 1
