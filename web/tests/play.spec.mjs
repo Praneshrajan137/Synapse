@@ -7,6 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { waitingSeen, watchWaiting } from './waiting-watch.mjs';
 
 const PORT = Number(process.env.SYNAPSE_WEB_PORT ?? 8787);
 const STRICT = { site: PORT, control: PORT + 1, foreign: PORT + 2 };
@@ -59,6 +60,7 @@ test('a whole day is played by keyboard alone, and not one request leaves after 
   // Counted from before the page loads, never reset: a request fired as the page turns ready is
   // still counted (truth session 8, P7). Every request up to ready must be a GET of a distinct
   // path with no query (nothing carries data out), and the game itself must add none.
+  await watchWaiting(page);
   await counter(STRICT.control, 'POST');
   const seen = [];
   context.on('request', (request) => seen.push(`${request.method()} ${request.url()}`));
@@ -80,6 +82,7 @@ test('a whole day is played by keyboard alone, and not one request leaves after 
   const atEnd = await counter(STRICT.control);
   expect(atEnd.paths.slice(atReady.total), JSON.stringify(atEnd.paths.slice(atReady.total))).toEqual([]);
   expect(seen.slice(seenAtReady)).toEqual([]);
+  expect(await waitingSeen(page), 'a healthy run never says it is still waiting (F-113)').toBe(0);
 });
 
 // The coin decides what the visitor sees, and nothing else does (P36): the page's draw is forced

@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { waitingSeen, watchWaiting } from './waiting-watch.mjs';
 
 const ALL = ['constants', 'bootstrap_stream', 'phi', 'golden_decisions', 'bench', 'dry_run_analysis', 'dry_run_replicates'];
 const KERNEL_TREE = 'd90187290701bb5b06cf4f920d7604dea938c3f0';
@@ -28,6 +29,7 @@ async function rows(page) {
 }
 
 test('the clean site: every check equals the native reference bit for bit, on the real commit', async ({ page }) => {
+  await watchWaiting(page);
   const state = await settle(page, 'clean');
   expect(state.error ?? '').toBe('');
   expect(state.state).toBe('done');
@@ -38,6 +40,7 @@ test('the clean site: every check equals the native reference bit for bit, on th
   expect(results.map((r) => r.check)).toEqual(ALL);
   for (const r of results) expect(r.equal, r.text).toBe('true');
   expect(state.verdict).toBe('equal');
+  expect(await waitingSeen(page), 'a healthy run never says it is still waiting (F-113)').toBe(0);
 });
 
 test('plant "byte": one served byte changed, so the page refuses and names the file', async ({ page }) => {

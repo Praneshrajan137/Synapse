@@ -3,9 +3,12 @@
 // said "Starting Python (Pyodide)" for 18 minutes. The stall plant's engine stalls at that step,
 // with no error (scripts/web/assemble.py). Every page that starts an engine must say, within the
 // patience, that it is still waiting, and name the step it waits on. The pages are the site's own
-// folders, so a new page is held to this without being listed.
+// folders, so a new page is held to this without being listed. It is also the positive control of
+// waiting-watch.mjs, the watch each healthy run uses to show it never said so (F-113): here the
+// watch must see what the page said.
 import { existsSync, readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { waitingSeen, watchWaiting } from './waiting-watch.mjs';
 
 const PAGES = readdirSync(new URL('../', import.meta.url), { withFileTypes: true })
   .filter((entry) => entry.isDirectory() && existsSync(new URL(`../${entry.name}/index.html`, import.meta.url)))
@@ -23,6 +26,7 @@ test('every page says it is still waiting when its engine stalls, and names the 
   const opened = await Promise.all(
     PAGES.map(async (name) => {
       const page = await context.newPage();
+      await watchWaiting(page);
       await page.goto(`/plant-stall/${name}/`);
       return { name, page };
     }),
@@ -36,8 +40,9 @@ test('every page says it is still waiting when its engine stalls, and names the 
           () => false,
         );
       const text = await page.evaluate(() => document.body.innerText);
-      return { name, waiting, said: text.includes(SAID), step: text.includes(STEP) };
+      const seen = (await waitingSeen(page)) > 0;
+      return { name, waiting, said: text.includes(SAID), step: text.includes(STEP), seen };
     }),
   );
-  expect(heard).toEqual(PAGES.map((name) => ({ name, waiting: true, said: true, step: true })));
+  expect(heard).toEqual(PAGES.map((name) => ({ name, waiting: true, said: true, step: true, seen: true })));
 });

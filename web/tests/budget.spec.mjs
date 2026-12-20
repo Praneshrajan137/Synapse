@@ -4,6 +4,7 @@
 // or more (PLAN 9.1 row 8). Each test starts in a fresh browser context: an empty cache.
 import { writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { waitingSeen, watchWaiting } from './waiting-watch.mjs';
 
 const LIMIT_SECONDS = 3;
 
@@ -19,6 +20,7 @@ async function measure(page) {
 }
 
 test('a simulated day takes under 3 s for both arms, cold and warm', async ({ page, browserName, browser }, testInfo) => {
+  await watchWaiting(page);
   const record = await measure(page);
   record.browser = { name: browserName, version: browser.version() };
   writeFileSync(`test-results/budget-${browserName}.json`, `${JSON.stringify(record, null, 1)}\n`);
@@ -30,4 +32,5 @@ test('a simulated day takes under 3 s for both arms, cold and warm', async ({ pa
     expect(arm.warm_day_seconds, `${name} warm`).toBeLessThan(LIMIT_SECONDS);
   }
   expect(record.scenario_digest).toBe('92c52f4ef9a0dd09');
+  expect(await waitingSeen(page), 'a healthy run never says it is still waiting (F-113)').toBe(0);
 });
