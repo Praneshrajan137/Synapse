@@ -604,6 +604,33 @@ def test_a_computed_import_in_the_worker_is_refused() -> None:
         worker_runs_unchecked(planted.__getitem__)
 
 
+def test_an_own_module_the_worker_imports_by_import_is_read() -> None:
+    """CodeRabbit on #167: an own module the worker reaches by ``import()`` was never read, so a
+    third-party module it imports ran unnamed. Read here through two such modules and a cycle."""
+    planted = {
+        WORKER: "// The engine.\nconst { x } = await import('./extra.mjs');\n",
+        "engine/extra.mjs": (
+            "import { hmac } from '../vendor/noble-hashes/hmac.js';\n"
+            "import './worker.mjs';\n"
+            "export const x = await import('./deeper.mjs');\n"
+        ),
+        "engine/deeper.mjs": "export { verify } from '../repo/scripts/beacon/confirm_core.mjs';\n",
+    }
+    assert worker_runs_unchecked(planted.__getitem__) == {
+        "vendor/noble-hashes/hmac.js",
+        "repo/scripts/beacon/confirm_core.mjs",
+    }
+
+
+def test_a_computed_import_in_an_own_module_the_worker_imports_is_refused() -> None:
+    planted = {
+        WORKER: "// The engine.\nawait import('./extra.mjs');\n",
+        "engine/extra.mjs": "const p = '../vendor/noble-hashes/hmac.js';\nawait import(p);\n",
+    }
+    with pytest.raises(ValueError, match="computed"):
+        worker_runs_unchecked(planted.__getitem__)
+
+
 #: Spellings that fetch a file from ``vendor/`` or ``repo/`` on the test server, on the Windows
 #: laptop (measured 2026-12-19, F-104): a doubled slash and a percent-escape (F-103); an empty
 #: segment that ``..`` removes, an encoded slash and an encoded ``..`` (CodeRabbit on #167); and an
