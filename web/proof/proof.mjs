@@ -29,6 +29,12 @@ function fail(state, message) {
   status(state === 'refused' ? `Refused: ${message}` : `The check could not run: ${message}`);
 }
 
+// One of this page's own checks failing: a refusal, named as the engine's refusals are. Each is
+// shown on its plant (proof-signature, proof-seed, proof-substituted; F-119).
+function refusal(message) {
+  return Object.assign(new Error(message), { refusal: true });
+}
+
 function cell(text, tag = 'td') {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -188,18 +194,18 @@ try {
   const seedsAgree = worlds.every((w) => w.round === head.round && w.replicate_0_seed === seedJs && w.bootstrap_seed === bootstrapJs);
   body.dataset.verified = String(verified);
   body.dataset.seeds = seedsAgree ? 'agree' : 'disagree';
-  if (!verified) throw new Error("the round's signature does not verify");
-  if (!seedsAgree) throw new Error('JavaScript and the run derive different seeds');
+  if (!verified) throw refusal("the round's signature does not verify");
+  if (!seedsAgree) throw refusal('JavaScript and the run derive different seeds');
   body.dataset.state = 'running';
   status('Recomputing both worlds from the 100 files and rebuilding the map: about a minute.');
   const { result } = await engine.proofmap('map', {});
   if (!result.refused && result.substituted.signature !== head.signature) {
-    throw new Error('the map was recomputed from a signature other than the one verified here');
+    throw refusal('the map was recomputed from a signature other than the one verified here');
   }
   const equal = renderMap(result);
   if (!result.refused) renderClaims(result);
   body.dataset.state = equal ? 'verified' : 'mismatch';
   status(equal ? 'Every check passed.' : 'A check failed: see below.');
 } catch (error) {
-  fail('error', error.message);
+  fail(error.refusal ? 'refused' : 'error', error.message);
 }
