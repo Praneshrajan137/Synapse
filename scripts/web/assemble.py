@@ -703,7 +703,9 @@ def assemble(
         data = target.read_bytes()
         if data.count(start) != 1:
             raise AssembleError("the worker no longer starts Pyodide as the stall plant expects")
-        target.write_bytes(data.replace(start, b"pyodide = await new Promise(() => {}); // planted: a stall"))
+        target.write_bytes(
+            data.replace(start, b"pyodide = await new Promise(() => {}); // planted: a stall")
+        )
     return manifest
 
 
