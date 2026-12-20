@@ -244,3 +244,70 @@ def test_the_repack_helper_runs_isolated(tmp_path: Path) -> None:
     with zipfile.ZipFile(target) as archive:
         assert archive.comment == repack.COMMENT
         assert archive.read("x.txt") == b"x"
+
+
+ASSEMBLER = "scripts/web/assemble.py"
+
+
+def _another_commit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, assembler: bytes) -> str:
+    """A commit that differs from HEAD only in its assembler, made in a clone that shares this
+    clone's objects, so this clone gains nothing. That clone becomes the assembler's root."""
+    head = assemble._git("rev-parse", "HEAD").decode().strip()
+    clone = tmp_path / "clone"
+    assemble._git("clone", "-q", "--shared", "--no-checkout", str(assemble.ROOT), str(clone))
+    monkeypatch.setattr(assemble, "ROOT", clone)
+    assemble._git("update-ref", "HEAD", head)
+    blob = assemble._git("hash-object", "-w", "--stdin", data=assembler).decode().strip()
+    assemble._git("read-tree", head)
+    assemble._git("update-index", "--cacheinfo", f"100644,{blob},{ASSEMBLER}")
+    tree = assemble._git("write-tree").decode().strip()
+    identity = ("-c", "user.name=synapse-test", "-c", "user.email=synapse-test")
+    made = assemble._git(*identity, "commit-tree", tree, "-p", head, "-m", "planted")
+    return made.decode().strip()
+
+
+def test_another_commit_s_site_is_built_by_that_commit_s_own_assembler(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A commit's own rules decide its site: which files each page loads, and what its manifest
+    says. So another commit's site built by this checkout's rules is not that commit's site. Main's
+    assembler built F-108's commit with the lock left out of every group, which that commit's own
+    page refuses (truth session 8, F-123, S8-M-92). Here the other commit's assembler marks its
+    manifest, so the mark shows whose rules built the site."""
+    head = assemble._git("rev-parse", "HEAD").decode().strip()
+    own = assemble._git("show", f"{head}:{ASSEMBLER}")
+    line = b'    manifest["plant"] = plant\n'
+    assert own.count(line) == 1
+    marked = own.replace(line, b'    manifest["plant"] = "built-by-its-own-commit"\n')
+    commit = _another_commit(tmp_path, monkeypatch, marked)
+    assert assemble.main(["--out", str(tmp_path / "site"), "--commit", commit]) == 0
+    manifest = json.loads((tmp_path / "site" / "manifest.json").read_bytes())
+    assert (manifest["commit"], manifest["plant"]) == (commit, "built-by-its-own-commit")
+
+
+def test_another_commit_s_assembler_failing_fails_the_command(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The other commit's assembler is what builds its site, so when it fails the command fails,
+    with its exit status, and writes nothing."""
+    commit = _another_commit(tmp_path, monkeypatch, b"raise SystemExit(3)\n")
+    assert assemble.main(["--out", str(tmp_path / "site"), "--commit", commit]) == 3
+    assert not (tmp_path / "site").exists()
+
+
+def test_head_s_site_is_built_by_this_checkout_in_this_process(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """HEAD's site is built by this checkout's own assembler, in this process, as before: the
+    loop that edits the assembler and rebuilds the test sites runs the edited code."""
+
+    def elsewhere(*args: object) -> int:
+        raise AssertionError(f"HEAD's site was built by another interpreter: {args}")
+
+    monkeypatch.setattr(assemble, "_by_its_own_assembler", elsewhere, raising=False)
+    head = assemble._git("rev-parse", "HEAD").decode().strip()
+    assert assemble.main(["--out", str(tmp_path / "default")]) == 0
+    assert assemble.main(["--out", str(tmp_path / "named"), "--commit", head]) == 0
+    for name in ("default", "named"):
+        manifest = json.loads((tmp_path / name / "manifest.json").read_bytes())
+        assert manifest["commit"] == head
