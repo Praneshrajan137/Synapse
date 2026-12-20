@@ -249,17 +249,23 @@ def test_the_repack_helper_runs_isolated(tmp_path: Path) -> None:
 ASSEMBLER = "scripts/web/assemble.py"
 
 
-def _another_commit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, assembler: bytes) -> str:
-    """A commit that differs from HEAD only in its assembler, made in a clone that shares this
-    clone's objects, so this clone gains nothing. That clone becomes the assembler's root."""
+def _another_commit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, assembler: bytes | None
+) -> str:
+    """A commit that differs from HEAD only in its assembler (it has none when ``assembler`` is
+    None), made in a clone that shares this clone's objects, so this clone gains nothing. That
+    clone becomes the assembler's root."""
     head = assemble._git("rev-parse", "HEAD").decode().strip()
     clone = tmp_path / "clone"
     assemble._git("clone", "-q", "--shared", "--no-checkout", str(assemble.ROOT), str(clone))
     monkeypatch.setattr(assemble, "ROOT", clone)
     assemble._git("update-ref", "HEAD", head)
-    blob = assemble._git("hash-object", "-w", "--stdin", data=assembler).decode().strip()
     assemble._git("read-tree", head)
-    assemble._git("update-index", "--cacheinfo", f"100644,{blob},{ASSEMBLER}")
+    if assembler is None:
+        assemble._git("update-index", "--force-remove", ASSEMBLER)
+    else:
+        blob = assemble._git("hash-object", "-w", "--stdin", data=assembler).decode().strip()
+        assemble._git("update-index", "--cacheinfo", f"100644,{blob},{ASSEMBLER}")
     tree = assemble._git("write-tree").decode().strip()
     identity = ("-c", "user.name=synapse-test", "-c", "user.email=synapse-test")
     made = assemble._git(*identity, "commit-tree", tree, "-p", head, "-m", "planted")
@@ -292,6 +298,21 @@ def test_another_commit_s_assembler_failing_fails_the_command(
     with its exit status, and writes nothing."""
     commit = _another_commit(tmp_path, monkeypatch, b"raise SystemExit(3)\n")
     assert assemble.main(["--out", str(tmp_path / "site"), "--commit", commit]) == 3
+    assert not (tmp_path / "site").exists()
+
+
+def test_a_commit_without_an_assembler_is_refused_by_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A commit with no assembler of its own has no rules to build its site by. It is refused by
+    name, and none of its code is written out (truth session 8, F-128; reported by CodeRabbit on
+    #170, where every other test kept an assembler in place)."""
+    commit = _another_commit(tmp_path, monkeypatch, None)
+    exported: list[str] = []
+    monkeypatch.setattr(assemble, "export_own_code", lambda c, _into: exported.append(c))
+    with pytest.raises(assemble.AssembleError, match=f"commit {commit} has no {ASSEMBLER}"):
+        assemble.main(["--out", str(tmp_path / "site"), "--commit", commit])
+    assert exported == []
     assert not (tmp_path / "site").exists()
 
 
