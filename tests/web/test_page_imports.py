@@ -558,6 +558,7 @@ ENGINE = "import { startEngine } from '../engine/client.mjs';\nconst engine = st
 BOOT = "try {\n  await engine.boot();\n} catch (error) {\n  fail(error);\n  throw error;\n}\n"
 LATE_PAGE = {
     "engine/client.mjs": "export function startEngine() {}\n",
+    "page/fake.mjs": "export function startEngine() {\n  return { boot: async () => {} };\n}\n",
     "page/b.mjs": "import '../vendor/y.js';\n",
     "page/c.mjs": "await import('../vendor/z.js');\n",
 }
@@ -601,6 +602,17 @@ def test_an_import_after_the_engine_s_check_is_not_counted() -> None:
         ),
         (ENGINE + "await import('./b.mjs');\n" + BOOT, {"vendor/y.js"}),
         ("import './c.mjs';\n" + ENGINE + BOOT, {"vendor/z.js"}),
+        (
+            "function startEngine() {\n  return { boot: async () => {} };\n}\n"
+            "const engine = startEngine({});\nawait engine.boot();\n"
+            "await import('../vendor/z.js');\n",
+            {"vendor/z.js"},
+        ),
+        (
+            "import { startEngine } from './fake.mjs';\nconst engine = startEngine({});\n"
+            "await engine.boot();\nawait import('../vendor/z.js');\n",
+            {"vendor/z.js"},
+        ),
     ],
     ids=[
         "before-the-boot",
@@ -610,6 +622,8 @@ def test_an_import_after_the_engine_s_check_is_not_counted() -> None:
         "not-the-engine",
         "own-module-imported-early",
         "helper-module-top-level",
+        "a-start-engine-of-its-own",
+        "a-start-engine-from-elsewhere",
     ],
 )
 def test_an_import_the_guard_cannot_show_runs_after_the_check_is_counted(
