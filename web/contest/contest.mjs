@@ -16,7 +16,6 @@ import { startEngine } from '../engine/client.mjs';
 // noble's SHA-256, imported after the engine's check (F-98).
 let sha256;
 
-const VERIFIER = '../repo/scripts/beacon/confirm_core.mjs';
 const DEFAULT_LAST_DAY = 6;
 const $ = (id) => document.getElementById(id);
 const body = document.body;
@@ -147,7 +146,8 @@ try {
 }
 try {
   ({ sha256 } = await import('../vendor/noble-hashes/sha2.js'));
-  verifier = await import(VERIFIER);
+  // A literal path, so tests/web/test_page_imports.py reads what is imported, and when.
+  verifier = await import('../repo/scripts/beacon/confirm_core.mjs');
 } catch (error) {
   fail('refused', `the beacon verifier did not load: ${error.message}`);
   throw error;

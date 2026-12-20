@@ -112,9 +112,11 @@ jobs:
           python-version: "3.11"
       - name: Install the kernel's dependencies, the beacon verifier and the test runner
         # The contest's command verifies its round with synapse_beacon (py_ecc) before it derives
-        # the seed (truth session 8, F-80).
+        # the seed (truth session 8, F-80). The import guard reads the site's modules with
+        # tree-sitter's JavaScript grammar (MIT), not a pattern (truth session 8, F-110).
         run: |
           pip install "numpy==2.4.4" "simpy>=4.1,<5.0" "pytest>=8.2,<9.0" "hypothesis>=6.100,<7.0" \
+            "tree-sitter>=0.25.2,<0.26" "tree-sitter-javascript>=0.25.0,<0.26" \
             -r synapse_beacon/requirements.txt
       - name: The web tooling's tests, and the exactness guard over the browser's code
         # The guard also runs in kernel.yml, which a change to synapse_web/, synapse_contest/ or
