@@ -30,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ENTRIES: dict[str, tuple[str, ...]] = {
     "parity": ("synapse_web/parity.py",),
     "store": ("synapse_web/budget.py", "synapse_web/play.py"),
+    "contest": ("synapse_web/contest.py",),
 }
 #: The module ``web/engine/worker.mjs`` runs first on every page, before the page's own.
 BOOT = "synapse_web/boot.py"

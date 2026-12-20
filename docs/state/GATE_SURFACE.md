@@ -34,12 +34,12 @@ the same pair.
 
 ## Summary
 
-Parsed 28 workflow file(s), 88 job(s), 582 step(s).
+Parsed 28 workflow file(s), 88 job(s), 583 step(s).
 
 | Trigger | Jobs executing | Jobs conditional | Jobs NOT EXECUTED | Steps blocking | Steps advisory | Steps conditional |
 |---|---|---|---|---|---|---|
-| push:main | 6 | 45 | 37 | 44 | 0 | 266 |
-| pull_request | 19 | 47 | 22 | 120 | 4 | 287 |
+| push:main | 6 | 45 | 37 | 44 | 0 | 267 |
+| pull_request | 19 | 47 | 22 | 120 | 4 | 288 |
 | tag:v* | 3 | 3 | 82 | 18 | 0 | 29 |
 
 ## Job selection
@@ -645,9 +645,10 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/verdict.yml::verdict | Upload the verdict | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/web.yml::native | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/web.yml::native | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
-| push:main | .github/workflows/web.yml::native | Install the kernel's dependencies and the test runner | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::native | Install the kernel's dependencies, the beacon verifier and the test runner | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/web.yml::native | The web tooling's tests, and the exactness guard over the browser's code | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/web.yml::native | The committed native reference reproduces on Linux, byte for byte | CONDITIONAL | conditional - blocking |
+| push:main | .github/workflows/web.yml::native | The contest rehearsal's reference reproduces on Linux, byte for byte | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/web.yml::native | Set up Python 3.12 | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/web.yml::native | Freeze W's run-time check on Python 3.12 (F-73) | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/web.yml::browsers | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
@@ -1078,9 +1079,10 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/verdict.yml::verdict | Upload the verdict | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/web.yml::native | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/web.yml::native | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
-| pull_request | .github/workflows/web.yml::native | Install the kernel's dependencies and the test runner | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::native | Install the kernel's dependencies, the beacon verifier and the test runner | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/web.yml::native | The web tooling's tests, and the exactness guard over the browser's code | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/web.yml::native | The committed native reference reproduces on Linux, byte for byte | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/web.yml::native | The contest rehearsal's reference reproduces on Linux, byte for byte | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/web.yml::native | Set up Python 3.12 | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/web.yml::native | Freeze W's run-time check on Python 3.12 (F-73) | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/web.yml::browsers | uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 | CONDITIONAL | conditional - blocking |
