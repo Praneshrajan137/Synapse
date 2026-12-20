@@ -145,6 +145,15 @@ carry their label by convention, as in session 7:
   - Next: #167 merges once its review and CI are clean; then G and F-108 open, each synced with `main`; then the
     follow-up; then the close.
 
+- **2026-12-20, about 10:50Z. The contest check is merged; G is in review; F-108 and the follow-up are green
+  locally.**
+  - #167 merged at 10:27:16Z as `170c423`. Its last review found F-118, removed at run time in the follow-up.
+  - G is #168, at `3219d06`, with its CI running.
+  - F-108's branch is synced with `main` (`9823d3c`), and its whole browser suite is running in three engines.
+  - The follow-up holds `main`, G's head and F-118's fix (`3dd77f9`). It opens once G has merged, and its whole
+    suite runs once more on its final head.
+  - Next: G merges once green and reviewed; F-108 opens beside it; then the follow-up; then the close.
+
 ## Decisions of this session
 
 - **S8-D-00 (2026-12-12, 06:51Z). The gate, approved through plan mode.**
@@ -2699,7 +2708,7 @@ session (S8-M-43, **checked**).
     (the session scratchpad's `q5/client-check2.mjs`, uncommitted): a quiet boot reported at 90 s, not 89 s; a short call sent while
     parity runs does not shorten parity's 55 min; a word from the worker ends the report; with nothing pending,
     nothing is timed.
-  - **The whole suite at `a1ac301`, three engines:** pending when this entry was written (2026-12-20, about 06:55Z); the next State entry gives it.
+  - **The whole suite at `a1ac301`, three engines: 186 of 186 passed** (S8-M-74, below).
 
 #### F-108, fixed in its own pull request (2026-12-20)
 
@@ -2730,7 +2739,64 @@ session (S8-M-43, **checked**).
 - **`3f20324`:** the worker's refusal said a refused URL was "not in the manifest", the rule before F-108. It now
   names the rule it holds fetches to: neither a file of the page's group nor one the checked lock pins. The import
   guard and the builder's tests pass (57).
-- **Still to measure:** the native suite at `3f20324`, and the whole browser suite in three engines once #167 has merged and `main` is merged in; pending when this entry was written (2026-12-20, about 06:55Z); the next State entry gives it.
+- **Measured since:** the native suite at `3f20324` (S8-M-75), and the whole browser suite at `9823d3c`, after #167 merged (S8-M-77), both below.
+
+#### #167 merged; F-118 found and removed; G opened (2026-12-20)
+
+- **S8-M-74. The follow-up's whole browser suite at `a1ac301` (measured 2026-12-20).** Sites built from
+  `a1ac301`, 05:51:03 to 05:54:40Z. Then 186 of 186 passed in Chromium 160, Firefox 162 and WebKit 27.2, one
+  worker, no retries, port 8971, 05:54:40 to 07:22:24Z (1.5 h). The slowest files: parity (7.3 to 9.7 min per
+  engine), the contest (6.5 min in Firefox) and Play (6.3 min in Chromium).
+- **S8-M-75. F-108's native checks at `3f20324` (measured 2026-12-20, 06:28:40 to 06:51:10Z).** `tests/web`,
+  `tests/contest` and the guard: 189 passed, 2 skipped, in 20:24. `mypy --strict` found no issue in 17 code files
+  and 16 test files. Ruff passed, and format found 36 files already formatted. The four sealed checkers,
+  `sealed_add_only`, `doc_truth` (20/20) and the local mirror of CI's hooks job each exited 0. The mirror ran
+  jitter over 1107 files, contract over 6, kv-cache over 3 and color-spec over 2.
+- **F-118. The page guard passes a page whose own code writes over its engine's boot (CodeRabbit's review
+  6428785754 of `1f0a677`, comment 4991764105, 2026-12-20 06:42Z; removed at run time).**
+  - **What.** A page that writes its own `boot` over the engine's passes the guard. It may write it by
+    assignment or by `Object.defineProperty`, before its `await engine.boot();`. The awaited boot is then not
+    the check. The guard's docstring had named this as outside what it reads.
+  - **Where else it lives (measured at `1f0a677`, in memory).** CodeRabbit's two plants pass the guard. So do two
+    more of the same cause. One is a function declared after the boot and hoisted, which writes the boot and is
+    called before it by a statement that names no engine. The other is a page that replaces `Worker` before
+    `startEngine` runs.
+  - **The proposed static rule, tried and refused by measurement.** CodeRabbit's sketch refused a boot after any
+    earlier statement that names the engine. Applied in a working copy, it made the guard refuse the real
+    contest page: `contest.mjs` declares `async function reveal(engine, lastDay, bootstrapJs)` before its boot.
+    `test_no_page_runs_a_third_party_or_repository_module_before_the_check` failed, naming
+    `repo/scripts/beacon/confirm_core.mjs` and `vendor/noble-hashes/sha2.js`. The copy was then restored.
+  - **The answer** (comment 4992495500): a sound static rule needs scope resolution and call tracking, and would
+    still miss the `Worker` form, so the cause is removed at run time. CodeRabbit agreed (comment 4992499350):
+    its proposed scan "was wrong". The thread is resolved, and the fix is in the follow-up.
+  - **Red, `edf506c`, on the follow-up's branch** (the clean site built from it, Chromium 160). Three plants in
+    `web/tests/before-the-check.spec.mjs` rewrite the contest page's module in flight: one by assignment, one by
+    `Object.defineProperty` and one by a hoisted function. All three failed at "the page fetched nothing from
+    vendor/ or repo/". With no check at all, the page imported `vendor/noble-hashes/sha2.js` and its helpers, and
+    in two plants also `legacy.js`, `utils.js` and the verifier `repo/scripts/beacon/confirm_core.mjs`.
+  - **Fix, `3dd77f9`.** `startEngine` returns `Object.freeze(...)`. A write to the engine then throws where it is
+    made, the page stops in its boot's `try`, and it imports nothing.
+    - **Green:** 9 of 9 in Chromium 160, Firefox 162 and WebKit 27.2, in 15.6 s.
+    - **Each engine's own message matched `/read.?only|redefine/i`.**
+    - **Updated with it:** the guard's docstring and E-TP-42 name the form left to review and the browser
+      spec: a page that patches the globals the client uses, such as `Worker`.
+  - **The cause.** A form taken for what it proves: the guard reads the order of a page's statements, and that
+    order proves the check only if the page leaves its engine alone. The engine now refuses to be changed. Cause
+    3's class, at a new grain: what a page's own code can change at run time.
+- **#167 merged as `170c423` at 10:27:16Z: 31 checks passed, 5 skipped** (read from GitHub's check runs for the
+  head `1f0a677`). Merged by `--match-head-commit`.
+- **G opened as #168 at 10:27:50Z, head `3219d06`.** That head merges `main` into `2da3fab`, and its tree equals
+  `2da3fab`'s (measured: an empty `git diff`). Its CI is running.
+- **S8-M-77. F-108's branch, synced with `main` as `9823d3c`.** The guard, `test_assemble` and `test_groups` gave 63
+  passed. Ruff, format (36 files), `mypy --strict` on the tests and `doc_truth` (20/20) each exited 0. The whole
+  browser suite runs from 10:28:18Z: sites built in 72 s, then five spec files in three engines on port 8991.
+- **The follow-up, synced with `main` and G (measured).**
+  - Merging `main` (`558b198`) left one failure. The follow-up held G's proof page from before `c2e4d12`, which
+    imported the verifier through a computed path, and #167's final guard refuses that: "proof/proof.mjs has an
+    import() whose path is computed".
+  - G's merge `c2e4d12` had already changed it to a literal path, so merging G's head (`64228b9`) fixed it. Then
+    the guard, `test_groups` and `test_assemble` gave 65 passed, and every web module parsed.
+  - F-118's two commits follow.
 
 ## The gate (approved 2026-12-12, S8-D-00)
 
