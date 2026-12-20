@@ -18,11 +18,13 @@ whose ``catch`` ends by throwing, where ``engine`` is a top-level ``const`` boun
 A ``try`` that holds anything else could declare an ``engine`` of its own. Every other ``import()``
 counts as before the check, followed through the site's own modules (CodeRabbit on #167, three
 times: a ``startEngine`` of a module's own passed once, its boot need check nothing, and an engine a
-``try`` declared passed as the real one). This reads a page's form, not whether
-its code is honest: a module that replaced ``engine.boot``, or the ``Worker`` the client builds,
-before its boot would pass it. Such a change is to the site's own pages, which review sees, and
-``web/tests/before-the-check.spec.mjs`` measures what each page fetches before its check, in each
-engine.
+``try`` declared passed as the real one). This reads a page's form, not whether its code is honest.
+A module that writes to its engine, its boot included, fails where it writes, because
+``startEngine`` returns a frozen engine (F-118, CodeRabbit on #167; three plants in
+``web/tests/before-the-check.spec.mjs``). A module that patched the globals the client uses, such
+as ``Worker``, before its boot would still pass this guard. Such a change is to the site's own
+pages, which review sees, and ``web/tests/before-the-check.spec.mjs`` measures what each page
+fetches before its check, in each engine.
 
 A worker has no import map, so the modules the worker itself imports run unchecked in every
 engine. They are the engine's own code, as the worker is: each is pinned in the lock and checked

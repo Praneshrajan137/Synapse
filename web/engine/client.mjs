@@ -136,7 +136,10 @@ export function startEngine({ group, onProgress = () => {}, onProvenance = () =>
       worker.postMessage({ id, type, ...payload });
     });
   }
-  return {
+  // Frozen, so a page's own code cannot write over what the engine does: a write to it throws where
+  // it is made, before the boot, in every engine (truth session 8, F-118; three plants in
+  // web/tests/before-the-check.spec.mjs). tests/web/test_page_imports.py reads a page's form only.
+  return Object.freeze({
     boot: () =>
       call('boot', { group }).then((answer) => {
         performance.mark('synapse:checked');
@@ -151,5 +154,5 @@ export function startEngine({ group, onProgress = () => {}, onProvenance = () =>
       clearTimeout(silence);
       worker.terminate();
     },
-  };
+  });
 }
