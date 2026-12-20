@@ -5,9 +5,10 @@
 // repository files its page's group lists, and provenance.mjs checks each. After it, it may fetch
 // the third-party files the checked lock pins, each with the SRI hash the lock gives, so the
 // browser itself refuses altered bytes. The served manifest's own list of them binds nothing, so
-// the worker never fetches by it (truth session 8, F-108). Any other URL is refused. Module
-// imports are not fetches, and a worker has no import map, so the modules the
-// worker imports run unchecked here, in every engine: noble's vendor/noble-hashes/legacy.js and
+// the worker never fetches by it (truth session 8, F-108). Any other URL is refused.
+//
+// Module imports are not fetches, and a worker has no import map, so the modules the worker
+// imports run unchecked here, in every engine: noble's vendor/noble-hashes/legacy.js and
 // vendor/noble-hashes/sha2.js (with the helpers they import), which hash.mjs computes every check
 // with, and Pyodide's vendor/pyodide/pyodide.mjs, which loads Pyodide's JavaScript half
 // (pyodide.asm.mjs). They are the engine's own code, as this file is: each is pinned in the lock
@@ -41,7 +42,9 @@ function guardFetches() {
     const method = String(given).toUpperCase();
     if (method !== 'GET') return Promise.reject(new TypeError(`the engine refused a ${method} to ${url}: it only reads`));
     const rule = allowed.get(url);
-    if (!rule) return Promise.reject(new TypeError(`the engine refused ${url}: it is not in the manifest`));
+    if (!rule) {
+      return Promise.reject(new TypeError(`the engine refused ${url}: it is neither a file of this page's group nor one the checked lock pins`));
+    }
     return realFetch(url, rule.integrity ? { ...options, integrity: rule.integrity } : options);
   };
 }
