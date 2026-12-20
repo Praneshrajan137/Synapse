@@ -650,6 +650,17 @@ def test_an_import_after_the_engine_s_check_is_not_counted() -> None:
             "await engine.boot();\nawait import('../vendor/z.js');\n",
             {"vendor/z.js"},
         ),
+        (
+            ENGINE + "try {\n  const engine = { boot: async () => {} };\n  await engine.boot();\n"
+            "} catch (error) {\n  throw error;\n}\nawait import('../vendor/z.js');\n",
+            {"vendor/z.js"},
+        ),
+        (
+            ENGINE + "try {\n  engine.boot = async () => {};\n  await engine.boot();\n"
+            "  function engine() {}\n} catch (error) {\n  throw error;\n}\n"
+            "await import('../vendor/z.js');\n",
+            {"vendor/z.js"},
+        ),
     ],
     ids=[
         "before-the-boot",
@@ -661,6 +672,8 @@ def test_an_import_after_the_engine_s_check_is_not_counted() -> None:
         "helper-module-top-level",
         "a-start-engine-of-its-own",
         "a-start-engine-from-elsewhere",
+        "an-engine-of-the-try-s-own",
+        "an-engine-hoisted-in-the-try",
     ],
 )
 def test_an_import_the_guard_cannot_show_runs_after_the_check_is_counted(
