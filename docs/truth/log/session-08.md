@@ -2798,6 +2798,119 @@ session (S8-M-43, **checked**).
     the guard, `test_groups` and `test_assemble` gave 65 passed, and every web module parsed.
   - F-118's two commits follow.
 
+#### G's first review: F-119 removed, F-120 found, F-100 raised again (2026-12-20)
+
+- **CodeRabbit's first review of #168** (review 6429696536 of `3219d06`, 10:38:46Z) made three points: one inline,
+  on `synapse_web/proofmap.py`, and two architecture findings in the review's body. Each was checked in code
+  before any change.
+- **F-119. The refusals G added had no test that plants them (inline comment 4992539890; removed).**
+  - **What.** `head()` refused six things and `recompute()` two, and no test planted any of them: the one
+    negative test replaced the analysis. The repository's own rule says a new check comes with a test that plants
+    the violation it refuses, and that fails without it.
+  - **Where else it lives (read).** The page's own three checks in `proof.mjs` had no plant either:
+    - a signature that does not verify;
+    - seeds that disagree;
+    - a map recomputed from another signature.
+
+    And the page called each one "The check could not run", where it is a refusal of what it was given.
+  - **Fix.** `98d3182` (tests and plants, red in the browser) and `3b4ce41` (the page names the three as
+    refusals).
+    - Ten native tests plant each of the mirror's refusals: one change to one file of a copy of what it reads,
+      after the copy unplanted passes. Each matches its own refusal's words, so another guard cannot pass it.
+    - Three plants (`proof-signature`, `proof-seed`, `proof-substituted`), each with a native test of what it
+      changes, and a browser test each in `web/tests/proof.spec.mjs`.
+  - **The cause.** A check taken as working because it was written: cause 2, behaviour assumed and not measured,
+    at the grain of a guard.
+- **S8-M-77. Each guard removed in turn (measured 2026-12-20, 10:50:12 to 10:52:02Z).** A script removed each of
+  the mirror's ten guard conditions in turn, ran that guard's test, and restored the file. Each half of the two
+  two-part conditions was removed on its own. All 10 tests failed, and the file was restored byte for byte.
+- **S8-M-78. Can one commit's assembly rules rebuild another's manifest? (measured 2026-12-20, about 10:56Z).**
+  The rules of `main` (`170c423`, exported from git) and of G (`3219d06`) were each run against four commits:
+  - **`main`'s rules:** #164's merge `6012d7b` and #166's merge `2648c8d` raise `AssembleError`
+    ("synapse_web/contest.py is not in 2648c8d"). `main` and G each rebuild, G's with 3 groups and 190 files.
+  - **G's rules:** every commit before G raises (`contest.py`, or `jsondiff.py` for `170c423`). G's rebuilds
+    with 4 groups and 328 files.
+- **F-120. `verify_served` judges a served commit by the clone's assembly rules, not the commit's own
+  (CodeRabbit's architecture finding on #168; open).**
+  - **What.** `verify_served` rebuilds the manifest a served commit implies with `page_groups` and
+    `build_manifest` imported from the clone's working tree.
+    - When the clone is newer than the site, the rebuild raises an uncaught `AssembleError` for a file the
+      older commit lacks.
+    - When the clone is older, the rebuild succeeds with the wrong groups. `verify_served` then reports
+      `groups`, `files` and `trees` as "not what commit ... implies" on an honest site (read: the three are in
+      `DETERMINED`).
+  - **Since when.** Older than G: `main`'s own rules cannot judge a site built before #167 (S8-M-78).
+    CodeRabbit said the merge base did not require G's modules. That is true, but it requires #167's.
+  - **The cause.** A reference computed by another version of the rules that made the thing checked. The fix
+    judges each served commit by its own assembler, read from git at that commit. It touches `verify_served`
+    and the deploy procedure, which session 9 owns, so it gets its own pull request.
+- **F-100, raised again (CodeRabbit's other architecture finding; no change).** In WebKit, the verifier the page
+  imports is bound to the bytes the worker checked only by the host serving the same file twice. A host that
+  would do otherwise could equally serve a different `proof.mjs`, which no engine pins (F-72). The page's limits
+  section says it cannot vouch for itself, and names the outside checks. The canary stays the operator's
+  decision.
+- **S8-M-79. The follow-up's native checks at `3dd77f9`** (measured 2026-12-20, from 10:38:29Z, 23:03 for pytest).
+  - 213 passed and 2 skipped.
+  - mypy found no issue (19 code files, 17 test files), and the four sealed checkers, `sealed_add_only`,
+    `doc_truth` and the hooks mirror each exited 0.
+  - Ruff refused one line of the stall plant (F-111, `4acf01b8`) at 110 characters, over the limit of 100, and
+    format would rewrap it. Formatted in `ce93ef7`; ruff then passed on all five folders.
+  - The follow-up's native checks had not run since that commit.
+- **S8-M-80. The proof page's three checks, each removed in turn** (measured 2026-12-20, 11:24:24 to 11:25:51Z, in
+  Chromium, on port 8951). A temporary spec, never committed and deleted afterwards, routed `proof/proof.mjs`
+  with one check line removed. It ran on each plant site built at `3b4ce41`.
+  - Without the signature check, `proof-signature` is still refused, by the seed check after it: "JavaScript
+    and the run derive different seeds".
+  - Without the seed check, `proof-seed` gives a mismatch, and the bootstrap's results file is refused.
+  - Without the substitution check, `proof-substituted` is verified. That check is the only one that sees a map
+    recomputed from another signature.
+- **S8-M-85. F-108's whole suite at `9823d3c`** (measured 2026-12-20, 10:28:18 to 11:24:03Z, on port 8991). It
+  passed 162 of 162 in 54.4 minutes, with one worker and no retries. G's two 3-test Chromium runs overlapped it
+  (11:02 to 11:06 and 11:07:52 to 11:09:56Z), and no test failed. F-108 was opened as #169.
+- **F-120, removed on its own branch** (`fix/verify-by-its-own-commit`, worktree `s8-verify`, off `main` at
+  `170c423`).
+  - **The fix.** `verify_served.check()` judges a site with the verifier of the commit the site names. It
+    exports that commit's `scripts/web` with `git archive`, and runs its `verify()` in a fresh `python -I` with
+    git in the clone. `main()` calls `check()`, and `verify()` is unchanged.
+  - **Red, `819fa8e`.** A test builds this commit's site from git and serves it. It then checks the site with
+    this process's `page_groups` changed, as a newer clone's or an older one's would be.
+    - With the newer rules, it raised `AssembleError`.
+    - With the older rules (S8-M-81, measured on their own at 11:16Z), `files` and `groups` were reported as
+      "not what commit ... implies".
+  - **Green, `4f7f97d`.** 16 passed and 1 skipped.
+- **S8-M-82. A site of #166's merge `2648c8d`** (measured 2026-12-20, 11:20:33 to 11:20:56Z). The site was built
+  by `2648c8d`'s own assembler and served. The clone's verifier, run in process as before, raised
+  "synapse_web/contest.py is not in 2648c8d". `check()` found the site exact.
+- **S8-M-83. Trying to break the first fix before it left the laptop** (red `0a73e23`, measured 11:31:16 to
+  11:32:21Z). The served commit now chose which code runs. Four weaknesses followed from that:
+  - GitHub serves a fork's commit to anyone who fetches it by name, and the refusal said "fetch it". A hostile
+    host could have had a fork's code run on a stranger's computer.
+  - Any name git accepts was taken.
+    - An option-shaped name reached `git archive --format=tar --remote=file:///elsewhere scripts/web`. Real
+      git's `cat-file`, which runs first, would have refused that one.
+    - So did a symbolic name, an abbreviation and a number.
+  - The manifest was read twice: once to choose the verifier, and once by it. A deploy landing mid-check
+    could pair one commit's rules with another commit's site, which is F-120 again.
+  - The command printed no commit, and an old commit's site is exact for that commit.
+
+  Seven new tests failed on it, each on its own property.
+- **Removed in `ec33c03`.**
+  - The manifest is read once, and handed to the commit's verifier as its `get` for `manifest.json`.
+  - The commit must be a full object name.
+  - It must be in HEAD's history before any of its files are read.
+  - A verifier whose `verify()` takes no `get` (`2be93b7`) is refused by name.
+  - The command prints the commit it judged.
+
+  The tests: 23 passed and 1 skipped. CLAUDE.md gains E-TP-54.
+- **S8-M-84. Real history** (measured 2026-12-20, 11:35:43 to 11:36:20Z). Each site was built by its own
+  commit's assembler, served, and checked by the command.
+  - `2648c8d` was exact.
+  - G's unmerged `3b4ce41`, standing for a commit from elsewhere, was refused before any of its code was read.
+  - `2be93b7` was refused by name.
+- **A diagnosis that turned out wrong: my own first fix.** `4f7f97d` was right about the cause but wrong about
+  trust. It treated any commit in the clone as code safe to run. Attacking it before it left the laptop
+  found this.
+
 ## The gate (approved 2026-12-12, S8-D-00)
 
 The plan as approved through plan mode, verbatim except that its headings are demoted by one level. Its first
