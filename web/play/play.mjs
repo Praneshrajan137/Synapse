@@ -1,7 +1,7 @@
 // Play (truth session 8, stage D): the page side. The game runs in the engine's worker
 // (synapse_web/play.py); this file only shows it. After the engine reports ready, nothing here or
 // in the worker makes a network request: "Save my game" writes a file on this computer.
-import { startEngine, waitingText } from '../engine/client.mjs';
+import { duration, startEngine, waitingText } from '../engine/client.mjs';
 import { summary } from './summary.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -39,14 +39,14 @@ const engine = startEngine({
   onProgress: (text) => {
     $('engine-status').textContent = text;
   },
-  onWaiting: (seconds, step) => {
+  onWaiting: (ms, step) => {
     if (acting) {
-      $('busy').textContent = seconds
-        ? `No answer yet after ${seconds} seconds. On a slow device the simulator may still be working, ` +
+      $('busy').textContent = ms
+        ? `No answer yet after ${duration(ms)}. On a slow device the simulator may still be working, ` +
           'so you can keep waiting. If nothing changes, reloading the page starts a new game.'
         : '';
-    } else if (seconds) {
-      $('engine-status').textContent = waitingText(seconds, step);
+    } else if (ms) {
+      $('engine-status').textContent = waitingText(ms, step);
     } else if (step) {
       $('engine-status').textContent = step;
     }

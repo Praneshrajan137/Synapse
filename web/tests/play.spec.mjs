@@ -7,6 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import { CALLS, duration } from '../engine/client.mjs';
 import { waitingSeen, watchWaiting } from './waiting-watch.mjs';
 
 const PORT = Number(process.env.SYNAPSE_WEB_PORT ?? 8787);
@@ -437,20 +438,22 @@ test('Play has no serious accessibility violation, before and after a game', asy
 });
 
 // An answer that does not come (CodeRabbit on #166, F-96): a worker that stalls, or dies without an
-// error, left the page waiting in silence, the start included. After 20 seconds the page now says
-// so and names the next step, and it keeps waiting, so an answer that comes late still counts and
-// nothing is sent twice. Held here at the start and at the first order, then released.
+// error, left the page waiting in silence, the start included. After Play's patience
+// (engine/client.mjs, CALLS) the page now says so and names the next step, and it keeps waiting, so
+// an answer that comes late still counts and nothing is sent twice. Held here at the start and at
+// the first order, then released.
 test('an answer that does not come is waited for out loud, and a late answer still counts', async ({ page }) => {
   await plantAnswers(page, { hold: { new: 1, submit: 1 } });
   await ready(page, `http://127.0.0.1:${STRICT.site}/clean/play/`);
   const busy = page.locator('#busy');
-  const late = 'No answer yet after 20 seconds.';
+  const late = `No answer yet after ${duration(CALLS.play.patienceMs)}.`;
+  const patient = { timeout: CALLS.play.patienceMs + 60_000 };
   const step = 'If nothing changes, reloading the page starts a new game.';
   const waiting = () => page.evaluate(() => document.body.dataset.waiting);
   const until = (check, arg = null) => page.waitForFunction(check, arg, { timeout: 3 * 60 * 1000 });
 
   await page.locator('#start').click();
-  await expect(busy).toContainText(late, { timeout: 60_000 });
+  await expect(busy).toContainText(late, patient);
   await expect(busy).toContainText(step);
   await expect(busy).toBeVisible();
   expect(await waiting()).toBe('long');
@@ -461,7 +464,7 @@ test('an answer that does not come is waited for out loud, and a late answer sti
 
   for (const input of await page.locator('#order-rows input').all()) await input.fill('5');
   await page.locator('#place').click();
-  await expect(busy).toContainText(late, { timeout: 60_000 });
+  await expect(busy).toContainText(late, patient);
   expect(await page.evaluate(() => document.body.dataset.state)).toBe('playing');
   expect(await page.evaluate(() => window.releaseHeld())).toBe(1);
   await until(() => document.body.dataset.decision === '2');
