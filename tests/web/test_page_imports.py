@@ -52,7 +52,7 @@ from tree_sitter import Language, Node, Parser
 from scripts.web.assemble import NOT_SERVED, ls_files
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
+    from collections.abc import Callable
 
 ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "web"
@@ -188,9 +188,13 @@ def module_imports(served: str, text: str) -> ModuleImports:
 
 
 def static_closure(
-    entry: str, read: Callable[[str], str] = site_reader
+    entry: str, read: Callable[[str], str] = site_reader, *, dynamic: bool = False
 ) -> tuple[set[str], set[str]]:
-    """The site's own modules an entry loads by static import, and the foreign ones it reaches."""
+    """The site's own modules an entry loads, and the foreign ones it reaches: by static import,
+    and with ``dynamic`` also by ``import()`` with a literal path, from every own module reached,
+    where an ``import()`` whose path is computed is refused. One reading follows both kinds of
+    import, so no own module is reached and left unread (CodeRabbit on #167). Each own module is
+    read once, so a cycle ends."""
     own: set[str] = set()
     foreign: set[str] = set()
     todo = [entry]
@@ -199,22 +203,23 @@ def static_closure(
         if served in own:
             continue
         own.add(served)
-        for specifier in module_imports(served, read(served)).static:
+        found = module_imports(served, read(served))
+        specifiers = list(found.static)
+        if dynamic:
+            if found.computed:
+                msg = (
+                    f"{served} has an import() whose path is computed, so this test cannot name "
+                    "the module it runs: import a literal path"
+                )
+                raise ValueError(msg)
+            specifiers.extend(found.dynamic)
+        for specifier in specifiers:
             target = resolve(served, specifier)
             if target.startswith(FOREIGN):
                 foreign.add(target)
             else:
                 todo.append(target)
     return own, foreign
-
-
-def dynamic_imports(modules: Iterable[str], read: Callable[[str], str] = site_reader) -> set[str]:
-    """The served paths that the given modules import by ``import()`` with a literal path."""
-    return {
-        resolve(served, spec)
-        for served in modules
-        for spec in module_imports(served, read(served)).dynamic
-    }
 
 
 @dataclass(frozen=True)
@@ -414,18 +419,10 @@ def test_no_page_runs_a_third_party_or_repository_module_before_the_check() -> N
 
 def worker_runs_unchecked(read: Callable[[str], str] = site_reader) -> set[str]:
     """The third-party and repository modules the worker imports, so runs unchecked: by static
-    import, and by ``import()`` with a literal path, from any of its own modules. An ``import()``
-    whose path is computed is refused, since this test could not name what it runs (CodeRabbit
-    on #167)."""
-    own, foreign = static_closure(WORKER, read)
-    for served in sorted(own):
-        if module_imports(served, read(served)).computed:
-            msg = (
-                f"{served} has an import() whose path is computed, so this test cannot name the "
-                "module the worker runs unchecked: import a literal path"
-            )
-            raise ValueError(msg)
-    return foreign | {path for path in dynamic_imports(own, read) if path.startswith(FOREIGN)}
+    import, and by ``import()`` with a literal path, from every own module it reaches either way.
+    An ``import()`` whose path is computed is refused, since this test could not name what it
+    runs (CodeRabbit on #167)."""
+    return static_closure(WORKER, read, dynamic=True)[1]
 
 
 def test_the_worker_names_every_module_it_runs_unchecked() -> None:
@@ -471,9 +468,10 @@ def test_a_worker_import_left_unnamed_is_caught() -> None:
         ),
         "engine/provenance.mjs": "import { sha256 } from '../vendor/noble-hashes/sha2.js';\n",
     }
-    own, foreign = static_closure(WORKER, planted.__getitem__)
-    dynamic = {p for p in dynamic_imports(own, planted.__getitem__) if p.startswith(FOREIGN)}
-    assert foreign | dynamic == {"vendor/noble-hashes/sha2.js", "vendor/pyodide/pyodide.mjs"}
+    assert worker_runs_unchecked(planted.__getitem__) == {
+        "vendor/noble-hashes/sha2.js",
+        "vendor/pyodide/pyodide.mjs",
+    }
     assert "vendor/noble-hashes/sha2.js" not in opening_comment(planted[WORKER])
 
 
