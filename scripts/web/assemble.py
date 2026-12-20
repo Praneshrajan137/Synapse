@@ -780,7 +780,16 @@ def assemble(
 
 def export_own_code(commit: str, into: Path) -> None:
     """Write ``commit``'s own ``scripts/web`` under ``into``, from git's objects: the code that
-    builds and judges that commit's site by its own rules (F-120, F-123)."""
+    builds and judges that commit's site by its own rules (F-120, F-123).
+
+    Python's tarfile gained the extraction filters this needs in 3.11.4 (PEP 706). An older one
+    has no ``filter`` argument and would raise a TypeError, so it is refused by name instead,
+    before anything is written (F-127)."""
+    if not hasattr(tarfile, "data_filter"):
+        raise AssembleError(
+            "this Python's tarfile has no extraction filters, which came in Python 3.11.4: use"
+            " Python 3.11.4 or later to build or check another commit's site"
+        )
     archive = _git("archive", "--format=tar", commit, "scripts/web")
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
         tar.extractall(into, filter="data")
