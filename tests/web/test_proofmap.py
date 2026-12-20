@@ -516,6 +516,16 @@ def test_the_signature_plant_changes_the_last_digit_of_the_signature_head_names(
     assert synapse_beacon.verify(runner.ROUND, planted["signature"]) is False
 
 
+def test_the_hex_plant_names_the_signature_one_digit_short(tmp_path: Path) -> None:
+    """F-122: a published signature that is not hexadecimal bytes at all, which the page's
+    decoding refuses, unlike ``proof-signature``'s, which decodes and does not verify."""
+    real = proofmap.head()
+    planted = _planted_mirror("proof-signature-hex", tmp_path).head()
+    assert planted["signature"] == real["signature"][:-1]
+    assert len(planted["signature"]) % 2 == 1
+    assert {**planted, "signature": real["signature"]} == real
+
+
 def test_the_seed_plant_moves_world_ws_bootstrap_seed_up_by_one_and_nothing_else() -> None:
     from scripts.web.assemble import ATTEMPT_RESULTS_W, CONSISTENT_PLANTS
     from synapse_web.jsondiff import first_difference

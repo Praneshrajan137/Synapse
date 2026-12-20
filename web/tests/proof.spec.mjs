@@ -6,7 +6,7 @@
 // off, a published map file changed, a changed served byte, a changed noble module, a manifest
 // that leaves the seal or the verifier out, and the page's own three checks (a signature that does
 // not verify, a recorded seed that is not the one derived here, and a map recomputed from another
-// signature; F-119).
+// signature; F-119), and a published signature that is not hexadecimal bytes at all (F-122).
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
@@ -113,6 +113,14 @@ test('a signature that does not verify is refused by the stamped verifier, befor
   expect(result.error).toBe("the round's signature does not verify");
   expect(result.verified).toBe('false');
   await expect(page.locator('#verified')).toHaveText('No');
+  expect(await page.locator('#map').isHidden()).toBe(true);
+  expect(await page.locator('#file-rows tr').count()).toBe(0);
+});
+
+test('a published signature that is not hexadecimal bytes is refused by name, before the map', async ({ page }) => {
+  const result = await settle(page, 'plant-proof-signature-hex');
+  expect(result.state).toBe('refused');
+  expect(result.error).toBe('the published signature is not lowercase hex of even length');
   expect(await page.locator('#map').isHidden()).toBe(true);
   expect(await page.locator('#file-rows tr').count()).toBe(0);
 });

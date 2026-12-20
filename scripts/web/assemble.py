@@ -44,7 +44,10 @@ implementations check each other.
   the signature verifies, and the page must refuse the seeds it derives as different;
 * ``proof-substituted``: ``synapse_web/proofmap.py`` reports the map recomputed from a signature
   other than the one the page verified, the manifest rebuilt: the page must refuse the map
-  (F-119, CodeRabbit on #168: each of the page's own checks is shown failing on its plant).
+  (F-119, CodeRabbit on #168: each of the page's own checks is shown failing on its plant);
+* ``proof-signature-hex``: ``synapse_web/proofmap.py`` names the round's signature one digit
+  short, so it is not hexadecimal bytes at all, the manifest rebuilt: the page must refuse it by
+  name, not stop as if the check could not run (F-122, CodeRabbit on #168).
 """
 
 from __future__ import annotations
@@ -172,6 +175,7 @@ PLANTS: Final[tuple[str, ...]] = (
     "proof-signature",
     "proof-seed",
     "proof-substituted",
+    "proof-signature-hex",
 )
 #: The third-party pins; a build reads them from the commit it builds, never the working tree.
 LOCK_PATH: Final[str] = "web/vendor.lock.json"
@@ -589,6 +593,16 @@ CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
             d,
             b"    return out, substituted\n",
             b'    return out, {**substituted, "signature": "00" * 48}\n',
+            PROOFMAP,
+        ),
+    ),
+    # A signature that is not hexadecimal bytes at all, which decoding refuses (F-122).
+    "proof-signature-hex": (
+        PROOFMAP,
+        lambda d: _replace_once(
+            d,
+            b'        "signature": signatures.pop(),\n',
+            b'        "signature": signatures.pop()[:-1],\n',
             PROOFMAP,
         ),
     ),
