@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check the proof yourself: the map, rebuilt in your browser</title>
+<script type="importmap">{"imports":{"@noble/curves/":"../vendor/noble-curves/","@noble/hashes/":"../vendor/noble-hashes/"},"integrity":{"../repo/scripts/beacon/confirm_core.mjs":"sha256-+NlV1JmW2WbwOrPI3BVvqcOp32UzYZB1JD/NPUmV4y4=","../vendor/noble-curves/abstract/bls.js":"sha256-R9rhCALJ4NJ4ak+/CRbtrk14QMIjHU7kKbbmgq66S3g=","../vendor/noble-curves/abstract/curve.js":"sha256-267uO0H/R++3a3jhQXD+Tdp8fs3Dh8QC8WxRGOC6w1Y=","../vendor/noble-curves/abstract/der.js":"sha256-de8uWYPxumroCjJa1iWHvoJIe8b8/7RCGNWMMhwWEzo=","../vendor/noble-curves/abstract/hash-to-curve.js":"sha256-48l+fQgntyixTjMR7RHY44bYpw2Px34Ln9KjCQ8Z2VU=","../vendor/noble-curves/abstract/modular.js":"sha256-nO06oQWYJ3pzXlT3th2I6SnVZdqIS6U4X5AG67O2qrI=","../vendor/noble-curves/abstract/tower.js":"sha256-bp9yc69TwG+BJMM7idDXDX1G6V7/v0bSQuWA6cWqgTc=","../vendor/noble-curves/abstract/weierstrass.js":"sha256-fHG+6Y+mFrKezNi/KbxVzeD8jGYHLnTQ1ABtFcXunS8=","../vendor/noble-curves/bls12-381.js":"sha256-6rDoDDEIdlbQoMICSQZBjlmrbi8CyeU5VAZgLCU1EnY=","../vendor/noble-curves/utils.js":"sha256-vp/4au92QZN25NZs8BoTTzEX8fjdYtgfG3kQAUVQM2c=","../vendor/noble-hashes/_md.js":"sha256-YM8wEP2onj5NPw5/8c4knpxGfzS0/UG2/WEB2fab52M=","../vendor/noble-hashes/_u64.js":"sha256-sJ2owH/oGHwHZJSUzbfNC88T35C1BqlHPRnk1fjC4QI=","../vendor/noble-hashes/hmac.js":"sha256-/sn4867aeF6i3pHMTAWdVO+YGWJhwCbEP0g0EAeuUsk=","../vendor/noble-hashes/legacy.js":"sha256-aQVTpBry/dHjL/a1NLqFCOlfGGHAnC1i/nYra1AeCb4=","../vendor/noble-hashes/sha2.js":"sha256-RxdGu6bsTGI4ykE1jR07QLb/Mc8zY/C01VDGScGo6Ds=","../vendor/noble-hashes/utils.js":"sha256-a0OX3UDO9JC7cL9ZeE0rBT3DMXVXAK4w/yjTDsX8y2s="}}</script>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../style.css">
+<script type="module" src="./proof.mjs"></script>
+</head>
+<body data-state="starting">
+<main>
+<p><a href="../">SYNAPSE</a></p>
+<h1>Check the proof yourself: the map, rebuilt in your browser</h1>
+
+<section aria-labelledby="what-heading">
+<h2 id="what-heading">What this is</h2>
+<p>On 11 December 2026 the confirmatory run compared SYNAPSE with a strong ordering rule: two
+simulated worlds, five kinds of trading conditions in each, 200 simulated runs of a store in each
+kind, 2,000 runs in all. Their customers came from a public random number that nobody could know in
+advance.
+The run's raw output is published as 100 files of numbers, and so is the map: the page of claims
+and verdicts computed from those files by one Python command.</p>
+<p>This page runs that command's own code in your browser. It recomputes both worlds from the 100
+files and rebuilds all eight files of the map. Then it compares each one, byte for byte, with the
+published file.</p>
+</section>
+
+<section aria-labelledby="steps-heading">
+<h2 id="steps-heading">What your browser checks</h2>
+<ol>
+<li>Every file this page loads, against the published commit: the code, the 100 files of numbers,
+the run's results and the map itself.</li>
+<li>The beacon's signature on round 34714612, whose random number seeded the run, with the
+verifier file sealed before the run (its fingerprint is in the stamped
+<code>SHA256SUMS-BLIND</code>).</li>
+<li>Two seeds, derived again here in JavaScript from that signature: the first simulated run's,
+and the seed of the statistics' resampling. Each must equal the one the run used.</li>
+<li>Both worlds, recomputed from the 100 files with the frozen analysis code. Every number must
+equal the published results.</li>
+<li>All eight files of the map, rebuilt from those results and compared with the published ones,
+byte for byte.</li>
+</ol>
+<p>Two things differ from the command on a computer, and the page names both. Your browser runs
+NumPy 2.4.6, the version Pyodide ships, where the run used 2.4.4. The results record that version
+in one field, so the page checks that the published field says 2.4.4 and that no other field
+differs. And the page checks the beacon's signature with the stamped JavaScript verifier, where
+the command uses a Python library.</p>
+<p>One sealed file changed after the round, as designed: the map's list of inputs, which before
+the round pointed at the rehearsal and now points at the run. The stamped list that sealed it says
+so itself. The page shows both fingerprints, and checks that the inputs now name the attempt whose
+record that same list sealed before the round.</p>
+</section>
+
+<p id="status" role="status" aria-live="polite">Loading and checking the files.</p>
+<p id="build-commit" hidden></p>
+
+<section id="checks" hidden aria-labelledby="checks-heading">
+<h2 id="checks-heading">The round and its seeds</h2>
+<dl>
+<dt>The attempt the map is drawn from</dt><dd id="attempt"></dd>
+<dt>Beacon round</dt><dd id="round"></dd>
+<dt>Its signature</dt><dd><code id="signature"></code></dd>
+<dt>Signature verified</dt><dd id="verified"></dd>
+<dt>First run's seed, derived in JavaScript</dt><dd><code id="seed-js"></code></dd>
+<dt>First run's seed, as the run recorded it</dt><dd><code id="seed-run"></code></dd>
+<dt>Resampling seed, derived in JavaScript</dt><dd><code id="bootstrap-js"></code></dd>
+<dt>Resampling seed, as the run recorded it</dt><dd><code id="bootstrap-run"></code></dd>
+</dl>
+</section>
+
+<section id="map" hidden aria-labelledby="map-heading">
+<h2 id="map-heading">The map, file by file</h2>
+<p id="verdict" role="status" aria-live="polite"></p>
+<table>
+<caption>Each file of the map, rebuilt here and as published</caption>
+<thead><tr><th scope="col">File</th><th scope="col">Same?</th><th scope="col">SHA-256 here</th><th scope="col">Published SHA-256</th></tr></thead>
+<tbody id="file-rows"></tbody>
+</table>
+<dl>
+<dt>NumPy the results record, published</dt><dd id="numpy-recorded"></dd>
+<dt>NumPy here</dt><dd id="numpy-here"></dd>
+<dt>Time to rebuild</dt><dd id="seconds"></dd>
+</dl>
+</section>
+
+<section id="claims" hidden aria-labelledby="claims-heading">
+<h2 id="claims-heading">What the rebuilt map says</h2>
+<p id="headline"></p>
+<ul id="claim-list"></ul>
+</section>
+
+<section aria-labelledby="provenance-heading">
+<h2 id="provenance-heading">Where these files come from</h2>
+<dl id="provenance"></dl>
+</section>
+
+<section aria-labelledby="limits-heading">
+<h2 id="limits-heading">What this protects, and what it does not</h2>
+<p>It shows that the map is exactly what the published files of numbers give, through the frozen
+code. It does not show that those files are what the run produced. That is a separate check: the
+run checker (<code>python -m scripts.check_run</code>) reads GitHub's own records of the run, and
+its report is archived beside the files. The map says whether it passed.</p>
+<p>A page cannot vouch for itself. Whoever serves it could serve a different page that only
+claims to check. So compare the commit above with GitHub or Software Heritage, or run the same
+check on your own computer: <code>python -m scripts.proof_map --check</code>.</p>
+<p>This page fetches nothing from the beacon: the signature comes from the published results. To
+compare it with the beacon yourself, open
+<code>https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/34714612</code>,
+or the same path on another relay.</p>
+</section>
+</main>
+</body>
+</html>

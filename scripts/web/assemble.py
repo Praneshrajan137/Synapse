@@ -36,12 +36,31 @@ group, a site that commit's own page refuses). HEAD's site is built here, by thi
   manifest rebuilt: the page computes, and the comparison must report that value;
 * ``memory``: ``synapse_web/boot.py`` adds a name to a frozen module before the run-time check,
   the manifest rebuilt: the check must refuse.
+* ``proof-part``: one raw part of the confirmatory attempt, SYNAPSE's cost on its first replicate
+  one unit in the last place higher, the manifest rebuilt: the proof page must refuse the committed
+  results as not that part's own, and render no file of the map;
+* ``proof-map``: the committed ``MAP.md`` saying C1 fails on W, the manifest rebuilt: the proof
+  page's rebuild must differ from that file, and from no other;
+* ``proof-blind``: ``docs/truth/proof/sentences.json``, which the blind words' sums seal and which
+  does not change by design, one byte longer, the manifest rebuilt: the page must refuse it by
+  that list, as it shows the two files that do change by design (F-86).
+* ``proof-signature``: ``synapse_web/proofmap.py`` names the round's signature with its last digit
+  changed, the manifest rebuilt: the page's verifier must refuse it before the map is asked for;
+* ``proof-seed``: world W's results record the bootstrap's seed one higher, the manifest rebuilt:
+  the signature verifies, and the page must refuse the seeds it derives as different;
+* ``proof-substituted``: ``synapse_web/proofmap.py`` reports the map recomputed from a signature
+  other than the one the page verified, the manifest rebuilt: the page must refuse the map
+  (F-119, CodeRabbit on #168: each of the page's own checks is shown failing on its plant);
+* ``proof-signature-hex``: ``synapse_web/proofmap.py`` names the round's signature one digit
+  short, so it is not hexadecimal bytes at all, the manifest rebuilt: the page must refuse it by
+  name, not stop as if the check could not run (F-122, CodeRabbit on #168).
 """
 
 from __future__ import annotations
 
 import argparse
 import base64
+import gzip
 import hashlib
 import io
 import json
@@ -126,6 +145,30 @@ PYTHON: Final[dict[str, tuple[str, ...]]] = {
         "synapse_web/boot.py",
         "synapse_web/contest.py",
         "synapse_web/frozen.py",
+        "synapse_web/jsondiff.py",
+    ),
+    # The map's rebuild runs the attempt's own code: the confirmatory runner and its outputs, the
+    # challengers' runner (its parts' check hashes them), and the map's build, each listed in
+    # freeze C's sums or the blind words' sums.
+    "proof": (
+        "scripts/challengers/__init__.py",
+        "scripts/challengers/child.py",
+        "scripts/challengers/isolate.py",
+        "scripts/challengers/measure.py",
+        "scripts/confirm/__init__.py",
+        "scripts/confirm/outputs.py",
+        "scripts/confirm/run.py",
+        "scripts/proof_map/__init__.py",
+        "scripts/proof_map/__main__.py",
+        "scripts/proof_map/recompute.py",
+        "scripts/proof_map/render.py",
+        "scripts/proof_map/words.py",
+        "synapse_beacon/__init__.py",
+        "synapse_web/__init__.py",
+        "synapse_web/boot.py",
+        "synapse_web/frozen.py",
+        "synapse_web/jsondiff.py",
+        "synapse_web/proofmap.py",
     ),
 }
 #: Files under ``web/`` that build or test the site and are not served.
@@ -152,6 +195,13 @@ PLANTS: Final[tuple[str, ...]] = (
     "noble-hashes",
     "blind-unloaded",
     "verifier-unloaded",
+    "proof-part",
+    "proof-map",
+    "proof-blind",
+    "proof-signature",
+    "proof-seed",
+    "proof-substituted",
+    "proof-signature-hex",
 )
 #: The third-party pins; a build reads them from the commit it builds, never the working tree.
 LOCK_PATH: Final[str] = "web/vendor.lock.json"
@@ -163,6 +213,19 @@ CONTEST_REFERENCE: Final[str] = "web/contest/native.json"
 VERIFIER: Final[str] = "scripts/beacon/confirm_core.mjs"
 #: The blind words' sums, which seal the verifier (stamped in Bitcoin before the confirmatory run).
 BLIND_SUMS: Final[str] = "docs/truth/proof/SHA256SUMS-BLIND"
+#: What the confirmatory map is drawn from: the attempt's parts, results and checker's report
+#: (truth session 8, G). A build reads the inputs from the commit it builds.
+MAP_INPUTS: Final[str] = "docs/truth/proof/map-inputs.json"
+MAP_OUT: Final[str] = "docs/truth/proof/map"
+#: The attempt's part the ``proof-part`` plant changes, and the map file ``proof-map`` changes.
+ATTEMPT_PART: Final[str] = "docs/truth/confirm/archive/48728451916/parts/part-W-L-0of10.json.gz"
+MAP_FILE: Final[str] = f"{MAP_OUT}/MAP.md"
+#: World W's committed results, whose bootstrap seed the ``proof-seed`` plant changes.
+ATTEMPT_RESULTS_W: Final[str] = (
+    "docs/truth/confirm/archive/48728451916/results/8d6ae8ff07eee40ccbfe75eddd348ce4-W.json"
+)
+#: The proof page's mirror of the map's build, which two plants change (F-119).
+PROOFMAP: Final[str] = "synapse_web/proofmap.py"
 
 
 class AssembleError(RuntimeError):
@@ -300,7 +363,51 @@ def page_groups(rev: str) -> dict[str, list[str]]:
         CONTEST_ROUND,
         CONTEST_REFERENCE,
     }
-    return {"parity": sorted(parity), "store": sorted(store), "contest": sorted(contest)}
+    # The confirmatory attempt's map, rebuilt in the browser (truth session 8, G): what the map's
+    # build reads, measured with an audit hook on open (S8-M-36) and held to it by
+    # tests/web/test_proofmap.py. The challengers' folders are whole: the runner's check of the
+    # parts hashes every source file in them (scripts.challengers.measure.code_digest), so a file
+    # left out would change the digest. The boot checks read the kernel's tree and freeze W's
+    # files, as on every page; deviation 1's listed files are hashed by its run-time check. The
+    # page verifies the round's signature with the stamped verifier, as the contest page does.
+    inputs = json.loads(read_blobs(rev, [MAP_INPUTS])[MAP_INPUTS])
+    attempt = {
+        *ls_files(rev, str(inputs["parts"])),
+        *ls_files(rev, str(inputs["results"])),
+        str(inputs["report"]),
+        # Sealed in the blind words' sums before the round; the page binds the inputs to it (F-86).
+        f"docs/truth/confirm/attempts/{inputs['nonce']}.json",
+    }
+    proof = {
+        *ls_files(rev, KERNEL),
+        *PYTHON["proof"],
+        *ls_files(rev, "scripts/proof_map"),
+        *ls_files(rev, "scripts/confirm"),
+        *ls_files(rev, "scripts/challengers"),
+        *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-W"),
+        *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-D1"),
+        *SEALED,
+        *(
+            f"docs/truth/composition/{name}-{world}.json"
+            for name in ("dry-run", "params")
+            for world in ("W", "W-d1")
+        ),
+        "docs/truth/composition/power.json",
+        "docs/truth/world/incumbent-report.json",
+        "docs/truth/world/incumbent-report-d1.json",
+        MAP_INPUTS,
+        "docs/truth/proof/sentences.json",
+        "docs/truth/proof/PROOF.template.md",
+        *ls_files(rev, MAP_OUT),
+        *attempt,
+        VERIFIER,
+    }
+    return {
+        "parity": sorted(parity),
+        "store": sorted(store),
+        "contest": sorted(contest),
+        "proof": sorted(proof),
+    }
 
 
 def _sri(data: bytes) -> str:
@@ -410,6 +517,35 @@ def _plant_contest_statistic(data: bytes) -> bytes:
     )
 
 
+def _plant_proof_part(data: bytes) -> bytes:
+    """The attempt's part, SYNAPSE's cost on the part's first replicate one unit in the last place
+    higher, recompressed. Nothing else in the part changes, so the committed results beside it are
+    no longer its own: they differ from it at that cost."""
+    raw = gzip.decompress(data)
+    cost = json.loads(raw)["rows"]["L"][0]["synapse"]["cost"]
+    if not isinstance(cost, float) or not 0.0 < cost < float("inf"):
+        raise AssembleError(f"plant: the part's first cost {cost!r} is not a positive float")
+    # For a positive finite double, the next larger one is the next bit pattern.
+    (bits,) = struct.unpack("<Q", struct.pack("<d", cost))
+    (changed,) = struct.unpack("<d", struct.pack("<Q", bits + 1))
+    old = f'"synapse":{{"cell":"L","cost":{cost!r},'.encode()
+    new = f'"synapse":{{"cell":"L","cost":{changed!r},'.encode()
+    return gzip.compress(_replace_once(raw, old, new, ATTEMPT_PART), mtime=0)
+
+
+def _plant_proof_seed(data: bytes) -> bytes:
+    """World W's results, the bootstrap's seed as the run recorded it one higher. The signature is
+    untouched, so the page must find the seed it derives from it different from this one."""
+    seed = json.loads(data)["analysis"]["seed"]
+    if type(seed) is not int or seed <= 0:
+        raise AssembleError(
+            f"plant: the results' bootstrap seed {seed!r} is not a positive integer"
+        )
+    return _replace_once(
+        data, f'"seed":{seed}'.encode(), f'"seed":{seed + 1}'.encode(), ATTEMPT_RESULTS_W
+    )
+
+
 CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
     "frozen": (
         "synapse_kernel/release/objective.py",
@@ -456,6 +592,44 @@ CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
             b"    return math.fsum(float(v) for v in per_item)\n",
             b"    return float(np.nextafter(math.fsum(float(v) for v in per_item), np.inf))\n",
             "synapse_contest/run.py",
+        ),
+    ),
+    "proof-part": (ATTEMPT_PART, _plant_proof_part),
+    "proof-map": (
+        MAP_FILE,
+        lambda d: _replace_once(d, b"C1 holds on W:", b"C1 fails on W:", MAP_FILE),
+    ),
+    "proof-blind": ("docs/truth/proof/sentences.json", lambda d: d + b"\n"),
+    # The page's own three checks (F-119): the signature, the seeds, the signature the map used.
+    "proof-signature": (
+        PROOFMAP,
+        lambda d: _replace_once(
+            d,
+            b'        "signature": signatures.pop(),\n',
+            b'        "signature": (lambda s: s[:-1] + ("1" if s[-1] == "0" else "0"))(\n'
+            b"            signatures.pop()\n"
+            b"        ),\n",
+            PROOFMAP,
+        ),
+    ),
+    "proof-seed": (ATTEMPT_RESULTS_W, _plant_proof_seed),
+    "proof-substituted": (
+        PROOFMAP,
+        lambda d: _replace_once(
+            d,
+            b"    return out, substituted\n",
+            b'    return out, {**substituted, "signature": "00" * 48}\n',
+            PROOFMAP,
+        ),
+    ),
+    # A signature that is not hexadecimal bytes at all, which decoding refuses (F-122).
+    "proof-signature-hex": (
+        PROOFMAP,
+        lambda d: _replace_once(
+            d,
+            b'        "signature": signatures.pop(),\n',
+            b'        "signature": signatures.pop()[:-1],\n',
+            PROOFMAP,
         ),
     ),
 }

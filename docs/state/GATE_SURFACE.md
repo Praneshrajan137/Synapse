@@ -133,9 +133,9 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/uplift.yml::uplift-controls-positive | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/uplift.yml::uplift-controls | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/verdict.yml::verdict | CONDITIONAL | path-filtered (paths: agents/**, orchestrator/**, uplift/**, digital_twin/**, +8 more) |
-| push:main | .github/workflows/web.yml::native | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +7 more) |
-| push:main | .github/workflows/web.yml::browsers | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +7 more) |
-| push:main | .github/workflows/web.yml::probe | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +7 more) |
+| push:main | .github/workflows/web.yml::native | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +22 more) |
+| push:main | .github/workflows/web.yml::browsers | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +22 more) |
+| push:main | .github/workflows/web.yml::probe | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +22 more) |
 | pull_request | .github/workflows/beacon.yml::verify | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +1 more) |
 | pull_request | .github/workflows/beacon.yml::seeds | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +1 more) |
 | pull_request | .github/workflows/beacon.yml::noble | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +1 more) |
@@ -221,9 +221,9 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/uplift.yml::uplift-controls-positive | CONDITIONAL | if: undecidable from trigger (github.event.label.name) |
 | pull_request | .github/workflows/uplift.yml::uplift-controls | CONDITIONAL | if: undecidable from trigger (github.event.label.name); needs 'uplift-controls-negative', which is conditional; needs 'uplift-controls-positive', which is conditional |
 | pull_request | .github/workflows/verdict.yml::verdict | CONDITIONAL | path-filtered (paths: agents/**, orchestrator/**, uplift/**, digital_twin/**, +8 more) |
-| pull_request | .github/workflows/web.yml::native | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +7 more) |
-| pull_request | .github/workflows/web.yml::browsers | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +7 more) |
-| pull_request | .github/workflows/web.yml::probe | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +7 more) |
+| pull_request | .github/workflows/web.yml::native | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +22 more) |
+| pull_request | .github/workflows/web.yml::browsers | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +22 more) |
+| pull_request | .github/workflows/web.yml::probe | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +22 more) |
 | tag:v* | .github/workflows/beacon.yml::verify | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/beacon.yml::seeds | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/beacon.yml::noble | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
