@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import re
 import subprocess
 import sys
 import tarfile
@@ -87,7 +88,9 @@ def test_the_vendor_lock_pins_every_file() -> None:
         assert source["url"].startswith("https://")
         assert "sha256" in source or str(source.get("integrity", "")).startswith("sha512-")
         for served, spec in source["files"].items():
-            assert served.startswith("vendor/") and served not in seen
+            # The page refuses any other spelling (web/engine/provenance.mjs, PLAIN_VENDOR).
+            assert re.fullmatch(r"vendor(?:/[A-Za-z0-9_-][A-Za-z0-9._-]*)+", served), served
+            assert served not in seen
             seen.add(served)
             assert len(spec["sha256"]) == 64 and int(spec["size"]) > 0
 
@@ -208,6 +211,8 @@ def test_the_page_pins_the_same_anchors_and_lock_as_the_build() -> None:
     assert f"const KERNEL = '{assemble.KERNEL}';" in provenance
     assert f"const CONFIRMATORY_COMMIT = '{assemble.CONFIRMATORY_COMMIT}';" in provenance
     assert f"const LOCK = '{assemble.LOCK_PATH}';" in provenance
+    plain = r"const PLAIN_VENDOR = /^vendor(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$/;"
+    assert plain in provenance
 
 
 def test_the_engine_loads_the_one_wheel_the_lock_pins() -> None:

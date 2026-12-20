@@ -236,7 +236,7 @@ def page_groups(rev: str) -> dict[str, list[str]]:
     ``parity`` loads every file of the kernel's tree, so that tree's id is checked by content, not
     taken on trust; the Python its worker runs (:data:`PYTHON`); every file freeze W and deviation 1
     list, which the run-time checks read; the sealed sums; and the dry run's committed parts and
-    results.
+    results. Every page loads the lock, whose pins its worker fetches the third-party files by.
     """
     sealed = read_blobs(rev, SEALED)
     parity = {
@@ -277,7 +277,11 @@ def page_groups(rev: str) -> dict[str, list[str]]:
         CONTEST_ROUND,
         CONTEST_REFERENCE,
     }
-    return {"parity": sorted(parity), "store": sorted(store), "contest": sorted(contest)}
+    groups = {"parity": parity, "store": store, "contest": contest}
+    # Every page's worker takes the third-party files' paths and SRI hashes from the lock, so every
+    # page loads it, as a repository file it checks: the served manifest's own list of them binds
+    # nothing (truth session 8, F-108).
+    return {name: sorted({*paths, LOCK_PATH}) for name, paths in groups.items()}
 
 
 def _sri(data: bytes) -> str:
@@ -287,7 +291,8 @@ def _sri(data: bytes) -> str:
 def lock_vendor_mapping(lock: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     """The manifest's ``vendor`` mapping that a lock implies: each served path with its SHA-256,
     size, SRI hash, source and version. A build writes exactly this when every file is the
-    pinned bytes, and ``verify_served`` expects exactly this."""
+    pinned bytes; ``verify_served`` expects exactly this, and so does every page, which computes
+    it from the lock it checks (``web/engine/provenance.mjs``, truth session 8, F-108)."""
     out: dict[str, dict[str, Any]] = {}
     for source in lock["sources"]:
         for served, spec in source["files"].items():
@@ -527,8 +532,9 @@ def assemble(
                     "version": source["version"],
                 }
     if plant == "vendor-manifest":
-        # The served mapping alone changed: an unpinned wheel listed beside the pinned one. Only
-        # the check from outside the page, verify_served, can see it (truth session 8, #163).
+        # The served mapping alone changed: an unpinned wheel listed beside the pinned one. The
+        # page refuses it by the lock it checks (truth session 8, F-108), and verify_served by the
+        # lock at the commit (#163).
         if not vendor_entries:
             raise AssembleError("the vendor-manifest plant needs the vendor files")
         pinned = next(p for p in vendor_entries if p.startswith("vendor/wheels/numpy-"))
