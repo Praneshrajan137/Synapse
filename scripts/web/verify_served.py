@@ -17,10 +17,15 @@ among them. Any difference is printed and the exit status is 1.
 
 What a commit's site holds is decided by that commit's own rules (its page groups, its manifest,
 what it serves), and those rules change between commits, while a deployed site lags or leads the
-clone that checks it. So the command checks a site with the verifier of the commit the site names,
-read from git, never with this clone's own (F-120): :func:`check` exports that commit's
-``scripts/web`` and runs its :func:`verify` in a fresh isolated interpreter, with git run in this
-clone. A commit from before this command existed has no verifier, and is refused.
+clone that checks it. So the command judges a site with the verifier of the commit the site names,
+never with this clone's own (F-120). :func:`check` reads the served manifest once, exports that
+commit's ``scripts/web`` from git, and runs its :func:`verify` on the manifest it read, in a fresh
+isolated interpreter with git run in this clone. The commit chooses which code runs, so it must be
+named in full and be in the history checked out here (HEAD's), which whoever runs the check
+already runs: GitHub serves a fork's commit to anyone who fetches it by name. A commit with no
+verifier, or with one that reads the manifest itself, is refused by name. The command prints the
+commit it judged: an old commit's site is exact for that old commit, so compare it with the
+commit you expect (main, on GitHub or Software Heritage).
 """
 
 from __future__ import annotations
@@ -29,11 +34,13 @@ import argparse
 import hashlib
 import io
 import json
+import re
 import subprocess
 import sys
 import tarfile
 import tempfile
 import urllib.request
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import urljoin
 
@@ -56,18 +63,36 @@ DETERMINED: Final[tuple[str, ...]] = (
 )
 
 
-#: Runs one commit's own :func:`verify`, from its exported ``scripts/web``, with git in the clone.
-#: Arguments: the export's root, the clone's root, the site's root, and a lock for tests (or "").
-_AT_COMMIT: Final[str] = """
-import json, sys
-from pathlib import Path
+#: A full git object name, the only form a served manifest's commit may take: git reads it as
+#: nothing else, neither an option nor a name that each clone resolves its own way.
+_OBJECT_NAME: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 
-rules, clone, base, lock = sys.argv[1:5]
+#: Runs one commit's own :func:`verify`, from its exported ``scripts/web``, with git in the clone,
+#: on the manifest :func:`check` read. Arguments: the export's root, the clone's root, the site's
+#: root, the file holding that manifest, and a lock for tests (or "").
+_AT_COMMIT: Final[str] = """
+import inspect, json, sys
+from pathlib import Path
+from urllib.parse import urljoin
+
+rules, clone, base, manifest, lock = sys.argv[1:6]
 sys.path.insert(0, rules)
 from scripts.web import assemble, verify_served
 
 assemble.ROOT = Path(clone)
-problems = verify_served.verify(base, lock=json.loads(lock) if lock else None)
+if "get" not in inspect.signature(verify_served.verify).parameters:
+    problems = [
+        "this commit's verifier reads the served manifest itself, so it cannot be handed the one"
+        " this check read: check a site built from a later commit"
+    ]
+else:
+    read = Path(manifest).read_bytes()
+    address = urljoin(base, "manifest.json")
+
+    def get(url):
+        return (read, {}) if url == address else verify_served.get(url)
+
+    problems = verify_served.verify(base, get, json.loads(lock) if lock else None)
 print(json.dumps(problems, sort_keys=True, separators=(",", ":")))
 """
 
@@ -175,13 +200,28 @@ def check(base: str, lock: Mapping[str, Any] | None = None) -> tuple[str, list[s
     ``lock`` is for tests, as in :func:`verify`.
     """
     base = base if base.endswith("/") else base + "/"
-    served = json.loads(get(urljoin(base, "manifest.json"))[0])
-    commit = str(served.get("commit", "")) if isinstance(served, dict) else ""
+    read = get(urljoin(base, "manifest.json"))[0]
+    try:
+        served = json.loads(read)
+    except ValueError:
+        return "", ["the served manifest.json is not JSON"]
+    named = served.get("commit") if isinstance(served, dict) else None
+    if not isinstance(named, str) or not _OBJECT_NAME.fullmatch(named):
+        return "", [f"the served manifest names no commit (a full object name): {named!r:.80}"]
+    commit = named
     try:
         assemble._git("cat-file", "-e", f"{commit}^{{commit}}")
     except assemble.AssembleError:
         return commit, [
-            f"the served commit {commit} is not in this clone: fetch it, or the site is not ours"
+            f"the served commit {commit} is not in this clone: pull main, or the site is not ours"
+        ]
+    try:
+        assemble._git("merge-base", "--is-ancestor", commit, "HEAD")
+    except assemble.AssembleError:
+        return commit, [
+            f"the served commit {commit} is not in the history checked out here (HEAD's): its"
+            " verifier is code, and runs only from history you already run. Check out a branch"
+            " that holds it, such as main, or the site is not ours"
         ]
     try:
         assemble._git("cat-file", "-e", f"{commit}:scripts/web/verify_served.py")
@@ -193,6 +233,8 @@ def check(base: str, lock: Mapping[str, Any] | None = None) -> tuple[str, list[s
     with tempfile.TemporaryDirectory(prefix="synapse-verify-") as rules:
         with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
             tar.extractall(rules, filter="data")
+        manifest = Path(rules) / "served-manifest.json"
+        manifest.write_bytes(read)
         done = subprocess.run(
             [
                 sys.executable,
@@ -202,6 +244,7 @@ def check(base: str, lock: Mapping[str, Any] | None = None) -> tuple[str, list[s
                 rules,
                 str(assemble.ROOT),
                 base,
+                str(manifest),
                 "" if lock is None else json.dumps(lock, sort_keys=True, separators=(",", ":")),
             ],
             capture_output=True,
@@ -221,8 +264,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m scripts.web.verify_served")
     parser.add_argument("url", help="the site's root, e.g. https://example.pages.dev/")
     args = parser.parse_args(argv)
-    _, problems = check(args.url)
-    summary = {"url": args.url, "exact": not problems, "problems": problems}
+    commit, problems = check(args.url)
+    summary = {"commit": commit, "exact": not problems, "problems": problems, "url": args.url}
     print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
     return 0 if not problems else 1
 

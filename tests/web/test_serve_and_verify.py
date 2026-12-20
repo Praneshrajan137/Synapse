@@ -329,7 +329,9 @@ def test_one_check_reads_the_served_manifest_once(served_site: tuple[str, serve.
     url, counter = served_site
     counter.reset()
     result = verify_served.check(url, NO_VENDOR)
-    reads = [path for path in counter.snapshot()["paths"] if str(path).endswith("manifest.json")]
+    paths = counter.snapshot()["paths"]
+    assert isinstance(paths, list)
+    reads = [path for path in paths if str(path).endswith("manifest.json")]
     assert len(reads) == 1, reads
     assert result[1] == []
 
