@@ -2739,7 +2739,7 @@ session (S8-M-43, **checked**).
 - **`3f20324`:** the worker's refusal said a refused URL was "not in the manifest", the rule before F-108. It now
   names the rule it holds fetches to: neither a file of the page's group nor one the checked lock pins. The import
   guard and the builder's tests pass (57).
-- **Measured since:** the native suite at `3f20324` (S8-M-75), and the whole browser suite at `9823d3c`, after #167 merged (S8-M-77), both below.
+- **Measured since:** the native suite at `3f20324` (S8-M-75), and the whole browser suite at `9823d3c`, after #167 merged (S8-M-76), both below.
 
 #### #167 merged; F-118 found and removed; G opened (2026-12-20)
 
@@ -2787,7 +2787,7 @@ session (S8-M-43, **checked**).
   head `1f0a677`). Merged by `--match-head-commit`.
 - **G opened as #168 at 10:27:50Z, head `3219d06`.** That head merges `main` into `2da3fab`, and its tree equals
   `2da3fab`'s (measured: an empty `git diff`). Its CI is running.
-- **S8-M-77. F-108's branch, synced with `main` as `9823d3c`.** The guard, `test_assemble` and `test_groups` gave 63
+- **S8-M-76. F-108's branch, synced with `main` as `9823d3c`.** The guard, `test_assemble` and `test_groups` gave 63
   passed. Ruff, format (36 files), `mypy --strict` on the tests and `doc_truth` (20/20) each exited 0. The whole
   browser suite runs from 10:28:18Z: sites built in 72 s, then five spec files in three engines on port 8991.
 - **The follow-up, synced with `main` and G (measured).**
