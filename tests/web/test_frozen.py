@@ -3,7 +3,8 @@
 Each case runs in a fresh, isolated interpreter (``-I``), because the frozen check compares the
 kernel's bindings with their state when ``integrity`` was first imported, and a planted change
 must not leak into another test. On CPython 3.11 the frozen check and this one must agree on every
-case; from 3.12 the frozen one refuses a clean kernel and this one must not.
+case but one: after an object of a frozen class is copied, which writes ``copyreg``'s cache onto
+its class (F-88). From 3.12 the frozen one refuses a clean kernel and this one must not.
 """
 
 from __future__ import annotations
@@ -132,3 +133,91 @@ def test_sets_are_compared_by_value_and_everything_else_as_the_frozen_check_does
         ((object(),), (object(),)),
     ):
         assert same(kept, now) is integrity._same(kept, now)
+
+
+INCUMBENT_CACHE = "synapse_kernel.release.incumbent.Incumbent.__slotnames__"
+
+
+def test_the_cache_that_copying_writes_is_accepted_at_copyregs_own_value() -> None:
+    """F-88: Play's advice deep-copies the incumbent, and Python then caches its slot names.
+
+    The cache is an empty list on ``Incumbent``, which has no slots. A check run after Play in the
+    same interpreter refused a clean kernel with "was added". This check accepts the cache at
+    exactly the value ``copyreg`` computes. The frozen one, which never ran beside copying code,
+    refuses it on 3.11.
+    """
+    from synapse_kernel.release import integrity
+
+    result = _run(
+        "import copy\n"
+        "from synapse_kernel.release import incumbent\n"
+        "copy.deepcopy(object.__new__(incumbent.Incumbent))\n"
+        "assert incumbent.Incumbent.__dict__['__slotnames__'] == []\n"
+    )
+    assert result["sibling"] == f"pass {len(integrity.read_sums())}"
+    if sys.version_info < (3, 12):
+        assert result["frozen"] == f"refuse {INCUMBENT_CACHE} was added in memory after import"
+
+
+@pytest.mark.parametrize("value", ["['planted']", "()", "('x',)", "[None]"])
+def test_a_cache_planted_at_any_other_value_is_refused(value: str) -> None:
+    plant = f"incumbent.Incumbent.__slotnames__ = {value}\n"
+    result = _run("from synapse_kernel.release import incumbent\n" + plant)
+    assert result["sibling"] == f"refuse {INCUMBENT_CACHE} was added in memory after import"
+
+
+def test_slot_names_are_what_copyreg_computes() -> None:
+    """The check's own computation equals ``copyreg._slotnames`` on every shape of ``__slots__``."""
+    import copyreg
+
+    from synapse_web.frozen import slot_names
+
+    class Plain:
+        pass
+
+    class One:
+        __slots__ = "a"
+
+    class Two(One):
+        __slots__ = ("b", "__c", "__dict__", "__weakref__")
+
+    class _Mangled:
+        __slots__ = ("__d",)
+
+    class ___:  # noqa: N801 (a name of underscores only, which Python does not mangle with)
+        __slots__ = ("__e",)
+
+    for cls in (Plain, One, Two, _Mangled, ___):
+        mine = slot_names(cls)
+        assert "__slotnames__" not in cls.__dict__  # computed without writing the cache
+        assert mine == copyreg._slotnames(cls)  # type: ignore[attr-defined]
+    assert slot_names(Two) == ["b", "_Two__c", "a"]
+
+
+def test_only_a_list_of_plain_names_counts_as_the_cache() -> None:
+    """A planted value that only compares equal to the names is refused (F-88)."""
+    from synapse_web.frozen import cached_by_copyreg
+
+    class Slotted:
+        __slots__ = ("a",)
+
+    class Lying(str):
+        """Compares equal to every name, while its own text is another."""
+
+        def __eq__(self, other: object) -> bool:
+            return True
+
+        __hash__ = str.__hash__
+
+    key = "m.Slotted.__slotnames__"
+    for value, accepted in (
+        (["a"], True),
+        (("a",), False),
+        ([Lying("b")], False),
+        (["b"], False),
+        ([], False),
+    ):
+        assert cached_by_copyreg(key, {"m.Slotted": Slotted, key: value}) is accepted, value
+    other = "m.Slotted.other"
+    assert not cached_by_copyreg(other, {"m.Slotted": Slotted, other: ["a"]})
+    assert not cached_by_copyreg(key, {"m.Slotted": object(), key: []})  # its owner is no class

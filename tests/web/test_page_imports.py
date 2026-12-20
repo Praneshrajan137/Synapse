@@ -582,6 +582,7 @@ def test_every_served_page_and_every_script_element_is_seen() -> None:
         "budget/index.html",
         "play/index.html",
         "contest/index.html",
+        "proof/index.html",
     } <= set(pages), pages
     for page in pages:
         page_scripts(page, site_reader(page))  # refuses a page whose every "<script" it cannot read

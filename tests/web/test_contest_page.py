@@ -25,6 +25,7 @@ from scripts.web.assemble import (
 from synapse_contest import protocol, statistic
 from synapse_contest.run import reveal
 from synapse_web import contest
+from synapse_web.jsondiff import first_difference
 
 ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "web" / "contest" / "index.html"
@@ -169,11 +170,11 @@ def test_a_changed_digest_is_named_with_its_day() -> None:
 def test_the_first_difference_names_the_path_and_both_values() -> None:
     mine = {"day": 2, "stores": {"rule": {"cost": 1.5, "sold": 4}}, "shocks": []}
     theirs = {"day": 2, "stores": {"rule": {"cost": 1.5, "sold": 5}}, "shocks": []}
-    assert contest.first_difference(mine, theirs) == "/stores/rule/sold: 4 here, 5 in the reference"
-    assert contest.first_difference(mine, mine) is None
-    assert contest.first_difference([1, 2], [1]) == ": 2 items here, 1 in the reference"
-    assert contest.first_difference({"a": 1}, {"b": 1}) == "/a: present on one side only"
-    assert contest.first_difference({"x": 1}, {"x": 1.0}) == "/x: 1 here, 1.0 in the reference"
+    assert first_difference(mine, theirs) == "/stores/rule/sold: 4 here, 5 in the reference"
+    assert first_difference(mine, mine) is None
+    assert first_difference([1, 2], [1]) == ": 2 items here, 1 in the reference"
+    assert first_difference({"a": 1}, {"b": 1}) == "/a: present on one side only"
+    assert first_difference({"x": 1}, {"x": 1.0}) == "/x: 1 here, 1.0 in the reference"
 
 
 def test_the_worker_entry_point_refuses_what_it_does_not_know() -> None:

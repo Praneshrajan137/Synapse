@@ -13,7 +13,8 @@
 //   2026-12-19, F-102). So there each of the worker's own modules is excused once, and a further
 //   fetch of it is the page's. That each is listed once is checked too: a Chromium that stopped
 //   listing them fails here instead of passing unseen.
-// - Positive control: the contest page fetches the verifier and noble's SHA-256 after the check.
+// - Positive control: the contest and proof pages fetch the verifier and noble's SHA-256 after the
+//   check.
 //   So each engine's record is shown to list a page's module imports, and an empty list above is a
 //   measurement, not blindness.
 // - Which file each fetch reached is the test server's to say: its control port answers from the
@@ -42,6 +43,7 @@ const PAGES = readdirSync(new URL('../', import.meta.url), { withFileTypes: true
 // What a page imports once its engine's check is done: the positive control.
 const AFTER_THE_CHECK = {
   contest: ['repo/scripts/beacon/confirm_core.mjs', 'vendor/noble-hashes/sha2.js'],
+  proof: ['repo/scripts/beacon/confirm_core.mjs', 'vendor/noble-hashes/sha2.js'],
 };
 // The worker's own third-party module imports, with the helpers they import. Chromium alone lists
 // these in the page's record, once each (S8-M-51). They are tests/web/test_page_imports.py's
@@ -192,7 +194,7 @@ async function checked(page, name) {
 }
 
 test('every page of the site is walked', () => {
-  expect(PAGES).toEqual(expect.arrayContaining(['budget', 'contest', 'parity', 'play']));
+  expect(PAGES).toEqual(expect.arrayContaining(['budget', 'contest', 'parity', 'play', 'proof']));
 });
 
 for (const name of PAGES) {

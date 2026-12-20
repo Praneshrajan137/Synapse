@@ -7,8 +7,10 @@
 //   3. the root tree is the one the commit object names, and the commit id is recomputed from it;
 //   4. every loaded file a sealed sums file lists (freeze W, freeze C, deviation 1, the blind
 //      words) has that file's SHA-256, read as the sealed checkers read it (a CR LF pair as LF):
-//      those lists are stamped in Bitcoin.
-// Any failure refuses, naming the file.
+//      those lists are stamped in Bitcoin. The blind words' list alone is not a freeze, and two
+//      files it lists change by design after the round (CHANGED_BY_DESIGN): a loaded one that
+//      differs is shown with both digests, not refused (truth session 8, F-86).
+// Any other failure refuses, naming the file.
 //
 // What this cannot do: a host that rewrites a file and the manifest together passes 1 to 3, and
 // then the page computes a different commit id. Check 4 binds each loaded file to the sums files
@@ -29,12 +31,21 @@ const SEALED = [
   'docs/truth/proof/SHA256SUMS-BLIND',
 ];
 const REQUIRED_SUMS = ['docs/truth/sealed/SHA256SUMS-W', 'docs/truth/sealed/SHA256SUMS-C'];
-// The pages that run the beacon verifier, which the blind words' sums seal (stamped in Bitcoin
+// SHA256SUMS-BLIND is "not a freeze" (scripts/attempt_ops/blind_sums.py): of the files it lists,
+// "Two listed files change by design after the round": map-inputs.json, to point at the attempt,
+// and session-07.md, the session's running record. Every other file it lists must still equal its
+// line, and the freezes have no such files. The proof page binds the changed map-inputs.json to
+// the attempt record the same list sealed before the round (synapse_web/proofmap.py, head).
+const CHANGED_BY_DESIGN = {
+  'docs/truth/proof/SHA256SUMS-BLIND': ['docs/truth/proof/map-inputs.json', 'docs/truth/log/session-07.md'],
+};
+// The pages that run the beacon verifier (the contest's rehearsal, and the proof page, which
+// verifies the confirmatory round's signature), which the blind words' sums seal (stamped in Bitcoin
 // before the confirmatory run). There the verifier must be loaded and compared with those sums,
 // which must be loaded too, whatever the manifest's groups say: the manifest is the host's to
 // serve, and one that left either out would still pass checks 1 to 3 (CodeRabbit on #167, F-99).
 // The worker sweeps the same pages' noble modules.
-export const VERIFYING = new Set(['contest']);
+export const VERIFYING = new Set(['contest', 'proof']);
 const VERIFIER = 'scripts/beacon/confirm_core.mjs';
 const BLIND = 'docs/truth/proof/SHA256SUMS-BLIND';
 
@@ -159,17 +170,29 @@ export async function verify(manifest, group, fetchBytes, onProgress = () => {})
   for (const sumsPath of SEALED) {
     if (!files.has(sumsPath)) continue;
     let equal = 0;
+    const changed = [];
     const sums = parseSums(decoder.decode(files.get(sumsPath)));
     for (const [name, digest] of sums) {
       if (!files.has(name)) continue;
       // As the sealed checkers read a file: a CR LF pair read as LF (canonical_sha256).
       const mine = canonicalSha256Hex(files.get(name));
-      if (mine !== digest) throw new Refusal(name, `SHA-256 ${mine} is not the ${digest} that ${sumsPath} seals`, commit);
+      if (mine !== digest) {
+        if ((CHANGED_BY_DESIGN[sumsPath] ?? []).includes(name)) {
+          changed.push({ file: name, sealed: digest, now: mine });
+          continue;
+        }
+        throw new Refusal(name, `SHA-256 ${mine} is not the ${digest} that ${sumsPath} seals`, commit);
+      }
       equal += 1;
       if (!compared.has(sumsPath)) compared.set(sumsPath, new Set());
       compared.get(sumsPath).add(name);
     }
-    sealed[sumsPath] = { listed: sums.size, loaded_and_equal: equal, sha256: sha256Hex(files.get(sumsPath)) };
+    sealed[sumsPath] = {
+      listed: sums.size,
+      loaded_and_equal: equal,
+      changed_by_design: changed,
+      sha256: sha256Hex(files.get(sumsPath)),
+    };
   }
 
   if (VERIFYING.has(group) && !compared.get(BLIND)?.has(VERIFIER)) {
