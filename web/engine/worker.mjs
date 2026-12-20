@@ -54,8 +54,21 @@ async function boot(group) {
   const marks = {};
   const manifest = await (await realFetch(new URL('manifest.json', SITE))).json();
   const listed = manifest.groups?.[group];
+  // A served group is the host's, so only a path that resolves inside repo/ is allowed: "..", a
+  // backslash or a percent-encoded ".." would resolve outside it and be fetched before any check
+  // refused it (CodeRabbit on #169; shown on the plant groups-outside).
+  const repo = new URL('repo/', SITE).href;
+  const outside = [];
   for (const path of Array.isArray(listed) ? listed : []) {
-    allowed.set(new URL(`repo/${path}`, SITE).href, {});
+    const url = typeof path === 'string' ? new URL(`repo/${path}`, SITE).href : repo;
+    if (url.startsWith(repo) && url !== repo) allowed.set(url, {});
+    else outside.push(String(path));
+  }
+  if (outside.length > 0) {
+    throw new Refusal(
+      'manifest.json',
+      `its group lists paths that resolve outside repo/, so the engine fetched none of them: ${outside.join(', ')}`,
+    );
   }
   guardFetches();
   const checked = await verify(
