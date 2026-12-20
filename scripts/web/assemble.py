@@ -38,6 +38,13 @@ implementations check each other.
 * ``proof-blind``: ``docs/truth/proof/sentences.json``, which the blind words' sums seal and which
   does not change by design, one byte longer, the manifest rebuilt: the page must refuse it by
   that list, as it shows the two files that do change by design (F-86).
+* ``proof-signature``: ``synapse_web/proofmap.py`` names the round's signature with its last digit
+  changed, the manifest rebuilt: the page's verifier must refuse it before the map is asked for;
+* ``proof-seed``: world W's results record the bootstrap's seed one higher, the manifest rebuilt:
+  the signature verifies, and the page must refuse the seeds it derives as different;
+* ``proof-substituted``: ``synapse_web/proofmap.py`` reports the map recomputed from a signature
+  other than the one the page verified, the manifest rebuilt: the page must refuse the map
+  (F-119, CodeRabbit on #168: each of the page's own checks is shown failing on its plant).
 """
 
 from __future__ import annotations
@@ -162,6 +169,9 @@ PLANTS: Final[tuple[str, ...]] = (
     "proof-part",
     "proof-map",
     "proof-blind",
+    "proof-signature",
+    "proof-seed",
+    "proof-substituted",
 )
 #: The third-party pins; a build reads them from the commit it builds, never the working tree.
 LOCK_PATH: Final[str] = "web/vendor.lock.json"
@@ -180,6 +190,12 @@ MAP_OUT: Final[str] = "docs/truth/proof/map"
 #: The attempt's part the ``proof-part`` plant changes, and the map file ``proof-map`` changes.
 ATTEMPT_PART: Final[str] = "docs/truth/confirm/archive/48728451916/parts/part-W-L-0of10.json.gz"
 MAP_FILE: Final[str] = f"{MAP_OUT}/MAP.md"
+#: World W's committed results, whose bootstrap seed the ``proof-seed`` plant changes.
+ATTEMPT_RESULTS_W: Final[str] = (
+    "docs/truth/confirm/archive/48728451916/results/8d6ae8ff07eee40ccbfe75eddd348ce4-W.json"
+)
+#: The proof page's mirror of the map's build, which two plants change (F-119).
+PROOFMAP: Final[str] = "synapse_web/proofmap.py"
 
 
 class AssembleError(RuntimeError):
@@ -487,6 +503,19 @@ def _plant_proof_part(data: bytes) -> bytes:
     return gzip.compress(_replace_once(raw, old, new, ATTEMPT_PART), mtime=0)
 
 
+def _plant_proof_seed(data: bytes) -> bytes:
+    """World W's results, the bootstrap's seed as the run recorded it one higher. The signature is
+    untouched, so the page must find the seed it derives from it different from this one."""
+    seed = json.loads(data)["analysis"]["seed"]
+    if type(seed) is not int or seed <= 0:
+        raise AssembleError(
+            f"plant: the results' bootstrap seed {seed!r} is not a positive integer"
+        )
+    return _replace_once(
+        data, f'"seed":{seed}'.encode(), f'"seed":{seed + 1}'.encode(), ATTEMPT_RESULTS_W
+    )
+
+
 CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
     "frozen": (
         "synapse_kernel/release/objective.py",
@@ -541,6 +570,28 @@ CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
         lambda d: _replace_once(d, b"C1 holds on W:", b"C1 fails on W:", MAP_FILE),
     ),
     "proof-blind": ("docs/truth/proof/sentences.json", lambda d: d + b"\n"),
+    # The page's own three checks (F-119): the signature, the seeds, the signature the map used.
+    "proof-signature": (
+        PROOFMAP,
+        lambda d: _replace_once(
+            d,
+            b'        "signature": signatures.pop(),\n',
+            b'        "signature": (lambda s: s[:-1] + ("1" if s[-1] == "0" else "0"))(\n'
+            b"            signatures.pop()\n"
+            b"        ),\n",
+            PROOFMAP,
+        ),
+    ),
+    "proof-seed": (ATTEMPT_RESULTS_W, _plant_proof_seed),
+    "proof-substituted": (
+        PROOFMAP,
+        lambda d: _replace_once(
+            d,
+            b"    return out, substituted\n",
+            b'    return out, {**substituted, "signature": "00" * 48}\n',
+            PROOFMAP,
+        ),
+    ),
 }
 
 
