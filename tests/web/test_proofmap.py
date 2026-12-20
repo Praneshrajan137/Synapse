@@ -490,7 +490,10 @@ def _planted_mirror(name: str, tmp_path: Path) -> Any:
     path, change = CONSISTENT_PLANTS[name]
     assert path == PROOFMAP
     target = tmp_path / f"planted_{name.replace('-', '_')}.py"
-    target.write_bytes(change((ROOT / PROOFMAP).read_bytes()))
+    # Read as text, so a checkout that writes CRLF (Git for Windows' default; nothing in
+    # .gitattributes pins this file) gives the LF bytes git holds, which the plant matches (F-121).
+    source = (ROOT / PROOFMAP).read_text(encoding="utf-8").encode("utf-8")
+    target.write_bytes(change(source))
     spec = importlib.util.spec_from_file_location(target.stem, target)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
