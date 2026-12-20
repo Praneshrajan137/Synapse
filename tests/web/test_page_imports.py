@@ -11,12 +11,14 @@ worker's check first, a changed module would run there.
 
 So an ``import()`` counts as after the check only in the one form a module's own order proves: in
 a statement at the module's top level, outside any function or class, after a top-level statement
-that awaits the engine's boot, ``await engine.boot();``, alone or in a ``try`` whose ``catch`` ends
-by throwing, where ``engine`` is a top-level ``const`` bound to ``startEngine(...)`` and the module
-imports ``startEngine``, by that name, from ``engine/client.mjs``. Top-level statements run in
-order, and a failed boot stops the module there. Every other ``import()`` counts as before the
-check, followed through the site's own modules (CodeRabbit on #167, twice: a ``startEngine`` of a
-module's own passed once, and its boot need check nothing). This reads a page's form, not whether
+that awaits the engine's boot, ``await engine.boot();``, alone or as the only statement of a ``try``
+whose ``catch`` ends by throwing, where ``engine`` is a top-level ``const`` bound to
+``startEngine(...)`` and the module imports ``startEngine``, by that name, from
+``engine/client.mjs``. Top-level statements run in order, and a failed boot stops the module there.
+A ``try`` that holds anything else could declare an ``engine`` of its own. Every other ``import()``
+counts as before the check, followed through the site's own modules (CodeRabbit on #167, three
+times: a ``startEngine`` of a module's own passed once, its boot need check nothing, and an engine a
+``try`` declared passed as the real one). This reads a page's form, not whether
 its code is honest: a module that replaced ``engine.boot``, or the ``Worker`` the client builds,
 before its boot would pass it. Such a change is to the site's own pages, which review sees, and
 ``web/tests/before-the-check.spec.mjs`` measures what each page fetches before its check, in each
@@ -267,9 +269,11 @@ def _awaits_boot(statement: Node, engines: set[str]) -> bool:
 
 def _checked_after(served: str, root: Node) -> int | None:
     """Where a module's own order proves its engine's check done: the end of its first top-level
-    statement that is ``await engine.boot();``, alone or in a ``try`` that holds it and whose
+    statement that is ``await engine.boot();``, alone or as the only statement of a ``try`` whose
     ``catch`` ends by throwing. Top-level statements run in order, and a failed boot stops the
-    module at that statement. ``None`` when no statement has either form."""
+    module at that statement. A ``try`` that holds anything else could declare, or hoist, an
+    ``engine`` of its own, whose boot checks nothing (CodeRabbit on #167). ``None`` when no
+    statement has either form."""
     engines = _engines(served, root)
     for statement in _named(root):
         if _awaits_boot(statement, engines):
@@ -278,8 +282,10 @@ def _checked_after(served: str, root: Node) -> int | None:
             body = statement.child_by_field_name("body")
             handler = statement.child_by_field_name("handler")
             rest = _named(None if handler is None else handler.child_by_field_name("body"))
+            inside = _named(body)
             if (
-                any(_awaits_boot(inner, engines) for inner in _named(body))
+                len(inside) == 1
+                and _awaits_boot(inside[0], engines)
                 and rest
                 and rest[-1].type == "throw_statement"
             ):
