@@ -185,7 +185,14 @@ try {
 }
 try {
   const { result: head } = await engine.proofmap('head', {});
-  const signature = verifier.hexToBytes(head.signature);
+  // A signature that is not hexadecimal bytes cannot be checked at all: a refusal of what was
+  // published, not a failure to run (F-122, shown on the plant proof-signature-hex).
+  let signature;
+  try {
+    signature = verifier.hexToBytes(head.signature);
+  } catch {
+    throw refusal('the published signature is not lowercase hex of even length');
+  }
   const verified = verifier.verifyRound(head.round, head.signature);
   const seedJs = replicateSeed(signature, 0).toString();
   const bootstrapJs = bootstrapSeed(signature).toString();
