@@ -194,6 +194,22 @@ def test_the_page_pins_the_same_sealed_sums_as_the_build() -> None:
     )
 
 
+def test_every_page_loads_the_lock() -> None:
+    """Every page's worker takes the third-party files' paths and SRI hashes from the lock, so
+    every page loads it, as a repository file the page checks (truth session 8, F-108)."""
+    groups = assemble.page_groups(_git("rev-parse", "HEAD"))
+    assert sorted(name for name, paths in groups.items() if assemble.LOCK_PATH not in paths) == []
+
+
+def test_the_page_pins_the_same_anchors_and_lock_as_the_build() -> None:
+    """The page shows the kernel's folder and the confirmatory commit it pins, never what a served
+    manifest names, and reads the lock at the build's path (truth session 8, F-108)."""
+    provenance = (ROOT / "web" / "engine" / "provenance.mjs").read_text(encoding="utf-8")
+    assert f"const KERNEL = '{assemble.KERNEL}';" in provenance
+    assert f"const CONFIRMATORY_COMMIT = '{assemble.CONFIRMATORY_COMMIT}';" in provenance
+    assert f"const LOCK = '{assemble.LOCK_PATH}';" in provenance
+
+
 def test_the_engine_loads_the_one_wheel_the_lock_pins() -> None:
     """The worker loads one NumPy wheel by name; it must be the lock's one wheel."""
     wheels = [

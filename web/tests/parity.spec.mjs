@@ -61,6 +61,49 @@ test('plant "vendor": one byte of the NumPy wheel changed, so the browser refuse
   expect(await rows(page)).toEqual([]);
 });
 
+// The served manifest's own fields that no commit binds: the third-party list and the anchors
+// (truth session 8, F-108). Each plant keeps every file and id the commit's, so each passed the
+// blob, tree and commit checks before the page took its pins from the lock it checks.
+const WHEEL = 'vendor/wheels/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl';
+
+test('plant "vendor-both": the wheel repacked and its manifest entry changed to match, so the page refuses the manifest by the lock it checked', async ({ page }) => {
+  const state = await settle(page, 'plant-vendor-both', '?checks=constants');
+  expect(state.state).toBe('refused');
+  expect(state.error).toContain('the manifest');
+  expect(state.error).toContain(WHEEL);
+  expect(state.error).toContain('web/vendor.lock.json');
+  // The files and the trees are the commit's, so the page computed the clean site's commit
+  // before it refused.
+  expect(state.commit).toBe(CLEAN.commit);
+  expect(await rows(page)).toEqual([]);
+});
+
+test('plant "vendor-manifest": the served manifest lists an unpinned wheel beside the pinned one, so the page refuses it by the lock it checked', async ({ page }) => {
+  const state = await settle(page, 'plant-vendor-manifest', '?checks=constants');
+  expect(state.state).toBe('refused');
+  expect(state.error).toContain('the manifest');
+  expect(state.error).toContain('vendor/wheels/numpy-0.0.0-planted.whl');
+  expect(await rows(page)).toEqual([]);
+});
+
+test('plant "lock-unloaded": the served groups leave out the lock, so the page refuses and names it', async ({ page }) => {
+  const state = await settle(page, 'plant-lock-unloaded', '?checks=constants');
+  expect(state.state).toBe('refused');
+  expect(state.error).toContain('web/vendor.lock.json');
+  expect(state.error).toContain('not loaded');
+  expect(await rows(page)).toEqual([]);
+});
+
+test('plant "anchors": the served manifest names another folder as the kernel and another commit as the confirmatory one, so the page refuses it', async ({ page }) => {
+  const state = await settle(page, 'plant-anchors', '?checks=constants');
+  expect(state.state).toBe('refused');
+  expect(state.error).toContain('the manifest');
+  expect(state.error).toContain('kernel');
+  expect(state.error).toContain('synapse_web');
+  expect(state.error).toContain('confirmatory_commit');
+  expect(await rows(page)).toEqual([]);
+});
+
 test('plant "frozen": a frozen file and the manifest changed together, so the commit id changes and the sealed sums refuse', async ({ page }) => {
   const state = await settle(page, 'plant-frozen', '?checks=constants');
   expect(state.state).toBe('refused');
