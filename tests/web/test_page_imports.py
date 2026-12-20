@@ -12,9 +12,11 @@ worker's check first, a changed module would run there.
 So an ``import()`` counts as after the check only in the one form a module's own order proves: in
 a statement at the module's top level, outside any function or class, after a top-level statement
 that awaits the engine's boot, ``await engine.boot();``, alone or in a ``try`` whose ``catch`` ends
-by throwing, where ``engine`` is a top-level ``const`` bound to ``startEngine(...)``. Top-level
-statements run in order, and a failed boot stops the module there. Every other ``import()`` counts
-as before the check, followed through the site's own modules (CodeRabbit on #167).
+by throwing, where ``engine`` is a top-level ``const`` bound to ``startEngine(...)`` and the module
+imports ``startEngine``, by that name, from ``engine/client.mjs``. Top-level statements run in
+order, and a failed boot stops the module there. Every other ``import()`` counts as before the
+check, followed through the site's own modules (CodeRabbit on #167, twice: a ``startEngine`` of a
+module's own passed once, and its boot need check nothing).
 
 A worker has no import map, so the modules the worker itself imports run unchecked in every
 engine. They are the engine's own code, as the worker is: each is pinned in the lock and checked
@@ -105,6 +107,8 @@ CALLED_LATER = frozenset(
 ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 #: Where a served path that is not the site's own comes from.
 FOREIGN = ("vendor/", "repo/")
+#: The module whose ``startEngine`` starts the engine's worker, by its served path.
+ENGINE_CLIENT = "engine/client.mjs"
 #: A plainly spelled segment of a path: lowercase letters, digits, ``_`` and ``-``, with ``.``
 #: only between them. The browser and every host read a path of these segments alike (F-104).
 SEGMENT = re.compile(r"[a-z0-9_-]+(?:\.[a-z0-9_-]+)*")
@@ -181,9 +185,38 @@ def _named(node: Node | None) -> list[Node]:
     return [] if node is None else [c for c in node.named_children if c.type != "comment"]
 
 
-def _engines(root: Node) -> set[str]:
-    """The names a module's top level binds, by ``const``, to ``startEngine(...)``."""
+def _imports_the_client_start(served: str, root: Node) -> bool:
+    """Whether a module imports ``startEngine``, by that name, from the engine's client. Its every
+    use at the top level is then the client's: a module that also declares the name fails before any
+    of its code runs (CodeRabbit on #167)."""
+    for statement in _named(root):
+        source = statement.child_by_field_name("source")
+        if (
+            statement.type != "import_statement"
+            or source is None
+            or resolve(served, _string_value(served, source)) != ENGINE_CLIENT
+        ):
+            continue
+        for clause in _named(statement):
+            for imports in _named(clause) if clause.type == "import_clause" else []:
+                for specifier in _named(imports) if imports.type == "named_imports" else []:
+                    name = specifier.child_by_field_name("name")
+                    if (
+                        name is not None
+                        and name.text == b"startEngine"
+                        and specifier.child_by_field_name("alias") is None
+                    ):
+                        return True
+    return False
+
+
+def _engines(served: str, root: Node) -> set[str]:
+    """The names a module's top level binds, by ``const``, to ``startEngine(...)``, where the module
+    imports ``startEngine`` from the engine's client. A ``startEngine`` of its own, or from anywhere
+    else, need not start the engine or check anything."""
     names: set[str] = set()
+    if not _imports_the_client_start(served, root):
+        return names
     for statement in _named(root):
         if statement.type != "lexical_declaration" or statement.children[0].type != "const":
             continue
@@ -228,12 +261,12 @@ def _awaits_boot(statement: Node, engines: set[str]) -> bool:
     )
 
 
-def _checked_after(root: Node) -> int | None:
+def _checked_after(served: str, root: Node) -> int | None:
     """Where a module's own order proves its engine's check done: the end of its first top-level
     statement that is ``await engine.boot();``, alone or in a ``try`` that holds it and whose
     ``catch`` ends by throwing. Top-level statements run in order, and a failed boot stops the
     module at that statement. ``None`` when no statement has either form."""
-    engines = _engines(root)
+    engines = _engines(served, root)
     for statement in _named(root):
         if _awaits_boot(statement, engines):
             return statement.end_byte
@@ -270,7 +303,7 @@ def module_imports(served: str, text: str) -> ModuleImports:
     if tree.root_node.has_error:
         msg = f"{served} does not parse as JavaScript, so this guard cannot read its imports"
         raise ValueError(msg)
-    checked_after = _checked_after(tree.root_node)
+    checked_after = _checked_after(served, tree.root_node)
     static: list[str] = []
     dynamic: list[str] = []
     early: list[str] = []
