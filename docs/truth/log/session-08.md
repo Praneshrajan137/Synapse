@@ -2911,6 +2911,51 @@ session (S8-M-43, **checked**).
   trust. It treated any commit in the clone as code safe to run. Attacking it before it left the laptop
   found this.
 
+#### G's second review, and F-120 opened as #170 (2026-12-20)
+
+- **S8-M-87. F-120's native checks at `ec33c03`** (measured 2026-12-20, 11:36:47 to 11:55:38Z).
+  - pytest: 197 passed and 2 skipped, over `tests/web`, `tests/contest` and the guard.
+  - mypy found no issue (17 code files, 16 test files). Ruff check passed, and ruff format found 36 files
+    already formatted.
+  - The four sealed checkers, `sealed_add_only`, `doc_truth` and the hooks job's steps each exited 0.
+
+  F-120 opened as #170 at about 11:57Z.
+- **CodeRabbit's review of #168's `3b4ce41`.**
+  - Its first attempt was cancelled on its side, 11:14:41 to 11:20:32Z: "GitHub repository audience changed or
+    could not be verified". It had written its feedback, but published none of it.
+  - Asked again at 11:40:58Z, it finished at 11:48:19Z with two findings, F-121 and F-122. On F-119's thread it
+    agreed that the separate `head()` tests make a call from the analysis plant unnecessary.
+  - Its two architecture findings were answered on the pull request: F-100 needs no change, and F-120's fix
+    is #170.
+- **F-121. The mirror-plant tests break on a checkout that writes CRLF (CodeRabbit, comment 4992793387;
+  removed).**
+  - **What.** `_planted_mirror` applied the plants to `synapse_web/proofmap.py`'s working-tree bytes. No
+    `.gitattributes` rule pins that file (`git check-attr`: `text` and `eol` unspecified), and Git for Windows
+    writes CRLF by default. This machine's system configuration sets `core.autocrlf=true`. The file was LF here
+    only because it was born in this worktree; `assemble.py` beside it is `w/crlf`.
+  - **S8-M-86.** Measured 11:59:06 to 11:59:38Z, with the file checked out by `git -c core.autocrlf=true
+    checkout` (`i/lf w/crlf`).
+    - Before: the signature and substitution plant tests failed with `AssembleError` ("occurs 0 times ... not
+      once"). The seed plant passed, because its results file is `-text`.
+    - After `746d790`, which reads the source as text: 3 of 3 passed.
+    - The file was then restored to LF, and the worktree was clean.
+  - **The class.** `test_assemble` applies every plant to git's blobs, the contest tests parse compact JSON,
+    and the sealed files the tests copy are `-text`. So this was the one instance among the web tests (read).
+    Cause 4: a condition of the machine running the test, outside the test's control.
+- **F-122. A published signature that is not hexadecimal bytes ended as an error, not a refusal (CodeRabbit,
+  comment 4992793390; removed).**
+  - **What.** The page decoded the signature with `confirm_core`'s `hexToBytes` before verifying it.
+    `hexToBytes` throws on anything that is not lowercase hex of even length, so the page stopped with "The
+    check could not run". No false pass was possible: nothing after the decode ran.
+  - **Red, `a949eef`.** A new plant, `proof-signature-hex`, names the signature one digit short, with a native
+    test of what it changes and a browser test. In Chromium (12:02:05 to 12:02:45Z): `Expected: "refused"
+    Received: "error"`.
+  - **Green, `e284d1f`.** The decode sits inside a guard and refuses by name: "the published signature is not
+    lowercase hex of even length". 1 passed in 15.5 s.
+  - Cause 2, beside F-119: the page assumed what an input would be, and did not plant the other case.
+- **#168 pushed at `e284d1f` at 12:06:27Z**, its description updated first while CodeRabbit was idle. Both new
+  threads were answered and resolved. The proof spec runs in three engines locally from 12:07Z.
+
 ## The gate (approved 2026-12-12, S8-D-00)
 
 The plan as approved through plan mode, verbatim except that its headings are demoted by one level. Its first
