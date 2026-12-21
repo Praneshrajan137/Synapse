@@ -26,6 +26,12 @@ named in full, be a commit (not a tag that names one), and be in the history che
 fetches it by name. A commit with no verifier, or with one that reads the manifest itself, is
 refused by name. The command prints the commit it judged: an old commit's site is exact for that
 old commit, so compare it with the commit you expect (main, on GitHub or Software Heritage).
+
+``--expect-refusal TEXT`` is for the planted test sites: the command then succeeds only when
+the commit's own verifier judged the site and reported a difference that starts with TEXT. An
+exit status cannot show a plant refused: the test-build label every plant carries gives 1, and
+so does a verifier that never finished (truth session 8, F-130; reported by CodeRabbit on
+#170).
 """
 
 from __future__ import annotations
@@ -49,6 +55,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
 USER_AGENT: Final[str] = "synapse-verify/1"
+#: The problem every planted test build carries. It names the build, not what its plant
+#: changed, so it never shows a plant refused (truth session 8, F-130).
+PLANT_LABEL: Final[str] = "the served site is a test build with the plant "
 #: Manifest fields a commit determines (``vendor``, ``static`` and ``plant`` are checked otherwise).
 DETERMINED: Final[tuple[str, ...]] = (
     "format",
@@ -64,6 +73,16 @@ DETERMINED: Final[tuple[str, ...]] = (
 #: A full git object name, the only form a served manifest's commit may take: git reads it as
 #: nothing else, neither an option nor a name that each clone resolves its own way.
 _OBJECT_NAME: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+
+
+class Difference(str):
+    """A difference the commit's own verifier reported, once it had judged the site. A refusal
+    this clone makes itself, when that verifier did not judge the site (no commit to run, none
+    in this history, or a verifier that could not start, never finished or gave no list), is a
+    plain string: only a Difference can show a plant refused (truth session 8, F-130)."""
+
+    __slots__ = ()
+
 
 #: Runs one commit's own :func:`verify`, from its exported ``scripts/web``, with git in the clone,
 #: on the manifest :func:`check` read. Arguments: the export's root, the clone's root, the site's
@@ -142,7 +161,7 @@ def verify(
         if served.get(field) != expected.get(field):
             problems.append(f"manifest field {field!r} is not what commit {commit} implies")
     if served.get("plant") is not None:
-        problems.append(f"the served site is a test build with the plant {served['plant']!r}")
+        problems.append(f"{PLANT_LABEL}{served['plant']!r}")
     unknown = sorted(set(served) - {*DETERMINED, "vendor", "static", "plant"})
     if unknown:
         problems.append(f"the served manifest holds fields no build writes: {unknown}")
@@ -257,17 +276,46 @@ def check(base: str, lock: Mapping[str, Any] | None = None) -> tuple[str, list[s
     problems = json.loads(done.stdout.strip().splitlines()[-1])
     if not isinstance(problems, list) or not all(isinstance(p, str) for p in problems):
         return commit, [f"commit {commit}'s own verifier gave no list of differences"]
-    return commit, problems
+    return commit, [Difference(problem) for problem in problems]
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m scripts.web.verify_served")
     parser.add_argument("url", help="the site's root, e.g. https://example.pages.dev/")
+    parser.add_argument(
+        "--expect-refusal",
+        metavar="TEXT",
+        help="for a planted test site: succeed only on a difference that starts with TEXT,"
+        " reported by the commit's own verifier once it judged the site (F-130)",
+    )
     args = parser.parse_args(argv)
+    expected: str | None = args.expect_refusal
+    if expected is not None and (
+        PLANT_LABEL.startswith(expected) or expected.startswith(PLANT_LABEL)
+    ):
+        parser.error(
+            "--expect-refusal takes the difference a plant makes, not the test-build label"
+            " every plant carries, nor an empty text"
+        )
     commit, problems = check(args.url)
-    summary = {"commit": commit, "exact": not problems, "problems": problems, "url": args.url}
+    summary: dict[str, Any] = {
+        "commit": commit,
+        "exact": not problems,
+        "problems": problems,
+        "url": args.url,
+    }
+    if expected is None:
+        print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
+        return 0 if not problems else 1
+    # A plant is shown refused only by the difference it plants, as the commit's own verifier
+    # reported it: never by an exit status, which the label every plant carries gives, and so
+    # does a verifier that never finished (F-130).
+    found = any(
+        isinstance(problem, Difference) and problem.startswith(expected) for problem in problems
+    )
+    summary["expected_refusal"] = {"found": found, "text": expected}
     print(json.dumps(summary, sort_keys=True, separators=(",", ":")))
-    return 0 if not problems else 1
+    return 0 if found else 1
 
 
 if __name__ == "__main__":
