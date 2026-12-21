@@ -25,6 +25,8 @@ a commit other than this checkout's HEAD is built by that commit's own assembler
 and run in a fresh isolated interpreter on this clone, as checking it out and running it would
 (truth session 8, F-123: main's rules had built F-108's commit with the lock left out of every
 group, a site that commit's own page refuses). HEAD's site is built here, by this checkout.
+That assembler is code, so it runs only for a commit in the history checked out here (HEAD's):
+a commit merely fetched by name is refused before any of its code is written out (F-131).
 
 **Plants** (``--plant``, for tests only; nothing of them ships in a clean build):
 
@@ -801,7 +803,20 @@ def _commit_of(rev: str) -> str:
 
 def _by_its_own_assembler(commit: str, argv: list[str]) -> int:
     """Build ``commit``'s site with that commit's own assembler and arguments, in a fresh isolated
-    interpreter on this clone, and return its exit status: its own command line judges them."""
+    interpreter on this clone, and return its exit status: its own command line judges them.
+
+    That assembler is code, so it runs only for a commit in the history checked out here
+    (HEAD's), which whoever builds already runs, as :mod:`scripts.web.verify_served` runs a
+    commit's verifier: a commit merely fetched, a fork's included, is refused by name before any
+    of its code is written out (truth session 8, F-131; reported by CodeRabbit on #170)."""
+    try:
+        _git("merge-base", "--is-ancestor", commit, "HEAD")
+    except AssembleError:
+        raise AssembleError(
+            f"commit {commit} is not in the history checked out here (HEAD's): its assembler"
+            " is code, and runs only from history you already run. Check out a branch that"
+            " holds it, such as main"
+        ) from None
     try:
         _git("cat-file", "-e", f"{commit}:scripts/web/assemble.py")
     except AssembleError:
