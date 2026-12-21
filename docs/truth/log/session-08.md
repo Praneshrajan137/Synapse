@@ -21,7 +21,7 @@ carry their label by convention, as in session 7:
 
 0. **Where the work is.** This file is on branch `docs/truth-session-8` (worktree
    `.claude/worktrees/s8-record`). The approved gate is at the bottom ("The gate"), and the operator's answers
-   are S8-D-00. Each stage has its own branch and worktree, named in "Stages" when it is cut.
+   are S8-D-00. The close's gate is S8-D-12, and its work is in "The close: check the checks". Each stage has its own branch and worktree, named in "Stages" when it is cut.
 1. **What to read.** Read "State" below, then your stage under "Stages". Before any change, re-check the
    preservation snapshot by S7-M-03's recipe:
    `find .kiro/settings -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-16`, run in the main
@@ -153,6 +153,28 @@ carry their label by convention, as in session 7:
   - The follow-up holds `main`, G's head and F-118's fix (`3dd77f9`). It opens once G has merged, and its whole
     suite runs once more on its final head.
   - Next: G merges once green and reviewed; F-108 opens beside it; then the follow-up; then the close.
+
+- **2026-12-20, about 16:40Z. The close began (S8-D-12).**
+  - The close's gate, "Check the checks", is approved through plan mode, with the operator's four answers.
+  - `origin/main` is `0f3ad05` (#168). #170 is pushed at `ecd669c`; #169 and the follow-up wait behind it.
+  - Preservation: `15f381d03b8eebcc`.
+  - Next: land #170, #169 and the follow-up; run the census of causes 9 and 8; then write the record, the account
+    and session 9's prompt.
+
+- **2026-12-21, about 11:00Z. #170 is merged; CodeRabbit's trial has ended; the census found five more
+  weaknesses, each fixed red first on its own branch.**
+  - #170 merged at 10:13:51Z as `04f92bd`. It holds F-120, F-123, F-125, F-127, F-128, F-130, F-131, F-133 and
+    F-135.
+  - The operator ended CodeRabbit (S8-D-13), and #171 is closed.
+  - The findings since the last State entry, F-126 to F-136, are in "The close: check the checks".
+  - **#173** (F-126 and F-136, the seal checks) needs one more commit: its CI failed on a shallow clone
+    (S8-M-105). The owner must then allow `pull_request_target` for `seals-base.yml`.
+  - **#172** (F-132) stays open (S8-D-15).
+  - **F-134** (`fix/check-where-visitors-read`) is local, merged with `main`.
+  - **#169** is merged with `main` as `1186298`. Its native checks passed, and its browser run is going.
+  - This record's privacy guard has no exception (S8-D-14).
+  - Next: #173, #169, F-134 and the follow-up land in turn; then the final account, the record's pull request and
+    session 9's prompt.
 
 ## Decisions of this session
 
@@ -311,6 +333,67 @@ carry their label by convention, as in session 7:
       progress callback through four Python modules and their tests, and session 9 owns the phone.
   - **Would prove it wrong:** a device whose healthy silence in some call exceeds a tenth of that call's patience.
     Session 9 measures the phone.
+
+- **S8-D-12 (2026-12-20). The close's gate, "Check the checks", is approved, with the operator's four answers.**
+  - **What the close does.**
+    - It lands the three finished fixes one at a time: #170, #169 and the follow-up.
+    - It searches the whole project for the rest of causes 9 and 8, and fixes each instance red first on a branch
+      of its own.
+    - Then it writes this record, the final account and session 9's prompt.
+  - **The operator's answers:**
+    1. If a local plant, never pushed, shows that a pull request can switch the seal checks off, add a check that
+       runs `main`'s own rules on it. The plant did (F-126).
+    2. F-93: the general trigger gate.
+    3. The close may run until 2026-12-23, and session 9 starts by 2026-12-24.
+    4. Session 5's two lines with a local path are replaced with neutral words in the record's pull request, "so
+       the new guard then has no exceptions" (S8-D-14).
+  - **Accepted with the gate, for later, and carried in session 9's prompt:**
+    - F-96's edge, option (B): session storage, built in session 9.
+    - F-100: a WebKit canary, and "run the site from your own clone" on the front page.
+    - Cause 6: a lock-file session after session 9.
+    - #114: suggest closing it (superseded by #132, inferred from their diffs).
+    - #132: revisited after session 9.
+    - Session 9's public steps: the deploy to Cloudflare Pages at its gate; a phone at hand; session 12's fetch;
+      three cold readers, chosen and invited now.
+  - **The cut order, if time ran short:** B5 first, then B4, then B6, then B3's guards (keeping the census tables),
+    then the census itself. The landings and every step of the close are never cut.
+  - **Would prove it wrong:** a landing, the record or session 9's prompt left undone by 2026-12-23.
+
+- **S8-D-13 (2026-12-21). CodeRabbit's trial has ended. Each pull request merges on its own evidence.**
+  - **The operator, about 07:00Z:** "The CodeRabbit trial has ended ... No CodeRabbit here after."
+  - **The merge rule from then on.**
+    - CI is green on a head that holds `main`. A red in a job the pull request does not change is allowed only if it
+      is shown to fail the same way on `main`, or on other pull requests.
+    - The native checks pass, each step read by its own exit code.
+    - Each fix is red first. A new guard has a planted failure, and a negative control that removes it.
+    - The diff gets a review pass of its own before the merge.
+  - **#171** (the review guidance) was closed unmerged; its branch is kept. Its privacy check's mechanical form is
+    S8-D-14's guard.
+  - **Would prove it wrong:** a weakness in a merged pull request, found later, that its own review pass should have
+    found.
+
+- **S8-D-14 (2026-12-21). The privacy guard has no exception: every home path and the other account's name are
+  replaced, beyond the lines the gate named.**
+  - **Why.** The operator's answer 4 asked for neutral words "so the new guard then has no exceptions". Its premise,
+    two lines, was wrong (S8-M-106): `main` held 50 more home paths in three design documents, and CLAUDE.md named
+    a second account. A guard with a list of exceptions would keep those names public, so every one is replaced in
+    the record's pull request.
+  - **Kept:** the confirmatory run's signed evidence. Its certificates name the repository's owner, and it never
+    changes. The guard reads the owner's handle from `origin`, so it publishes no name.
+  - **Limits.**
+    - Git's history still holds every replaced string.
+    - A name the guard cannot list without publishing it, such as another account or an e-mail address, is caught
+      only by the rule to grep every diff and description before a push.
+  - **Would prove it wrong:** a replaced line whose meaning changed (measured: each differs from the old one only by
+    the name), or a home path in a form the guard's pattern does not read.
+
+- **S8-D-15 (2026-12-21). #172 (F-132) stays open until `frontend.yml` can run.**
+  - **Why.** The visual gate fails at its Playwright step, as it does on `main` (E-TP-33). So the steps #172 changes
+    after the checkout, among them the push of baselines, cannot be shown working before a merge.
+  - This is not the merge rule's exception: the red is in the job the pull request changes.
+  - **Would prove it wrong:** a fork's or a late push's run reported on the wrong commit before #172 merges. Its
+    exposure is small: the gate fails before it tests anything, and a fork's token cannot push.
+  - **What lifts it:** #132, or another fix that makes `frontend.yml` green. Session 9's prompt carries it.
 
 ## Stages
 
@@ -2955,6 +3038,433 @@ session (S8-M-43, **checked**).
   - Cause 2, beside F-119: the page assumed what an input would be, and did not plant the other case.
 - **#168 pushed at `e284d1f` at 12:06:27Z**, its description updated first while CodeRabbit was idle. Both new
   threads were answered and resolved. The proof spec runs in three engines locally from 12:07Z.
+
+
+#### #168 merged; the reviews of #169 and #170; F-123 to F-125 (2026-12-20)
+
+- **S8-M-88. G's proof spec at `e284d1f`, in three engines** (measured 2026-12-20, 12:06:53 to 12:21:02Z). 36
+  passed in 14.1 minutes, 12 per engine, with sites built from `e284d1f`.
+- **#168 merged at 12:33:38Z, as `0f3ad05`.**
+  - CodeRabbit's review of `e284d1f` passed with no thread. It made one architecture finding, F-123.
+  - CI showed 32 checks passing, none failing and 5 skipped. The head held main (`170c423`), and the merge
+    was made with `--match-head-commit`.
+- **F-125. An annotated tag's full name passed every guard of the outside check (CodeRabbit on #170, comment
+  4992863832; removed).**
+  - **What.** `^{commit}`, the ancestry check and a path in the tree each peel a tag to its commit. So the
+    command ran the tag's commit's verifier, and printed the tag's name as the commit it judged. No foreign code
+    could run, because the commit still had to be in HEAD's history. The harm was a wrong name in the one line
+    a stranger compares.
+  - **Red** (12:11:07Z). The test makes a real annotated tag in a clone made with `--shared`, so this clone
+    gains nothing. The tag passed, and its commit's verifier ran.
+  - **Green, `b651462`.** `check()` requires `git cat-file -t` to say `commit`. The tag is refused by its type,
+    and git runs neither `merge-base` nor `archive`.
+  - **Its cause, 2.** Git's behaviour was assumed, not measured: I took `^{commit}` for a type check, and it
+    peels.
+- **The same review: the not-JSON refusal had no test that plants it (comment 4992863831).** A test now serves
+  `b"{"`.
+  - **S8-M-89.** With the handler removed, the test failed with `JSONDecodeError`. The file was restored byte
+    for byte.
+  - This was a gap in the tests, not a weakness: the handler was there.
+  - The test file passed 25 and skipped 1. Both threads were answered and resolved, and #170 was pushed at
+    12:15:49Z.
+- **F-124. A served group could name paths outside `repo/`, and the worker fetched them before any check
+  (CodeRabbit on #169, comment 4992795587; removed).**
+  - **What.** The worker allowlisted `repo/<path>` for every path of its served group, unchecked. Then
+    `verify()` fetched every path (`fetchAll`) before checking any of them against the manifest (read,
+    `provenance.mjs` lines 184 and 189). So a path like `../x` was fetched outside `repo/`.
+  - **The class.** It is F-108's: a served field that no commit binds decided what the page did before
+    anything was checked. The worker is `verify()`'s only caller. It is also the only code that builds a fetch
+    URL from a served field: here, and after the check from the checked lock. The pages import fixed paths.
+  - **Red, `f381807`.** A manifest plant, `groups-outside`, adds three paths to every group, one in each
+    spelling a URL parser normalises: `..`, a backslash, and a percent-encoded `..`.
+  - **S8-M-90** (Chromium, 12:20:55 to 12:21:20Z). The unfixed worker fetched all three:
+    `/plant-groups-outside/planted-outside-1`, `-2` and `-3`.
+  - **Green, `8eeb6dd`.** Each path is resolved exactly as the fetch would resolve it. Only a URL strictly
+    inside `repo/` is allowed. Otherwise the manifest is refused, naming each such path, before the fetch guard
+    is installed and before any fetch.
+  - **Its cause, 8.** The check took its fetch list from the thing it checks.
+  - **S8-M-93. The targeted run at `8eeb6dd`, in three engines** (measured 12:24:15 to 12:48:07Z). The run covered
+    `before-the-check.spec.mjs` and the parity spec's plant tests, on sites rebuilt from `8eeb6dd`: 93 passed in
+    23.7 minutes.
+- **F-123. `assemble --commit C` built C's files by this checkout's rules (CodeRabbit's architecture finding on
+  #168's `e284d1f`; removed).**
+  - **S8-M-91.** G's assembler, asked for `170c423`, stopped with `AssembleError: synapse_web/jsondiff.py is
+    not in 170c423...`, and wrote nothing.
+  - **S8-M-92, the worse form** (measured 12:27:26 to 12:27:47Z). Main's assembler built F-108's commit
+    `9823d3c` with exit 0, and the site named that commit. But its `contest`, `parity` and `store` groups left
+    out `web/vendor.lock.json`, which `9823d3c`'s own assembler includes and its own page requires. That is the
+    `lock-unloaded` plant, built silently as if genuine.
+  - **Its cause, 9**, on the build side: a rule applied at a version other than the one that made the thing.
+    With F-120 removed from the check and F-123 from the build, both commands that hold a site to its commit's
+    rules now use that commit's own code.
+  - **Red, `792b326`** (12:30:20Z). Three tests. Each makes the other commit in a clone that shares this one's
+    objects.
+    - The other commit's assembler marks its manifest. The mark was missing: this checkout's rules built the
+      site.
+    - A failing assembler of the other commit gave exit 0, not 3: it never ran.
+    - HEAD's in-process build passed, as it should both before and after.
+  - **Green, `66d6c8b`** (12:32Z). All three pass.
+    - A commit other than the running code's own is built by its own assembler, exported from git and run in a
+      fresh `python -I` on this clone.
+    - HEAD's site is still built in this process.
+    - The export is one function, `export_own_code`, which `verify_served` now uses too.
+    - E-TP-54 now reads "never judge or build".
+  - **Merged with main (#168) as `ecd669c`, cleanly.**
+  - **S8-M-94. Native checks at `ecd669c`** (measured from 12:35:26Z).
+    - pytest: 238 passed and 2 skipped in 1251.98 s, over `tests/web`, `tests/contest` and the guard.
+    - mypy-1, mypy-2, ruff check and ruff format each exited 0.
+    - The four sealed checkers, `sealed_add_only`, `doc_truth` and the hooks job's steps each exited 0.
+- **Merge previews against `0f3ad05`.**
+  - #170 is clean.
+  - #169 conflicts in two places:
+    - `page_groups`, resolved as G's proof group with the lock in every group;
+    - the provenance header, F-86's sentence beside F-108's item 5.
+
+    Git's automatic part was checked: `VERIFYING` is main's `contest` and `proof`; the plant lists are unions;
+    the proof page takes its anchors from `verify()`, never from the manifest.
+  - The follow-up conflicts in `assemble.py`.
+
+### The close: check the checks (2026-12-20, 16:11Z, to the record's merge)
+
+The close's gate is S8-D-12. Its working notes are in the session's working files; this section records what
+it measured, found and decided. The close looked for two causes across the whole project: **cause 9**, a rule
+applied at a version other than the one that made the thing checked, and **cause 8**, a reference taken from
+the thing it checks. Its checklist was The Update Framework's attacks and Certificate Transparency's split
+view.
+
+#### The gate, and the first measurements (2026-12-20, 16:11 to 17:25Z)
+
+- **The re-measure** (16:11 to 16:38Z, read only). `origin/main` was `0f3ad05` (#168). #170's remote head was
+  `b651462`, #169's `9823d3c`, the record's `92354ff`; the follow-up was local only. Every worktree was clean,
+  and the preservation snapshot was `15f381d03b8eebcc`. F-93's job took 4 min 19 s, 5 min 4 s and 6 min 7 s on
+  three runs that day, from GitHub's job times: its 45 minutes is the job's time limit, not its length.
+- **About 16:35Z, the gate was approved** (S8-D-12).
+- **16:40Z: #170 updated.** Its title became "fix(web): a site is judged, and built, by its own commit's rules
+  (F-120, F-123)", its description was grepped for private strings, and `ecd669c` was pushed. The note on F-123
+  was posted on #168.
+- **S8-M-95 (C9-a, measured 16:42:52Z).** In a scratch worktree at `0f3ad05`, never pushed:
+  - on clean `main`, the four sealed checkers and the add-only gate each exit 0;
+  - with `DEVIATIONS.md`'s earlier text rewritten (`d63764c`), the checkers exit 0 and the pull request's own
+    gate exits 1;
+  - with the gate's `SEALED` constant also moved (`76acdfa`), all five exit 0;
+  - `main`'s copy of the gate (`git show origin/main:...`, run with `-I`) exits 1 on that tree.
+
+  So the seal checks judged a pull request by the pull request's own copy of their rules: **F-126**, below.
+- **S8-M-96 (measured about 17:00Z).** The repository is public, its owner is a user account, and
+  `GET /repos/<owner>/<repository>/actions/policies` answers `{"total_count":0,"policies":[]}`.
+- **Research (B0, one read-only subagent; each load-bearing claim then opened by me).**
+  - **Checked:** GitHub blocks `pull_request_target` in public repositories from 2026-12-02, unless an Actions
+    event policy allows it (GitHub's changelogs of 2026-11-02 and 2026-12-02). Neither says what a blocked run
+    looks like.
+  - **Checked** (2026-12-20): Cloudflare Pages redirects `/d/index.html` to `/d/`.
+  - **Read** (2026-12-21): `actions/checkout`'s `repository` input defaults to `github.repository`, the base
+    repository (its `action.yml`).
+- **S8-M-97 (C9-b, measured about 17:20Z).** A walk of every import statement with `ast`, deferred imports
+  included, from each blind-listed tool on `0f3ad05`:
+  - `scripts/check_run/__main__.py` reaches 49 repository files, and `scripts/proof_map/__main__.py` 47. Each is
+    in `SHA256SUMS-W`, `-C`, `-D1` or `-BLIND`. Outside the standard library they use only NumPy, `py_ecc` and
+    PyYAML.
+  - `.github/confirm/{plan,relays,shape}.py` reach only themselves.
+  - Negative control: `scripts/web/verify_served.py` reports all five of its files unstamped.
+  - So C9-b is refuted: these tools' rules cannot differ between versions unless a stamped file changes.
+    Third-party versions are cause 6.
+- **S8-M-98 (measured about 17:25Z).** What a blocked `pull_request_target` run looks like, from a public
+  repository's history (webiny-js, `assignMilestone.yml`).
+  - Before 2026-12-02 there were 53 runs: 52 succeeded and 1 was cancelled. From that date there were 47: 35
+    `startup_failure` and 12 successes.
+  - Run 50281311909 is a `startup_failure` with no job, and a check suite with no check run, on pull request
+    6468's head. That pull request's checks do not list it, and its merge state is clean.
+  - So a blocked run is silent on the pull request: there is no red check (the cause is inferred from the dates).
+
+#### #170's later reviews, and its merge (2026-12-20, 16:51Z, to 2026-12-21, 10:13Z)
+
+CodeRabbit reviewed #170 three more times. Each finding was verified in the code before it was fixed.
+
+- **F-127. `tarfile`'s `extractall(filter=...)` exists only from Python 3.11.4, while the project allowed any
+  3.11** (CodeRabbit, thread `PRRT_kwDOR7DHks7GtwQX`, Major).
+  - `export_own_code` called it, and `verify_served` reaches it too.
+  - **Red `4cfb73a`** (2 failed). **Green `166d8b3`**: a Python without the filter is refused by name, and
+    `requires-python` is `>=3.11.4` (19 passed).
+  - `scripts/verdict/fault_proof.py` line 205 makes the same call on `main`; the floor covers it.
+  - Its cause is 2: the method's existence was assumed for the whole 3.11 line.
+- **F-128. The refusal of a commit with no assembler had no plant** (thread `PRRT_kwDOR7DHks7GtwQa`, Minor).
+  - `611b0f9` plants it. With the refusal removed, the test fails ("DID NOT RAISE").
+  - A gap in the tests: the refusal was there.
+- **F-130. Web CI's outside check of each plant site accepted any exit 1** (CodeRabbit's security-architecture
+  review, Minor).
+  - `verify_served` exits 1 for any difference, and also when the commit's own verifier does not finish.
+  - Found here, and worse: `verify()` reports "the served site is a test build with the plant ..." for every
+    plant site. So the served label alone made exit 1, and the step never showed that the planted file was
+    refused.
+  - **Red `0bbea8d`** (10 failed, 1 passed: the reader's negative control).
+  - **Green `e12eca3`** (36 passed, 1 skipped). `verify_served --expect-refusal TEXT` passes only if the
+    commit's own verifier returned a difference that starts with TEXT. TEXT may be neither empty nor the plant
+    label. `web.yml` names the two refusals it expects.
+  - Its cause is 8: the step took the evidence for a refusal from a label of the thing it checked.
+- **S8-M-102 (measured about 05:40Z, 2026-12-21).** Sites built from `e12eca3` with every plant, served on two
+  free ports:
+  - the clean site gives exit 0, exact;
+  - the byte plant gives exit 0, finding "repo/synapse_kernel/release/objective.py is not the file at ...";
+  - the vendor-manifest plant gives exit 0, finding "manifest field 'vendor' is not what the lock at ...";
+  - the byte site checked with the vendor text gives exit 1, so the expectation is specific.
+- **F-131. The assembler ran another commit's own assembler with no ancestry check** (same review, Minor
+  security).
+  - `verify_served` already required the commit to be in HEAD's history; `assemble.py` did not, and its test
+    built a commit outside it.
+  - **Red `8e52d6f`**: a merely fetched commit's assembler ran. **Green `39057e3`**: the same rule as
+    `verify_served`'s, refused by name before any of that commit's code runs (`test_assemble.py`, 21 passed).
+  - Its cause is 3: one entry point was guarded, not every path that runs another commit's code.
+- **F-133. The check's own refusal came back as the verifier's difference** (thread `PRRT_kwDOR7DHks7G1q-c`,
+  Minor).
+  - The wrapper refused a verifier with no `get`. That text came back in the list of differences, so
+    `--expect-refusal` could match it although nothing had judged the site. An ancestor's verifier, `2be93b7`'s,
+    has no `get`.
+  - **Red `7fc8017`** (1 failed; the positive control, a planted verifier that judged, passed).
+  - **Green `cfc10ef`.** The wrapper prints `{"judged", "problems"}`; `check()` requires exactly those keys; only
+    a list that a verifier judged becomes differences.
+  - Its cause is 8: the expected refusal was matched against text the check wrote itself.
+- **F-135. F-133's guards on the verifier's reply had no plants** (thread `PRRT_kwDOR7DHks7G2Ljz`, Minor).
+  - `e777c58` plants six malformed replies: not an object, a key missing, a key added, `judged` not a boolean,
+    `problems` not a list, a problem not text. Each is refused plainly, never as a difference.
+  - **S8-M-103.** With each guard removed in turn, its plant failed: the object check (not an object), the key
+    check (a key added, a key missing), the boolean check, the list check, the text check. The file was then
+    restored, and `git diff` was clean.
+  - A gap in the tests: the guards were there. E-TP-54 gains a sentence.
+- **Native checks**, each step by its own exit code. Every step exited 0 each time:
+  - at `166d8b3`: 241 passed, 2 skipped;
+  - at `39057e3`: 254 passed, 2 skipped (800 s);
+  - at `cfc10ef`: 256 passed, 2 skipped (591 s).
+
+  At `e777c58`: the test file passed 44 with 1 skipped; ruff, both `mypy --strict` runs, `doc_truth` and
+  `readme_gen` exited 0.
+- **#170 merged at 10:13:51Z on 2026-12-21, as `04f92bd`**, by `--match-head-commit e777c58`.
+  - CI on `e777c58`: SYNAPSE CI, Truth Gates, Web, Seals, Pre-commit hooks and Integration all passed; 24 checks
+    passed and 4 were skipped.
+  - Every thread was answered and resolved.
+
+#### CodeRabbit's configuration, and the end of its trial (2026-12-21, 04:34 to 09:35Z)
+
+- **04:34Z.** Before the close went on, the operator asked for CodeRabbit's configuration "to the highest
+  frontier".
+- **S8-M-99 (measured).** On #170's head `ecd669c`, the five custom pre-merge checks in `.coderabbit/` ran as
+  check runs of their own: 3 succeeded and 2 were skipped by path. So those documents took effect, although
+  CodeRabbit's connector listed no custom check.
+- **S8-M-100 (measured).** #163 to #170 drew 64 inline CodeRabbit comments, 61 of them in five code folders.
+  None was a style linter's.
+- **F-129. A pull request could weaken its own review** (read through CodeRabbit's connector).
+  - The repository's configuration source was "auto", so a same-repository pull request was reviewed under its
+    own `.coderabbit` files. Its cause is 9, at the reviewer.
+  - The remedy was a setting, not a file: a named source branch (`main`), or the default branch with
+    configuration changes from pull requests turned off. That is the operator's decision.
+- **#171** (`chore/review-guidance`) held the new guidance.
+  - Red `8d6ca86` (3 failed, 27 passed); green `12bd9b9` (30 passed).
+  - S8-M-101: CodeRabbit's preview resolved the new policy completely.
+  - CodeRabbit's review of `12bd9b9`, under its own new rules, ran seven custom checks and left 11 Minor comments.
+    All 11 were true.
+  - Red `6bf3be2` (5 failed, 42 passed); green `6dd7a05` (48 passed); five corrected guidance sentences in
+    `2595b58`, each checked in the code. All 11 threads were answered and resolved.
+- **About 07:00Z, the operator ended the trial:** "The CodeRabbit trial has ended ... No CodeRabbit here after"
+  (S8-D-13).
+  - #171 was closed unmerged at 09:35:10Z, and its branch is kept.
+  - F-129 is moot while CodeRabbit is off. If it returns, its configuration must come from `main`.
+- **Who found the close's weaknesses.**
+  - CodeRabbit found six: F-127, F-128, F-130, F-131, F-133 and F-135. Two of them, F-128 and F-135, are gaps in
+    the tests.
+  - The close's own census and attack passes found five: F-126, F-129, F-132, F-134 and F-136. F-136 came from
+    attacking F-126's fix from the attacker's side before it was pushed.
+
+#### The census of cause 9
+
+The search covered every line on `main` (`0f3ad05`) that runs git:
+- `show`, `archive`, `cat-file`, `ls-tree`, `diff`, `rev-parse`, `merge-base`, `rev-list`, `log`, `checkout`,
+  `worktree`, `read-tree`, `ls-files` and `grep`;
+- `_git(` and `"git",`;
+- in Python, shell, YAML, JavaScript and TypeScript files.
+
+It found 187 lines in 51 files, plus every `actions/checkout` step's `ref:`. Each site is classified by whose
+rules it applies.
+
+| Site | Whose rules it applies | Verdict |
+|---|---|---|
+| `scripts/web/assemble.py --commit C` | C's own assembler, exported from git, only for a commit in HEAD's history | Was F-123 and F-131; fixed in #170 |
+| `scripts/web/verify_served.py` | The served commit's own verifier, only from HEAD's history | Was F-120; fixed in #170 |
+| `seals.yml` with `scripts/audit/sealed_add_only.py` | The pull request's own copy | **F-126**: `main`'s rules (#173) |
+| `frontend.yml`'s visual gate | A branch named at checkout time, resolved in this repository | **F-132** (#172) |
+| CodeRabbit's configuration | A same-repository pull request's own files | **F-129**: moot while CodeRabbit is off |
+| `scripts/verdict/fault_proof.py`, `docs/truth/instruments/fault_injection.sh` | C's own code, from `git archive C`; HEAD's cases, applied as anchored edits that fail by name | Correct |
+| `scripts/attempt_ops/blind_sums.py`, `scripts/truth/make_freeze_c.py`, `make_freeze_w.py`, `scripts/attempt_ops/*.sh` | HEAD's, reading git as data | Retired writers; every line they wrote is recomputable from git alone |
+| `scripts/audit/benchmark_truth.py` | HEAD's rule; an older prediction read as data | Correct: comparing history with HEAD's claim is its purpose |
+| `scripts/confirm/`, `scripts/check_run/`, `scripts/proof_map/`, `.github/confirm/` | Frozen or blind-listed | C9-b refuted (S8-M-97) |
+| `mutation.yml` | The pull request's own | By design: a pull request's CI gates its own change |
+| Other checkouts (`uplift.yml`, `uplift-cost-probe.yml`, `regenerate-truth-docs.yml`, `frontend-lockfile-regen.yml`, `cd-gcp.yml`, `ci.yml`, `integration.yml`, `publish-audit-anchor.yml`) | An immutable commit id, or HEAD | Correct |
+| `web/tests/*.spec.mjs` | HEAD's, on HEAD | Correct |
+
+**The enumeration guard (B3) was not built.** A direct enumeration found 71 lines in 28 files outside sealed files
+and tests. But it misses helper calls (`verify_served` reaches git through `assemble._git`), and it counts
+docstrings. A name-only fixed point over-matches, finding 204 "helpers". An honest guard needs helper detection
+that resolves imports, so it goes to session 9 with this table as the record.
+
+#### The census of cause 8, and split view
+
+| # | What a served value or a check could decide | Verdict |
+|---|---|---|
+| C8-a | `manifest.groups`: the host chooses which genuine committed files a page loads | **Refuted, by reading.** Leaving a file out fails loudly, by name, on every page. No committed file shadows the standard library or is imported implicitly: the only root-level module is `conftest.py`, and there is no `sitecustomize`, `usercustomize`, `.pth` or `org/`. The folders a page lists are loaded whole. A guard for this premise, a planted `json.py` as its control, goes to session 9 |
+| C8-b | The outside check read each page where no visitor does, and followed redirects silently | **F-134**, fixed red first |
+| C8-c | Split view: `verify_served` names itself (`User-Agent: synapse-verify/1`), and its address and timing differ from a visitor's | **A limit no code removes.** Stated in its docstring (`98a4160`). Session 9's front page carries the same sentence to visitors |
+| C8-d | Rollback, or an indefinite freeze: a page shows the commit it verified, but not that commit's date | **To session 9:** show the verified commit object's committer date. A change to the pages now would need another whole browser run |
+| C8-e | Endless data: every fetch reads a whole body | **A denial of service, never a false pass.** `web.yml`'s jobs stop at 30, 60 and 15 minutes. Recorded |
+| C8-f | `_headers`: the tests match a rule against the file served, Cloudflare against the address | **Latent:** the file holds only `/*`, on which both agree. A guard added (`1d752d5`) |
+| C8-g | The plant label | **Refuted.** Shown with `textContent` only (`parity.mjs` line 63), and nothing branches on it |
+| C8-h | The worker's own start (`provenance.mjs`, `hash.mjs`, two `noble-hashes` modules, Pyodide's loader) is not checked in the page | **The documented limit, F-72:** a hostile host can rewrite the worker anyway. Only `verify_served` checks those files, and a careless host's corrupt file would show as a failure, not by name |
+| Review | F-130: a CI step took a status that the plant label alone produced as the plant's refusal | Fixed in #170 |
+| Review | F-133: the check's own refusal was read as the verifier's | Fixed in #170 |
+| Attack pass | F-136: the commit being checked decided what its checkout showed the checkers | Fixed in #173 |
+
+- **F-134 (C8-b). The outside check read pages where no visitor does, and followed redirects silently.**
+  - **What.** `verify_served` read each page at its file's path (`parity/index.html`). But every link in the
+    committed pages names a folder (`./parity/`, `../`), and Cloudflare Pages redirects `/d/index.html` to `/d/`.
+    The test server serves both addresses from one file, so nothing could see a host that answers the folder
+    with other bytes. The check also followed redirects without a word, to any host. And an address answering an
+    error stopped it with urllib's error, which names no address.
+  - **Red `7786be9`**, three failures, each as designed:
+    - a host that answers `parity/` with a page of its own: "exact";
+    - a host whose every address redirects to the commit's own site elsewhere: "exact";
+    - a file answering HTTP 404: the check stopped with an `HTTPError`.
+
+    `tests/web/test_page_links.py` holds the premise (every page link names a folder, read from git's blobs),
+    refuses four plants, and passes.
+  - **Green `906f4d7`.** Each page is read at its folder. The opener follows no redirect: a redirect is named
+    with its target, and any other error status with its address, and the check goes on to the other files. A
+    refused manifest stops the check, naming the refusal. The docstring states the limit: a host can answer
+    another spelling of an address differently, so the pages link only to the addresses read. 9 passed in the
+    targeted run, and 111 passed with 1 skipped over four files. E-TP-56.
+  - **C8-f's guard, `1d752d5`.** `tests/web/test_headers_rules.py` holds every `_headers` rule to a plain path,
+    or one ending in `*`, with no placeholder or host. It also holds every page's file and folder address to the
+    same headers. Six planted rules are each refused for their own reason; `/parity/*` passes. 8 passed.
+  - **Merged with `main` (#170) as `4751a0b`**, and C8-c's sentence added in `98a4160`.
+  - Its cause is 8, at the boundary: the check read a description of the site (its file paths), not the site as
+    visitors reach it.
+
+#### F-126 and F-136: the seal checks (#173)
+
+- **F-126. A pull request was judged by its own copy of the seal rules** (S8-M-95).
+  - **Why.** `seals.yml` runs on `pull_request`, so GitHub ran the pull request's own copy of the add-only gate and
+    of the four checkers. The protected path, `SEALED`, lives in the unsealed gate file.
+  - **Red `98eeb3c`** (22 failed, 18 passed, as designed).
+  - **Green `d963d94`** (43 passed over the three test files):
+    - `sealed_add_only.py --head <commit>` judges a commit as git objects, without checking it out, and refuses by
+      name, with exit 2, anything that is not a commit.
+    - A new workflow, `seals-base.yml`, runs on `pull_request_target`, so `main`'s copy of the workflow, the gate
+      and the rules judges the pull request's commit, fetched as data. Only then is that commit checked out, to
+      run the four checkers with `-I`. The gate has just shown those checkers to be `main`'s bytes. The token
+      reads only; there is no secret and no persisted credential; event values reach the shell through `env`
+      only.
+    - `seals.yml` gains a step that runs `main`'s copy of the gate on the same commit. It needs no owner setting,
+      and it stops a pull request that changes the gate alone.
+    - `gate_surface` reads a `pull_request_target` workflow as conditional, naming the event policy.
+    - `blocking-steps.yaml` declares both seal jobs `all_steps: true`. E-TP-55.
+  - **The native checks at `d963d94`:** every step exited 0, and `tests/verify` gave 703 passed, 8 deselected and
+    2 xpassed (37 minutes).
+  - **#173 opened at 09:34:48Z.**
+  - **The owner's step (S8-M-96, S8-M-98).** `seals-base.yml` does not run until the owner allows the
+    `pull_request_target` event for it, in the repository's Actions policies. A blocked run is silent, so the
+    job must not become a required check until it has been seen running. Without that setting, `seals.yml`'s new
+    step still runs `main`'s gate.
+  - Its cause is 9.
+- **F-136. The commit being checked decided what its checkout showed the checkers** (found about 09:50Z, by an
+  attack pass on F-126's fix before it was pushed).
+  - **What.** Git writes a checkout through the checked commit's own `.gitattributes`. So a commit can store a
+    frozen file as other bytes and mark it `working-tree-encoding=UTF-16LE`. Git then writes the sealed bytes to
+    every checkout, while git itself, and every archive of the commit, holds other content.
+  - **S8-M-104** (measured, the planted commit `0c240a63b4db`, never pushed). It stores `synapse_kernel/drive.py`,
+    a file of freeze W, as its sealed bytes read as UTF-16LE and stored as UTF-8.
+    - F-126's gate exits 0 on it: nothing in the sealed folder changed.
+    - On an ordinary checkout the file shows its sealed bytes, and all four checkers exit 0.
+    - On a checkout with no attributes the file shows the stored blob. Freeze W exits 1, and freeze C exits 1
+      with 2 failures; the seal and deviation 1 exit 0.
+    - The clean base, checked out with no attributes, passes all four.
+  - **Red `a3bc6e7`** (4 failed, 12 passed, each as designed).
+  - **Green `7469e10`.** Both seal workflows make the checkout the checkers read with no attributes and no
+    line-ending conversion: `git -c core.autocrlf=false --attr-source=<the empty tree> worktree add`. The empty
+    tree is written by `git hash-object -t tree -w /dev/null`. The planted commit is refused by freeze W, naming
+    the file, and by freeze C, in both workflows. A clean commit passes every checker. 47 passed over the three
+    seal test files; the gates exited 0, and `bash -n` exited 0 for the new steps. E-TP-58.
+  - **Why an honest commit is unaffected.** Every `.gitattributes` on `main` sets only `text`, `-text` or
+    `eol=lf` (measured: 3, 8 and 3 uses). On Linux each of those writes a committed blob's bytes unchanged, so the
+    attribute-free checkout of an honest commit holds the same bytes as the ordinary one (inferred from git's
+    rules; measured on the clean base above).
+  - Its cause is 8: the checkers read the commit through rules the commit itself supplied.
+- **S8-M-105. #173's CI failed on a clone it assumed was whole** (CI on `d963d94`, job 156674294221).
+  - Two seal tests failed at `git checkout --detach` (exit 128): `test_seals_yml_refuses_a_pull_request_that_moves_its_own_gate` and
+    `test_seals_yml_passes_a_pull_request_that_changes_nothing_sealed`.
+  - The cause: CI checks the repository out shallow (one commit), and a clone made with `--shared` or `--local`
+    from a shallow repository gets no alternates. So a commit made only in the test's own origin never reached
+    the clone ("fatal: unable to read tree").
+  - Reproduced in a depth-1 clone: 5 failed, 11 passed at `7469e10`. With the commit fetched by its id from the
+    test's origin, 16 passed. E-TP-59.
+
+#### F-132: the visual gate tested a branch by name (#172)
+
+- **What.** `frontend.yml`'s visual gate checked out `ref: ${{ github.head_ref }}`, a branch name.
+  - The name resolves when the step runs, and in this repository, because `actions/checkout` defaults to the base
+    repository. So a push made after the event was tested, and reported on the event's commit.
+  - A fork's pull request was tested on whatever this repository held under the fork's branch name.
+- **Red `ad5c1be`.** `tests/verify/test_checkout_refs.py` reads every workflow's checkout steps as YAML.
+  - A checkout must use a reviewed form of ref, each named with the commit it names. A branch name is refused,
+    and so is the pull request's head in a workflow with the base repository's rights.
+  - The committed workflows give exactly one refusal, the visual gate's. Twelve planted checkouts are each refused
+    for the reason planted, and each reviewed form passes.
+- **Green `23801a6`** (16 passed). The gate checks out `github.event.pull_request.head.sha || github.sha`.
+  - Generated baselines are pushed only to a branch of this repository, by its full name (`refs/heads/...`),
+    never forced, so a branch that moved since the event refuses the push.
+  - A fork's run says it cannot commit them back. The branch name and the head repository reach the shell through
+    `env` only. E-TP-57.
+- **Live.** On #172's own run, the visual gate fetched and checked out `23801a6` by its id.
+- **Four `frontend.yml` jobs failed for causes that predate #172.**
+  - Playwright does not support Chromium on `ubuntu-26.04` (E-TP-33's territory, the operator's #132).
+  - `pnpm audit` found high-severity advisories. The same jobs fail on the operator's pull request runs, for
+    example 48770791813, and failed on `main`'s last two push runs of `frontend.yml` (2026-11-01).
+- **#172 stays open (S8-D-15).**
+- Its cause is 9.
+
+#### Nothing private is committed
+
+- **S8-M-106 (measured 2026-12-21).** The gate expected two lines in session 5's record and three strings in
+  this one. `main` held more.
+  - There were 50 home paths with the operator's name in three unsealed design documents:
+    `.kiro/specs/decision-quality-proof/SESSION_PROTOCOL.md` (1), `tasks.md` (1) and
+    `docs/decision-quality-proof-blueprint.md` (48, on four lines).
+  - A second GitHub account's name appeared in four files: CLAUDE.md's E-S12-10, `HANDOFF.md`, `docs/truth/LOG.md`
+    and `tasks.md`.
+  - None of these files is in a sums list, and no script reads them except the spec ledger census, which parses
+    `tasks.md`.
+  - Outside the repository's address, the owner's handle appears only in the confirmatory run's signed evidence:
+    567 uses in 684 files under `docs/truth/confirm/`, which never change.
+- **The guard, `tests/verify/test_nothing_private_committed.py`.**
+  - **What it refuses.** Any tracked text file holding a home path with a name in it, in five forms: Windows',
+    Git Bash's (`/c/Users/<name>/`), WSL's, macOS's and Linux's. It also refuses the owner's handle anywhere but
+    the repository's address.
+  - **What it exempts.** The machine accounts that the deploy and CI files name are exempt, and so is the run
+    evidence from the handle rule.
+  - **How it avoids publishing a name.** It reads the owner's handle from `origin`, so it publishes no name. A
+    failure prints only `path:line`, because a CI log is public.
+  - First version: red `e93684e`; green `7d93045`, which replaced the five strings the gate named. It listed the
+    three design documents by their counts, until the operator decided.
+  - **No exception (S8-D-14).**
+    - Red `8091057` (3 failed, 23 passed): the tree's 50 home paths, and the two new forms.
+    - Green `1a11bf1` (26 passed). The names are replaced by `<user>` and by neutral words, or by `<account>`
+      where the name was part of a resource's name. Every changed line differs from the old one only by that name
+      (9 line pairs, measured).
+    - `doc_truth`, `readme_gen`, `ledger_gen`, `gate_surface`, `workflow_shape_truth`, `required_checks_truth` and
+      the spec ledger census exited 0; `verify_claims` gave 57 PASS and 0 FAIL; the four sealed checkers and
+      `sealed_add_only` exited 0.
+- **S8-M-107. The guard's first green failed in a fresh worktree.**
+  - A fresh worktree of `7d93045` gave 1 failed, 22 passed. The guard's own file held 7 planted home paths that
+    its list did not name.
+  - The run recorded at that commit as 23 passed is not reproduced, and its cause is unknown.
+  - The planted examples are now joined at run time, so the guard reads its own file with no exception.
+- **Git's history still holds every replaced string.** Rewriting published history was not considered: it would
+  change every commit id this record and the seals cite.
 
 ## The gate (approved 2026-12-12, S8-D-00)
 
