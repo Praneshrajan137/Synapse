@@ -666,3 +666,41 @@ def test_only_what_the_commit_s_verifier_returned_is_a_difference(
     assert verify_served.main([url, "--expect-refusal", expected]) == status
     printed = json.loads(capsys.readouterr().out)
     assert printed["expected_refusal"] == {"found": status == 0, "text": expected}, printed
+
+
+#: Each malformed reply the wrapper could print, and the guard in :func:`check` that refuses it.
+#: With that guard removed, its case is no longer refused plainly: it crashes, or its difference is
+#: counted (truth session 8, F-135; reported by CodeRabbit on #170).
+MALFORMED = [
+    pytest.param('["judged", "problems"]', id="not-an-object"),
+    pytest.param('{"problems": ["repo/planted is not"]}', id="a-key-missing"),
+    pytest.param(
+        '{"extra": 1, "judged": true, "problems": ["repo/planted is not"]}', id="a-key-added"
+    ),
+    pytest.param(
+        '{"judged": "false", "problems": ["repo/planted is not"]}', id="judged-not-boolean"
+    ),
+    pytest.param('{"judged": true, "problems": "repo/planted is not"}', id="problems-not-a-list"),
+    pytest.param(
+        '{"judged": true, "problems": ["repo/planted is not", 1]}', id="a-problem-not-text"
+    ),
+]
+
+
+@pytest.mark.parametrize("reply", MALFORMED)
+def test_a_malformed_reply_is_refused_plainly(
+    reply: str,
+    served_site: tuple[str, serve.Counter],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A reply that is not exactly ``{"judged": <bool>, "problems": [<text>, ...]}`` is refused
+    by this clone, plainly: nothing in it can show a plant refused (F-135)."""
+    url, _ = served_site
+    monkeypatch.setattr(verify_served, "_AT_COMMIT", f"print({reply!r})")
+    commit, problems = verify_served.check(url, NO_VENDOR)
+    assert problems == [f"commit {commit}'s own verifier gave no list of differences"], problems
+    assert not isinstance(problems[0], verify_served.Difference), problems
+    assert verify_served.main([url, "--expect-refusal", "repo/planted is not"]) == 1
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["expected_refusal"] == {"found": False, "text": "repo/planted is not"}, printed
