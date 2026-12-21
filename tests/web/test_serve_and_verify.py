@@ -14,7 +14,9 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urljoin
 
 import pytest
 
@@ -666,3 +668,94 @@ def test_only_what_the_commit_s_verifier_returned_is_a_difference(
     assert verify_served.main([url, "--expect-refusal", expected]) == status
     printed = json.loads(capsys.readouterr().out)
     assert printed["expected_refusal"] == {"found": status == 0, "text": expected}, printed
+
+
+def _host(site: Path, base: str) -> Callable[[str], tuple[bytes, dict[str, str]]]:
+    """A correct host over a built site: each file at its path, a folder's address as the folder's
+    index.html (as every host serves one), and each response with the headers _headers gives it."""
+    rules = serve.parse_headers((site / "_headers").read_text(encoding="utf-8"))
+
+    def get(url: str) -> tuple[bytes, dict[str, str]]:
+        address = url.removeprefix(base)
+        headers = {name.lower(): value for name, value in serve.headers_for(rules, "/" + address)}
+        path = address + "index.html" if address == "" or address.endswith("/") else address
+        return (site / path).read_bytes(), headers
+
+    return get
+
+
+def test_each_page_is_checked_at_the_address_a_visitor_loads(tmp_path: Path) -> None:
+    """Visitors load a page by its folder: every link in the committed pages names one (`./parity/`,
+    `../`), and Cloudflare Pages redirects `/d/index.html` to `/d/`. A host may answer the folder
+    with other bytes than the file, so the check reads each page where a visitor reads it (truth
+    session 8, F-134)."""
+    site = tmp_path / "site"
+    assemble.assemble(site)
+    base = "http://site.test/"
+    head = assemble._git("rev-parse", "HEAD").decode().strip()
+    honest = _host(site, base)
+    assert verify_served.verify(base, honest, NO_VENDOR) == []
+
+    def get(url: str) -> tuple[bytes, dict[str, str]]:
+        """The same host, answering the parity page's folder with a page of its own."""
+        data, headers = honest(url)
+        if url == base + "parity/":
+            data = b"<!doctype html><title>not the commit's page</title>"
+        return data, headers
+
+    assert verify_served.verify(base, get, NO_VENDOR) == [
+        f"parity/ is not web/parity/index.html at {head}"
+    ]
+
+
+@pytest.fixture
+def redirecting(served_site: tuple[str, serve.Counter]) -> Iterator[tuple[str, str]]:
+    """A second host that answers every request with a redirect to the same path on the served
+    site, which then serves the commit's own bytes."""
+    target, _ = served_site
+
+    class Redirect(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802 (http.server's name)
+            self.send_response(302)
+            self.send_header("Location", urljoin(target, self.path.removeprefix("/elsewhere/")))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 (its signature)
+            return
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Redirect)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}/elsewhere/", target
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_a_redirect_is_named_and_never_followed(redirecting: tuple[str, str]) -> None:
+    """The check followed redirects without a word, to any host, so a site whose every address
+    redirected elsewhere was exact, and the check could not say what a visitor's address itself
+    serves. It follows none, and names each (F-134)."""
+    base, target = redirecting
+    refusal = f"manifest.json answered HTTP 302, a redirect to {target}manifest.json"
+    assert verify_served.verify(base, verify_served.get, NO_VENDOR) == [refusal]
+    assert verify_served.check(base, NO_VENDOR) == ("", [refusal])
+
+
+def test_an_address_that_answers_an_error_is_named(tmp_path: Path) -> None:
+    """A file the host does not serve stopped the check with urllib's error, which names no
+    address. The check names it, and goes on to the others (F-134)."""
+    site = tmp_path / "site"
+    assemble.assemble(site)
+    base = "http://site.test/"
+    honest = _host(site, base)
+    missing = "repo/synapse_kernel/release/objective.py"
+
+    def get(url: str) -> tuple[bytes, dict[str, str]]:
+        if url == base + missing:
+            raise urllib.error.HTTPError(url, 404, "Not Found", http.client.HTTPMessage(), None)
+        return honest(url)
+
+    assert verify_served.verify(base, get, NO_VENDOR) == [f"{missing} answered HTTP 404"]
