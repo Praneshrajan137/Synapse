@@ -22,8 +22,10 @@ from __future__ import annotations
 
 import re
 import subprocess
+import sys
+import time
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 
@@ -31,6 +33,8 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+# This module, for the plants that replace one of its readers.
+THIS = sys.modules[__name__]
 CONFIG = ".coderabbit.yaml"
 INSTRUCTIONS = ".coderabbit/instructions"
 CHECKS = ".coderabbit/pre-merge-checks"
@@ -485,3 +489,90 @@ def test_a_document_that_no_longer_covers_its_area_is_refused() -> None:
         "---\nid: site\npaths:\n  - web/**\nexclude:\n  - web/*.html\n---\nbody\n",
     )
     assert not applies(narrowed, "web/index.html")
+
+
+def test_a_key_given_twice_is_refused_by_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    """YAML keeps the last of two equal keys without a word, so a check whose front matter says
+    `mode: warning` and then `mode: error` read as `error` (reported by CodeRabbit on #171). The
+    front matter and the configuration file both refuse a key given twice."""
+    twice = "---\nid: twice\nmode: warning\nmode: error\n---\nbody\n"
+    with pytest.raises(ValueError, match="'mode' twice"):
+        parse_document(f"{CHECKS}/twice.md", twice)
+    monkeypatch.setattr(THIS, "read_text", lambda path: "version: 3\nreviews: {}\nreviews: {}\n")
+    with pytest.raises(ValueError, match="'reviews' twice"):
+        load_config()
+
+
+def test_a_document_in_a_subfolder_is_read_and_held_to_the_rules(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CodeRabbit reads the documents in each folder's subfolders too, and this test read only the
+    top level, so a malformed `instructions/sub/bad.md` passed (reported by CodeRabbit on #171).
+    A document's kind is its top folder's."""
+    nested = tmp_path / INSTRUCTIONS / "sub"
+    nested.mkdir(parents=True)
+    (tmp_path / CHECKS).mkdir(parents=True)
+    (nested / "bad.md").write_bytes(b"---\nid: nested\nmode: error\n---\nGuidance.\n")
+    monkeypatch.setattr(THIS, "ROOT", tmp_path)
+    docs = load_documents()
+    assert [(doc.path, doc.kind) for doc in docs] == [(f"{INSTRUCTIONS}/sub/bad.md", INSTRUCTIONS)]
+    assert document_problems(docs[0]) == [f"{INSTRUCTIONS}/sub/bad.md: field 'mode' is not allowed"]
+
+
+def test_every_pattern_of_every_document_is_read() -> None:
+    """`exclude` was read only where a document was applied to a path, and this test applies
+    `attack-pass` to none, so `../web/**` passed there (reported by CodeRabbit on #171). Every
+    pattern of every document is read when the document is checked."""
+    doc = parse_document(
+        f"{INSTRUCTIONS}/attack-pass.md",
+        "---\nid: attack-pass\npaths:\n  - '**/*.py'\nexclude:\n  - ../web/**\n---\nGuidance.\n",
+    )
+    assert document_problems(doc) == [
+        f"{INSTRUCTIONS}/attack-pass.md: exclude '../web/**' uses syntax this test does not read"
+    ]
+
+
+def test_a_disabled_privacy_check_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`enabled: false` left the check's mode at `error`, so the gate passed with the check off
+    (reported by CodeRabbit on #171)."""
+    docs = [
+        replace(doc, front={**doc.front, "enabled": False})
+        if doc.front.get("id") == "nothing-private-published"
+        else doc
+        for doc in load_documents()
+    ]
+    monkeypatch.setattr(THIS, "load_documents", lambda: docs)
+    with pytest.raises(AssertionError, match="disabled"):
+        test_publishing_something_private_fails_the_check()
+
+
+def test_a_pattern_is_read_in_polynomial_time() -> None:
+    """A regular-expression reading of `*a` sixteen times and then `b` tries every way to share 32
+    a's among its stars: 32.9 s in CodeRabbit's probe on #171. Each star must be matched in
+    polynomial time, so the answer comes at once."""
+    started = time.perf_counter()
+    assert not glob("*a" * 16 + "b").match("a" * 32)
+    assert time.perf_counter() - started < 1.0
+
+
+@pytest.mark.parametrize(
+    ("pattern", "path", "matches"),
+    [
+        ("**/*.py", "a.py", True),
+        ("**/*.py", "x/y/a.py", True),
+        ("web/**", "web/a/b.js", True),
+        ("web/**", "web", False),
+        ("web/*", "web/a/b.js", False),
+        ("**/tests/**", "web/tests/x.mjs", True),
+        ("**/tests/**", "tests/web/x.py", True),
+        ("*.md", "a/b.md", False),
+        ("a?c", "abc", True),
+        ("a?c", "ac", False),
+        ("*a*b*", "xaybz", True),
+        ("*a*b*", "xbya", False),
+    ],
+)
+def test_the_reading_of_a_pattern_is_fixed(pattern: str, path: str, matches: bool) -> None:
+    """The reading this test gives the patterns it accepts: '**' is any number of whole folders,
+    and '*' or '?' stays inside one name. It held before the matcher was rewritten and after."""
+    assert bool(glob(pattern).match(path)) is matches
