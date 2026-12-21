@@ -20,6 +20,14 @@ kernel's tree for a visitor to compare with GitHub or Software Heritage. This mo
 same ids in Python and, for a clean build, refuses unless they equal git's own: the two
 implementations check each other.
 
+A commit's own rules decide its site: which files each page loads, and what its manifest says. So
+a commit other than this checkout's HEAD is built by that commit's own assembler, exported from git
+and run in a fresh isolated interpreter on this clone, as checking it out and running it would
+(truth session 8, F-123: main's rules had built F-108's commit with the lock left out of every
+group, a site that commit's own page refuses). HEAD's site is built here, by this checkout.
+That assembler is code, so it runs only for a commit in the history checked out here (HEAD's):
+a commit merely fetched by name is refused before any of its code is written out (F-131).
+
 **Plants** (``--plant``, for tests only; nothing of them ships in a clean build):
 
 * ``byte``: one byte of ``synapse_kernel/release/objective.py`` served changed, the manifest not;
@@ -56,11 +64,14 @@ import argparse
 import base64
 import gzip
 import hashlib
+import io
 import json
 import shutil
 import struct
 import subprocess
 import sys
+import tarfile
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -69,6 +80,23 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
 
 ROOT: Final[Path] = Path(__file__).resolve().parents[2]
+#: The commit whose code this module is, when :func:`main` runs that commit's own assembler and sets
+#: it; None when it runs from a checkout, whose HEAD it builds in this process (F-123).
+OWN_COMMIT: str | None = None
+#: Runs a commit's own assembler, exported by :func:`export_own_code`, on this clone.
+_BY_ITS_OWN: Final[str] = """
+import sys
+from pathlib import Path
+
+rules, clone, commit = sys.argv[1:4]
+sys.path.insert(0, rules)
+from scripts.web import assemble
+
+assemble.ROOT = Path(clone)
+assemble.OWN_COMMIT = commit
+sys.argv = ["python -m scripts.web.assemble", *sys.argv[4:]]
+raise SystemExit(assemble.main())
+"""
 DRY_RUN: Final[str] = "docs/truth/confirm/rehearsals/archive/46677876666"
 #: The confirmatory run's commit (truth session 7, S7-M-37) and its kernel tree (truth session 8,
 #: S8-M-06), shown on the page as claims a visitor checks elsewhere, never as the page's own proof.
@@ -752,7 +780,66 @@ def assemble(
     return manifest
 
 
+def export_own_code(commit: str, into: Path) -> None:
+    """Write ``commit``'s own ``scripts/web`` under ``into``, from git's objects: the code that
+    builds and judges that commit's site by its own rules (F-120, F-123).
+
+    Python's tarfile gained the extraction filters this needs in 3.11.4 (PEP 706). An older one
+    has no ``filter`` argument and would raise a TypeError, so it is refused by name instead,
+    before anything is written (F-127)."""
+    if not hasattr(tarfile, "data_filter"):
+        raise AssembleError(
+            "this Python's tarfile has no extraction filters, which came in Python 3.11.4: use"
+            " Python 3.11.4 or later to build or check another commit's site"
+        )
+    archive = _git("archive", "--format=tar", commit, "scripts/web")
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        tar.extractall(into, filter="data")
+
+
+def _commit_of(rev: str) -> str:
+    return _git("rev-parse", "--verify", "--end-of-options", f"{rev}^{{commit}}").decode().strip()
+
+
+def _by_its_own_assembler(commit: str, argv: list[str]) -> int:
+    """Build ``commit``'s site with that commit's own assembler and arguments, in a fresh isolated
+    interpreter on this clone, and return its exit status: its own command line judges them.
+
+    That assembler is code, so it runs only for a commit in the history checked out here
+    (HEAD's), which whoever builds already runs, as :mod:`scripts.web.verify_served` runs a
+    commit's verifier: a commit merely fetched, a fork's included, is refused by name before any
+    of its code is written out (truth session 8, F-131; reported by CodeRabbit on #170)."""
+    try:
+        _git("merge-base", "--is-ancestor", commit, "HEAD")
+    except AssembleError:
+        raise AssembleError(
+            f"commit {commit} is not in the history checked out here (HEAD's): its assembler"
+            " is code, and runs only from history you already run. Check out a branch that"
+            " holds it, such as main"
+        ) from None
+    try:
+        _git("cat-file", "-e", f"{commit}:scripts/web/assemble.py")
+    except AssembleError:
+        raise AssembleError(
+            f"commit {commit} has no scripts/web/assemble.py to build with"
+        ) from None
+    with tempfile.TemporaryDirectory(prefix="synapse-assemble-") as rules:
+        export_own_code(commit, Path(rules))
+        command = [*argv, "--commit", commit]
+        done = subprocess.run(
+            [sys.executable, "-I", "-c", _BY_ITS_OWN, rules, str(ROOT), commit, *command],
+            check=False,
+        )
+    return done.returncode
+
+
 def main(argv: list[str] | None = None) -> int:
+    given = sys.argv[1:] if argv is None else list(argv)
+    named = argparse.ArgumentParser(add_help=False)
+    named.add_argument("--commit", default="HEAD")
+    commit = _commit_of(named.parse_known_args(given)[0].commit)
+    if commit != (OWN_COMMIT or _commit_of("HEAD")):
+        return _by_its_own_assembler(commit, given)
     parser = argparse.ArgumentParser(prog="python -m scripts.web.assemble")
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--out", type=Path, help="write one site here")
@@ -760,7 +847,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--commit", default="HEAD")
     parser.add_argument("--vendor", type=Path, default=None, help="scripts.web.vendor's --out")
     parser.add_argument("--plant", choices=PLANTS, default=None)
-    args = parser.parse_args(argv)
+    args = parser.parse_args(given)
     summary: dict[str, Any] = {}
     if args.out is not None:
         manifest = assemble(args.out, args.commit, args.vendor, args.plant)
