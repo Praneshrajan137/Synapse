@@ -252,11 +252,17 @@ ASSEMBLER = "scripts/web/assemble.py"
 
 
 def _another_commit(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, assembler: bytes | None
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    assembler: bytes | None,
+    *,
+    in_history: bool = True,
 ) -> str:
     """A commit that differs from HEAD only in its assembler (it has none when ``assembler`` is
     None), made in a clone that shares this clone's objects, so this clone gains nothing. That
-    clone becomes the assembler's root."""
+    clone becomes the assembler's root. The commit is in that clone's history, under a commit
+    with HEAD's own tree that becomes its HEAD; with ``in_history`` false it is a child of HEAD
+    that HEAD does not reach, as a commit merely fetched is (F-131)."""
     head = assemble._git("rev-parse", "HEAD").decode().strip()
     clone = tmp_path / "clone"
     assemble._git("clone", "-q", "--shared", "--no-checkout", str(assemble.ROOT), str(clone))
@@ -271,7 +277,12 @@ def _another_commit(
     tree = assemble._git("write-tree").decode().strip()
     identity = ("-c", "user.name=synapse-test", "-c", "user.email=synapse-test")
     made = assemble._git(*identity, "commit-tree", tree, "-p", head, "-m", "planted")
-    return made.decode().strip()
+    commit = made.decode().strip()
+    if in_history:
+        own = assemble._git("rev-parse", f"{head}^{{tree}}").decode().strip()
+        top = assemble._git(*identity, "commit-tree", own, "-p", commit, "-m", "HEAD's tree")
+        assemble._git("update-ref", "HEAD", top.decode().strip())
+    return commit
 
 
 def test_another_commit_s_site_is_built_by_that_commit_s_own_assembler(
@@ -315,6 +326,39 @@ def test_a_commit_without_an_assembler_is_refused_by_name(
     with pytest.raises(assemble.AssembleError, match=f"commit {commit} has no {ASSEMBLER}"):
         assemble.main(["--out", str(tmp_path / "site"), "--commit", commit])
     assert exported == []
+    assert not (tmp_path / "site").exists()
+
+
+@pytest.mark.parametrize("in_history", [True, False], ids=["in-head-s-history", "merely-fetched"])
+def test_only_a_commit_of_head_s_history_has_its_assembler_run(
+    in_history: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another commit's assembler is code, and it ran with the builder's rights for any commit this
+    clone held, one merely fetched by name included (truth session 8, F-131; reported by
+    CodeRabbit on #170). It runs only for a commit in HEAD's history, as verify_served runs a
+    commit's verifier: any other is refused by name before any of its code is written out. The
+    planted assembler leaves a mark when it runs, and the commit in HEAD's history shows that it
+    does (the positive control)."""
+    mark = tmp_path / "it-ran"
+    where = str(mark)
+    planted = f"open({where!r}, 'w').close()\n".encode()
+    commit = _another_commit(tmp_path, monkeypatch, planted, in_history=in_history)
+    real = assemble.export_own_code
+    exported: list[str] = []
+
+    def export(named: str, into: Path) -> None:
+        exported.append(named)
+        real(named, into)
+
+    monkeypatch.setattr(assemble, "export_own_code", export)
+    argv = ["--out", str(tmp_path / "site"), "--commit", commit]
+    if in_history:
+        assert assemble.main(argv) == 1
+        assert (exported, mark.exists()) == ([commit], True)
+        return
+    with pytest.raises(assemble.AssembleError, match=f"commit {commit} is not in the history"):
+        assemble.main(argv)
+    assert (exported, mark.exists()) == ([], False)
     assert not (tmp_path / "site").exists()
 
 
