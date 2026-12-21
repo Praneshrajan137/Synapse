@@ -33,6 +33,12 @@ fetches it by name. A commit with no verifier, or with one that reads the manife
 refused by name. The command prints the commit it judged: an old commit's site is exact for that
 old commit, so compare it with the commit you expect (main, on GitHub or Software Heritage).
 
+It proves what the host served to this command when it ran, and nothing about what the host
+serves anyone else. A host can tell this command apart, by its User-Agent (``synapse-verify/1``),
+its address or its timing, and show it the genuine site while it shows visitors another (a
+split view, in Certificate Transparency's term). Only a copy served from your own clone is
+beyond the host's reach (truth session 8's close, census C8-c).
+
 ``--expect-refusal TEXT`` is for the planted test sites: the command then succeeds only when
 the commit's own verifier judged the site and reported a difference that starts with TEXT. An
 exit status cannot show a plant refused: the test-build label every plant carries gives 1, and
