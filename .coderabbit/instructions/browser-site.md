@@ -16,13 +16,18 @@ paths:
 The site has no server code. A visitor's browser runs what it serves, so a defect here reaches
 strangers. Check in particular:
 
-- **Nothing runs before it is checked.** A page imports a third-party module only by `import()`,
-  after its engine's check (E-TP-42); `tests/web/test_page_imports.py` holds every page to this.
-  The worker fetches each module and wheel with its integrity hash before anything imports it,
-  and after `loadPackage` checks what actually loaded (E-TP-40). Flag:
-  - a static import of a third-party module;
+- **Nothing a page imports runs before it is checked.** A page imports a third-party module
+  only by `import()`, after its engine's check (E-TP-42); `tests/web/test_page_imports.py` holds
+  every page to this. The worker checks every repository file a page loads against the
+  manifest, fetches each noble module a verifying page imports with the lock's SRI hash before
+  the page imports it, and checks that the NumPy wheel loaded (E-TP-40). The worker's own
+  bootstrap runs before all of that: its modules, the hash library they check with
+  (`web/engine/provenance.mjs`, `hash.mjs` and its noble imports) and Pyodide's loader. Only a
+  check from outside the page, `scripts/web/verify_served.py`, which compares every served file
+  with git and the lock, covers them. Flag:
+  - a static import of a third-party module in a page, or a new one in the worker's bootstrap;
   - a `<script src>`;
-  - a fetch without integrity;
+  - a fetch of a third-party file without its integrity hash;
   - an `import()` that can run before `await engine.boot()`;
   - a file a page loads that the lock or the manifest does not pin.
 - **A served value never vouches for itself.** The host serves the manifest, the groups and
@@ -31,9 +36,12 @@ strangers. Check in particular:
   Flag a served value used as its own reference, and a label used to make a decision. A page
   cannot vouch for itself: only a check run from beyond the host's reach, such as from the
   visitor's own clone, is independent of the host.
-- **No write path and no third party.** The site sends nothing. It has no form, analytics or
-  telemetry, makes no request to another origin and sets no cookie, and what it stores stays on
-  the device. Flag any of these: each one needs the operator's decision.
+- **No write path and no third party.** The site sends nothing. Play's two forms
+  (`web/play/index.html`) are handled on the page (`preventDefault`). The site has no analytics
+  or telemetry, makes no request to another origin and sets no cookie, and what it stores stays
+  on the device. Flag a form or request that sends data, analytics, telemetry, a request to
+  another origin, a cookie, or storage that leaves the device: each needs the operator's
+  decision.
 - **Refuse by name.** Every refusal names what it refused and why, on the page and in the
   console. Flag:
   - a silent fallback;
