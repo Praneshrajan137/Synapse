@@ -126,6 +126,33 @@ GUIDED: Mapping[str, str] = {
 }
 
 
+def _keys_twice(node: object) -> list[str]:
+    """Every mapping key the YAML node tree gives twice, by its text. YAML's own loaders keep the
+    last of two equal keys without a word (reported by CodeRabbit on #171)."""
+    twice: list[str] = []
+    if isinstance(node, yaml.MappingNode):
+        seen: set[tuple[str, str]] = set()
+        for key, value in node.value:
+            if isinstance(key, yaml.ScalarNode):
+                if (key.tag, key.value) in seen:
+                    twice.append(str(key.value))
+                seen.add((key.tag, key.value))
+            twice += _keys_twice(value)
+    elif isinstance(node, yaml.SequenceNode):
+        for item in node.value:
+            twice += _keys_twice(item)
+    return twice
+
+
+def load_yaml(text: str, where: str) -> object:
+    """YAML read safely, with a key given twice refused by name."""
+    twice = _keys_twice(yaml.compose(text, Loader=yaml.SafeLoader))
+    if twice:
+        raise ValueError(f"{where} gives {twice[0]!r} twice")
+    loaded: object = yaml.safe_load(text)
+    return loaded
+
+
 @dataclass(frozen=True)
 class Document:
     """One instruction or check document: where it is, its kind, its front matter and body."""
@@ -185,15 +212,16 @@ def over_limit(config: Mapping[str, object]) -> list[str]:
 
 
 def parse_document(path: str, text: str) -> Document:
-    """A document's front matter and body; ValueError names what is wrong with its form."""
-    kind = path.rsplit("/", 1)[0]
+    """A document's front matter and body; ValueError names what is wrong with its form. Its
+    kind is its top folder's, a subfolder's document included."""
+    kind = next((root for root in FIELDS if path.startswith(f"{root}/")), "")
     if kind not in FIELDS:
         raise ValueError(f"{path}: not in {INSTRUCTIONS} or {CHECKS}")
     lines = text.split("\n")
     if lines[0] != "---" or "---" not in lines[1:]:
         raise ValueError(f"{path}: no front matter between two '---' lines")
     end = lines.index("---", 1)
-    front = yaml.safe_load("\n".join(lines[1:end]))
+    front = load_yaml("\n".join(lines[1:end]), f"{path}: front matter")
     if not isinstance(front, dict):
         raise ValueError(f"{path}: front matter is not a mapping")
     return Document(path=path, kind=kind, front=front, body="\n".join(lines[end + 1 :]))
@@ -217,6 +245,11 @@ def document_problems(doc: Document) -> list[str]:
             isinstance(value, list) and value and all(isinstance(p, str) and p for p in value)
         ):
             problems.append(f"{doc.path}: {field} is not a non-empty list of patterns")
+        for pattern in value if isinstance(value, list) else []:
+            try:
+                glob(str(pattern))
+            except ValueError as unread:
+                problems.append(f"{doc.path}: {field} {unread}")
     if "enabled" in front and not isinstance(front["enabled"], bool):
         problems.append(f"{doc.path}: enabled is not true or false")
     if front.get("mode", "warning") not in ("off", "warning", "error"):
@@ -234,7 +267,9 @@ def document_problems(doc: Document) -> list[str]:
 
 
 def duplicate_ids(docs: Iterable[Document]) -> list[str]:
-    """Every id that more than one document claims."""
+    """Every id that more than one document claims, across both folders. Stricter than
+    CodeRabbit, which allows an instruction and a check one id (as it reported on #171): this
+    test finds documents by id across both folders (GUIDED, the privacy check)."""
     seen: dict[object, str] = {}
     problems: list[str] = []
     for doc in docs:
@@ -245,7 +280,7 @@ def duplicate_ids(docs: Iterable[Document]) -> list[str]:
     return problems
 
 
-def glob(pattern: str) -> re.Pattern[str]:
+def glob(pattern: str) -> Glob:
     """A pattern as CodeRabbit reads a repository-relative glob: '**' is any number of folders.
 
     Brace sets, character classes, negation and escapes are refused, with absolute paths and
@@ -259,17 +294,55 @@ def glob(pattern: str) -> re.Pattern[str]:
         or any(c in pattern for c in "{}[]!\\")
     ):
         raise ValueError(f"{pattern!r} uses syntax this test does not read")
-    out = ""
-    for i, part in enumerate(parts):
-        last = i == len(parts) - 1
-        if part == "**":
-            out += ".*" if last else "(?:[^/]+/)*"
+    return Glob(tuple(parts))
+
+
+def _name_matches(pattern: str, name: str) -> bool:
+    """Whether one name matches one part of '*', '?' and literal characters, in time bounded
+    by the product of their lengths: on a miss it moves back only to the last star."""
+    p = n = 0
+    star, after = -1, 0
+    while n < len(name):
+        if p < len(pattern) and pattern[p] == "*":
+            star, after, p = p, n, p + 1
+        elif p < len(pattern) and pattern[p] in ("?", name[n]):
+            p, n = p + 1, n + 1
+        elif star >= 0:
+            after += 1
+            p, n = star + 1, after
         else:
-            out += "".join(
-                "[^/]*" if c == "*" else "[^/]" if c == "?" else re.escape(c) for c in part
-            )
-            out += "" if last else "/"
-    return re.compile(out + r"\Z")
+            return False
+    return all(c == "*" for c in pattern[p:])
+
+
+@dataclass(frozen=True)
+class Glob:
+    """A pattern as this test reads it. A regular-expression reading backtracked exponentially
+    on a pattern such as '*a' repeated (32.9 s in CodeRabbit's probe on #171); this one matches
+    names one by one, each in polynomial time."""
+
+    parts: tuple[str, ...]
+
+    def match(self, path: str) -> bool:
+        """Whether `path` matches: '**' is zero or more whole folders, or as the last part one
+        or more names; '*' and '?' stay inside one name."""
+        names = path.split("/")
+        # reach[j]: the parts read so far match the first j names.
+        reach = [True] + [False] * len(names)
+        for i, part in enumerate(self.parts):
+            if part != "**":
+                reach = [False] + [
+                    reach[j] and _name_matches(part, names[j]) for j in range(len(names))
+                ]
+                continue
+            # '**' takes zero or more names; as the last part, one or more.
+            last = i == len(self.parts) - 1
+            reached, spread = False, []
+            for j in range(len(names) + 1):
+                spread.append(reached if last else reached or reach[j])
+                reached = reached or reach[j]
+            reach = spread
+        return reach[-1]
 
 
 def dead_patterns(where: str, patterns: Iterable[str], files: Iterable[str]) -> list[str]:
@@ -319,7 +392,7 @@ def applies(doc: Document, path: str) -> bool:
 
 
 def load_config() -> dict[str, object]:
-    config = yaml.safe_load(read_text(CONFIG))
+    config = load_yaml(read_text(CONFIG), CONFIG)
     assert isinstance(config, dict), f"{CONFIG} is not a mapping"
     return config
 
@@ -329,7 +402,7 @@ def load_documents() -> list[Document]:
     paths = [
         p.relative_to(ROOT).as_posix()
         for kind in FIELDS
-        for p in sorted((ROOT / kind).glob("*.md"))
+        for p in sorted((ROOT / kind).rglob("*.md"))
     ]
     return [parse_document(p, read_text(p)) for p in paths]
 
@@ -397,6 +470,7 @@ def test_publishing_something_private_fails_the_check() -> None:
     check = docs["nothing-private-published"]
     assert check.kind == CHECKS
     assert check.front.get("mode") == "error", "a published secret or name cannot be unpublished"
+    assert check.front.get("enabled", True) is True, "the privacy check is disabled"
 
 
 # -- Each refusal, planted --------------------------------------------------------------------
@@ -576,3 +650,14 @@ def test_the_reading_of_a_pattern_is_fixed(pattern: str, path: str, matches: boo
     """The reading this test gives the patterns it accepts: '**' is any number of whole folders,
     and '*' or '?' stays inside one name. It held before the matcher was rewritten and after."""
     assert bool(glob(pattern).match(path)) is matches
+
+
+def test_one_id_in_both_folders_is_refused_too() -> None:
+    """Deliberately stricter than CodeRabbit (see duplicate_ids)."""
+    docs = [
+        parse_document(f"{kind}/same.md", "---\nid: same\n---\nbody\n")
+        for kind in (INSTRUCTIONS, CHECKS)
+    ]
+    assert duplicate_ids(docs) == [
+        f"id 'same' is claimed by {INSTRUCTIONS}/same.md and {CHECKS}/same.md"
+    ]
