@@ -458,7 +458,7 @@ carry their label by convention, as in session 7:
     Massey (2015). **Not yet identified:** the 2020 *Decision Support Systems* study.
 - **S8-M-09 The re-measure at approval (measured, 06:51:45Z).**
   - `date -u`; `git fetch origin` left `origin/main` at `2bae2aa`.
-  - `git config --show-origin user.name` names `C:/Users/Pranesh/.gitconfig` (global).
+  - `git config --show-origin user.name` names the global configuration file in the operator's home folder.
   - The worktree path `.claude/worktrees/s8-record` was free (`ls` failed, and no `s8-` worktree existed), and so
     was the branch name. `git worktree add -b docs/truth-session-8 .claude/worktrees/s8-record origin/main`
     gave HEAD `2bae2aa` with 0 status lines.
@@ -512,7 +512,7 @@ carry their label by convention, as in session 7:
   repository unless named.
   - **Pyodide 314.0.8 core:** `https://github.com/pyodide/pyodide/releases/download/314.0.8/pyodide-core-314.0.8.tar.bz2`,
     6,759,200 bytes, sha256 `ff3e5f9d9bc8e98ff30b99515535fc24d375994f47a978c61975d653e162ca37`, equal to GitHub's
-    recorded digest. Into `C:\Users\Pranesh\tools\pyodide\314.0.8\`. Its files used (bytes, sha256):
+    recorded digest. Into the session's tools folder (`pyodide/314.0.8/`), outside the repository. Its files used (bytes, sha256):
 
     | File | Bytes | sha256 |
     |---|---|---|
@@ -3380,7 +3380,7 @@ reference.
 - **The attempt boundary:** R_C's signature is never read. The one exception is G's sanctioned recompute, from
   the committed parts.
 - **Nothing frozen, sealed or blind-listed changes.**
-- **Every `gh` call and push** uses `GH_TOKEN="$(gh auth token --user Praneshrajan137)"`, per command, never
+- **Every `gh` call and push** uses the repository owner's token (`gh auth token --user <owner>`), per command, never
   printed.
 - **Never committed:** the session prompts, `.kiro/settings/`, `.gl_scratch/`.
 - **Subagents:** at most two, with call caps.
