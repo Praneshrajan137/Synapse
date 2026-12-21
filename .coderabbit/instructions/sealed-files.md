@@ -16,3 +16,6 @@ file's digest is anchored in Bitcoin by the OpenTimestamps proof (`.ots`) beside
 - When a finding concerns a sealed file, report the finding but never suggest an edit inside the
   file. The remedy is new code elsewhere or a recorded deviation, and
   `docs/truth/sealed/DEVIATIONS.md` lists the deviations.
+- The files that `docs/truth/proof/SHA256SUMS-BLIND` lists are blind-listed. A change to one is
+  high risk and needs the operator, except for the two files that the list's writer says change
+  by design after the round (E-TP-44).

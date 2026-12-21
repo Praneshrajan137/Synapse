@@ -6,6 +6,10 @@
 # .coderabbit/pre-merge-checks/ name those rules and add only what a reviewer needs to apply them.
 # They never copy a rule: CLAUDE.md stays the single source of truth ("Documentation Discipline").
 #
+# Version 3 has no path_instructions key. Guidance for one part of the repository is an instruction
+# document in .coderabbit/instructions/, which names the files it covers by `paths`.
+# tests/verify/test_review_configuration.py holds this file and those documents valid and alive.
+#
 # Version 3 keeps some settings out of this file (early access, finishing touches). They live in
 # CodeRabbit's settings for this repository, and truth session 7's record lists them.
 version: 3
@@ -38,7 +42,9 @@ reviews:
       Highest risk: a change to a sealed file, other than an upgraded OpenTimestamps proof (.ots)
       of the same digest. A file is sealed if docs/truth/sealed/SHA256SUMS, SHA256SUMS-W,
       SHA256SUMS-D1 or SHA256SUMS-C lists it. Such a change breaks a seal anchored in Bitcoin.
-      No intent makes it correct.
+      No intent makes it correct. So is a file added to a tree that freeze C closed:
+      synapse_kernel/challengers/, synapse_kernel/proof/, scripts/challengers/ and
+      scripts/confirm/.
 
       High risk:
       - The confirmatory workflow and the helpers it runs: .github/workflows/confirm.yml and
@@ -53,6 +59,13 @@ reviews:
         infrastructure/gcp/ and scripts/deploy/.
       - The audit chain, the guardrails and the reward functions: orchestrator/audit/,
         orchestrator/guardrails/ and agents/*/training/rewards.py.
+      - The browser site and its checks: web/engine/, web/_headers, web/vendor.lock.json,
+        scripts/web/, synapse_web/ and synapse_contest/. Visitors' browsers run the site, and a
+        stranger relies on the outside check.
+      - The review configuration: .coderabbit.yaml and .coderabbit/. While its source is "Auto",
+        a change that weakens it also weakens the review of that same change.
+      - A file that docs/truth/proof/SHA256SUMS-BLIND lists, except the two that list's writer
+        says change by design after the round.
 
       Moderate risk: behaviour of the agents, orchestrator, digital twin and API; frontend
       surfaces.
@@ -67,6 +80,12 @@ reviews:
       file (ADR-057).
       The deployed console runs in open preview. On GCP it is view-only, and sign-in stays dormant
       until it is activated (ADR-057).
+      The browser site (web/) is static and has no server code. It sends nothing: no form,
+      analytics, telemetry or request to another origin. Its pages run third-party code only
+      after the engine's check (E-TP-42), and its headers carry a content security policy with
+      hashes. A hostile host can still serve a false site. Only a check from beyond the host's
+      reach can detect that: scripts/web/verify_served.py, run from the visitor's own clone. That
+      check names itself in its user agent, so a host can answer it differently.
       Workflows hold id-token: write only where they use OIDC:
       - cd.yml and publish-audit-anchor.yml, for cosign keyless signing;
       - cd-gcp.yml and live-truth.yml, for Workload Identity Federation;
@@ -76,7 +95,9 @@ reviews:
       The confirmatory workflow installs only hash-locked wheels (.github/confirm/requirements.txt).
     status:
       progress_updates: true
-      fail_on_error: false
+      # A review that stopped on an error must not read as passed: a check that did not run is
+      # not a pass.
+      fail_on_error: true
   auto_review:
     enabled: true
     drafts: false
@@ -88,6 +109,12 @@ reviews:
     summary:
       # In the walkthrough, so the pull request's own description is left as its author wrote it.
       placement: walkthrough
+      instructions: >-
+        Write first for a reader who does not program: what the change does and why, in plain
+        words. Name every finding (F-nn) and lesson (E-TP-nn and the like) that the change adds or
+        cites, and say whether it touches a sealed, frozen or blind-listed file. Describe what the
+        diff does. Never present a result that the description reports, such as a test run or a
+        measurement, as one you verified.
     metadata:
       reviewers:
         mode: "off"
@@ -103,5 +130,6 @@ fun:
   art: false
   in_progress_fortune: false
   tone_instructions: >-
-    Be literal and specific. Cite the file and line, the failure it causes and the evidence. No
-    praise, and no summaries of unchanged code. One precise finding beats several speculative ones.
+    Be literal, specific and constructive. Give the file and line, the input that fails, the
+    failure, the evidence and the smallest fix. Say what you did not verify. No praise, no
+    summaries of unchanged code. One proven finding beats several guesses.

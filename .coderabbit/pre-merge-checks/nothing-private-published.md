@@ -1,7 +1,7 @@
 ---
 id: nothing-private-published
 name: Nothing private published
-mode: warning
+mode: error
 ---
 
 The repository is public, so every added line is published. Check the lines the pull request
