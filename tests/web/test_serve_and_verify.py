@@ -611,3 +611,58 @@ def test_a_plant_shown_refused_by_a_status_is_named() -> None:
     assert outside_check_problems(before) == unnamed
     captured = before.replace("/plant-byte/ ||", '/plant-byte/ --expect-refusal "repo/x" ||')
     assert outside_check_problems(captured) == unnamed
+
+
+#: The refusal this clone writes for a commit whose verifier cannot be handed the manifest this
+#: check read (truth session 8, F-133).
+LEGACY_REFUSAL = "this commit's verifier reads the served manifest itself"
+
+
+@pytest.mark.parametrize(
+    ("appended", "expected", "judged", "status"),
+    [
+        pytest.param(
+            "\n\ndef verify(base):\n    return ['never run']\n",
+            LEGACY_REFUSAL,
+            False,
+            1,
+            id="a-verifier-that-cannot-be-handed-the-manifest",
+        ),
+        pytest.param(
+            "\n\ndef verify(base, get=get, lock=None):\n    return ['repo/planted is not']\n",
+            "repo/planted is not",
+            True,
+            0,
+            id="a-verifier-that-judged-the-site",
+        ),
+    ],
+)
+def test_only_what_the_commit_s_verifier_returned_is_a_difference(
+    appended: str,
+    expected: str,
+    judged: bool,
+    status: int,
+    served_site: tuple[str, serve.Counter],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A commit whose verifier cannot be handed the manifest this check read is refused by this
+    clone, which never runs that verifier. That refusal is not a difference the verifier found, so
+    it cannot show a plant refused (truth session 8, F-133; reported by CodeRabbit on #170). What
+    a verifier that judged the site returns crosses the process boundary as a Difference."""
+    url, _ = served_site
+    real = assemble.export_own_code
+
+    def export(commit: str, target: Path) -> None:
+        """The commit's own code, with its verifier replaced as the case plants."""
+        real(commit, target)
+        exported = target / "scripts" / "web" / "verify_served.py"
+        exported.write_bytes(exported.read_bytes() + appended.encode("utf-8"))
+
+    monkeypatch.setattr(assemble, "export_own_code", export)
+    _, problems = verify_served.check(url, NO_VENDOR)
+    assert len(problems) == 1 and problems[0].startswith(expected), problems
+    assert isinstance(problems[0], verify_served.Difference) is judged, problems
+    assert verify_served.main([url, "--expect-refusal", expected]) == status
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["expected_refusal"] == {"found": status == 0, "text": expected}, printed
