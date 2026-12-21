@@ -3,8 +3,11 @@ own address (truth session 8's close).
 
 A home path names a person (``C:\\Users\\<name>\\...``), and the repository is public. Session 8's
 record quoted two local paths and the push command's account name, and earlier documents held
-more (measured 2026-12-21). Committed text says "the session's working files", "the operator's
-home folder" or ``<owner>`` instead.
+50 more home paths (measured 2026-12-21). Session 8's record pull request replaced every one, so
+this guard lists no exception: committed text says "the session's working files", "the
+operator's home folder", ``C:\\Users\\<user>\\...`` or ``<owner>`` instead. A home path is read in
+Windows' form, Git Bash's (``/c/Users/<name>/``), WSL's (``/mnt/c/Users/<name>/``), macOS's and
+Linux's.
 
 The owner's handle is not written here: it is read from the ``origin`` remote, so this test
 publishes no name. It may appear only as the repository's address (``<owner>/<repository>``), and
@@ -12,8 +15,8 @@ in the confirmatory run's evidence, which is never changed. Every tracked text f
 file holding a NUL byte is binary and skipped.
 
 Limits: another account's name, and an e-mail address, cannot be listed here without publishing
-them. CodeRabbit's pre-merge check "nothing private published" and the session rule to grep every
-diff before pushing cover them.
+them. The session rule to grep every diff and pull request description before pushing covers
+them.
 """
 
 from __future__ import annotations
@@ -46,16 +49,6 @@ MACHINES: Final[dict[str, str]] = {
 #: The confirmatory run's evidence: signed attestations that name the repository's owner. Never
 #: changed (the session rules), so never rewritten to satisfy this test.
 EVIDENCE: Final[str] = "docs/truth/confirm/"
-
-#: Files that held home paths when this guard was written, with how many (measured 2026-12-21),
-#: until the operator decides whether their words are replaced as session 5's and 8's were. Each
-#: count must hold exactly, so a new match fails, and so does a removed one until it is struck
-#: from this list. Any other file with a home path fails.
-KNOWN: Final[dict[str, int]] = {
-    ".kiro/specs/decision-quality-proof/SESSION_PROTOCOL.md": 1,
-    ".kiro/specs/decision-quality-proof/tasks.md": 1,
-    "docs/decision-quality-proof-blueprint.md": 48,
-}
 
 
 def tracked_text() -> dict[str, str]:
@@ -106,19 +99,6 @@ def home_paths(texts: dict[str, str]) -> list[str]:
     return found
 
 
-def unknown(found: list[str], known: dict[str, int]) -> list[str]:
-    """The home paths ``known`` does not account for, and each count in it that no longer holds."""
-    counts: dict[str, int] = {}
-    for entry in found:
-        path = entry.split(":", 1)[0]
-        counts[path] = counts.get(path, 0) + 1
-    problems = [entry for entry in found if entry.split(":", 1)[0] not in known]
-    for path, expected in sorted(known.items()):
-        if counts.get(path, 0) != expected:
-            problems.append(f"{path} holds {counts.get(path, 0)} home paths, listed as {expected}")
-    return problems
-
-
 def handles(texts: dict[str, str], owner: str, repository: str) -> list[str]:
     """Every use of the owner's handle that is not the repository's address."""
     use = re.compile(rf"(?<![\w-]){re.escape(owner)}(?![\w-])", re.IGNORECASE)
@@ -138,17 +118,8 @@ def handles(texts: dict[str, str], owner: str, repository: str) -> list[str]:
 def test_no_committed_file_holds_a_home_path() -> None:
     texts = tracked_text()
     assert len(texts) > 1000, f"only {len(texts)} text files read: the reader reads nothing"
-    problems = unknown(home_paths(texts), KNOWN)
-    assert not problems, "\n".join(problems)
-
-
-def test_a_listed_file_is_held_to_its_count() -> None:
-    """A listed file's count holds exactly: one more fails, and so does one fewer."""
-    found = [f"a.md:{line}: a home path with a person's name in it" for line in (1, 2)]
-    assert unknown(found, {"a.md": 2}) == []
-    assert unknown(found, {"a.md": 1}) == ["a.md holds 2 home paths, listed as 1"]
-    assert unknown(found[:1], {"a.md": 2}) == ["a.md holds 1 home paths, listed as 2"]
-    assert unknown(found, {}) == found
+    found = home_paths(texts)
+    assert not found, "\n".join(found)
 
 
 def test_the_owner_s_handle_appears_only_as_the_repository_s_address() -> None:
@@ -173,6 +144,8 @@ def test_the_owner_s_handle_appears_only_as_the_repository_s_address() -> None:
         "(C:\\Users\\Ali...fbuild\\pro",
         "open /Users/alice/Library/x",
         "cd /home/alice/synapse",
+        "cd /c/Users/alice/Projects/synapse",
+        "ls /mnt/c/Users/alice/Downloads",
     ],
 )
 def test_a_planted_home_path_is_refused(line: str) -> None:
@@ -188,6 +161,8 @@ def test_a_planted_home_path_is_refused(line: str) -> None:
         "sudo -u ubuntu git clone x /home/ubuntu/synapse",
         'SYNAPSE_HOME="${SYNAPSE_HOME:-/home/synapse/synapse}"',
         "https://example.com/Users/list",
+        "cd /c/Users/<name>/Projects",
+        "C:\\Users\\<user>\\Projects\\synapse",
     ],
 )
 def test_a_placeholder_or_a_machine_account_passes(line: str) -> None:
