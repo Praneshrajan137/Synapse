@@ -34,12 +34,12 @@ the same pair.
 
 ## Summary
 
-Parsed 29 workflow file(s), 89 job(s), 593 step(s).
+Parsed 29 workflow file(s), 89 job(s), 594 step(s).
 
 | Trigger | Jobs executing | Jobs conditional | Jobs NOT EXECUTED | Steps blocking | Steps advisory | Steps conditional |
 |---|---|---|---|---|---|---|
-| push:main | 6 | 45 | 38 | 45 | 0 | 267 |
-| pull_request | 19 | 48 | 22 | 121 | 4 | 297 |
+| push:main | 6 | 45 | 38 | 46 | 0 | 267 |
+| pull_request | 19 | 48 | 22 | 122 | 4 | 297 |
 | tag:v* | 3 | 3 | 83 | 18 | 0 | 29 |
 
 ## Job selection
@@ -603,6 +603,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/seals-base.yml::seals-base | - | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/seals.yml::seals | uses: actions/checkout@v4 | yes | blocking |
 | push:main | .github/workflows/seals.yml::seals | Set up Python 3.11 | yes | blocking |
+| push:main | .github/workflows/seals.yml::seals | Check the commit out with no attributes | yes | blocking |
 | push:main | .github/workflows/seals.yml::seals | The seal of PREREG-1 holds | yes | blocking |
 | push:main | .github/workflows/seals.yml::seals | Freeze W holds | yes | blocking |
 | push:main | .github/workflows/seals.yml::seals | Deviation 1 holds | yes | blocking |
@@ -1003,6 +1004,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/seals-base.yml::seals-base | Freeze C holds | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/seals.yml::seals | uses: actions/checkout@v4 | yes | blocking |
 | pull_request | .github/workflows/seals.yml::seals | Set up Python 3.11 | yes | blocking |
+| pull_request | .github/workflows/seals.yml::seals | Check the commit out with no attributes | yes | blocking |
 | pull_request | .github/workflows/seals.yml::seals | The seal of PREREG-1 holds | yes | blocking |
 | pull_request | .github/workflows/seals.yml::seals | Freeze W holds | yes | blocking |
 | pull_request | .github/workflows/seals.yml::seals | Deviation 1 holds | yes | blocking |
@@ -1349,6 +1351,7 @@ Every step `infrastructure/quality/blocking-steps.yaml` declares blocking, annot
 | push:main | .github/workflows/seals-base.yml::seals-base | Freeze C holds [docs/truth/sealed/check_freeze_c.py] | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
 | push:main | .github/workflows/seals.yml::seals | uses: actions/checkout@v4 | yes | declared blocking (R1.8) |
 | push:main | .github/workflows/seals.yml::seals | Set up Python 3.11 | yes | declared blocking (R1.8) |
+| push:main | .github/workflows/seals.yml::seals | Check the commit out with no attributes | yes | declared blocking (R1.8) |
 | push:main | .github/workflows/seals.yml::seals | The seal of PREREG-1 holds [docs/truth/sealed/check_prereg.py] | yes | declared blocking (R1.8) |
 | push:main | .github/workflows/seals.yml::seals | Freeze W holds [docs/truth/sealed/check_freeze_w.py] | yes | declared blocking (R1.8) |
 | push:main | .github/workflows/seals.yml::seals | Deviation 1 holds [docs/truth/sealed/check_deviation_1.py] | yes | declared blocking (R1.8) |
@@ -1503,6 +1506,7 @@ Every step `infrastructure/quality/blocking-steps.yaml` declares blocking, annot
 | pull_request | .github/workflows/seals-base.yml::seals-base | Freeze C holds [docs/truth/sealed/check_freeze_c.py] | CONDITIONAL | declared blocking (R1.8) - conditional (on: pull_request_target runs the default branch's copy, and only where the repository's Actions event policy allows the event (blocked by default in public repositories from 2026-12-02)) |
 | pull_request | .github/workflows/seals.yml::seals | uses: actions/checkout@v4 | yes | declared blocking (R1.8) |
 | pull_request | .github/workflows/seals.yml::seals | Set up Python 3.11 | yes | declared blocking (R1.8) |
+| pull_request | .github/workflows/seals.yml::seals | Check the commit out with no attributes | yes | declared blocking (R1.8) |
 | pull_request | .github/workflows/seals.yml::seals | The seal of PREREG-1 holds [docs/truth/sealed/check_prereg.py] | yes | declared blocking (R1.8) |
 | pull_request | .github/workflows/seals.yml::seals | Freeze W holds [docs/truth/sealed/check_freeze_w.py] | yes | declared blocking (R1.8) |
 | pull_request | .github/workflows/seals.yml::seals | Deviation 1 holds [docs/truth/sealed/check_deviation_1.py] | yes | declared blocking (R1.8) |
@@ -1657,6 +1661,7 @@ Every step `infrastructure/quality/blocking-steps.yaml` declares blocking, annot
 | tag:v* | .github/workflows/seals-base.yml::seals-base | Freeze C holds [docs/truth/sealed/check_freeze_c.py] | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
 | tag:v* | .github/workflows/seals.yml::seals | uses: actions/checkout@v4 | NOT EXECUTED | declared blocking (R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/seals.yml::seals | Set up Python 3.11 | NOT EXECUTED | declared blocking (R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/seals.yml::seals | Check the commit out with no attributes | NOT EXECUTED | declared blocking (R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/seals.yml::seals | The seal of PREREG-1 holds [docs/truth/sealed/check_prereg.py] | NOT EXECUTED | declared blocking (R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/seals.yml::seals | Freeze W holds [docs/truth/sealed/check_freeze_w.py] | NOT EXECUTED | declared blocking (R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/seals.yml::seals | Deviation 1 holds [docs/truth/sealed/check_deviation_1.py] | NOT EXECUTED | declared blocking (R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
