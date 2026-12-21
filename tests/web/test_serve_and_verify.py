@@ -250,11 +250,13 @@ def test_the_outside_check_compares_the_whole_manifest(tmp_path: Path) -> None:
     dropped: set[str] = set()
 
     def get(url: str) -> tuple[bytes, dict[str, str]]:
-        """A correct host, which answers each path with the headers _headers gives it."""
-        path = url.removeprefix(base)
-        headers = {name.lower(): value for name, value in serve.headers_for(rules, "/" + path)}
-        if path in dropped:
+        """A correct host, which answers each address with the headers _headers gives it, and a
+        folder's address with its index.html."""
+        address = url.removeprefix(base)
+        headers = {name.lower(): value for name, value in serve.headers_for(rules, "/" + address)}
+        if address in dropped:
             headers.pop("content-security-policy")
+        path = address + "index.html" if address == "" or address.endswith("/") else address
         return (site / path).read_bytes(), headers
 
     no_vendor: dict[str, Any] = {"sources": []}
