@@ -78,15 +78,18 @@ _OBJECT_NAME: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 class Difference(str):
     """A difference the commit's own verifier reported, once it had judged the site. A refusal
     this clone makes itself, when that verifier did not judge the site (no commit to run, none
-    in this history, or a verifier that could not start, never finished or gave no list), is a
-    plain string: only a Difference can show a plant refused (truth session 8, F-130)."""
+    in this history, a verifier that cannot be handed the manifest this check read, or one that
+    could not start, never finished or gave no list), is a plain string: only a Difference can
+    show a plant refused (truth session 8, F-130, F-133)."""
 
     __slots__ = ()
 
 
 #: Runs one commit's own :func:`verify`, from its exported ``scripts/web``, with git in the clone,
 #: on the manifest :func:`check` read. Arguments: the export's root, the clone's root, the site's
-#: root, the file holding that manifest, and a lock for tests (or "").
+#: root, the file holding that manifest, and a lock for tests (or ""). It prints whether that
+#: verifier judged the site beside what it found: a verifier that cannot be handed the manifest
+#: is never run, and this wrapper's refusal of it is not a difference (F-133).
 _AT_COMMIT: Final[str] = """
 import inspect, json, sys
 from pathlib import Path
@@ -98,11 +101,13 @@ from scripts.web import assemble, verify_served
 
 assemble.ROOT = Path(clone)
 if "get" not in inspect.signature(verify_served.verify).parameters:
+    judged = False
     problems = [
         "this commit's verifier reads the served manifest itself, so it cannot be handed the one"
         " this check read: check a site built from a later commit"
     ]
 else:
+    judged = True
     read = Path(manifest).read_bytes()
     address = urljoin(base, "manifest.json")
 
@@ -110,7 +115,7 @@ else:
         return (read, {}) if url == address else verify_served.get(url)
 
     problems = verify_served.verify(base, get, json.loads(lock) if lock else None)
-print(json.dumps(problems, sort_keys=True, separators=(",", ":")))
+print(json.dumps({"judged": judged, "problems": problems}, sort_keys=True, separators=(",", ":")))
 """
 
 #: The served file holding the headers rules; a host reads it and does not serve it.
@@ -273,10 +278,18 @@ def check(base: str, lock: Mapping[str, Any] | None = None) -> tuple[str, list[s
     if done.returncode != 0:
         last = (done.stderr.strip().splitlines() or ["no output"])[-1]
         return commit, [f"commit {commit}'s own verifier did not finish: {last}"]
-    problems = json.loads(done.stdout.strip().splitlines()[-1])
-    if not isinstance(problems, list) or not all(isinstance(p, str) for p in problems):
+    result = json.loads(done.stdout.strip().splitlines()[-1])
+    if (
+        not isinstance(result, dict)
+        or set(result) != {"judged", "problems"}
+        or not isinstance(result["judged"], bool)
+        or not isinstance(result["problems"], list)
+        or not all(isinstance(p, str) for p in result["problems"])
+    ):
         return commit, [f"commit {commit}'s own verifier gave no list of differences"]
-    return commit, [Difference(problem) for problem in problems]
+    if not result["judged"]:
+        return commit, [str(problem) for problem in result["problems"]]
+    return commit, [Difference(problem) for problem in result["problems"]]
 
 
 def main(argv: list[str] | None = None) -> int:
