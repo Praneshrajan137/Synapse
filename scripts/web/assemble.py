@@ -20,6 +20,14 @@ kernel's tree for a visitor to compare with GitHub or Software Heritage. This mo
 same ids in Python and, for a clean build, refuses unless they equal git's own: the two
 implementations check each other.
 
+A commit's own rules decide its site: which files each page loads, and what its manifest says. So
+a commit other than this checkout's HEAD is built by that commit's own assembler, exported from git
+and run in a fresh isolated interpreter on this clone, as checking it out and running it would
+(truth session 8, F-123: main's rules had built F-108's commit with the lock left out of every
+group, a site that commit's own page refuses). HEAD's site is built here, by this checkout.
+That assembler is code, so it runs only for a commit in the history checked out here (HEAD's):
+a commit merely fetched by name is refused before any of its code is written out (F-131).
+
 **Plants** (``--plant``, for tests only; nothing of them ships in a clean build):
 
 * ``byte``: one byte of ``synapse_kernel/release/objective.py`` served changed, the manifest not;
@@ -30,18 +38,40 @@ implementations check each other.
   manifest rebuilt: the page computes, and the comparison must report that value;
 * ``memory``: ``synapse_web/boot.py`` adds a name to a frozen module before the run-time check,
   the manifest rebuilt: the check must refuse.
+* ``proof-part``: one raw part of the confirmatory attempt, SYNAPSE's cost on its first replicate
+  one unit in the last place higher, the manifest rebuilt: the proof page must refuse the committed
+  results as not that part's own, and render no file of the map;
+* ``proof-map``: the committed ``MAP.md`` saying C1 fails on W, the manifest rebuilt: the proof
+  page's rebuild must differ from that file, and from no other;
+* ``proof-blind``: ``docs/truth/proof/sentences.json``, which the blind words' sums seal and which
+  does not change by design, one byte longer, the manifest rebuilt: the page must refuse it by
+  that list, as it shows the two files that do change by design (F-86).
+* ``proof-signature``: ``synapse_web/proofmap.py`` names the round's signature with its last digit
+  changed, the manifest rebuilt: the page's verifier must refuse it before the map is asked for;
+* ``proof-seed``: world W's results record the bootstrap's seed one higher, the manifest rebuilt:
+  the signature verifies, and the page must refuse the seeds it derives as different;
+* ``proof-substituted``: ``synapse_web/proofmap.py`` reports the map recomputed from a signature
+  other than the one the page verified, the manifest rebuilt: the page must refuse the map
+  (F-119, CodeRabbit on #168: each of the page's own checks is shown failing on its plant);
+* ``proof-signature-hex``: ``synapse_web/proofmap.py`` names the round's signature one digit
+  short, so it is not hexadecimal bytes at all, the manifest rebuilt: the page must refuse it by
+  name, not stop as if the check could not run (F-122, CodeRabbit on #168).
 """
 
 from __future__ import annotations
 
 import argparse
 import base64
+import gzip
 import hashlib
+import io
 import json
 import shutil
 import struct
 import subprocess
 import sys
+import tarfile
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -50,6 +80,23 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
 
 ROOT: Final[Path] = Path(__file__).resolve().parents[2]
+#: The commit whose code this module is, when :func:`main` runs that commit's own assembler and sets
+#: it; None when it runs from a checkout, whose HEAD it builds in this process (F-123).
+OWN_COMMIT: str | None = None
+#: Runs a commit's own assembler, exported by :func:`export_own_code`, on this clone.
+_BY_ITS_OWN: Final[str] = """
+import sys
+from pathlib import Path
+
+rules, clone, commit = sys.argv[1:4]
+sys.path.insert(0, rules)
+from scripts.web import assemble
+
+assemble.ROOT = Path(clone)
+assemble.OWN_COMMIT = commit
+sys.argv = ["python -m scripts.web.assemble", *sys.argv[4:]]
+raise SystemExit(assemble.main())
+"""
 DRY_RUN: Final[str] = "docs/truth/confirm/rehearsals/archive/46677876666"
 #: The confirmatory run's commit (truth session 7, S7-M-37) and its kernel tree (truth session 8,
 #: S8-M-06), shown on the page as claims a visitor checks elsewhere, never as the page's own proof.
@@ -100,6 +147,30 @@ PYTHON: Final[dict[str, tuple[str, ...]]] = {
         "synapse_web/boot.py",
         "synapse_web/contest.py",
         "synapse_web/frozen.py",
+        "synapse_web/jsondiff.py",
+    ),
+    # The map's rebuild runs the attempt's own code: the confirmatory runner and its outputs, the
+    # challengers' runner (its parts' check hashes them), and the map's build, each listed in
+    # freeze C's sums or the blind words' sums.
+    "proof": (
+        "scripts/challengers/__init__.py",
+        "scripts/challengers/child.py",
+        "scripts/challengers/isolate.py",
+        "scripts/challengers/measure.py",
+        "scripts/confirm/__init__.py",
+        "scripts/confirm/outputs.py",
+        "scripts/confirm/run.py",
+        "scripts/proof_map/__init__.py",
+        "scripts/proof_map/__main__.py",
+        "scripts/proof_map/recompute.py",
+        "scripts/proof_map/render.py",
+        "scripts/proof_map/words.py",
+        "synapse_beacon/__init__.py",
+        "synapse_web/__init__.py",
+        "synapse_web/boot.py",
+        "synapse_web/frozen.py",
+        "synapse_web/jsondiff.py",
+        "synapse_web/proofmap.py",
     ),
 }
 #: Files under ``web/`` that build or test the site and are not served.
@@ -130,6 +201,13 @@ PLANTS: Final[tuple[str, ...]] = (
     "noble-hashes",
     "blind-unloaded",
     "verifier-unloaded",
+    "proof-part",
+    "proof-map",
+    "proof-blind",
+    "proof-signature",
+    "proof-seed",
+    "proof-substituted",
+    "proof-signature-hex",
 )
 #: The third-party pins; a build reads them from the commit it builds, never the working tree.
 LOCK_PATH: Final[str] = "web/vendor.lock.json"
@@ -148,6 +226,19 @@ CONTEST_REFERENCE: Final[str] = "web/contest/native.json"
 VERIFIER: Final[str] = "scripts/beacon/confirm_core.mjs"
 #: The blind words' sums, which seal the verifier (stamped in Bitcoin before the confirmatory run).
 BLIND_SUMS: Final[str] = "docs/truth/proof/SHA256SUMS-BLIND"
+#: What the confirmatory map is drawn from: the attempt's parts, results and checker's report
+#: (truth session 8, G). A build reads the inputs from the commit it builds.
+MAP_INPUTS: Final[str] = "docs/truth/proof/map-inputs.json"
+MAP_OUT: Final[str] = "docs/truth/proof/map"
+#: The attempt's part the ``proof-part`` plant changes, and the map file ``proof-map`` changes.
+ATTEMPT_PART: Final[str] = "docs/truth/confirm/archive/48728451916/parts/part-W-L-0of10.json.gz"
+MAP_FILE: Final[str] = f"{MAP_OUT}/MAP.md"
+#: World W's committed results, whose bootstrap seed the ``proof-seed`` plant changes.
+ATTEMPT_RESULTS_W: Final[str] = (
+    "docs/truth/confirm/archive/48728451916/results/8d6ae8ff07eee40ccbfe75eddd348ce4-W.json"
+)
+#: The proof page's mirror of the map's build, which two plants change (F-119).
+PROOFMAP: Final[str] = "synapse_web/proofmap.py"
 
 
 class AssembleError(RuntimeError):
@@ -285,7 +376,46 @@ def page_groups(rev: str) -> dict[str, list[str]]:
         CONTEST_ROUND,
         CONTEST_REFERENCE,
     }
-    groups = {"parity": parity, "store": store, "contest": contest}
+    # The confirmatory attempt's map, rebuilt in the browser (truth session 8, G): what the map's
+    # build reads, measured with an audit hook on open (S8-M-36) and held to it by
+    # tests/web/test_proofmap.py. The challengers' folders are whole: the runner's check of the
+    # parts hashes every source file in them (scripts.challengers.measure.code_digest), so a file
+    # left out would change the digest. The boot checks read the kernel's tree and freeze W's
+    # files, as on every page; deviation 1's listed files are hashed by its run-time check. The
+    # page verifies the round's signature with the stamped verifier, as the contest page does.
+    inputs = json.loads(read_blobs(rev, [MAP_INPUTS])[MAP_INPUTS])
+    attempt = {
+        *ls_files(rev, str(inputs["parts"])),
+        *ls_files(rev, str(inputs["results"])),
+        str(inputs["report"]),
+        # Sealed in the blind words' sums before the round; the page binds the inputs to it (F-86).
+        f"docs/truth/confirm/attempts/{inputs['nonce']}.json",
+    }
+    proof = {
+        *ls_files(rev, KERNEL),
+        *PYTHON["proof"],
+        *ls_files(rev, "scripts/proof_map"),
+        *ls_files(rev, "scripts/confirm"),
+        *ls_files(rev, "scripts/challengers"),
+        *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-W"),
+        *_sums_paths(sealed, "docs/truth/sealed/SHA256SUMS-D1"),
+        *SEALED,
+        *(
+            f"docs/truth/composition/{name}-{world}.json"
+            for name in ("dry-run", "params")
+            for world in ("W", "W-d1")
+        ),
+        "docs/truth/composition/power.json",
+        "docs/truth/world/incumbent-report.json",
+        "docs/truth/world/incumbent-report-d1.json",
+        MAP_INPUTS,
+        "docs/truth/proof/sentences.json",
+        "docs/truth/proof/PROOF.template.md",
+        *ls_files(rev, MAP_OUT),
+        *attempt,
+        VERIFIER,
+    }
+    groups = {"parity": parity, "store": store, "contest": contest, "proof": proof}
     # Every page's worker takes the third-party files' paths and SRI hashes from the lock, so every
     # page loads it, as a repository file it checks: the served manifest's own list of them binds
     # nothing (truth session 8, F-108).
@@ -407,6 +537,35 @@ def _plant_contest_statistic(data: bytes) -> bytes:
     )
 
 
+def _plant_proof_part(data: bytes) -> bytes:
+    """The attempt's part, SYNAPSE's cost on the part's first replicate one unit in the last place
+    higher, recompressed. Nothing else in the part changes, so the committed results beside it are
+    no longer its own: they differ from it at that cost."""
+    raw = gzip.decompress(data)
+    cost = json.loads(raw)["rows"]["L"][0]["synapse"]["cost"]
+    if not isinstance(cost, float) or not 0.0 < cost < float("inf"):
+        raise AssembleError(f"plant: the part's first cost {cost!r} is not a positive float")
+    # For a positive finite double, the next larger one is the next bit pattern.
+    (bits,) = struct.unpack("<Q", struct.pack("<d", cost))
+    (changed,) = struct.unpack("<d", struct.pack("<Q", bits + 1))
+    old = f'"synapse":{{"cell":"L","cost":{cost!r},'.encode()
+    new = f'"synapse":{{"cell":"L","cost":{changed!r},'.encode()
+    return gzip.compress(_replace_once(raw, old, new, ATTEMPT_PART), mtime=0)
+
+
+def _plant_proof_seed(data: bytes) -> bytes:
+    """World W's results, the bootstrap's seed as the run recorded it one higher. The signature is
+    untouched, so the page must find the seed it derives from it different from this one."""
+    seed = json.loads(data)["analysis"]["seed"]
+    if type(seed) is not int or seed <= 0:
+        raise AssembleError(
+            f"plant: the results' bootstrap seed {seed!r} is not a positive integer"
+        )
+    return _replace_once(
+        data, f'"seed":{seed}'.encode(), f'"seed":{seed + 1}'.encode(), ATTEMPT_RESULTS_W
+    )
+
+
 CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
     "frozen": (
         "synapse_kernel/release/objective.py",
@@ -453,6 +612,44 @@ CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
             b"    return math.fsum(float(v) for v in per_item)\n",
             b"    return float(np.nextafter(math.fsum(float(v) for v in per_item), np.inf))\n",
             "synapse_contest/run.py",
+        ),
+    ),
+    "proof-part": (ATTEMPT_PART, _plant_proof_part),
+    "proof-map": (
+        MAP_FILE,
+        lambda d: _replace_once(d, b"C1 holds on W:", b"C1 fails on W:", MAP_FILE),
+    ),
+    "proof-blind": ("docs/truth/proof/sentences.json", lambda d: d + b"\n"),
+    # The page's own three checks (F-119): the signature, the seeds, the signature the map used.
+    "proof-signature": (
+        PROOFMAP,
+        lambda d: _replace_once(
+            d,
+            b'        "signature": signatures.pop(),\n',
+            b'        "signature": (lambda s: s[:-1] + ("1" if s[-1] == "0" else "0"))(\n'
+            b"            signatures.pop()\n"
+            b"        ),\n",
+            PROOFMAP,
+        ),
+    ),
+    "proof-seed": (ATTEMPT_RESULTS_W, _plant_proof_seed),
+    "proof-substituted": (
+        PROOFMAP,
+        lambda d: _replace_once(
+            d,
+            b"    return out, substituted\n",
+            b'    return out, {**substituted, "signature": "00" * 48}\n',
+            PROOFMAP,
+        ),
+    ),
+    # A signature that is not hexadecimal bytes at all, which decoding refuses (F-122).
+    "proof-signature-hex": (
+        PROOFMAP,
+        lambda d: _replace_once(
+            d,
+            b'        "signature": signatures.pop(),\n',
+            b'        "signature": signatures.pop()[:-1],\n',
+            PROOFMAP,
         ),
     ),
 }
@@ -642,7 +839,66 @@ def assemble(
     return manifest
 
 
+def export_own_code(commit: str, into: Path) -> None:
+    """Write ``commit``'s own ``scripts/web`` under ``into``, from git's objects: the code that
+    builds and judges that commit's site by its own rules (F-120, F-123).
+
+    Python's tarfile gained the extraction filters this needs in 3.11.4 (PEP 706). An older one
+    has no ``filter`` argument and would raise a TypeError, so it is refused by name instead,
+    before anything is written (F-127)."""
+    if not hasattr(tarfile, "data_filter"):
+        raise AssembleError(
+            "this Python's tarfile has no extraction filters, which came in Python 3.11.4: use"
+            " Python 3.11.4 or later to build or check another commit's site"
+        )
+    archive = _git("archive", "--format=tar", commit, "scripts/web")
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        tar.extractall(into, filter="data")
+
+
+def _commit_of(rev: str) -> str:
+    return _git("rev-parse", "--verify", "--end-of-options", f"{rev}^{{commit}}").decode().strip()
+
+
+def _by_its_own_assembler(commit: str, argv: list[str]) -> int:
+    """Build ``commit``'s site with that commit's own assembler and arguments, in a fresh isolated
+    interpreter on this clone, and return its exit status: its own command line judges them.
+
+    That assembler is code, so it runs only for a commit in the history checked out here
+    (HEAD's), which whoever builds already runs, as :mod:`scripts.web.verify_served` runs a
+    commit's verifier: a commit merely fetched, a fork's included, is refused by name before any
+    of its code is written out (truth session 8, F-131; reported by CodeRabbit on #170)."""
+    try:
+        _git("merge-base", "--is-ancestor", commit, "HEAD")
+    except AssembleError:
+        raise AssembleError(
+            f"commit {commit} is not in the history checked out here (HEAD's): its assembler"
+            " is code, and runs only from history you already run. Check out a branch that"
+            " holds it, such as main"
+        ) from None
+    try:
+        _git("cat-file", "-e", f"{commit}:scripts/web/assemble.py")
+    except AssembleError:
+        raise AssembleError(
+            f"commit {commit} has no scripts/web/assemble.py to build with"
+        ) from None
+    with tempfile.TemporaryDirectory(prefix="synapse-assemble-") as rules:
+        export_own_code(commit, Path(rules))
+        command = [*argv, "--commit", commit]
+        done = subprocess.run(
+            [sys.executable, "-I", "-c", _BY_ITS_OWN, rules, str(ROOT), commit, *command],
+            check=False,
+        )
+    return done.returncode
+
+
 def main(argv: list[str] | None = None) -> int:
+    given = sys.argv[1:] if argv is None else list(argv)
+    named = argparse.ArgumentParser(add_help=False)
+    named.add_argument("--commit", default="HEAD")
+    commit = _commit_of(named.parse_known_args(given)[0].commit)
+    if commit != (OWN_COMMIT or _commit_of("HEAD")):
+        return _by_its_own_assembler(commit, given)
     parser = argparse.ArgumentParser(prog="python -m scripts.web.assemble")
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--out", type=Path, help="write one site here")
@@ -650,7 +906,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--commit", default="HEAD")
     parser.add_argument("--vendor", type=Path, default=None, help="scripts.web.vendor's --out")
     parser.add_argument("--plant", choices=PLANTS, default=None)
-    args = parser.parse_args(argv)
+    args = parser.parse_args(given)
     summary: dict[str, Any] = {}
     if args.out is not None:
         manifest = assemble(args.out, args.commit, args.vendor, args.plant)

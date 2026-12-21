@@ -1,5 +1,6 @@
 # The frozen kernel in the browser (truth session 8): parity with the native reference and the
-# provenance checks, in Chromium, Firefox and WebKit, each check also shown failing on its plant.
+# provenance checks, in Chromium, Firefox and WebKit, each check also shown failing on its plant;
+# Play, the contest check and the proof page (the confirmatory map rebuilt from its parts) beside them.
 #
 #   native   - the web tooling's tests; the committed native reference recomputed on Linux and
 #              compared byte for byte (a second native platform beside the laptop's Windows);
@@ -28,6 +29,27 @@ on:
       - "tests/web/**"
       - "design-system/color/dist/**"
       - ".github/workflows/web.yml"
+      # What the proof page loads and runs (truth session 8, G): the map's inputs and files, the
+      # attempt's parts and record, the frozen code that rebuilds the map, and the verifiers.
+      - "docs/truth/proof/**"
+      - "docs/truth/confirm/**"
+      - "scripts/proof_map/**"
+      - "scripts/confirm/**"
+      - "scripts/challengers/**"
+      - "scripts/beacon/**"
+      - "synapse_beacon/**"
+      # The rest of what the pages load (truth session 8, F-91): the world's reports and the
+      # scripts freeze W and deviation 1 list, the package parity imports, and the round the
+      # contest page verifies. tests/web/test_groups.py holds these lists to every file a page
+      # loads.
+      - "docs/truth/world/**"
+      - "scripts/world/**"
+      - "scripts/kernel/__init__.py"
+      - "scripts/kernel/deviation_1.py"
+      - "scripts/kernel/tune_incumbent.py"
+      - "tests/beacon/fixtures/quicknet-round-34052212.json"
+      - "tests/kernel/release/test_deviation_1.py"
+      - "tests/kernel/release/test_deviation_1_freeze.py"
   push:
     branches: [main]
     paths:
@@ -42,6 +64,27 @@ on:
       - "tests/web/**"
       - "design-system/color/dist/**"
       - ".github/workflows/web.yml"
+      # What the proof page loads and runs (truth session 8, G): the map's inputs and files, the
+      # attempt's parts and record, the frozen code that rebuilds the map, and the verifiers.
+      - "docs/truth/proof/**"
+      - "docs/truth/confirm/**"
+      - "scripts/proof_map/**"
+      - "scripts/confirm/**"
+      - "scripts/challengers/**"
+      - "scripts/beacon/**"
+      - "synapse_beacon/**"
+      # The rest of what the pages load (truth session 8, F-91): the world's reports and the
+      # scripts freeze W and deviation 1 list, the package parity imports, and the round the
+      # contest page verifies. tests/web/test_groups.py holds these lists to every file a page
+      # loads.
+      - "docs/truth/world/**"
+      - "scripts/world/**"
+      - "scripts/kernel/__init__.py"
+      - "scripts/kernel/deviation_1.py"
+      - "scripts/kernel/tune_incumbent.py"
+      - "tests/beacon/fixtures/quicknet-round-34052212.json"
+      - "tests/kernel/release/test_deviation_1.py"
+      - "tests/kernel/release/test_deviation_1_freeze.py"
   workflow_dispatch:
 
 permissions:
@@ -137,7 +180,9 @@ jobs:
           python -m scripts.web.assemble --test-sites web/_sites --vendor web/_vendor
       - name: The served site equals git, checked from outside the page
         if: matrix.browser == 'chromium'
-        # GitHub runs this step as bash -e: the plant's expected failure is captured with || (E-TP-31).
+        # Each plant is shown refused by the difference it plants, named, never by an exit
+        # status: the test-build label every plant carries gives status 1, and so does a verifier
+        # that never finished (truth session 8, F-130). GitHub runs this step as bash -e (E-TP-31).
         run: |
           python -m scripts.web.serve --sites web/_sites --port 8797 --control 8798 &
           server=$!
@@ -146,13 +191,11 @@ jobs:
             sleep 1
           done
           python -m scripts.web.verify_served http://127.0.0.1:8797/clean/
-          code=0
-          python -m scripts.web.verify_served http://127.0.0.1:8797/plant-byte/ || code=$?
-          manifest=0
-          python -m scripts.web.verify_served http://127.0.0.1:8797/plant-vendor-manifest/ || manifest=$?
+          python -m scripts.web.verify_served http://127.0.0.1:8797/plant-byte/ \
+            --expect-refusal "repo/synapse_kernel/release/objective.py is not the file at "
+          python -m scripts.web.verify_served http://127.0.0.1:8797/plant-vendor-manifest/ \
+            --expect-refusal "manifest field 'vendor' is not what the lock at "
           kill "$server"
-          test "$code" -eq 1
-          test "$manifest" -eq 1
       - name: Install Playwright and its browser
         working-directory: web
         run: |
@@ -179,7 +222,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-timings-${{ matrix.browser }}
-          path: web/test-results/budget-*.json
+          path: |
+            web/test-results/budget-*.json
+            web/test-results/proof-*.json
           if-no-files-found: ignore
           retention-days: 90
 
