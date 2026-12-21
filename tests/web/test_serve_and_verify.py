@@ -8,7 +8,10 @@ import http.client
 import http.server
 import json
 import os
+import re
 import socket
+import subprocess
+import sys
 import threading
 import time
 from typing import TYPE_CHECKING, Any
@@ -445,3 +448,166 @@ def test_the_command_prints_the_commit_it_judged(
     printed = json.loads(capsys.readouterr().out)
     assert printed["commit"] == judged, printed
     assert printed["exact"] is True, printed
+
+
+#: The difference the ``byte`` plant makes, as the commit's own verifier names it, the label every
+#: plant carries, and a commit judged (truth session 8, F-130).
+BYTE_REFUSAL = "repo/synapse_kernel/release/objective.py is not the file at "
+LABEL = "the served site is a test build with the plant 'byte'"
+JUDGED = "cd" * 20
+
+
+@pytest.mark.parametrize(
+    ("reported", "own", "status"),
+    [
+        ([LABEL, BYTE_REFUSAL + JUDGED], [], 0),
+        ([LABEL], [], 1),
+        ([], [f"commit {JUDGED}'s own verifier did not finish: Killed"], 1),
+        ([], [BYTE_REFUSAL + JUDGED], 1),
+        ([], [], 1),
+    ],
+    ids=["by-its-plant", "by-its-label-alone", "unfinished", "by-this-clone", "exact"],
+)
+def test_a_plant_is_shown_refused_only_by_the_difference_it_plants(
+    reported: list[str],
+    own: list[str],
+    status: int,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Web CI showed each plant refused by an exit status of 1. The test-build label every plant
+    carries gives that status, and so does a verifier that never finished, so the step never
+    showed a planted file refused (truth session 8, F-130; reported by CodeRabbit on #170). With
+    ``--expect-refusal`` the command succeeds only on a difference the commit's own verifier
+    reported (``reported``), never on a refusal this clone made itself (``own``), whatever its
+    words."""
+    problems: list[str] = [verify_served.Difference(problem) for problem in reported]
+    problems += own
+
+    def check(base: str, lock: object = None) -> tuple[str, list[str]]:
+        return JUDGED, problems
+
+    monkeypatch.setattr(verify_served, "check", check)
+    assert verify_served.main(["http://site.test/", "--expect-refusal", BYTE_REFUSAL]) == status
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["problems"] == reported + own, printed
+    assert printed["expected_refusal"] == {"found": status == 0, "text": BYTE_REFUSAL}, printed
+
+
+def test_a_verifier_ended_by_a_signal_never_shows_a_plant_refused(
+    served_site: tuple[str, serve.Counter],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A verifier ended by a signal reports nothing, so it cannot show a plant refused: the command
+    names it unfinished and fails (F-130). Only the verifier's own interpreter is ended; git runs
+    as usual."""
+    url, _ = served_site
+    head = assemble._git("rev-parse", "HEAD").decode().strip()
+    real = subprocess.run
+
+    def run(args: list[str], *rest: Any, **options: Any) -> Any:
+        if args[:4] == [sys.executable, "-I", "-c", verify_served._AT_COMMIT]:
+            return subprocess.CompletedProcess(args, -9, stdout="", stderr="")
+        return real(args, *rest, **options)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert verify_served.main([url, "--expect-refusal", BYTE_REFUSAL]) == 1
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["problems"] == [f"commit {head}'s own verifier did not finish: no output"]
+    assert printed["expected_refusal"] == {"found": False, "text": BYTE_REFUSAL}, printed
+
+
+@pytest.mark.parametrize("text", ["", "the served site", LABEL])
+def test_a_plant_s_label_is_never_the_refusal_expected(
+    text: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The label every test build carries names the build, not what its plant changed, and every
+    difference starts with the empty text: neither can be the refusal expected (F-130)."""
+
+    def check(base: str, lock: object = None) -> tuple[str, list[str]]:
+        return JUDGED, [verify_served.Difference(LABEL)]
+
+    monkeypatch.setattr(verify_served, "check", check)
+    with pytest.raises(SystemExit) as exited:
+        verify_served.main(["http://site.test/", "--expect-refusal", text])
+    assert exited.value.code == 2
+    assert "not the test-build label" in capsys.readouterr().err
+
+
+#: The workflow whose browsers job checks the test sites from outside the page, that step, and
+#: the plants it must show refused (F-130).
+WORKFLOW = assemble.ROOT / ".github" / "workflows" / "web.yml"
+OUTSIDE_STEP = "- name: The served site equals git, checked from outside the page\n"
+PLANTS_CHECKED_OUTSIDE = ("byte", "vendor-manifest")
+
+
+def outside_check_problems(workflow: str) -> list[str]:
+    """What is wrong with the outside check in the text ``workflow``: the clean site not required
+    exact, or a plant not shown refused by the difference it plants, named; empty when neither.
+
+    A reader for this one step's shape, so that the native job needs no YAML library: the step's
+    ``run: |`` block of ten-space lines, a trailing backslash continuing a command.
+
+    Raises:
+        ValueError: The workflow has no such step, or the step no ``run: |`` block.
+    """
+    _, found, step = workflow.partition(OUTSIDE_STEP)
+    if not found:
+        raise ValueError("the workflow has no outside check")
+    _, found, block = step.partition("        run: |\n")
+    if not found:
+        raise ValueError("the outside check has no run: | block")
+    lines: list[str] = []
+    for line in block.splitlines():
+        if line.strip() and not line.startswith(" " * 10):
+            break
+        lines.append(line.strip())
+    joined = "\n".join(lines).replace("\\\n", " ")
+    commands = [line for line in joined.splitlines() if "scripts.web.verify_served" in line]
+    problems: list[str] = []
+    clean = [command for command in commands if "/clean/" in command]
+    if len(clean) != 1 or "--expect-refusal" in clean[0] or "||" in clean[0]:
+        problems.append(f"the clean site is not required exact: {clean}")
+    planted: dict[str, str] = {}
+    for command in commands:
+        named = re.search(r"/plant-([a-z-]+)/", command)
+        if named is not None:
+            planted[named.group(1)] = command
+    for name in PLANTS_CHECKED_OUTSIDE:
+        command = planted.get(name, "")
+        if "--expect-refusal" not in command or "||" in command:
+            problems.append(f"the plant {name!r} is not shown refused by its own difference")
+    return problems
+
+
+def test_web_ci_shows_each_plant_refused_by_the_difference_it_plants() -> None:
+    """Web CI requires the clean site exact and shows each plant refused by its own difference,
+    named, so that a plant's label alone, or a verifier that did not finish, fails the step
+    (F-130). Until then the step accepted any exit status of 1."""
+    assert outside_check_problems(WORKFLOW.read_text(encoding="utf-8")) == []
+
+
+def test_a_plant_shown_refused_by_a_status_is_named() -> None:
+    """The negative control: the step as it was before F-130, which accepted any exit status of
+    1, and the same step naming one refusal while still capturing the status."""
+    before = (
+        "      - name: The served site equals git, checked from outside the page\n"
+        "        run: |\n"
+        "          python -m scripts.web.verify_served http://127.0.0.1:8797/clean/\n"
+        "          code=0\n"
+        "          python -m scripts.web.verify_served http://127.0.0.1:8797/plant-byte/"
+        " || code=$?\n"
+        "          manifest=0\n"
+        "          python -m scripts.web.verify_served"
+        " http://127.0.0.1:8797/plant-vendor-manifest/ || manifest=$?\n"
+        '          test "$code" -eq 1\n'
+        "      - name: The browser tests\n"
+    )
+    unnamed = [
+        "the plant 'byte' is not shown refused by its own difference",
+        "the plant 'vendor-manifest' is not shown refused by its own difference",
+    ]
+    assert outside_check_problems(before) == unnamed
+    captured = before.replace("/plant-byte/ ||", '/plant-byte/ --expect-refusal "repo/x" ||')
+    assert outside_check_problems(captured) == unnamed
