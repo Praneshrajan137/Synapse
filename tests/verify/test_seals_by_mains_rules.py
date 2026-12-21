@@ -368,9 +368,11 @@ def test_seals_yml_reads_main_s_copy_as_data_and_runs_it_isolated() -> None:
 def _checkout_pull_request(origin: Origin, tmp: Path, head: str) -> Path:
     """actions/checkout on pull_request, writing only the files these steps read. HEAD is the pull
     request's commit; GitHub's merge commit has the same tree, since each was cut from main's
-    head."""
+    head. The commit is fetched by its id, as actions/checkout fetches it: a clone of a shallow
+    repository shares no objects, so it would not hold a commit made only in the origin."""
     pr = tmp / "checkout"
     _git(tmp, "clone", "-q", "--shared", "--no-checkout", str(origin.path), str(pr))
+    _git(pr, "fetch", "-q", "--no-tags", "origin", head)
     _git(pr, "sparse-checkout", "set", "--no-cone", f"/{GATE}", "/scripts/audit/__init__.py")
     _git(pr, "-c", "advice.detachedHead=false", "checkout", "-q", "--detach", head)
     assert _git(pr, "rev-parse", "HEAD") == head
@@ -457,6 +459,7 @@ def test_main_s_rules_judge_what_git_stores_not_what_a_checkout_shows(
     base = _checkout_main(origin, tmp_path)
     # The negative control: an ordinary checkout writes the sealed bytes, and every checker
     # passes it. The pull request's own attributes are all that hide the change.
+    _git(base, "fetch", "-q", "--no-tags", "origin", origin.encoded)
     ordinary = tmp_path / "ordinary"
     _git(base, "-c", "core.autocrlf=false", "worktree", "add", "--detach", str(ordinary),
          origin.encoded)  # fmt: skip
@@ -482,9 +485,11 @@ def test_main_s_rules_judge_what_git_stores_not_what_a_checkout_shows(
 
 
 def _clone_at(origin: Origin, tmp: Path, head: str) -> Path:
-    """A clone whose HEAD is ``head`` and that writes no file: the step makes its own checkout."""
+    """A clone whose HEAD is ``head`` and that writes no file: the step makes its own checkout.
+    The commit is fetched by its id, as in :func:`_checkout_pull_request`."""
     clone = tmp / "clone"
     _git(tmp, "clone", "-q", "--shared", "--no-checkout", str(origin.path), str(clone))
+    _git(clone, "fetch", "-q", "--no-tags", "origin", head)
     _git(clone, "update-ref", "--no-deref", "HEAD", head)
     return clone
 
