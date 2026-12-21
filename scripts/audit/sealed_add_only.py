@@ -1,12 +1,14 @@
 """Sealed files are only ever added.
 
-    python -m scripts.audit.sealed_add_only <base ref> [--push]
+    python -m scripts.audit.sealed_add_only <base ref> [--push] [--head <commit>]
+    python -I scripts/audit/sealed_add_only.py <base ref> --head <commit>
 
 ``check_prereg.py``, ``check_freeze_w.py``, ``check_deviation_1.py`` and ``check_freeze_c.py``
 recompute every digest against their sums files. So they catch an edit to a frozen file, but not an
 edit made together with its line in the sums file. This gate closes that: between ``<base ref>``
-and ``HEAD``, a file under ``docs/truth/sealed/`` may be added, never modified, renamed or
-deleted. There are two exceptions, files the seals expect to change:
+and the commit judged (``HEAD``, or the one ``--head`` names), a file under ``docs/truth/sealed/``
+may be added, never modified, renamed or deleted. There are two exceptions, files the seals expect
+to change:
 - ``DEVIATIONS.md``: PREREG-1 section 11 appends deviations to it, so it may only be appended to;
   its earlier text stays as it was;
 - the OpenTimestamps proofs (``*.ots``), upgraded once their Bitcoin attestation exists. An upgrade
@@ -24,8 +26,15 @@ bytecode or extension module, and no folder. The checkers are run beside these f
 (``-I``), they import nothing from here; this rule stops a file that could stand in for a module
 one of them imports when it is run without ``-I`` (attack on freeze C, finding B1).
 
-With ``--push`` (a push to ``main``), ``<base ref>`` must be an ancestor of ``HEAD``. A push that
-rewrites history could otherwise re-add a different sealed file and pass as an addition.
+With ``--push`` (a push to ``main``), ``<base ref>`` must be an ancestor of the commit judged. A
+push that rewrites history could otherwise re-add a different sealed file and pass as an addition.
+
+``--head`` judges a commit as git objects, without checking it out, and the output names the commit
+judged. ``seals.yml`` runs on ``pull_request``, so a pull request runs its own copy of this file:
+one that moved ``SEALED`` passed this gate while it rewrote a sealed file (F-126, S8-M-95).
+``seals-base.yml`` therefore runs main's copy, from main's checkout, on the pull request's commit.
+The head must be a commit itself (``git cat-file -t``), not a name that peels to one. Anything else
+is refused by name, before any file of it is read.
 
 Standard library and git only. Exit 0 when the rule holds, 1 when it does not, 2 on a usage error.
 """
@@ -90,17 +99,17 @@ def _blob(ref: str, path: str) -> bytes | None:
     return done.stdout if done.returncode == 0 else None
 
 
-def edited(diff: str, start: str | None) -> list[str]:
+def edited(diff: str, start: str | None, head: str = "HEAD") -> list[str]:
     """The modified files the rules allow, checked against ``start`` (the merge base): an append to
-    ``DEVIATIONS.md``; a proof that still commits to the same digest. Anything git cannot show
-    fails."""
+    ``DEVIATIONS.md``; a proof that still commits to the same digest. ``head`` is the commit
+    judged. Anything git cannot show fails."""
     out: list[str] = []
     for line in diff.splitlines():
         status, _, path = line.partition("\t")
         if status != "M" or not EDITABLE.match(path):
             continue
         before = _blob(start, path) if start else None
-        after = _blob("HEAD", path)
+        after = _blob(head, path)
         if before is None or after is None:
             out.append(f"{line}  (git cannot show both versions, so the rule cannot be checked)")
         elif path == APPEND_ONLY:
@@ -111,26 +120,65 @@ def edited(diff: str, start: str | None) -> list[str]:
     return out
 
 
+def parse(argv: list[str]) -> tuple[str, bool, str] | None:
+    """``(base, push, head)`` from the command line, or None on a usage error."""
+    push = False
+    head = "HEAD"
+    positional: list[str] = []
+    rest = iter(argv)
+    for arg in rest:
+        if arg == "--push":
+            push = True
+        elif arg == "--head":
+            value = next(rest, None)
+            if value is None:
+                return None
+            head = value
+        else:
+            positional.append(arg)
+    if len(positional) != 1:
+        return None
+    return positional[0], push, head
+
+
+def commit_named(name: str) -> str | None:
+    """The full id of ``name`` if it names a commit itself, else None. An option-shaped name never
+    reaches git, and a tag that peels to a commit is not one (``git cat-file -t``)."""
+    if not name or name.startswith("-"):
+        return None
+    kind = _git("cat-file", "-t", name)
+    if kind.returncode != 0 or kind.stdout.decode().strip() != "commit":
+        return None
+    resolved = _git("rev-parse", "--verify", "--quiet", f"{name}^{{commit}}")
+    return resolved.stdout.decode().strip() if resolved.returncode == 0 else None
+
+
 def main(argv: list[str]) -> int:
-    push = "--push" in argv
-    rest = [arg for arg in argv if arg != "--push"]
-    if len(rest) != 1:
+    parsed = parse(argv)
+    if parsed is None:
         print(__doc__)
         return 2
-    base = rest[0]
-    if push and _git("merge-base", "--is-ancestor", base, "HEAD").returncode != 0:
-        print(f"FAIL the push rewrote history: {base} is not an ancestor of HEAD")
+    base, push, name = parsed
+    head = commit_named(name)
+    if head is None:
+        print(
+            f"FAIL --head {name!r} is not a commit: the gate judges one commit's files, by its id"
+        )
+        return 2
+    if push and _git("merge-base", "--is-ancestor", base, head).returncode != 0:
+        print(f"FAIL the push rewrote history: {base} is not an ancestor of {head}")
         return 1
     diff = subprocess.run(
-        ["git", "diff", "--name-status", "--no-renames", f"{base}...HEAD", "--", SEALED],
+        ["git", "diff", "--name-status", "--no-renames", f"{base}...{head}", "--", SEALED],
         capture_output=True,
         text=True,
         check=True,
     ).stdout
     found = violations(diff)
-    merge_base = _git("merge-base", base, "HEAD")
+    merge_base = _git("merge-base", base, head)
     start = merge_base.stdout.decode().strip() if merge_base.returncode == 0 else None
-    found += edited(diff, start or None)
+    found += edited(diff, start or None, head)
+    print(f"judged {head} against {base}")
     for line in found:
         print(f"FAIL a sealed file was changed or removed, or an added one is not allowed: {line}")
     if found:

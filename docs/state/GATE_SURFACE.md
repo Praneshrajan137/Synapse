@@ -34,13 +34,13 @@ the same pair.
 
 ## Summary
 
-Parsed 28 workflow file(s), 88 job(s), 583 step(s).
+Parsed 29 workflow file(s), 89 job(s), 593 step(s).
 
 | Trigger | Jobs executing | Jobs conditional | Jobs NOT EXECUTED | Steps blocking | Steps advisory | Steps conditional |
 |---|---|---|---|---|---|---|
-| push:main | 6 | 45 | 37 | 44 | 0 | 267 |
-| pull_request | 19 | 47 | 22 | 120 | 4 | 288 |
-| tag:v* | 3 | 3 | 82 | 18 | 0 | 29 |
+| push:main | 6 | 45 | 38 | 45 | 0 | 267 |
+| pull_request | 19 | 48 | 22 | 121 | 4 | 297 |
+| tag:v* | 3 | 3 | 83 | 18 | 0 | 29 |
 
 ## Job selection
 
@@ -120,6 +120,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/publish-audit-anchor.yml::publish | CONDITIONAL | path-filtered (paths: infrastructure/audit_anchors/**) |
 | push:main | .github/workflows/regenerate-truth-docs.yml::regenerate | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/required-checks-reconcile.yml::reconcile | NOT EXECUTED | workflow on: has no push trigger |
+| push:main | .github/workflows/seals-base.yml::seals-base | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/seals.yml::seals | EXECUTES | - |
 | push:main | .github/workflows/security.yml::security | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/sprint6-e2e-oracle.yml::sprint6-e2e | NOT EXECUTED | workflow on: has no push trigger |
@@ -208,6 +209,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/publish-audit-anchor.yml::publish | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/regenerate-truth-docs.yml::regenerate | CONDITIONAL | unparsable if: (unparsable at offset 126: "*.name, 'regenerate-") |
 | pull_request | .github/workflows/required-checks-reconcile.yml::reconcile | NOT EXECUTED | workflow on: has no pull_request trigger |
+| pull_request | .github/workflows/seals-base.yml::seals-base | CONDITIONAL | on: pull_request_target runs the default branch's copy, and only where the repository's Actions event policy allows the event (blocked by default in public repositories from 2026-12-02) |
 | pull_request | .github/workflows/seals.yml::seals | EXECUTES | - |
 | pull_request | .github/workflows/security.yml::security | CONDITIONAL | path-filtered (paths: **/requirements.txt, **/package.json, **/Dockerfile) |
 | pull_request | .github/workflows/sprint6-e2e-oracle.yml::sprint6-e2e | NOT EXECUTED | workflow on: has no pull_request trigger |
@@ -296,6 +298,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | tag:v* | .github/workflows/publish-audit-anchor.yml::publish | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/regenerate-truth-docs.yml::regenerate | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/required-checks-reconcile.yml::reconcile | NOT EXECUTED | workflow on: has no push trigger |
+| tag:v* | .github/workflows/seals-base.yml::seals-base | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/seals.yml::seals | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/security.yml::security | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/sprint6-e2e-oracle.yml::sprint6-e2e | NOT EXECUTED | workflow on: has no push trigger |
@@ -597,6 +600,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/publish-audit-anchor.yml::publish | Commit signatures back | CONDITIONAL | conditional - blocking |
 | push:main | .github/workflows/regenerate-truth-docs.yml::regenerate | - | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/required-checks-reconcile.yml::reconcile | - | NOT EXECUTED | workflow on: has no push trigger |
+| push:main | .github/workflows/seals-base.yml::seals-base | - | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/seals.yml::seals | uses: actions/checkout@v4 | yes | blocking |
 | push:main | .github/workflows/seals.yml::seals | Set up Python 3.11 | yes | blocking |
 | push:main | .github/workflows/seals.yml::seals | The seal of PREREG-1 holds | yes | blocking |
@@ -604,6 +608,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/seals.yml::seals | Deviation 1 holds | yes | blocking |
 | push:main | .github/workflows/seals.yml::seals | Freeze C holds | yes | blocking |
 | push:main | .github/workflows/seals.yml::seals | Sealed files are only ever added (pull requests) | yes | blocking |
+| push:main | .github/workflows/seals.yml::seals | Sealed files are only ever added, by main's copy of the rule (pull requests) | yes | blocking |
 | push:main | .github/workflows/seals.yml::seals | Sealed files are only ever added (pushes to main) | yes | blocking |
 | push:main | .github/workflows/security.yml::security | - | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/sprint6-e2e-oracle.yml::sprint6-e2e | - | NOT EXECUTED | workflow on: has no push trigger |
@@ -987,6 +992,15 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/regenerate-truth-docs.yml::regenerate | Show what regeneration changed | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/regenerate-truth-docs.yml::regenerate | Upload the regenerated documents | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/required-checks-reconcile.yml::reconcile | - | NOT EXECUTED | workflow on: has no pull_request trigger |
+| pull_request | .github/workflows/seals-base.yml::seals-base | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/seals-base.yml::seals-base | Set up Python 3.11 | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/seals-base.yml::seals-base | Fetch the pull request's commit, as data | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/seals-base.yml::seals-base | Main's add-only gate judges the pull request's commit | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/seals-base.yml::seals-base | Check the pull request out beside main, only after the gate | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/seals-base.yml::seals-base | The seal of PREREG-1 holds | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/seals-base.yml::seals-base | Freeze W holds | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/seals-base.yml::seals-base | Deviation 1 holds | CONDITIONAL | conditional - blocking |
+| pull_request | .github/workflows/seals-base.yml::seals-base | Freeze C holds | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/seals.yml::seals | uses: actions/checkout@v4 | yes | blocking |
 | pull_request | .github/workflows/seals.yml::seals | Set up Python 3.11 | yes | blocking |
 | pull_request | .github/workflows/seals.yml::seals | The seal of PREREG-1 holds | yes | blocking |
@@ -994,6 +1008,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/seals.yml::seals | Deviation 1 holds | yes | blocking |
 | pull_request | .github/workflows/seals.yml::seals | Freeze C holds | yes | blocking |
 | pull_request | .github/workflows/seals.yml::seals | Sealed files are only ever added (pull requests) | yes | blocking |
+| pull_request | .github/workflows/seals.yml::seals | Sealed files are only ever added, by main's copy of the rule (pull requests) | yes | blocking |
 | pull_request | .github/workflows/seals.yml::seals | Sealed files are only ever added (pushes to main) | yes | blocking |
 | pull_request | .github/workflows/security.yml::security | uses: actions/checkout@v4 | CONDITIONAL | conditional - blocking |
 | pull_request | .github/workflows/security.yml::security | uses: actions/setup-python@v5 | CONDITIONAL | conditional - blocking |
@@ -1212,6 +1227,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | tag:v* | .github/workflows/publish-audit-anchor.yml::publish | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/regenerate-truth-docs.yml::regenerate | - | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/required-checks-reconcile.yml::reconcile | - | NOT EXECUTED | workflow on: has no push trigger |
+| tag:v* | .github/workflows/seals-base.yml::seals-base | - | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/seals.yml::seals | - | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/security.yml::security | - | NOT EXECUTED | workflow on: has no push trigger |
 | tag:v* | .github/workflows/sprint6-e2e-oracle.yml::sprint6-e2e | - | NOT EXECUTED | workflow on: has no push trigger |
@@ -1231,7 +1247,7 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 
 ## Declared-blocking anchors (R11.8)
 
-Every step `infrastructure/quality/blocking-steps.yaml` declares blocking, annotated with the command it runs so a governance claim can be pinned to a row. Source: 27 declared-blocking entries from infrastructure/quality/blocking-steps.yaml.
+Every step `infrastructure/quality/blocking-steps.yaml` declares blocking, annotated with the command it runs so a governance claim can be pinned to a row. Source: 29 declared-blocking entries from infrastructure/quality/blocking-steps.yaml.
 
 | Trigger | Job | Step | Propagates | Note |
 |---|---|---|---|---|
@@ -1322,6 +1338,24 @@ Every step `infrastructure/quality/blocking-steps.yaml` declares blocking, annot
 | push:main | .github/workflows/regenerate-truth-docs.yml::regenerate | Regenerate the Truth_Ledger (R10.1-R10.9) [scripts.audit.ledger_gen] | NOT EXECUTED | declared blocking (R4.4, R4.5, R4.8, R4.11, R10.1, R10.7, R11.7) - workflow on: has no push trigger |
 | push:main | .github/workflows/regenerate-truth-docs.yml::regenerate | Show what regeneration changed | NOT EXECUTED | declared blocking (R4.4, R4.5, R4.8, R4.11, R10.1, R10.7, R11.7) - workflow on: has no push trigger |
 | push:main | .github/workflows/regenerate-truth-docs.yml::regenerate | Upload the regenerated documents | NOT EXECUTED | declared blocking (R4.4, R4.5, R4.8, R4.11, R10.1, R10.7, R11.7) - workflow on: has no push trigger |
+| push:main | .github/workflows/seals-base.yml::seals-base | uses: actions/checkout@v4 | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| push:main | .github/workflows/seals-base.yml::seals-base | Set up Python 3.11 | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| push:main | .github/workflows/seals-base.yml::seals-base | Fetch the pull request's commit, as data | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| push:main | .github/workflows/seals-base.yml::seals-base | Main's add-only gate judges the pull request's commit [scripts/audit/sealed_add_only.py] | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| push:main | .github/workflows/seals-base.yml::seals-base | Check the pull request out beside main, only after the gate | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| push:main | .github/workflows/seals-base.yml::seals-base | The seal of PREREG-1 holds [docs/truth/sealed/check_prereg.py] | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| push:main | .github/workflows/seals-base.yml::seals-base | Freeze W holds [docs/truth/sealed/check_freeze_w.py] | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| push:main | .github/workflows/seals-base.yml::seals-base | Deviation 1 holds [docs/truth/sealed/check_deviation_1.py] | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| push:main | .github/workflows/seals-base.yml::seals-base | Freeze C holds [docs/truth/sealed/check_freeze_c.py] | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| push:main | .github/workflows/seals.yml::seals | uses: actions/checkout@v4 | yes | declared blocking (R1.8) |
+| push:main | .github/workflows/seals.yml::seals | Set up Python 3.11 | yes | declared blocking (R1.8) |
+| push:main | .github/workflows/seals.yml::seals | The seal of PREREG-1 holds [docs/truth/sealed/check_prereg.py] | yes | declared blocking (R1.8) |
+| push:main | .github/workflows/seals.yml::seals | Freeze W holds [docs/truth/sealed/check_freeze_w.py] | yes | declared blocking (R1.8) |
+| push:main | .github/workflows/seals.yml::seals | Deviation 1 holds [docs/truth/sealed/check_deviation_1.py] | yes | declared blocking (R1.8) |
+| push:main | .github/workflows/seals.yml::seals | Freeze C holds [docs/truth/sealed/check_freeze_c.py] | yes | declared blocking (R1.8) |
+| push:main | .github/workflows/seals.yml::seals | Sealed files are only ever added (pull requests) [scripts.audit.sealed_add_only] | yes | declared blocking (R1.8) |
+| push:main | .github/workflows/seals.yml::seals | Sealed files are only ever added, by main's copy of the rule (pull requests) [scripts/audit/sealed_add_only.py RUNNER_TEMP/sealed_add_only.py] | yes | declared blocking (R1.8) |
+| push:main | .github/workflows/seals.yml::seals | Sealed files are only ever added (pushes to main) [scripts.audit.sealed_add_only] | yes | declared blocking (R1.8) |
 | push:main | .github/workflows/truth-gates.yml::truth-gates | uses: actions/checkout@v4 | yes | declared blocking (R1.1, R1.2, R1.5, R1.8) |
 | push:main | .github/workflows/truth-gates.yml::truth-gates | Set up Python 3.11 | yes | declared blocking (R1.1, R1.2, R1.5, R1.8) |
 | push:main | .github/workflows/truth-gates.yml::truth-gates | Install dependencies | yes | declared blocking (R1.1, R1.2, R1.5, R1.8) |
@@ -1458,6 +1492,24 @@ Every step `infrastructure/quality/blocking-steps.yaml` declares blocking, annot
 | pull_request | .github/workflows/regenerate-truth-docs.yml::regenerate | Regenerate the Truth_Ledger (R10.1-R10.9) [scripts.audit.ledger_gen] | CONDITIONAL | declared blocking (R4.4, R4.5, R4.8, R4.11, R10.1, R10.7, R11.7) - conditional (unparsable if: (unparsable at offset 126: "*.name, 'regenerate-")) |
 | pull_request | .github/workflows/regenerate-truth-docs.yml::regenerate | Show what regeneration changed | CONDITIONAL | declared blocking (R4.4, R4.5, R4.8, R4.11, R10.1, R10.7, R11.7) - conditional (unparsable if: (unparsable at offset 126: "*.name, 'regenerate-")) |
 | pull_request | .github/workflows/regenerate-truth-docs.yml::regenerate | Upload the regenerated documents | CONDITIONAL | declared blocking (R4.4, R4.5, R4.8, R4.11, R10.1, R10.7, R11.7) - conditional (unparsable if: (unparsable at offset 126: "*.name, 'regenerate-")) |
+| pull_request | .github/workflows/seals-base.yml::seals-base | uses: actions/checkout@v4 | CONDITIONAL | declared blocking (R1.8) - conditional (on: pull_request_target runs the default branch's copy, and only where the repository's Actions event policy allows the event (blocked by default in public repositories from 2026-12-02)) |
+| pull_request | .github/workflows/seals-base.yml::seals-base | Set up Python 3.11 | CONDITIONAL | declared blocking (R1.8) - conditional (on: pull_request_target runs the default branch's copy, and only where the repository's Actions event policy allows the event (blocked by default in public repositories from 2026-12-02)) |
+| pull_request | .github/workflows/seals-base.yml::seals-base | Fetch the pull request's commit, as data | CONDITIONAL | declared blocking (R1.8) - conditional (on: pull_request_target runs the default branch's copy, and only where the repository's Actions event policy allows the event (blocked by default in public repositories from 2026-12-02)) |
+| pull_request | .github/workflows/seals-base.yml::seals-base | Main's add-only gate judges the pull request's commit [scripts/audit/sealed_add_only.py] | CONDITIONAL | declared blocking (R1.8) - conditional (on: pull_request_target runs the default branch's copy, and only where the repository's Actions event policy allows the event (blocked by default in public repositories from 2026-12-02)) |
+| pull_request | .github/workflows/seals-base.yml::seals-base | Check the pull request out beside main, only after the gate | CONDITIONAL | declared blocking (R1.8) - conditional (on: pull_request_target runs the default branch's copy, and only where the repository's Actions event policy allows the event (blocked by default in public repositories from 2026-12-02)) |
+| pull_request | .github/workflows/seals-base.yml::seals-base | The seal of PREREG-1 holds [docs/truth/sealed/check_prereg.py] | CONDITIONAL | declared blocking (R1.8) - conditional (on: pull_request_target runs the default branch's copy, and only where the repository's Actions event policy allows the event (blocked by default in public repositories from 2026-12-02)) |
+| pull_request | .github/workflows/seals-base.yml::seals-base | Freeze W holds [docs/truth/sealed/check_freeze_w.py] | CONDITIONAL | declared blocking (R1.8) - conditional (on: pull_request_target runs the default branch's copy, and only where the repository's Actions event policy allows the event (blocked by default in public repositories from 2026-12-02)) |
+| pull_request | .github/workflows/seals-base.yml::seals-base | Deviation 1 holds [docs/truth/sealed/check_deviation_1.py] | CONDITIONAL | declared blocking (R1.8) - conditional (on: pull_request_target runs the default branch's copy, and only where the repository's Actions event policy allows the event (blocked by default in public repositories from 2026-12-02)) |
+| pull_request | .github/workflows/seals-base.yml::seals-base | Freeze C holds [docs/truth/sealed/check_freeze_c.py] | CONDITIONAL | declared blocking (R1.8) - conditional (on: pull_request_target runs the default branch's copy, and only where the repository's Actions event policy allows the event (blocked by default in public repositories from 2026-12-02)) |
+| pull_request | .github/workflows/seals.yml::seals | uses: actions/checkout@v4 | yes | declared blocking (R1.8) |
+| pull_request | .github/workflows/seals.yml::seals | Set up Python 3.11 | yes | declared blocking (R1.8) |
+| pull_request | .github/workflows/seals.yml::seals | The seal of PREREG-1 holds [docs/truth/sealed/check_prereg.py] | yes | declared blocking (R1.8) |
+| pull_request | .github/workflows/seals.yml::seals | Freeze W holds [docs/truth/sealed/check_freeze_w.py] | yes | declared blocking (R1.8) |
+| pull_request | .github/workflows/seals.yml::seals | Deviation 1 holds [docs/truth/sealed/check_deviation_1.py] | yes | declared blocking (R1.8) |
+| pull_request | .github/workflows/seals.yml::seals | Freeze C holds [docs/truth/sealed/check_freeze_c.py] | yes | declared blocking (R1.8) |
+| pull_request | .github/workflows/seals.yml::seals | Sealed files are only ever added (pull requests) [scripts.audit.sealed_add_only] | yes | declared blocking (R1.8) |
+| pull_request | .github/workflows/seals.yml::seals | Sealed files are only ever added, by main's copy of the rule (pull requests) [scripts/audit/sealed_add_only.py RUNNER_TEMP/sealed_add_only.py] | yes | declared blocking (R1.8) |
+| pull_request | .github/workflows/seals.yml::seals | Sealed files are only ever added (pushes to main) [scripts.audit.sealed_add_only] | yes | declared blocking (R1.8) |
 | pull_request | .github/workflows/truth-gates.yml::truth-gates | uses: actions/checkout@v4 | yes | declared blocking (R1.1, R1.2, R1.5, R1.8) |
 | pull_request | .github/workflows/truth-gates.yml::truth-gates | Set up Python 3.11 | yes | declared blocking (R1.1, R1.2, R1.5, R1.8) |
 | pull_request | .github/workflows/truth-gates.yml::truth-gates | Install dependencies | yes | declared blocking (R1.1, R1.2, R1.5, R1.8) |
@@ -1594,6 +1646,24 @@ Every step `infrastructure/quality/blocking-steps.yaml` declares blocking, annot
 | tag:v* | .github/workflows/regenerate-truth-docs.yml::regenerate | Regenerate the Truth_Ledger (R10.1-R10.9) [scripts.audit.ledger_gen] | NOT EXECUTED | declared blocking (R4.4, R4.5, R4.8, R4.11, R10.1, R10.7, R11.7) - workflow on: has no push trigger |
 | tag:v* | .github/workflows/regenerate-truth-docs.yml::regenerate | Show what regeneration changed | NOT EXECUTED | declared blocking (R4.4, R4.5, R4.8, R4.11, R10.1, R10.7, R11.7) - workflow on: has no push trigger |
 | tag:v* | .github/workflows/regenerate-truth-docs.yml::regenerate | Upload the regenerated documents | NOT EXECUTED | declared blocking (R4.4, R4.5, R4.8, R4.11, R10.1, R10.7, R11.7) - workflow on: has no push trigger |
+| tag:v* | .github/workflows/seals-base.yml::seals-base | uses: actions/checkout@v4 | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| tag:v* | .github/workflows/seals-base.yml::seals-base | Set up Python 3.11 | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| tag:v* | .github/workflows/seals-base.yml::seals-base | Fetch the pull request's commit, as data | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| tag:v* | .github/workflows/seals-base.yml::seals-base | Main's add-only gate judges the pull request's commit [scripts/audit/sealed_add_only.py] | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| tag:v* | .github/workflows/seals-base.yml::seals-base | Check the pull request out beside main, only after the gate | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| tag:v* | .github/workflows/seals-base.yml::seals-base | The seal of PREREG-1 holds [docs/truth/sealed/check_prereg.py] | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| tag:v* | .github/workflows/seals-base.yml::seals-base | Freeze W holds [docs/truth/sealed/check_freeze_w.py] | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| tag:v* | .github/workflows/seals-base.yml::seals-base | Deviation 1 holds [docs/truth/sealed/check_deviation_1.py] | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| tag:v* | .github/workflows/seals-base.yml::seals-base | Freeze C holds [docs/truth/sealed/check_freeze_c.py] | NOT EXECUTED | declared blocking (R1.8) - workflow on: has no push trigger |
+| tag:v* | .github/workflows/seals.yml::seals | uses: actions/checkout@v4 | NOT EXECUTED | declared blocking (R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/seals.yml::seals | Set up Python 3.11 | NOT EXECUTED | declared blocking (R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/seals.yml::seals | The seal of PREREG-1 holds [docs/truth/sealed/check_prereg.py] | NOT EXECUTED | declared blocking (R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/seals.yml::seals | Freeze W holds [docs/truth/sealed/check_freeze_w.py] | NOT EXECUTED | declared blocking (R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/seals.yml::seals | Deviation 1 holds [docs/truth/sealed/check_deviation_1.py] | NOT EXECUTED | declared blocking (R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/seals.yml::seals | Freeze C holds [docs/truth/sealed/check_freeze_c.py] | NOT EXECUTED | declared blocking (R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/seals.yml::seals | Sealed files are only ever added (pull requests) [scripts.audit.sealed_add_only] | NOT EXECUTED | declared blocking (R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/seals.yml::seals | Sealed files are only ever added, by main's copy of the rule (pull requests) [scripts/audit/sealed_add_only.py RUNNER_TEMP/sealed_add_only.py] | NOT EXECUTED | declared blocking (R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
+| tag:v* | .github/workflows/seals.yml::seals | Sealed files are only ever added (pushes to main) [scripts.audit.sealed_add_only] | NOT EXECUTED | declared blocking (R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/truth-gates.yml::truth-gates | uses: actions/checkout@v4 | NOT EXECUTED | declared blocking (R1.1, R1.2, R1.5, R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/truth-gates.yml::truth-gates | Set up Python 3.11 | NOT EXECUTED | declared blocking (R1.1, R1.2, R1.5, R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/truth-gates.yml::truth-gates | Install dependencies | NOT EXECUTED | declared blocking (R1.1, R1.2, R1.5, R1.8) - on: push is branch-scoped (no tags: filter), so a tag push is excluded |

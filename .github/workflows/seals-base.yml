@@ -1,0 +1,77 @@
+name: Seals by main's rules
+
+# F-126 (truth session 8's close). `seals.yml` runs on `pull_request`, so GitHub runs the pull
+# request's own copy of that workflow, of the add-only gate and of the checkers. A pull request
+# that moved the gate's SEALED constant rewrote DEVIATIONS.md's earlier text and passed every
+# Seals step; main's copy of the gate refused it (S8-M-95).
+#
+# This workflow runs on `pull_request_target`, so GitHub runs main's copy of this file, and the
+# job checks out main. Main's gate judges the pull request's commit as git objects. Only once it
+# has shown that no sealed file changed is that commit checked out, beside main's, and the four
+# checkers run there: they are then main's bytes. Nothing of the pull request runs before that,
+# the job names no secret, its token can only read, and checkout keeps no credential.
+# tests/verify/test_seals_by_mains_rules.py holds this shape and runs these steps as GitHub does.
+#
+# Since 2026-12-02 GitHub blocks `pull_request_target` in public repositories unless an Actions
+# event policy allows it (GitHub changelog, 2026-11-02). This workflow runs only once the
+# repository's Settings > Actions > Policies allow the event for this one file: an owner's setting,
+# outside this tree. It does not run on the pull request that adds it, since GitHub reads the file
+# from the default branch. A blocked run is silent: it ends `startup_failure` with no job, and the
+# pull request lists no check for it (S8-M-98), so an absent check is the only sign. It becomes a
+# required check only after it has been seen running.
+on:
+  pull_request_target:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  seals-base:
+    name: Sealed files are unchanged, by main's rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Fetch the pull request's commit, as data
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags origin "$PR_HEAD"
+          test "$(git cat-file -t "$PR_HEAD")" = commit
+      - name: Main's add-only gate judges the pull request's commit
+        # The rules are main's at the time of this run, not at the pull request's base: the
+        # log names the commit they came from.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          echo "main's rules, from $(git rev-parse HEAD)"
+          python -I scripts/audit/sealed_add_only.py "origin/$BASE_REF" --head "$PR_HEAD"
+      - name: Check the pull request out beside main, only after the gate
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: git worktree add --detach "$RUNNER_TEMP/pr" "$PR_HEAD"
+      - name: The seal of PREREG-1 holds
+        working-directory: ${{ runner.temp }}/pr
+        run: python -I docs/truth/sealed/check_prereg.py
+      - name: Freeze W holds
+        working-directory: ${{ runner.temp }}/pr
+        run: python -I docs/truth/sealed/check_freeze_w.py
+      - name: Deviation 1 holds
+        working-directory: ${{ runner.temp }}/pr
+        run: python -I docs/truth/sealed/check_deviation_1.py
+      - name: Freeze C holds
+        working-directory: ${{ runner.temp }}/pr
+        run: python -I docs/truth/sealed/check_freeze_c.py

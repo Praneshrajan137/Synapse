@@ -1,16 +1,16 @@
 """`seals-base.yml` judges a pull request by main's rules (F-126, truth session 8's close).
 
-`seals.yml` runs on `pull_request`, so GitHub runs the pull request's own copy of that workflow, of the
-add-only gate and of the checkers. A pull request that moved the gate's `SEALED` constant rewrote
-`DEVIATIONS.md`'s earlier text and passed every Seals step (S8-M-95). `seals-base.yml` runs on
-`pull_request_target`: GitHub runs main's copy of the file, and the job checks out main. It runs main's
-gate on the pull request's commit as git objects, and only then checks that commit out to run the four
-checkers, which the gate has just shown to be main's bytes.
+`seals.yml` runs on `pull_request`, so GitHub runs the pull request's own copy of that workflow, of
+the add-only gate and of the checkers. A pull request that moved the gate's `SEALED` constant
+rewrote `DEVIATIONS.md`'s earlier text and passed every Seals step (S8-M-95). `seals-base.yml` runs
+on `pull_request_target`: GitHub runs main's copy of the file, and the job checks out main. It runs
+main's gate on the pull request's commit as git objects, and only then checks that commit out to run
+the four checkers, which the gate has just shown to be main's bytes.
 
 These tests hold the workflow's shape, and run its steps the way GitHub runs them (`bash -e`, the
-step's own `env:`), against a pull request that neuters its own gate and one that changes nothing sealed.
-`actions/checkout` and `actions/setup-python` are modelled: a clone of main, and a `python` that is this
-interpreter.
+step's own `env:`), against a pull request that neuters its own gate and one that changes nothing
+sealed. `actions/checkout` and `actions/setup-python` are modelled: a clone of main, and a `python`
+that is this interpreter.
 """
 
 from __future__ import annotations
@@ -216,50 +216,63 @@ def _checkout_main(origin: Origin, tmp: Path) -> Path:
     return base
 
 
-def _run_job(base: Path, runner: Path, number: str, head: str) -> list[Ran]:
-    values = {
-        "github.event.pull_request.number": number,
-        "github.event.pull_request.head.sha": head,
-        "github.base_ref": "main",
-        "runner.temp": runner.as_posix(),
-    }
+class Runner:
+    """A step runner as GitHub's: `bash -e`, the step's own `env:`, `RUNNER_TEMP`, and a `python` on
+    PATH that is this interpreter (actions/setup-python, modelled)."""
 
-    def substitute(text: str) -> str:
+    def __init__(self, temp: Path, values: dict[str, str]) -> None:
+        self.temp = temp
+        self.values = {**values, "runner.temp": temp.as_posix()}
+        self.shim = temp / "bin"
+        self.shim.mkdir()
+        python = self.shim / "python"
+        python.write_text(
+            f'#!/usr/bin/env bash\nexec "{Path(sys.executable).as_posix()}" "$@"\n',
+            encoding="utf-8",
+            newline="\n",
+        )
+        python.chmod(0o755)
+
+    def substitute(self, text: str) -> str:
         def value(match: re.Match[str]) -> str:
-            assert match.group(1) in values, f"the test does not model {match.group(1)}"
-            return values[match.group(1)]
+            assert match.group(1) in self.values, f"the test does not model {match.group(1)}"
+            return self.values[match.group(1)]
 
         return EXPRESSION.sub(value, text)
 
-    shim = runner / "bin"
-    shim.mkdir()
-    python = shim / "python"
-    python.write_text(
-        f'#!/usr/bin/env bash\nexec "{Path(sys.executable).as_posix()}" "$@"\n',
-        encoding="utf-8",
-        newline="\n",
-    )
-    python.chmod(0o755)
-    ran: list[Ran] = []
-    for step in _steps():
-        if "uses" in step:
-            continue
+    def run(self, step: dict[str, Any], default_cwd: Path) -> Ran:
         env = {
             **os.environ,
-            "PATH": f"{shim}{os.pathsep}{os.environ['PATH']}",
-            "RUNNER_TEMP": runner.as_posix(),
+            "PATH": f"{self.shim}{os.pathsep}{os.environ['PATH']}",
+            "RUNNER_TEMP": self.temp.as_posix(),
         }
         for key, raw in (step.get("env") or {}).items():
-            env[str(key)] = substitute(str(raw))
-        cwd = Path(substitute(str(step.get("working-directory", base.as_posix()))))
-        script = runner / "step.sh"
-        script.write_text(str(step["run"]), encoding="utf-8", newline="\n")
+            env[str(key)] = self.substitute(str(raw))
+        cwd = Path(self.substitute(str(step.get("working-directory", default_cwd.as_posix()))))
+        script = self.temp / "step.sh"
+        script.write_text(self.substitute(str(step["run"])), encoding="utf-8", newline="\n")
         done = subprocess.run(
             [str(BASH), "-e", script.as_posix()],
             cwd=cwd, env=env, capture_output=True, text=True, check=False, timeout=600,
         )  # fmt: skip
-        ran.append(Ran(run=str(step["run"]), code=done.returncode, output=done.stdout + done.stderr))
-        if done.returncode != 0:
+        return Ran(run=str(step["run"]), code=done.returncode, output=done.stdout + done.stderr)
+
+
+def _run_job(base: Path, runner: Path, number: str, head: str) -> list[Ran]:
+    steps = Runner(
+        runner,
+        {
+            "github.event.pull_request.number": number,
+            "github.event.pull_request.head.sha": head,
+            "github.base_ref": "main",
+        },
+    )
+    ran: list[Ran] = []
+    for step in _steps():
+        if "uses" in step:
+            continue
+        ran.append(steps.run(step, base))
+        if ran[-1].code != 0:
             break
     return ran
 
@@ -302,3 +315,75 @@ def test_a_pull_request_that_changes_nothing_sealed_passes_every_step(
     assert len(checkers) == 4
     for checker in checkers:
         assert checker.output.splitlines()[-1].startswith("OK"), checker.output
+
+
+# --- seals.yml runs main's copy of the gate too, with no owner setting -------------------------
+#
+# GitHub blocks `pull_request_target` in public repositories unless an Actions event policy allows
+# it (GitHub changelog, 2026-11-02), and this repository had none (S8-M-96). Until one allows
+# seals-base.yml, a step in seals.yml runs main's copy of the gate on the pull request's commit. It
+# stops a pull request that changes the gate alone, not one that also edits seals.yml.
+
+MAINS_COPY = "Sealed files are only ever added, by main's copy of the rule (pull requests)"
+OWN_COPY = "Sealed files are only ever added (pull requests)"
+
+
+def _seals_step(name: str) -> dict[str, Any]:
+    found = [dict(s) for s in _load(SEALS)["jobs"]["seals"]["steps"] if s.get("name") == name]
+    assert len(found) == 1, name
+    return found[0]
+
+
+def test_seals_yml_reads_main_s_copy_as_data_and_runs_it_isolated() -> None:
+    step = _seals_step(MAINS_COPY)
+    assert step.get("if") == "github.event_name == 'pull_request'"
+    assert (step.get("env") or {}) == {"BASE_REF": "${{ github.base_ref }}"}
+    run = str(step["run"])
+    assert "${{" not in run
+    lines = [line.strip() for line in run.splitlines() if line.strip()]
+    assert lines == [
+        f'git show "origin/$BASE_REF:{GATE}" > "$RUNNER_TEMP/sealed_add_only.py"',
+        'python -I "$RUNNER_TEMP/sealed_add_only.py" "origin/$BASE_REF"',
+    ]
+
+
+def _checkout_pull_request(origin: Origin, tmp: Path, head: str) -> Path:
+    """actions/checkout on pull_request, writing only the files these steps read. HEAD is the pull
+    request's commit; GitHub's merge commit has the same tree, since each was cut from main's
+    head."""
+    pr = tmp / "checkout"
+    _git(tmp, "clone", "-q", "--shared", "--no-checkout", str(origin.path), str(pr))
+    _git(pr, "sparse-checkout", "set", "--no-cone", f"/{GATE}", "/scripts/audit/__init__.py")
+    _git(pr, "-c", "advice.detachedHead=false", "checkout", "-q", "--detach", head)
+    assert _git(pr, "rev-parse", "HEAD") == head
+    return pr
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash")
+def test_seals_yml_refuses_a_pull_request_that_moves_its_own_gate(
+    origin: Origin, tmp_path: Path
+) -> None:
+    pr = _checkout_pull_request(origin, tmp_path, origin.neutered)
+    runner = tmp_path / "runner"
+    runner.mkdir()
+    steps = Runner(runner, {"github.base_ref": "main"})
+    mains = steps.run(_seals_step(MAINS_COPY), pr)
+    assert mains.code == 1, mains.output
+    assert DEVIATIONS in mains.output
+    assert f"judged {origin.neutered}" in mains.output
+    # The negative control: the pull request's own copy of the gate passes it (S8-M-95).
+    own = steps.run(_seals_step(OWN_COPY), pr)
+    assert own.code == 0, own.output
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash")
+def test_seals_yml_passes_a_pull_request_that_changes_nothing_sealed(
+    origin: Origin, tmp_path: Path
+) -> None:
+    pr = _checkout_pull_request(origin, tmp_path, origin.clean)
+    runner = tmp_path / "runner"
+    runner.mkdir()
+    steps = Runner(runner, {"github.base_ref": "main"})
+    for name in (MAINS_COPY, OWN_COPY):
+        ran = steps.run(_seals_step(name), pr)
+        assert ran.code == 0, (name, ran.output)

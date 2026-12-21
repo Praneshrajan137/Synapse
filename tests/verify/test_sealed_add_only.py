@@ -191,8 +191,8 @@ def _a_rewrite_on_a_branch(repo: Path) -> str:
 
 
 def test_the_gate_judges_the_commit_head_names_not_the_checkout(tmp_path: Path) -> None:
-    """F-126: `seals.yml` runs on `pull_request`, so a pull request ran its own copy of this gate and
-    could move what it guards. `seals-base.yml` runs main's copy, which must judge the pull
+    """F-126: `seals.yml` runs on `pull_request`, so a pull request ran its own copy of this gate
+    and could move what it guards. `seals-base.yml` runs main's copy, which must judge the pull
     request's commit as git objects, without checking it out: `--head` names that commit."""
     repo = _repo(tmp_path)
     base = _git(repo, "rev-parse", "HEAD")
@@ -228,7 +228,8 @@ def test_a_head_that_is_not_a_commit_is_refused_by_name(tmp_path: Path, head: st
 
 
 def test_an_annotated_tag_is_refused_by_its_type(tmp_path: Path) -> None:
-    """A name that peels to a commit is not one: the head must be a commit itself (F-125's lesson)."""
+    """A name that peels to a commit is not one: the head must be a commit itself (F-125's
+    lesson)."""
     repo = _repo(tmp_path)
     base = _git(repo, "rev-parse", "HEAD")
     _git(repo, "tag", "-a", "-m", "a tag", "v-tag", base)
