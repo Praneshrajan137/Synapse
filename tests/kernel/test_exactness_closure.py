@@ -49,7 +49,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Sequence
+    from collections.abc import Callable, Iterable, Mapping, Sequence
 
 ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 
@@ -479,19 +479,31 @@ def _runtime_imports(tree: ast.Module) -> list[ast.Import | ast.ImportFrom]:
     return found
 
 
-def _module_path(name: str, root: Path = ROOT) -> str | None:
+def _module_path(
+    name: str, root: Path = ROOT, installed: Mapping[str, str] | None = None
+) -> str | None:
     """The repository file a dotted module name loads, or ``None`` outside the repository. A
-    package directory wins over a module file of the same name, as in Python's path finder."""
+    package directory wins over a module file of the same name, as in Python's path finder.
+
+    ``installed`` maps a top-level package that an install of a repository folder provides
+    (``pip install -e packages/`` provides ``synapse_common``) to that folder. Python searches
+    the root first, so the folder serves the name only when the root holds nothing by it.
+    """
     if not name or any(not part.isidentifier() for part in name.split(".")):
         return None
-    base = root.joinpath(*name.split("."))
+    parts = name.split(".")
+    folder = (installed or {}).get(parts[0])
+    at_root = (root / parts[0]).exists() or (root / f"{parts[0]}.py").is_file()
+    base = (root if folder is None or at_root else root / folder).joinpath(*parts)
     for candidate in (base / "__init__.py", base.with_suffix(".py")):
         if candidate.is_file():
             return candidate.relative_to(root).as_posix()
     return None
 
 
-def _module_files(name: str, root: Path = ROOT) -> list[str]:
+def _module_files(
+    name: str, root: Path = ROOT, installed: Mapping[str, str] | None = None
+) -> list[str]:
     """Every repository file that importing ``name`` can run, outermost first.
 
     Python imports ``a.b.c`` by running ``a``, then ``a.b``, then ``a.b.c``. Each enclosing
@@ -503,7 +515,7 @@ def _module_files(name: str, root: Path = ROOT) -> list[str]:
     parts = name.split(".")
     out: list[str] = []
     for i in range(1, len(parts) + 1):
-        found = _module_path(".".join(parts[:i]), root)
+        found = _module_path(".".join(parts[:i]), root, installed)
         if found is not None:
             out.append(found)
             if not found.endswith("/__init__.py"):
@@ -625,8 +637,11 @@ def _dynamic_imports(tree: ast.Module) -> list[tuple[ast.Call, str]]:
     return out
 
 
-def imported_but_unscanned(paths: Iterable[str], root: Path = ROOT) -> list[str]:
-    """Repository modules a scanned module can import that the scan does not cover.
+def imported_but_unscanned(
+    paths: Iterable[str], root: Path = ROOT, installed: Mapping[str, str] | None = None
+) -> list[str]:
+    """Repository modules a scanned module can import that the scan does not cover
+    (``installed`` as :func:`_module_path` reads it).
 
     Import statements count wherever they are (deferred ones inside functions included, those
     under ``TYPE_CHECKING`` not), and so do calls that import by name: a literal target must be
@@ -649,7 +664,7 @@ def imported_but_unscanned(paths: Iterable[str], root: Path = ROOT) -> list[str]
                     module = f"{parent}.{module}" if module else parent
                 names = [module, *(f"{module}.{alias.name}" for alias in node.names)]
             for name in names:
-                for target in _module_files(name, root):
+                for target in _module_files(name, root, installed):
                     if target not in scanned:
                         missing.add(f"{rel} -> {target}")
         for call, function in _dynamic_imports(tree):
@@ -663,7 +678,7 @@ def imported_but_unscanned(paths: Iterable[str], root: Path = ROOT) -> list[str]
                 targets = (
                     [name.replace("\\", "/")]
                     if function == "run_path"
-                    else _module_files(name, root)
+                    else _module_files(name, root, installed)
                 )
                 for target in targets:
                     if (root / target).is_file() and target not in scanned:
