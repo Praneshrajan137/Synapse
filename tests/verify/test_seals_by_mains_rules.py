@@ -32,9 +32,12 @@ WORKFLOW = ROOT / ".github" / "workflows" / "seals-base.yml"
 SEALS = ROOT / ".github" / "workflows" / "seals.yml"
 GATE = "scripts/audit/sealed_add_only.py"
 DEVIATIONS = "docs/truth/sealed/DEVIATIONS.md"
+#: A file freeze W lists (SHA256SUMS-W), outside the sealed folder the add-only gate guards.
+FROZEN = "synapse_kernel/drive.py"
 BASH = shutil.which("bash")
 EXPRESSION = re.compile(r"\$\{\{\s*(.*?)\s*\}\}")
 WORKTREE = "${{ runner.temp }}/pr"
+RAW = "${{ runner.temp }}/raw"
 IDENTITY = {
     "GIT_AUTHOR_NAME": "test",
     "GIT_AUTHOR_EMAIL": "test@invalid",
@@ -114,7 +117,7 @@ def test_the_pull_request_is_checked_out_only_after_main_s_gate() -> None:
     steps = _steps()
     runs = _runs(steps)
     gates = [i for i, run in enumerate(runs) if GATE in run]
-    checkouts = [i for i, run in enumerate(runs) if "git worktree add" in run]
+    checkouts = [i for i, run in enumerate(runs) if "worktree add" in run]
     assert len(gates) == 1, "one gate step"
     assert len(checkouts) == 1, "one checkout of the pull request"
     assert gates[0] < checkouts[0]
@@ -163,12 +166,13 @@ def _commit_with(git_dir: Path, parent: str, files: dict[str, bytes], index: Pat
 
 @dataclass(frozen=True)
 class Origin:
-    """GitHub's side: main, with this checkout's gate, and two pull requests."""
+    """GitHub's side: main, with this checkout's gate, and three pull requests."""
 
     path: Path
     main: str
     neutered: str
     clean: str
+    encoded: str
 
 
 @pytest.fixture(scope="module")
@@ -197,7 +201,21 @@ def origin(tmp_path_factory: pytest.TempPathFactory) -> Origin:
     )
     _git(path, "update-ref", "refs/pull/1/head", neutered)
     _git(path, "update-ref", "refs/pull/2/head", clean)
-    return Origin(path=path, main=main, neutered=neutered, clean=clean)
+    # F-136: a frozen file stored as other bytes, with an attribute that writes them as its
+    # sealed bytes. Git stores a working-tree-encoding file as UTF-8 and writes it in that
+    # encoding, so the stored text is the sealed bytes read as UTF-16LE.
+    original = _git_bytes(path, "show", f"{main}:{FROZEN}")
+    assert original.isascii() and b"\r" not in original and len(original) % 2 == 0, (
+        "the plant needs an even-length ASCII file: each byte pair reads as one UTF-16 unit"
+    )
+    stored = original.decode("utf-16-le").encode("utf-8")
+    attributes = _git_bytes(path, "show", f"{main}:.gitattributes").rstrip(b"\n")
+    line = f"\n{FROZEN} working-tree-encoding=UTF-16LE\n".encode()
+    encoded = _commit_with(
+        path, main, {FROZEN: stored, ".gitattributes": attributes + line}, tmp / "index-encoded"
+    )
+    _git(path, "update-ref", "refs/pull/3/head", encoded)
+    return Origin(path=path, main=main, neutered=neutered, clean=clean, encoded=encoded)
 
 
 @dataclass(frozen=True)
@@ -387,3 +405,116 @@ def test_seals_yml_passes_a_pull_request_that_changes_nothing_sealed(
     for name in (MAINS_COPY, OWN_COPY):
         ran = steps.run(_seals_step(name), pr)
         assert ran.code == 0, (name, ran.output)
+
+
+# --- The checkers judge what git stores (F-136) -----------------------------------------------
+#
+# The checkers read a checkout, and git writes a checkout through the checked commit's own
+# .gitattributes. A pull request that stored a frozen file as other bytes, and gave it an encoding
+# that writes those bytes as its sealed ones, passed all four checkers on an ordinary checkout,
+# while git, and every archive of the commit, held other bytes (measured on the laptop with this
+# file, truth session 8's close). Each workflow's checkout applies no attribute and no line-ending
+# conversion, so the checkers read the bytes git stores.
+
+RAW_CHECKOUT = "Check the commit out with no attributes"
+NO_ATTRIBUTES = 'empty="$(git hash-object -t tree -w /dev/null)"'
+CHECKOUT = '-c core.autocrlf=false --attr-source="$empty" worktree add --detach'
+
+
+def _checker_steps(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [step for step in steps if "docs/truth/sealed/check_" in str(step.get("run", ""))]
+
+
+def _run_checkers(tree: Path) -> dict[str, tuple[int, str]]:
+    found: dict[str, tuple[int, str]] = {}
+    for step in _checker_steps(_steps()):
+        done = subprocess.run(
+            [sys.executable, "-I", *str(step["run"]).split()[2:]],
+            cwd=tree, capture_output=True, text=True, check=False,
+        )  # fmt: skip
+        found[str(step["name"])] = (done.returncode, done.stdout + done.stderr)
+    return found
+
+
+def test_both_workflows_check_what_git_stores() -> None:
+    seals = [dict(step) for step in _load(SEALS)["jobs"]["seals"]["steps"]]
+    for steps, tree in ((_steps(), WORKTREE), (seals, RAW)):
+        made = [step for step in steps if "worktree add" in str(step.get("run", ""))]
+        assert len(made) == 1, [step.get("name") for step in steps]
+        run = str(made[0]["run"])
+        assert NO_ATTRIBUTES in run and CHECKOUT in run, run
+        checkers = _checker_steps(steps)
+        assert len(checkers) == 4
+        assert steps.index(made[0]) < steps.index(checkers[0])
+        for step in checkers:
+            assert step.get("working-directory") == tree, step.get("name")
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash")
+def test_main_s_rules_judge_what_git_stores_not_what_a_checkout_shows(
+    origin: Origin, tmp_path: Path
+) -> None:
+    base = _checkout_main(origin, tmp_path)
+    # The negative control: an ordinary checkout writes the sealed bytes, and every checker
+    # passes it. The pull request's own attributes are all that hide the change.
+    ordinary = tmp_path / "ordinary"
+    _git(base, "-c", "core.autocrlf=false", "worktree", "add", "--detach", str(ordinary),
+         origin.encoded)  # fmt: skip
+    original = _git_bytes(base, "show", f"{origin.main}:{FROZEN}")
+    stored = _git_bytes(base, "show", f"{origin.encoded}:{FROZEN}")
+    assert stored != original
+    assert (ordinary / FROZEN).read_bytes() == original
+    assert {name: code for name, (code, _) in _run_checkers(ordinary).items()} == {
+        "The seal of PREREG-1 holds": 0,
+        "Freeze W holds": 0,
+        "Deviation 1 holds": 0,
+        "Freeze C holds": 0,
+    }
+    # The job: main's gate passes it (nothing in the sealed folder changed), and its checkout
+    # holds what git stores, which freeze W refuses by name.
+    runner = tmp_path / "runner"
+    runner.mkdir()
+    ran = _run_job(base, runner, "3", origin.encoded)
+    last = ran[-1]
+    assert "check_freeze_w" in last.run, [(r.run, r.code) for r in ran]
+    assert last.code == 1 and FROZEN in last.output, last.output
+    assert (runner / "pr" / FROZEN).read_bytes() == stored
+
+
+def _clone_at(origin: Origin, tmp: Path, head: str) -> Path:
+    """A clone whose HEAD is ``head`` and that writes no file: the step makes its own checkout."""
+    clone = tmp / "clone"
+    _git(tmp, "clone", "-q", "--shared", "--no-checkout", str(origin.path), str(clone))
+    _git(clone, "update-ref", "--no-deref", "HEAD", head)
+    return clone
+
+
+def _seals_checkers(origin: Origin, tmp: Path, head: str) -> dict[str, int]:
+    """seals.yml's checkout and its four checkers, run as GitHub runs them."""
+    clone = _clone_at(origin, tmp, head)
+    runner = tmp / "runner"
+    runner.mkdir()
+    steps = Runner(runner, {"github.base_ref": "main"})
+    made = steps.run(_seals_step(RAW_CHECKOUT), clone)
+    assert made.code == 0, made.output
+    seals = [dict(step) for step in _load(SEALS)["jobs"]["seals"]["steps"]]
+    return {str(step["name"]): steps.run(step, clone).code for step in _checker_steps(seals)}
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash")
+def test_seals_yml_judges_what_git_stores_not_what_a_checkout_shows(
+    origin: Origin, tmp_path: Path
+) -> None:
+    assert _seals_checkers(origin, tmp_path, origin.encoded) == {
+        "The seal of PREREG-1 holds": 0,
+        "Freeze W holds": 1,
+        "Deviation 1 holds": 0,
+        "Freeze C holds": 1,
+    }
+
+
+@pytest.mark.skipif(BASH is None, reason="no bash")
+def test_seals_yml_passes_a_clean_commit_checked_out_with_no_attributes(
+    origin: Origin, tmp_path: Path
+) -> None:
+    assert set(_seals_checkers(origin, tmp_path, origin.clean).values()) == {0}
