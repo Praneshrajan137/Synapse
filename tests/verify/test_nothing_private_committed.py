@@ -35,6 +35,7 @@ ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 HOME: Final[re.Pattern[str]] = re.compile(
     r"(?<![A-Za-z])[A-Za-z]:[\\/]+Users[\\/]+(?![<%$])[^\\/\s'\"`<>|:*?]+"
     r"|(?<![\w.~-])/Users/(?![<%$])[^/\s'\"`<>]+/"
+    r"|(?<![\w.~-])/(?:mnt/)?[A-Za-z]/Users/(?![<%$])[^/\s'\"`<>]+/"
     r"|(?<![\w.~-])/home/(?![<%$])([^/\s'\"`<>]+)/",
     re.IGNORECASE,
 )
@@ -134,18 +135,24 @@ def test_the_owner_s_handle_appears_only_as_the_repository_s_address() -> None:
     assert not found, "\n".join(found)
 
 
+#: The planted name, joined into each planted path at run time: this file then holds no home path
+#: of its own, and the guard reads every tracked file, this one included, with no exception. A
+#: plant written whole in this file was itself a home path, and the guard refused it (measured).
+PLANTED: Final[str] = "alice"
+
+
 @pytest.mark.parametrize(
     "line",
     [
-        "into `C:\\Users\\alice\\Projects\\data\\`",
-        "names `C:/Users/alice/.gitconfig` (global)",
-        '{"path": "C:\\\\Users\\\\alice\\\\x.json"}',
-        "c:\\users\\alice\\Projects\\synapse",
-        "(C:\\Users\\Ali...fbuild\\pro",
-        "open /Users/alice/Library/x",
-        "cd /home/alice/synapse",
-        "cd /c/Users/alice/Projects/synapse",
-        "ls /mnt/c/Users/alice/Downloads",
+        "into `C:\\Users\\" + PLANTED + "\\Projects\\data\\`",
+        "names `C:/Users/" + PLANTED + "/.gitconfig` (global)",
+        '{"path": "C:\\\\Users\\\\' + PLANTED + '\\\\x.json"}',
+        "c:\\users\\" + PLANTED + "\\Projects\\synapse",
+        "(C:\\Users\\" + "Ali...fbuild\\pro",
+        "open /Users/" + PLANTED + "/Library/x",
+        "cd /home/" + PLANTED + "/synapse",
+        "cd /c/Users/" + PLANTED + "/Projects/synapse",
+        "ls /mnt/c/Users/" + PLANTED + "/Downloads",
     ],
 )
 def test_a_planted_home_path_is_refused(line: str) -> None:

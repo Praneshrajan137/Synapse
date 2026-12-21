@@ -103,7 +103,7 @@ merged since the failures began is deployed, PR #85's repair of finding 89 inclu
 | | The reorders-only lever set for E5 and the controls: the main agent's choice, the operator's to overturn. | none |
 | | The chromatic race, ADR-025's owner's call. | 106 |
 | new | ADR-058's open items O1 to O5: refusing on absent state, the `SKU001` default, the sensor's `world_inventory`, the review period for other callers, and the lead-time prior. | ADR-058 |
-| new | CD-GCP's Workload Identity provider `github-aegis15`: operator-owned, outside the repository. | 123 |
+| new | CD-GCP's Workload Identity provider `github-<account>`: operator-owned, outside the repository. | 123 |
 | new | Whether a PR-time check should read the B-prime record against the tree. | 122 |
 
 **Resolved in session 13 by the operator:** (a) by S13.2=a (a median of five legs, ADR-059);

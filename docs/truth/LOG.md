@@ -659,7 +659,7 @@ session, on the exported tree of `1c484fb`. Paths are relative to the repository
   services pulls its images from a registry that no longer exists (OA-1).
 - **V-08 The Terraform is not what was deployed, and its default would fail again.**
   `infrastructure/gcp/terraform/wif.tf:17,24` names the pool `synapse-github-pool` and the
-  provider `github`; the failing workflow asks for pool `github`, provider `github-aegis15`
+  provider `github`; the failing workflow asks for pool `github`, provider `github-<account>`
   (M-08), so the June identity provider was not made by this code. `variables.tf:120-124`
   defaults `github_repo` to the repository's name in lower case, while the repository's
   canonical name has a capital letter (`git remote get-url origin`); the attribute condition at

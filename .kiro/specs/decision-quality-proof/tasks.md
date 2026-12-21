@@ -4320,7 +4320,7 @@ data and scored against an external benchmark has no demonstrable value.
   - **A LOCAL-GENERATION ARTIFACT WAS MASKING THREE REAL FINDINGS, and this was the first
     projection of `CURRENT.md` ever taken on a Linux runner.** The committed ledger recorded
     C44's detail as `check raised FileNotFoundError: [WinError 3] ... The system cannot find the
-    path specified: 'C:\Users\Pranesh\Projects\synapse\frontend\node_modules\.pnpm\...'` — a
+    path specified: 'C:\Users\<user>\Projects\synapse\frontend\node_modules\.pnpm\...'` — a
     Windows dev-box path error standing in for a check's finding. The runner's projection reports
     what C44 actually finds: **three liveness violations** — two dead modules
     (`data_fabric/ingest/__init__.py`, `data_fabric/ingest/m5.py`) against a named baseline of
@@ -6604,7 +6604,7 @@ its own PR. The other options put to the operator for S13.1 to S13.3 were not re
     any run read back to 2026-08-17.**
     - CD-GCP run 41311346932, at `cd32c9d`, failed in all 12 build legs at "Authenticate to
       GCP via Workload Identity Federation": `invalid_target` for the provider
-      `.../workloadIdentityPools/github/providers/github-aegis15`.
+      `.../workloadIdentityPools/github/providers/github-<account>`.
     - Every cd-gcp run read, back to at least 2026-08-17, fails the same way. The workflow's
       own auto-issues are #75, #76, #78, #81, #82, #83 and #86.
     - Consequence (inferred, not probed): no run can push an image or reach the VM, so no
