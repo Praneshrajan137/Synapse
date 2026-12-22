@@ -7,12 +7,18 @@ name: SYNAPSE Decision Kernel
 #            holds only those (and the test runner), and its import closure is measured;
 #   parity - the kernel equals the legacy E5 harness to the last bit on E5's twelve seeds. The
 #            legacy side needs the full agent closure, as the uplift jobs install it.
+#   contest - the contest's program (synapse_contest/, truth session 8) computes exactly what the
+#            frozen engine computes, day by day, with numpy and simpy only, and every output the
+#            sealed texts name; its native command verifies the round first, with the beacon
+#            verifier (py_ecc).
 on:
   pull_request:
     branches: [main]
     paths:
       - "synapse_kernel/**"
       - "tests/kernel/**"
+      - "synapse_contest/**"
+      - "tests/contest/**"
       - "scripts/kernel/**"
       - "scripts/challengers/**"
       - "scripts/confirm/**"
@@ -21,11 +27,42 @@ on:
       - "digital_twin/**"
       - "uplift/**"
       - ".github/workflows/kernel.yml"
+      # What the legacy comparison and the exactness guard run beyond the trees above (F-93):
+      # the legacy agents and orchestrator, the shared package they import, the browser's
+      # Python that the guard scans, and what pytest and the installs read. The trigger gate,
+      # tests/verify/test_workflow_triggers.py, names any file a job runs that these lists miss.
+      - "agents/*/__init__.py"
+      - "agents/*/config.py"
+      - "agents/*/state_machine.py"
+      - "agents/*/a2a/**"
+      - "agents/*/inference/**"
+      - "agents/*/models/**"
+      - "agents/requirements-sprint3.txt"
+      - "orchestrator/__init__.py"
+      - "orchestrator/config.py"
+      - "orchestrator/state_machine.py"
+      - "orchestrator/audit/**"
+      - "orchestrator/consensus/**"
+      - "orchestrator/guardrails/**"
+      - "orchestrator/hitl/**"
+      - "orchestrator/llm/**"
+      - "orchestrator/meta_rl/**"
+      - "orchestrator/requirements.txt"
+      - "packages/synapse_common/**"
+      - "packages/pyproject.toml"
+      - "packages/requirements.txt"
+      - "packages/requirements-dev.txt"
+      - "synapse_web/**"
+      - "scripts/proof_map/**"
+      - "conftest.py"
+      - "pyproject.toml"
   push:
     branches: [main]
     paths:
       - "synapse_kernel/**"
       - "tests/kernel/**"
+      - "synapse_contest/**"
+      - "tests/contest/**"
       - "scripts/kernel/**"
       - "scripts/challengers/**"
       - "scripts/confirm/**"
@@ -34,6 +71,35 @@ on:
       - "digital_twin/**"
       - "uplift/**"
       - ".github/workflows/kernel.yml"
+      # What the legacy comparison and the exactness guard run beyond the trees above (F-93):
+      # the legacy agents and orchestrator, the shared package they import, the browser's
+      # Python that the guard scans, and what pytest and the installs read. The trigger gate,
+      # tests/verify/test_workflow_triggers.py, names any file a job runs that these lists miss.
+      - "agents/*/__init__.py"
+      - "agents/*/config.py"
+      - "agents/*/state_machine.py"
+      - "agents/*/a2a/**"
+      - "agents/*/inference/**"
+      - "agents/*/models/**"
+      - "agents/requirements-sprint3.txt"
+      - "orchestrator/__init__.py"
+      - "orchestrator/config.py"
+      - "orchestrator/state_machine.py"
+      - "orchestrator/audit/**"
+      - "orchestrator/consensus/**"
+      - "orchestrator/guardrails/**"
+      - "orchestrator/hitl/**"
+      - "orchestrator/llm/**"
+      - "orchestrator/meta_rl/**"
+      - "orchestrator/requirements.txt"
+      - "packages/synapse_common/**"
+      - "packages/pyproject.toml"
+      - "packages/requirements.txt"
+      - "packages/requirements-dev.txt"
+      - "synapse_web/**"
+      - "scripts/proof_map/**"
+      - "conftest.py"
+      - "pyproject.toml"
   workflow_dispatch:
 
 permissions:
@@ -61,9 +127,9 @@ jobs:
       - name: Kernel tests without the repository's dependencies
         run: |
           python -m pytest tests/kernel/test_closure.py tests/kernel/test_kernel_alone.py \
-            tests/kernel/test_sentinel_alone.py tests/kernel/release tests/kernel/proof \
-            tests/kernel/challengers tests/confirm -q -o addopts="--strict-markers" \
-            -p no:cacheprovider
+            tests/kernel/test_sentinel_alone.py tests/kernel/test_exactness_closure.py \
+            tests/kernel/release tests/kernel/proof tests/kernel/challengers tests/confirm -q \
+            -o addopts="--strict-markers" -p no:cacheprovider
       - name: Lint and strict typing of the kernel
         # The kernel is outside ci.yml's lint scope; it holds itself to CLAUDE.md's rules here.
         run: |
@@ -82,6 +148,38 @@ jobs:
         run: |
           python -m scripts.kernel.bench --json-out bench.json
           { echo '### Release world timing'; echo '```json'; cat bench.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  contest:
+    name: The contest program equals the frozen engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      # Pinned by full commit SHA, as web.yml pins them (CodeRabbit on #164).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install the kernel's dependencies, the beacon verifier and the test runner, nothing else
+        # The command verifies the launch round before deriving the seed (CONTEST-PROTOCOL.md
+        # section 5; truth session 8, F-80) with synapse_beacon, whose one dependency is py_ecc.
+        run: |
+          pip install "numpy==2.4.4" "simpy>=4.1,<5.0" "pytest>=8.2,<9.0" "hypothesis>=6.100,<7.0" \
+            -r synapse_beacon/requirements.txt
+      - name: The contest's days equal the frozen engine's, and it makes every output the sealed texts name
+        # PREREG-1 section 8's world, day by day (decision 9 of the session 8 gate): on the release
+        # world's 13-day scenarios, cells N, L, S1, S2 and S3, every outcome equals the frozen
+        # release.engine.run's, for the incumbent and for SYNAPSE. tests/contest/test_sealed_outputs.py
+        # holds the program to every output PREREG-1 section 8 and CONTEST-PROTOCOL.md sections 2
+        # to 5 name, the one statistic included (truth session 8, F-79).
+        run: |
+          python -m pytest tests/contest -q -o addopts="--strict-markers" -p no:cacheprovider
+      - name: Lint and strict typing of the contest program
+        run: |
+          pip install "ruff==0.14.14" "mypy==1.20.0"
+          ruff check synapse_contest/ tests/contest/
+          ruff format --check synapse_contest/ tests/contest/
+          mypy --strict --explicit-package-bases synapse_contest/
 
   parity:
     name: Kernel equals the legacy harness to the bit

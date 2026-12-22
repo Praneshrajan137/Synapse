@@ -18,6 +18,10 @@ on:
       - "tests/confirm_seeds/**"
       - "scripts/beacon/**"
       - ".github/workflows/beacon.yml"
+      # What pytest loads for every test (F-93). The trigger gate,
+      # tests/verify/test_workflow_triggers.py, names any file a job runs that these lists miss.
+      - "conftest.py"
+      - "pyproject.toml"
   push:
     branches: [main]
     paths:
@@ -26,6 +30,10 @@ on:
       - "tests/confirm_seeds/**"
       - "scripts/beacon/**"
       - ".github/workflows/beacon.yml"
+      # What pytest loads for every test (F-93). The trigger gate,
+      # tests/verify/test_workflow_triggers.py, names any file a job runs that these lists miss.
+      - "conftest.py"
+      - "pyproject.toml"
   workflow_dispatch:
 
 permissions:

@@ -28,6 +28,16 @@ on:
       - "tests/verdict/**"
       - "infrastructure/quality/verdict-pins.json"
       - ".github/workflows/verdict.yml"
+      # What the jobs run beyond the trees above (F-93). The trigger gate,
+      # tests/verify/test_workflow_triggers.py, names any file a job runs that these lists miss.
+      - "api/__init__.py"
+      - "api/access.py"
+      - "scripts/diagnostics/**"
+      - "packages/pyproject.toml"
+      - "packages/requirements.txt"
+      - "packages/requirements-dev.txt"
+      - "conftest.py"
+      - "pyproject.toml"
   push:
     branches: [main]
     paths:
@@ -43,6 +53,16 @@ on:
       - "tests/verdict/**"
       - "infrastructure/quality/verdict-pins.json"
       - ".github/workflows/verdict.yml"
+      # What the jobs run beyond the trees above (F-93). The trigger gate,
+      # tests/verify/test_workflow_triggers.py, names any file a job runs that these lists miss.
+      - "api/__init__.py"
+      - "api/access.py"
+      - "scripts/diagnostics/**"
+      - "packages/pyproject.toml"
+      - "packages/requirements.txt"
+      - "packages/requirements-dev.txt"
+      - "conftest.py"
+      - "pyproject.toml"
   workflow_dispatch:
 
 permissions:

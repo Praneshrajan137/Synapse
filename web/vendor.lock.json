@@ -1,0 +1,165 @@
+{
+  "format": 1,
+  "about": "Every third-party file the site serves, pinned by SHA-256 to the bytes its official source publishes. scripts/web/vendor.py downloads each source, verifies it, and extracts exactly these files; nothing else is served from outside this repository. Licences: web/THIRD-PARTY.md.",
+  "sources": [
+    {
+      "name": "pyodide-core",
+      "version": "314.0.8",
+      "licence": "MPL-2.0",
+      "url": "https://github.com/pyodide/pyodide/releases/download/314.0.8/pyodide-core-314.0.8.tar.bz2",
+      "kind": "tar.bz2",
+      "sha256": "ff3e5f9d9bc8e98ff30b99515535fc24d375994f47a978c61975d653e162ca37",
+      "size": 6759200,
+      "files": {
+        "vendor/pyodide/pyodide.mjs": {
+          "member": "pyodide/pyodide.mjs",
+          "sha256": "1bb8cc14f9405aaa7cd4e00c12edd0a8539de9cc026618d6ee5a9663f367dc70",
+          "size": 17758
+        },
+        "vendor/pyodide/pyodide.asm.mjs": {
+          "member": "pyodide/pyodide.asm.mjs",
+          "sha256": "22514b8be6980e28a02c8b1d6387ce8dfe666fc4edf8d547cff5dce29ff4d972",
+          "size": 1250259
+        },
+        "vendor/pyodide/pyodide.asm.wasm": {
+          "member": "pyodide/pyodide.asm.wasm",
+          "sha256": "e14d49ceca9b4a0e274ea918f3a898de2d3880b6e5573a6cfe1a2267ecc70329",
+          "size": 9597892
+        },
+        "vendor/pyodide/python_stdlib.zip": {
+          "member": "pyodide/python_stdlib.zip",
+          "sha256": "2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28",
+          "size": 2545550
+        },
+        "vendor/pyodide/pyodide-lock.json": {
+          "member": "pyodide/pyodide-lock.json",
+          "sha256": "5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010",
+          "size": 119077
+        }
+      }
+    },
+    {
+      "name": "numpy (Pyodide build)",
+      "version": "2.4.6",
+      "licence": "BSD-3-Clause",
+      "url": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "kind": "file",
+      "sha256": "a292c1f5d7d8a2208cd5e94fc467604c131cabcd2fc14fed6eefde121e7fabdf",
+      "size": 2960568,
+      "files": {
+        "vendor/wheels/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl": {
+          "member": null,
+          "sha256": "a292c1f5d7d8a2208cd5e94fc467604c131cabcd2fc14fed6eefde121e7fabdf",
+          "size": 2960568
+        }
+      }
+    },
+    {
+      "name": "@noble/hashes",
+      "version": "2.3.0",
+      "licence": "MIT",
+      "url": "https://registry.npmjs.org/@noble/hashes/-/hashes-2.3.0.tgz",
+      "kind": "tar.gz",
+      "integrity": "sha512-oN+QwyX7VSHotibwubG3kpzbwKrfnyR6OOO+3Nk/53ADL7FmgHHz4TgrbaYKvvOw09u6QTx0oiH1cNCIOuN0CQ==",
+      "size": 163816,
+      "files": {
+        "vendor/noble-hashes/legacy.js": {
+          "member": "package/legacy.js",
+          "sha256": "690553a41af2fdd1e32ff6b534ba8508e95f1861c09c2d62fe762b6b501e09be",
+          "size": 12613
+        },
+        "vendor/noble-hashes/sha2.js": {
+          "member": "package/sha2.js",
+          "sha256": "471746bba6ec4c6238ca41358d1d3b40b6ff31cf3363f0b4d550c649c1a8e83b",
+          "size": 18997
+        },
+        "vendor/noble-hashes/_md.js": {
+          "member": "package/_md.js",
+          "sha256": "60cf3010fda89e3e4d3f0e7ff1ce249e9c467f34b4fd41b6fd6101d9f69be763",
+          "size": 9175
+        },
+        "vendor/noble-hashes/_u64.js": {
+          "member": "package/_u64.js",
+          "sha256": "b09da8c07fe8187c07649494cdb7cd0bcf13df90b506a9473d19e4d5f8c2e102",
+          "size": 4794
+        },
+        "vendor/noble-hashes/utils.js": {
+          "member": "package/utils.js",
+          "sha256": "6b4397dd40cef490bb70bf59784d2b053dc331755700ae30ff28d30ec5fccb6b",
+          "size": 24246
+        },
+        "vendor/noble-hashes/hmac.js": {
+          "member": "package/hmac.js",
+          "sha256": "fec9f8f3aeda785ea2de91cc4c059d54ef98196261c026c43f48341007ae52c9",
+          "size": 3118
+        },
+        "vendor/noble-hashes/LICENSE": {
+          "member": "package/LICENSE",
+          "sha256": "4f221aee6e072336700c408c68ab3b96a3fc09f6aebe6f48f1bd99e5ef13faec",
+          "size": 1109
+        }
+      }
+    },
+    {
+      "name": "@noble/curves",
+      "version": "2.3.0",
+      "licence": "MIT",
+      "url": "https://registry.npmjs.org/@noble/curves/-/curves-2.3.0.tgz",
+      "kind": "tar.gz",
+      "integrity": "sha512-v7cY+4oWYPQszRj6ZFGzTVL7uP2TaLo1xMhWHzYC5wj0ZhOXQ5x+sBre8rF3hi8cAoi0bh1qXoovoOkdFtvqEg==",
+      "size": 411586,
+      "files": {
+        "vendor/noble-curves/bls12-381.js": {
+          "member": "package/bls12-381.js",
+          "sha256": "eab0e80c31087656d0a0c2024906418e59ab6e2f02c9e5395406602c25351276",
+          "size": 35614
+        },
+        "vendor/noble-curves/utils.js": {
+          "member": "package/utils.js",
+          "sha256": "be9ff86aef76419376e4d66cf01a134f3117f1f8dd62d81f1b79100145503367",
+          "size": 23221
+        },
+        "vendor/noble-curves/abstract/bls.js": {
+          "member": "package/abstract/bls.js",
+          "sha256": "47dae10802c9e0d2786a4fbf0916edae4d7840c2231d4ee429b6e682aeba4b78",
+          "size": 26478
+        },
+        "vendor/noble-curves/abstract/curve.js": {
+          "member": "package/abstract/curve.js",
+          "sha256": "dbaeee3b41ff47efb76b78e14170fe4dda7c7ecdc387c402f16c5118e0bac356",
+          "size": 35711
+        },
+        "vendor/noble-curves/abstract/der.js": {
+          "member": "package/abstract/der.js",
+          "sha256": "75ef2e5983f1ba6ae80a325ad62587be82487bc6fcffb44218d58c321c16133a",
+          "size": 6862
+        },
+        "vendor/noble-curves/abstract/hash-to-curve.js": {
+          "member": "package/abstract/hash-to-curve.js",
+          "sha256": "e3c97e7d0827b728b14e3311ed11d8e386d8a70d8fc77e0b9fd2a3090f19d955",
+          "size": 26273
+        },
+        "vendor/noble-curves/abstract/modular.js": {
+          "member": "package/abstract/modular.js",
+          "sha256": "9ced3aa10598277a735e54f7b61d88e929d565da884ba5385f9006ebb3b6aab2",
+          "size": 39844
+        },
+        "vendor/noble-curves/abstract/tower.js": {
+          "member": "package/abstract/tower.js",
+          "sha256": "6e9f7273af53c06f8124c33b89d0d70d7d46e95effbf46d242e580e9c5aa8137",
+          "size": 36374
+        },
+        "vendor/noble-curves/abstract/weierstrass.js": {
+          "member": "package/abstract/weierstrass.js",
+          "sha256": "7c71bee98fa616b29eccd8bf29bc55cde0fc8c66072e74d0d4006d15c5ee9d2f",
+          "size": 51991
+        },
+        "vendor/noble-curves/LICENSE": {
+          "member": "package/LICENSE",
+          "sha256": "4f221aee6e072336700c408c68ab3b96a3fc09f6aebe6f48f1bd99e5ef13faec",
+          "size": 1109
+        }
+      }
+    }
+  ]
+}

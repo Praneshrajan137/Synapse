@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Check the contest's reveal yourself</title>
+<script type="importmap">{"imports":{"@noble/curves/":"../vendor/noble-curves/","@noble/hashes/":"../vendor/noble-hashes/"},"integrity":{"../repo/scripts/beacon/confirm_core.mjs":"sha256-+NlV1JmW2WbwOrPI3BVvqcOp32UzYZB1JD/NPUmV4y4=","../vendor/noble-curves/abstract/bls.js":"sha256-R9rhCALJ4NJ4ak+/CRbtrk14QMIjHU7kKbbmgq66S3g=","../vendor/noble-curves/abstract/curve.js":"sha256-267uO0H/R++3a3jhQXD+Tdp8fs3Dh8QC8WxRGOC6w1Y=","../vendor/noble-curves/abstract/der.js":"sha256-de8uWYPxumroCjJa1iWHvoJIe8b8/7RCGNWMMhwWEzo=","../vendor/noble-curves/abstract/hash-to-curve.js":"sha256-48l+fQgntyixTjMR7RHY44bYpw2Px34Ln9KjCQ8Z2VU=","../vendor/noble-curves/abstract/modular.js":"sha256-nO06oQWYJ3pzXlT3th2I6SnVZdqIS6U4X5AG67O2qrI=","../vendor/noble-curves/abstract/tower.js":"sha256-bp9yc69TwG+BJMM7idDXDX1G6V7/v0bSQuWA6cWqgTc=","../vendor/noble-curves/abstract/weierstrass.js":"sha256-fHG+6Y+mFrKezNi/KbxVzeD8jGYHLnTQ1ABtFcXunS8=","../vendor/noble-curves/bls12-381.js":"sha256-6rDoDDEIdlbQoMICSQZBjlmrbi8CyeU5VAZgLCU1EnY=","../vendor/noble-curves/utils.js":"sha256-vp/4au92QZN25NZs8BoTTzEX8fjdYtgfG3kQAUVQM2c=","../vendor/noble-hashes/_md.js":"sha256-YM8wEP2onj5NPw5/8c4knpxGfzS0/UG2/WEB2fab52M=","../vendor/noble-hashes/_u64.js":"sha256-sJ2owH/oGHwHZJSUzbfNC88T35C1BqlHPRnk1fjC4QI=","../vendor/noble-hashes/hmac.js":"sha256-/sn4867aeF6i3pHMTAWdVO+YGWJhwCbEP0g0EAeuUsk=","../vendor/noble-hashes/legacy.js":"sha256-aQVTpBry/dHjL/a1NLqFCOlfGGHAnC1i/nYra1AeCb4=","../vendor/noble-hashes/sha2.js":"sha256-RxdGu6bsTGI4ykE1jR07QLb/Mc8zY/C01VDGScGo6Ds=","../vendor/noble-hashes/utils.js":"sha256-a0OX3UDO9JC7cL9ZeE0rBT3DMXVXAK4w/yjTDsX8y2s="}}</script>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../style.css">
+<script type="module" src="./contest.mjs"></script>
+</head>
+<body data-state="starting">
+<main>
+<p><a href="../">SYNAPSE</a></p>
+<h1>Check the contest's reveal yourself</h1>
+
+<section aria-labelledby="what-heading">
+<h2 id="what-heading">What this is</h2>
+<p>At launch, SYNAPSE and the strong ordering rule each run a simulated store for 120 days. The
+store's customers come from a public random number, drawn by the drand beacon after the contest's
+code is fixed, so nobody could choose them in advance. Each day's results are published with a
+fingerprint chained to every day before it. This page checks that chain on your computer.</p>
+<p><strong>This is a rehearsal.</strong> It uses a past beacon round and a stand-in for the
+contest's code version, both shown below. The contest itself will use its launch round and its own
+commit, announced before launch.</p>
+</section>
+
+<section aria-labelledby="steps-heading">
+<h2 id="steps-heading">What your browser checks</h2>
+<ol>
+<li>The beacon's signature on the round, with the verifier file sealed before the confirmatory run
+(its fingerprint is in the stamped <code>SHA256SUMS-BLIND</code>).</li>
+<li>The store's seed: the first 8 bytes of SHA-256("synapse/contest-1/" + signature + commit),
+shifted right by one bit. It is computed twice, in JavaScript and in the simulator, and the two
+must agree.</li>
+<li>Both stores, day by day, exactly as the authors' computer ran them, with each day's
+fingerprint: d<sub>k</sub> = SHA-256(d<sub>k-1</sub> + day k's results), starting from
+d<sub>-1</sub> = SHA-256(commit).</li>
+<li>Every fingerprint against the one the authors' computer produced. A single difference is
+evidence against the contest, and this page shows the first value that differs.</li>
+<li>After the last day, the one number the pre-registration names, against the authors'. Its
+generator's seed is computed twice too, in JavaScript and in the simulator.</li>
+</ol>
+</section>
+
+<p id="status" role="status" aria-live="polite">Loading and checking the simulator.</p>
+<p id="build-commit" hidden></p>
+
+<section id="checks" hidden aria-labelledby="checks-heading">
+<h2 id="checks-heading">The round, the commit and the seed</h2>
+<dl>
+<dt>Beacon round</dt><dd id="round"></dd>
+<dt>Its signature</dt><dd><code id="signature"></code></dd>
+<dt>Signature verified</dt><dd id="verified"></dd>
+<dt>Commit (a stand-in for this rehearsal: this repository's main on 2026-12-12)</dt><dd><code id="commit"></code></dd>
+<dt>Seed, computed in JavaScript</dt><dd><code id="seed-js"></code></dd>
+<dt>Seed, computed in the simulator</dt><dd><code id="seed-py"></code></dd>
+<dt>d<sub>-1</sub> = SHA-256(commit)</dt><dd><code id="genesis"></code></dd>
+</dl>
+</section>
+
+<section id="days" hidden aria-labelledby="days-heading">
+<h2 id="days-heading">Day by day</h2>
+<p id="verdict" role="status" aria-live="polite"></p>
+<table>
+<caption>Each day's fingerprint here and on the authors' computer</caption>
+<thead><tr><th scope="col">Day</th><th scope="col">Fingerprint here</th><th scope="col">Authors' fingerprint</th><th scope="col">Same?</th></tr></thead>
+<tbody id="day-rows"></tbody>
+</table>
+<p><button type="button" id="all-days" disabled>Run all 120 days</button></p>
+</section>
+
+<section id="statistic" hidden aria-labelledby="statistic-heading">
+<h2 id="statistic-heading">The one number reported after the last day</h2>
+<p>The pre-registration fixes a single summary, computed once the 120th day is in: on average, how
+much more SYNAPSE's store cost per day than the rule's, with a 95% interval. A negative number means
+SYNAPSE's store cost less. The interval comes from a moving-block bootstrap: 10,000 times, the 120
+days are rebuilt from runs of 7 consecutive days, picked by a generator seeded from the beacon
+round's signature, so nobody could choose them.</p>
+<p><strong>These are the rehearsal's numbers</strong>, from a past round and a stand-in commit. They
+say nothing about how the contest will turn out.</p>
+<dl>
+<dt>Average daily cost difference, SYNAPSE minus the rule</dt><dd id="stat-estimate"></dd>
+<dt>95% interval</dt><dd id="stat-interval"></dd>
+<dt>Bootstrap seed, computed in JavaScript</dt><dd><code id="stat-seed-js"></code></dd>
+<dt>Bootstrap seed, computed in the simulator</dt><dd><code id="stat-seed-py"></code></dd>
+<dt>Exactly the authors' numbers?</dt><dd id="stat-same"></dd>
+</dl>
+</section>
+
+<section aria-labelledby="limits-heading">
+<h2 id="limits-heading">What this protects, and what it does not</h2>
+<p>The beacon round is drawn after the contest's code is committed, and the commit is mixed into
+the seed. So the authors cannot pick favourable customers, and cannot change the code after seeing
+how it does: changed code gives a different run.</p>
+<p>The hourly reveal is pacing, not secrecy. Once the launch round is public, anyone, the authors
+included, can compute all 120 days at once, as this page can. Only the protocol's target form,
+which draws each day from that hour's beacon round, would keep the authors from knowing a day
+before it is revealed.</p>
+<p>It cannot stop the authors from withholding a bad result, though the launch round is announced,
+so silence would be visible. Nor does it catch a mistake in the simulator itself, which is
+published before launch for anyone to read. And it assumes the beacon is honest, as it is unless a
+threshold of the League of Entropy's operators collude.</p>
+<p>This page fetches nothing from the beacon: the round is shipped with the page. To check it
+against the beacon yourself, open
+<code>https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/34052212</code>,
+or the same path on another relay.</p>
+</section>
+</main>
+</body>
+</html>

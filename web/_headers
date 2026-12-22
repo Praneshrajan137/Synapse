@@ -1,0 +1,14 @@
+# Headers of every response (Cloudflare Pages' format; scripts/web/serve.py applies this same file in
+# the tests, so they assert what the deployed site sends). A worker's policy is its own response's,
+# not its page's (CSP3, section 4.2.2), so this rule covers web/engine/worker.mjs as well.
+# 'wasm-unsafe-eval' lets WebAssembly compile; it does not allow eval() of JavaScript. Pyodide needs
+# no 'unsafe-eval' in Chromium, Firefox or WebKit (measured, truth session 8, S8-M-12).
+# The one hash in script-src is the contest page's import map (web/contest/index.html): it maps
+# the beacon verifier's two imports to the vendored files and pins every module's SHA-256. It
+# allows that exact inline text and nothing else; tests/web/test_contest_page.py recomputes it.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-rBkIbbCTcjKhf9ADZny9BuCf8eq7lwvKCkCImML45DQ='; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Cross-Origin-Opener-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
