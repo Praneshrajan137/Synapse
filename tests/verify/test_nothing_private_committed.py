@@ -40,11 +40,12 @@ HOME: Final[re.Pattern[str]] = re.compile(
     re.IGNORECASE,
 )
 
-#: Machine accounts, not people: the home folders the deploy and CI files name.
+#: Machine accounts, not people: the home folders the deploy, CI and browser files name.
 MACHINES: Final[dict[str, str]] = {
     "runner": "GitHub's hosted runner",
     "ubuntu": "the Oracle VM's default user",
     "synapse": "the GCP VM's service user",
+    "pyodide": "Pyodide's own user, in the visitor's browser",
 }
 
 #: The confirmatory run's evidence: signed attestations that name the repository's owner. Never
