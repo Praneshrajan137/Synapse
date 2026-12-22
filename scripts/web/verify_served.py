@@ -10,10 +10,16 @@ that commit determines, its ``vendor`` mapping to be the one the commit's own lo
 worker fetches by that mapping), its ``static`` mapping to be the commit's files, and no other
 field to be present. Then it downloads every file the site serves (the page's own HTML and
 JavaScript, every repository file, every third-party file) and requires each to be byte for byte
-what git (or the commit's vendor lock) says it is. ``_headers`` is not fetched (Cloudflare Pages
-reads it as configuration and does not serve it): instead every page and the worker script
-must be answered with exactly the headers that file gives them, the content security policy
-among them. Any difference is printed and the exit status is 1.
+what git (or the commit's vendor lock) says it is. It reads each at the address a visitor loads
+it: a page at its folder (``parity/``, as every link in the pages names it; Cloudflare Pages
+redirects ``parity/index.html`` there), any other file at its path. It follows no redirect: a
+redirect, or any other error status, is named with its address (F-134). A host can still answer
+another spelling of an address (the page's file, a query, another case) with other bytes: no
+check reads every spelling, so the pages link only to the addresses read here
+(``tests/web/test_page_links.py``). ``_headers`` is not fetched (Cloudflare Pages reads it as
+configuration and does not serve it): instead every page and the worker script must be answered
+with exactly the headers that file gives them, the content security policy among them. Any
+difference is printed and the exit status is 1.
 
 What a commit's site holds is decided by that commit's own rules (its page groups, its manifest,
 what it serves), and those rules change between commits, while a deployed site lags or leads the
@@ -26,6 +32,12 @@ named in full, be a commit (not a tag that names one), and be in the history che
 fetches it by name. A commit with no verifier, or with one that reads the manifest itself, is
 refused by name. The command prints the commit it judged: an old commit's site is exact for that
 old commit, so compare it with the commit you expect (main, on GitHub or Software Heritage).
+
+It proves what the host served to this command when it ran, and nothing about what the host
+serves anyone else. A host can tell this command apart, by its User-Agent (``synapse-verify/1``),
+its address or its timing, and show it the genuine site while it shows visitors another (a
+split view, in Certificate Transparency's term). Only a copy served from your own clone is
+beyond the host's reach (truth session 8's close, census C8-c).
 
 ``--expect-refusal TEXT`` is for the planted test sites: the command then succeeds only when
 the commit's own verifier judged the site and reported a difference that starts with TEXT. An
@@ -43,6 +55,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -122,13 +135,42 @@ print(json.dumps({"judged": judged, "problems": problems}, sort_keys=True, separ
 HEADERS_FILE: Final[str] = "_headers"
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Follows no redirect, so urllib raises the 3xx answer as an HTTPError: the check reads only
+    what each address itself serves, and names any redirect (truth session 8, F-134)."""
+
+    def redirect_request(self, *args: object, **kwargs: object) -> None:
+        return None
+
+
+_OPENER: Final[urllib.request.OpenerDirector] = urllib.request.build_opener(_NoRedirect)
+
+
 def get(url: str) -> tuple[bytes, dict[str, str]]:
-    """A URL's bytes and its response headers, each name in lower case."""
+    """A URL's bytes and its response headers, each name in lower case. A redirect is never
+    followed: it raises, as any other error status does (F-134)."""
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=60) as response:  # noqa: S310 (an https site)
+    with _OPENER.open(request, timeout=60) as response:
         names = {name.lower() for name in response.headers}
         headers = {name: ", ".join(response.headers.get_all(name) or []) for name in names}
         return bytes(response.read()), headers
+
+
+def unanswered(address: str, error: urllib.error.HTTPError) -> str:
+    """What an address answered instead of its file: the status, and a redirect's target."""
+    location = error.headers.get("Location") if error.headers is not None else None
+    return f"{address} answered HTTP {error.code}" + (
+        f", a redirect to {location}" if location else ""
+    )
+
+
+def visited(served_path: str) -> str:
+    """The address a visitor loads a served file at: a page at its folder, as every link in the
+    pages names it and as Cloudflare Pages serves it (`/d/index.html` redirects to `/d/`), and
+    any other file at its path (F-134)."""
+    if served_path == "index.html" or served_path.endswith("/index.html"):
+        return served_path.removesuffix("index.html")
+    return served_path
 
 
 def _governed(served_path: str) -> bool:
@@ -146,12 +188,22 @@ def verify(
     ``get`` and ``lock`` are for tests; the lock is otherwise the served commit's own.
     """
 
-    def fetch(url: str) -> bytes:
-        return get(url)[0]
-
     base = base if base.endswith("/") else base + "/"
     problems: list[str] = []
-    served: dict[str, Any] = json.loads(fetch(urljoin(base, "manifest.json")))
+
+    def answer(address: str) -> tuple[bytes, dict[str, str]] | None:
+        """What ``address`` serves; ``None``, with the problem named, when it serves no file."""
+        try:
+            return get(urljoin(base, address))
+        except urllib.error.HTTPError as error:
+            problems.append(unanswered(address, error))
+            error.close()
+            return None
+
+    manifest = answer("manifest.json")
+    if manifest is None:
+        return problems
+    served: dict[str, Any] = json.loads(manifest[0])
     commit = str(served.get("commit", ""))
     try:
         assemble._git("cat-file", "-e", f"{commit}^{{commit}}")
@@ -175,8 +227,8 @@ def verify(
     if served.get("vendor") != assemble.lock_vendor_mapping(lock):
         problems.append(f"manifest field 'vendor' is not what the lock at {commit} pins")
     for path, entry in sorted(expected["files"].items()):
-        data = fetch(urljoin(base, f"repo/{path}"))
-        if assemble.blob_id(data) != entry["blob"]:
+        answered = answer(f"repo/{path}")
+        if answered is not None and assemble.blob_id(answered[0]) != entry["blob"]:
             problems.append(f"repo/{path} is not the file at {commit}")
     static_paths = [
         p
@@ -200,17 +252,22 @@ def verify(
     for served_path, source in sorted(sources.items()):
         if served_path == HEADERS_FILE:
             continue
-        data, headers = get(urljoin(base, served_path))
+        address = visited(served_path)
+        shown = address or "./"
+        answered = answer(address)
+        if answered is None:
+            continue
+        data, headers = answered
         if data != blobs[source]:
-            problems.append(f"{served_path} is not {source} at {commit}")
+            problems.append(f"{shown} is not {source} at {commit}")
         if _governed(served_path):
-            for name, value in serve.headers_for(rules, "/" + served_path):
+            for name, value in serve.headers_for(rules, "/" + address):
                 if headers.get(name.lower()) != value:
-                    problems.append(f"{served_path} is not served with the {name} _headers gives")
+                    problems.append(f"{shown} is not served with the {name} _headers gives")
     for source in lock["sources"]:
         for served_path, spec in sorted(source["files"].items()):
-            data = fetch(urljoin(base, served_path))
-            if hashlib.sha256(data).hexdigest() != spec["sha256"]:
+            answered = answer(served_path)
+            if answered is not None and hashlib.sha256(answered[0]).hexdigest() != spec["sha256"]:
                 problems.append(f"{served_path} is not the pinned {source['name']} file")
     return problems
 
@@ -222,7 +279,11 @@ def check(base: str, lock: Mapping[str, Any] | None = None) -> tuple[str, list[s
     ``lock`` is for tests, as in :func:`verify`.
     """
     base = base if base.endswith("/") else base + "/"
-    read = get(urljoin(base, "manifest.json"))[0]
+    try:
+        read = get(urljoin(base, "manifest.json"))[0]
+    except urllib.error.HTTPError as error:
+        error.close()
+        return "", [unanswered("manifest.json", error)]
     try:
         served = json.loads(read)
     except ValueError:
