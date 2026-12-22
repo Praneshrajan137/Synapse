@@ -27,6 +27,35 @@ on:
       - "digital_twin/**"
       - "uplift/**"
       - ".github/workflows/kernel.yml"
+      # What the legacy comparison and the exactness guard run beyond the trees above (F-93):
+      # the legacy agents and orchestrator, the shared package they import, the browser's
+      # Python that the guard scans, and what pytest and the installs read. The trigger gate,
+      # tests/verify/test_workflow_triggers.py, names any file a job runs that these lists miss.
+      - "agents/*/__init__.py"
+      - "agents/*/config.py"
+      - "agents/*/state_machine.py"
+      - "agents/*/a2a/**"
+      - "agents/*/inference/**"
+      - "agents/*/models/**"
+      - "agents/requirements-sprint3.txt"
+      - "orchestrator/__init__.py"
+      - "orchestrator/config.py"
+      - "orchestrator/state_machine.py"
+      - "orchestrator/audit/**"
+      - "orchestrator/consensus/**"
+      - "orchestrator/guardrails/**"
+      - "orchestrator/hitl/**"
+      - "orchestrator/llm/**"
+      - "orchestrator/meta_rl/**"
+      - "orchestrator/requirements.txt"
+      - "packages/synapse_common/**"
+      - "packages/pyproject.toml"
+      - "packages/requirements.txt"
+      - "packages/requirements-dev.txt"
+      - "synapse_web/**"
+      - "scripts/proof_map/**"
+      - "conftest.py"
+      - "pyproject.toml"
   push:
     branches: [main]
     paths:
@@ -42,6 +71,35 @@ on:
       - "digital_twin/**"
       - "uplift/**"
       - ".github/workflows/kernel.yml"
+      # What the legacy comparison and the exactness guard run beyond the trees above (F-93):
+      # the legacy agents and orchestrator, the shared package they import, the browser's
+      # Python that the guard scans, and what pytest and the installs read. The trigger gate,
+      # tests/verify/test_workflow_triggers.py, names any file a job runs that these lists miss.
+      - "agents/*/__init__.py"
+      - "agents/*/config.py"
+      - "agents/*/state_machine.py"
+      - "agents/*/a2a/**"
+      - "agents/*/inference/**"
+      - "agents/*/models/**"
+      - "agents/requirements-sprint3.txt"
+      - "orchestrator/__init__.py"
+      - "orchestrator/config.py"
+      - "orchestrator/state_machine.py"
+      - "orchestrator/audit/**"
+      - "orchestrator/consensus/**"
+      - "orchestrator/guardrails/**"
+      - "orchestrator/hitl/**"
+      - "orchestrator/llm/**"
+      - "orchestrator/meta_rl/**"
+      - "orchestrator/requirements.txt"
+      - "packages/synapse_common/**"
+      - "packages/pyproject.toml"
+      - "packages/requirements.txt"
+      - "packages/requirements-dev.txt"
+      - "synapse_web/**"
+      - "scripts/proof_map/**"
+      - "conftest.py"
+      - "pyproject.toml"
   workflow_dispatch:
 
 permissions:

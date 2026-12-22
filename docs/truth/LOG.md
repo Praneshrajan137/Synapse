@@ -98,12 +98,12 @@ Baseline for every measurement unless another is named: the working tree on bran
 
 ## How to resume
 
-**From 2026-12-01 the running record is [`log/session-07.md`](log/session-07.md): resume from its
-"How to resume".** Session 6's record, [`log/session-06.md`](log/session-06.md), ran from 2026-11-24
-to 2026-12-01; session 5's, [`log/session-05.md`](log/session-05.md), from 2026-11-19 to 2026-11-24;
-session 3's, [`log/session-03.md`](log/session-03.md), from 2026-11-18 to 2026-11-19 (there is no
-session 4: its row was folded into session 3). The steps below were session 2's and are kept as its
-record.
+**From 2026-12-12 the running record is [`log/session-08.md`](log/session-08.md): resume from its
+"How to resume".** Session 7's record, [`log/session-07.md`](log/session-07.md), ran from 2026-12-01
+to 2026-12-11; session 6's, [`log/session-06.md`](log/session-06.md), from 2026-11-24 to 2026-12-01;
+session 5's, [`log/session-05.md`](log/session-05.md), from 2026-11-19 to 2026-11-24; session 3's,
+[`log/session-03.md`](log/session-03.md), from 2026-11-18 to 2026-11-19 (there is no session 4: its
+row was folded into session 3). The steps below were session 2's and are kept as its record.
 
 1. Read `OPENING.md`, then this file from "Measurements".
 2. Re-run M-14 and compare the two digests, to confirm nothing moved while the session was away.
@@ -659,7 +659,7 @@ session, on the exported tree of `1c484fb`. Paths are relative to the repository
   services pulls its images from a registry that no longer exists (OA-1).
 - **V-08 The Terraform is not what was deployed, and its default would fail again.**
   `infrastructure/gcp/terraform/wif.tf:17,24` names the pool `synapse-github-pool` and the
-  provider `github`; the failing workflow asks for pool `github`, provider `github-aegis15`
+  provider `github`; the failing workflow asks for pool `github`, provider `github-<account>`
   (M-08), so the June identity provider was not made by this code. `variables.tf:120-124`
   defaults `github_repo` to the repository's name in lower case, while the repository's
   canonical name has a capital letter (`git remote get-url origin`); the attribute condition at

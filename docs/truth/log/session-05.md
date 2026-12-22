@@ -400,7 +400,7 @@ bench), the panel summoned, scorecard filled, session 6's prompt saved locally (
 
 | # | Action |
 |---|---|
-| O1 | Download FreshRetailNet-50K revision `c374e859`, two parquet files, 114.9 MB, from huggingface.co (CC BY 4.0, not gated) into `C:\Users\Pranesh\Projects\synapse-data\freshretailnet-50k\` (outside the repository) |
+| O1 | Download FreshRetailNet-50K revision `c374e859`, two parquet files, 114.9 MB, from huggingface.co (CC BY 4.0, not gated) into the session's data folder `synapse-data/freshretailnet-50k/` (outside the repository) |
 | O2 | `pre-commit` (MIT) from PyPI into a scratch environment, plus what its local hooks install (pyyaml, jsonschema); no remote hook repositories unless kept |
 | O3 | `pyodide` from npm, with its numpy, into a scratch folder, to measure the world under WebAssembly |
 | O4 | `opentimestamps` 0.4.5 (LGPL-3, scratch only, not a dependency) from PyPI; stamp freeze W's sums file (nonce-blinded digest to the four public calendars) and later upgrade |
@@ -462,7 +462,7 @@ every finding of the attack repaired before the push (the attack).
   `refs/codex/`).
 - **S5-M-10 FreshRetailNet-50K downloaded (O1; measured).** `curl` from
   `huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-50K/resolve/c374e85975c82816c495acfa904cc55ab14a47d3/data/`
-  into `C:\Users\Pranesh\Projects\synapse-data\freshretailnet-50k\rev-c374e859\data\` (outside the
+  into the session's data folder `synapse-data/freshretailnet-50k/rev-c374e859/data/` (outside the
   repository): `eval.parquet` 8,440,124 B, sha256
   `1b118840664280c6b88bffc84c80ee1f54c05d911e354b7599e5da10995e960e`; `train.parquet` 106,436,287 B,
   sha256 `6706832db892bbae4969c19d87e07975d2543d2ba7d7d4756360654785de5a3d`: both equal the

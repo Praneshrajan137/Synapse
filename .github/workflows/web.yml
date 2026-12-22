@@ -50,6 +50,11 @@ on:
       - "tests/beacon/fixtures/quicknet-round-34052212.json"
       - "tests/kernel/release/test_deviation_1.py"
       - "tests/kernel/release/test_deviation_1_freeze.py"
+      # The guard a web run line names, and what pytest loads (F-93). The trigger gate,
+      # tests/verify/test_workflow_triggers.py, names any file a job runs that these lists miss.
+      - "tests/kernel/test_exactness_closure.py"
+      - "conftest.py"
+      - "pyproject.toml"
   push:
     branches: [main]
     paths:
@@ -85,6 +90,11 @@ on:
       - "tests/beacon/fixtures/quicknet-round-34052212.json"
       - "tests/kernel/release/test_deviation_1.py"
       - "tests/kernel/release/test_deviation_1_freeze.py"
+      # The guard a web run line names, and what pytest loads (F-93). The trigger gate,
+      # tests/verify/test_workflow_triggers.py, names any file a job runs that these lists miss.
+      - "tests/kernel/test_exactness_closure.py"
+      - "conftest.py"
+      - "pyproject.toml"
   workflow_dispatch:
 
 permissions:

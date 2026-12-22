@@ -48,10 +48,10 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 
 | Trigger | Job | State | Reason |
 |---|---|---|---|
-| push:main | .github/workflows/beacon.yml::verify | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +1 more) |
-| push:main | .github/workflows/beacon.yml::seeds | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +1 more) |
-| push:main | .github/workflows/beacon.yml::noble | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +1 more) |
-| push:main | .github/workflows/beacon.yml::go-reference | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +1 more) |
+| push:main | .github/workflows/beacon.yml::verify | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +3 more) |
+| push:main | .github/workflows/beacon.yml::seeds | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +3 more) |
+| push:main | .github/workflows/beacon.yml::noble | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +3 more) |
+| push:main | .github/workflows/beacon.yml::go-reference | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +3 more) |
 | push:main | .github/workflows/cd-gcp.yml::build-push-sign | CONDITIONAL | path-filtered (paths-ignore: **.md, docs/**, plans/**, notebooks/**) |
 | push:main | .github/workflows/cd-gcp.yml::deploy-to-vm | NOT EXECUTED | if: false in push:main |
 | push:main | .github/workflows/cd-gcp.yml::alert-on-failure | NOT EXECUTED | needs 'deploy-to-vm', which is NOT EXECUTED (if: false in push:main) |
@@ -99,19 +99,19 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/integration.yml::integration-e2e | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/integration.yml::audit-chain-tamper | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/integration.yml::real-stack-run | NOT EXECUTED | workflow on: has no push trigger |
-| push:main | .github/workflows/kernel.yml::light | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +8 more) |
-| push:main | .github/workflows/kernel.yml::contest | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +8 more) |
-| push:main | .github/workflows/kernel.yml::parity | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +8 more) |
+| push:main | .github/workflows/kernel.yml::light | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +33 more) |
+| push:main | .github/workflows/kernel.yml::contest | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +33 more) |
+| push:main | .github/workflows/kernel.yml::parity | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +33 more) |
 | push:main | .github/workflows/live-truth.yml::watchdog | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/mutation.yml::mutation | NOT EXECUTED | if: false in push:main |
 | push:main | .github/workflows/mutation.yml::mutation-fast-plan | CONDITIONAL | path-filtered (paths: agents/*/training/rewards.py, orchestrator/guardrails/rules.py, orchestrator/audit/logger.py, packages/synapse_common/audit_chain.py, +1 more) |
 | push:main | .github/workflows/mutation.yml::mutation-fast-target | CONDITIONAL | path-filtered (paths: agents/*/training/rewards.py, orchestrator/guardrails/rules.py, orchestrator/audit/logger.py, packages/synapse_common/audit_chain.py, +1 more); needs 'mutation-fast-plan', which is conditional |
 | push:main | .github/workflows/mutation.yml::mutation-fast | CONDITIONAL | path-filtered (paths: agents/*/training/rewards.py, orchestrator/guardrails/rules.py, orchestrator/audit/logger.py, packages/synapse_common/audit_chain.py, +1 more); needs 'mutation-fast-plan', which is conditional; needs 'mutation-fast-target', which is conditional |
-| push:main | .github/workflows/policy.yml::twin-oracle | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more) |
-| push:main | .github/workflows/policy.yml::dpdpa | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more) |
-| push:main | .github/workflows/policy.yml::audit-immutability | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more) |
-| push:main | .github/workflows/policy.yml::license-policy | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more) |
-| push:main | .github/workflows/policy.yml::policy-summary | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more); needs 'twin-oracle', which is conditional; needs 'dpdpa', which is conditional; needs 'audit-immutability', which is conditional; needs 'license-policy', which is conditional |
+| push:main | .github/workflows/policy.yml::twin-oracle | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +14 more) |
+| push:main | .github/workflows/policy.yml::dpdpa | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +14 more) |
+| push:main | .github/workflows/policy.yml::audit-immutability | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +14 more) |
+| push:main | .github/workflows/policy.yml::license-policy | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +14 more) |
+| push:main | .github/workflows/policy.yml::policy-summary | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +14 more); needs 'twin-oracle', which is conditional; needs 'dpdpa', which is conditional; needs 'audit-immutability', which is conditional; needs 'license-policy', which is conditional |
 | push:main | .github/workflows/proof.yml::workflow | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +8 more) |
 | push:main | .github/workflows/proof.yml::run-checker | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +8 more) |
 | push:main | .github/workflows/proof.yml::proof-map | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +8 more) |
@@ -133,14 +133,14 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | push:main | .github/workflows/uplift.yml::uplift-controls-negative | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/uplift.yml::uplift-controls-positive | NOT EXECUTED | workflow on: has no push trigger |
 | push:main | .github/workflows/uplift.yml::uplift-controls | NOT EXECUTED | workflow on: has no push trigger |
-| push:main | .github/workflows/verdict.yml::verdict | CONDITIONAL | path-filtered (paths: agents/**, orchestrator/**, uplift/**, digital_twin/**, +8 more) |
-| push:main | .github/workflows/web.yml::native | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +22 more) |
-| push:main | .github/workflows/web.yml::browsers | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +22 more) |
-| push:main | .github/workflows/web.yml::probe | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +22 more) |
-| pull_request | .github/workflows/beacon.yml::verify | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +1 more) |
-| pull_request | .github/workflows/beacon.yml::seeds | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +1 more) |
-| pull_request | .github/workflows/beacon.yml::noble | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +1 more) |
-| pull_request | .github/workflows/beacon.yml::go-reference | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +1 more) |
+| push:main | .github/workflows/verdict.yml::verdict | CONDITIONAL | path-filtered (paths: agents/**, orchestrator/**, uplift/**, digital_twin/**, +16 more) |
+| push:main | .github/workflows/web.yml::native | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +25 more) |
+| push:main | .github/workflows/web.yml::browsers | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +25 more) |
+| push:main | .github/workflows/web.yml::probe | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +25 more) |
+| pull_request | .github/workflows/beacon.yml::verify | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +3 more) |
+| pull_request | .github/workflows/beacon.yml::seeds | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +3 more) |
+| pull_request | .github/workflows/beacon.yml::noble | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +3 more) |
+| pull_request | .github/workflows/beacon.yml::go-reference | CONDITIONAL | path-filtered (paths: synapse_beacon/**, tests/beacon/**, tests/confirm_seeds/**, scripts/beacon/**, +3 more) |
 | pull_request | .github/workflows/cd-gcp.yml::build-push-sign | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/cd-gcp.yml::deploy-to-vm | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/cd-gcp.yml::alert-on-failure | NOT EXECUTED | workflow on: has no pull_request trigger |
@@ -188,19 +188,19 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/integration.yml::integration-e2e | EXECUTES | - |
 | pull_request | .github/workflows/integration.yml::audit-chain-tamper | EXECUTES | - |
 | pull_request | .github/workflows/integration.yml::real-stack-run | NOT EXECUTED | if: false in pull_request |
-| pull_request | .github/workflows/kernel.yml::light | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +8 more) |
-| pull_request | .github/workflows/kernel.yml::contest | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +8 more) |
-| pull_request | .github/workflows/kernel.yml::parity | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +8 more) |
+| pull_request | .github/workflows/kernel.yml::light | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +33 more) |
+| pull_request | .github/workflows/kernel.yml::contest | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +33 more) |
+| pull_request | .github/workflows/kernel.yml::parity | CONDITIONAL | path-filtered (paths: synapse_kernel/**, tests/kernel/**, synapse_contest/**, tests/contest/**, +33 more) |
 | pull_request | .github/workflows/live-truth.yml::watchdog | NOT EXECUTED | workflow on: has no pull_request trigger |
 | pull_request | .github/workflows/mutation.yml::mutation | NOT EXECUTED | if: false in pull_request |
 | pull_request | .github/workflows/mutation.yml::mutation-fast-plan | CONDITIONAL | path-filtered (paths: agents/*/training/rewards.py, orchestrator/guardrails/rules.py, orchestrator/audit/logger.py, packages/synapse_common/audit_chain.py, +1 more) |
 | pull_request | .github/workflows/mutation.yml::mutation-fast-target | CONDITIONAL | path-filtered (paths: agents/*/training/rewards.py, orchestrator/guardrails/rules.py, orchestrator/audit/logger.py, packages/synapse_common/audit_chain.py, +1 more); needs 'mutation-fast-plan', which is conditional |
 | pull_request | .github/workflows/mutation.yml::mutation-fast | CONDITIONAL | path-filtered (paths: agents/*/training/rewards.py, orchestrator/guardrails/rules.py, orchestrator/audit/logger.py, packages/synapse_common/audit_chain.py, +1 more); needs 'mutation-fast-plan', which is conditional; needs 'mutation-fast-target', which is conditional |
-| pull_request | .github/workflows/policy.yml::twin-oracle | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more) |
-| pull_request | .github/workflows/policy.yml::dpdpa | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more) |
-| pull_request | .github/workflows/policy.yml::audit-immutability | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more) |
-| pull_request | .github/workflows/policy.yml::license-policy | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more) |
-| pull_request | .github/workflows/policy.yml::policy-summary | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +3 more); needs 'twin-oracle', which is conditional; needs 'dpdpa', which is conditional; needs 'audit-immutability', which is conditional; needs 'license-policy', which is conditional |
+| pull_request | .github/workflows/policy.yml::twin-oracle | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +14 more) |
+| pull_request | .github/workflows/policy.yml::dpdpa | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +14 more) |
+| pull_request | .github/workflows/policy.yml::audit-immutability | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +14 more) |
+| pull_request | .github/workflows/policy.yml::license-policy | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +14 more) |
+| pull_request | .github/workflows/policy.yml::policy-summary | CONDITIONAL | path-filtered (paths: agents/*/training/**, agents/*/models/**, agents/*/inference/**, tests/oracle/**, +14 more); needs 'twin-oracle', which is conditional; needs 'dpdpa', which is conditional; needs 'audit-immutability', which is conditional; needs 'license-policy', which is conditional |
 | pull_request | .github/workflows/proof.yml::workflow | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +8 more) |
 | pull_request | .github/workflows/proof.yml::run-checker | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +8 more) |
 | pull_request | .github/workflows/proof.yml::proof-map | CONDITIONAL | path-filtered (paths: .github/workflows/confirm.yml, .github/workflows/proof.yml, .github/confirm/**, tests/confirm_workflow/**, +8 more) |
@@ -222,10 +222,10 @@ Why each job runs, does not run, or runs conditionally under each trigger. `need
 | pull_request | .github/workflows/uplift.yml::uplift-controls-negative | CONDITIONAL | if: undecidable from trigger (github.event.label.name) |
 | pull_request | .github/workflows/uplift.yml::uplift-controls-positive | CONDITIONAL | if: undecidable from trigger (github.event.label.name) |
 | pull_request | .github/workflows/uplift.yml::uplift-controls | CONDITIONAL | if: undecidable from trigger (github.event.label.name); needs 'uplift-controls-negative', which is conditional; needs 'uplift-controls-positive', which is conditional |
-| pull_request | .github/workflows/verdict.yml::verdict | CONDITIONAL | path-filtered (paths: agents/**, orchestrator/**, uplift/**, digital_twin/**, +8 more) |
-| pull_request | .github/workflows/web.yml::native | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +22 more) |
-| pull_request | .github/workflows/web.yml::browsers | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +22 more) |
-| pull_request | .github/workflows/web.yml::probe | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +22 more) |
+| pull_request | .github/workflows/verdict.yml::verdict | CONDITIONAL | path-filtered (paths: agents/**, orchestrator/**, uplift/**, digital_twin/**, +16 more) |
+| pull_request | .github/workflows/web.yml::native | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +25 more) |
+| pull_request | .github/workflows/web.yml::browsers | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +25 more) |
+| pull_request | .github/workflows/web.yml::probe | CONDITIONAL | path-filtered (paths: web/**, synapse_web/**, synapse_contest/**, scripts/web/**, +25 more) |
 | tag:v* | .github/workflows/beacon.yml::verify | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/beacon.yml::seeds | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
 | tag:v* | .github/workflows/beacon.yml::noble | NOT EXECUTED | on: push is branch-scoped (no tags: filter), so a tag push is excluded |
