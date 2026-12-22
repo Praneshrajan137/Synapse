@@ -9,9 +9,11 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import re
 import subprocess
 import sys
 import tarfile
+import tomllib
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -87,7 +89,9 @@ def test_the_vendor_lock_pins_every_file() -> None:
         assert source["url"].startswith("https://")
         assert "sha256" in source or str(source.get("integrity", "")).startswith("sha512-")
         for served, spec in source["files"].items():
-            assert served.startswith("vendor/") and served not in seen
+            # The page refuses any other spelling (web/engine/provenance.mjs, PLAIN_VENDOR).
+            assert re.fullmatch(r"vendor(?:/[A-Za-z0-9_-][A-Za-z0-9._-]*)+", served), served
+            assert served not in seen
             seen.add(served)
             assert len(spec["sha256"]) == 64 and int(spec["size"]) > 0
 
@@ -194,6 +198,24 @@ def test_the_page_pins_the_same_sealed_sums_as_the_build() -> None:
     )
 
 
+def test_every_page_loads_the_lock() -> None:
+    """Every page's worker takes the third-party files' paths and SRI hashes from the lock, so
+    every page loads it, as a repository file the page checks (truth session 8, F-108)."""
+    groups = assemble.page_groups(_git("rev-parse", "HEAD"))
+    assert sorted(name for name, paths in groups.items() if assemble.LOCK_PATH not in paths) == []
+
+
+def test_the_page_pins_the_same_anchors_and_lock_as_the_build() -> None:
+    """The page shows the kernel's folder and the confirmatory commit it pins, never what a served
+    manifest names, and reads the lock at the build's path (truth session 8, F-108)."""
+    provenance = (ROOT / "web" / "engine" / "provenance.mjs").read_text(encoding="utf-8")
+    assert f"const KERNEL = '{assemble.KERNEL}';" in provenance
+    assert f"const CONFIRMATORY_COMMIT = '{assemble.CONFIRMATORY_COMMIT}';" in provenance
+    assert f"const LOCK = '{assemble.LOCK_PATH}';" in provenance
+    plain = r"const PLAIN_VENDOR = /^vendor(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$/;"
+    assert plain in provenance
+
+
 def test_the_engine_loads_the_one_wheel_the_lock_pins() -> None:
     """The worker loads one NumPy wheel by name; it must be the lock's one wheel."""
     wheels = [
@@ -244,3 +266,159 @@ def test_the_repack_helper_runs_isolated(tmp_path: Path) -> None:
     with zipfile.ZipFile(target) as archive:
         assert archive.comment == repack.COMMENT
         assert archive.read("x.txt") == b"x"
+
+
+ASSEMBLER = "scripts/web/assemble.py"
+
+
+def _another_commit(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    assembler: bytes | None,
+    *,
+    in_history: bool = True,
+) -> str:
+    """A commit that differs from HEAD only in its assembler (it has none when ``assembler`` is
+    None), made in a clone that shares this clone's objects, so this clone gains nothing. That
+    clone becomes the assembler's root. The commit is in that clone's history, under a commit
+    with HEAD's own tree that becomes its HEAD; with ``in_history`` false it is a child of HEAD
+    that HEAD does not reach, as a commit merely fetched is (F-131)."""
+    head = assemble._git("rev-parse", "HEAD").decode().strip()
+    clone = tmp_path / "clone"
+    assemble._git("clone", "-q", "--shared", "--no-checkout", str(assemble.ROOT), str(clone))
+    monkeypatch.setattr(assemble, "ROOT", clone)
+    assemble._git("update-ref", "HEAD", head)
+    assemble._git("read-tree", head)
+    if assembler is None:
+        assemble._git("update-index", "--force-remove", ASSEMBLER)
+    else:
+        blob = assemble._git("hash-object", "-w", "--stdin", data=assembler).decode().strip()
+        assemble._git("update-index", "--cacheinfo", f"100644,{blob},{ASSEMBLER}")
+    tree = assemble._git("write-tree").decode().strip()
+    identity = ("-c", "user.name=synapse-test", "-c", "user.email=synapse-test")
+    made = assemble._git(*identity, "commit-tree", tree, "-p", head, "-m", "planted")
+    commit = made.decode().strip()
+    if in_history:
+        own = assemble._git("rev-parse", f"{head}^{{tree}}").decode().strip()
+        top = assemble._git(*identity, "commit-tree", own, "-p", commit, "-m", "HEAD's tree")
+        assemble._git("update-ref", "HEAD", top.decode().strip())
+    return commit
+
+
+def test_another_commit_s_site_is_built_by_that_commit_s_own_assembler(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A commit's own rules decide its site: which files each page loads, and what its manifest
+    says. So another commit's site built by this checkout's rules is not that commit's site. Main's
+    assembler built F-108's commit with the lock left out of every group, which that commit's own
+    page refuses (truth session 8, F-123, S8-M-92). Here the other commit's assembler marks its
+    manifest, so the mark shows whose rules built the site."""
+    head = assemble._git("rev-parse", "HEAD").decode().strip()
+    own = assemble._git("show", f"{head}:{ASSEMBLER}")
+    line = b'    manifest["plant"] = plant\n'
+    assert own.count(line) == 1
+    marked = own.replace(line, b'    manifest["plant"] = "built-by-its-own-commit"\n')
+    commit = _another_commit(tmp_path, monkeypatch, marked)
+    assert assemble.main(["--out", str(tmp_path / "site"), "--commit", commit]) == 0
+    manifest = json.loads((tmp_path / "site" / "manifest.json").read_bytes())
+    assert (manifest["commit"], manifest["plant"]) == (commit, "built-by-its-own-commit")
+
+
+def test_another_commit_s_assembler_failing_fails_the_command(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The other commit's assembler is what builds its site, so when it fails the command fails,
+    with its exit status, and writes nothing."""
+    commit = _another_commit(tmp_path, monkeypatch, b"raise SystemExit(3)\n")
+    assert assemble.main(["--out", str(tmp_path / "site"), "--commit", commit]) == 3
+    assert not (tmp_path / "site").exists()
+
+
+def test_a_commit_without_an_assembler_is_refused_by_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A commit with no assembler of its own has no rules to build its site by. It is refused by
+    name, and none of its code is written out (truth session 8, F-128; reported by CodeRabbit on
+    #170, where every other test kept an assembler in place)."""
+    commit = _another_commit(tmp_path, monkeypatch, None)
+    exported: list[str] = []
+    monkeypatch.setattr(assemble, "export_own_code", lambda c, _into: exported.append(c))
+    with pytest.raises(assemble.AssembleError, match=f"commit {commit} has no {ASSEMBLER}"):
+        assemble.main(["--out", str(tmp_path / "site"), "--commit", commit])
+    assert exported == []
+    assert not (tmp_path / "site").exists()
+
+
+@pytest.mark.parametrize("in_history", [True, False], ids=["in-head-s-history", "merely-fetched"])
+def test_only_a_commit_of_head_s_history_has_its_assembler_run(
+    in_history: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another commit's assembler is code, and it ran with the builder's rights for any commit this
+    clone held, one merely fetched by name included (truth session 8, F-131; reported by
+    CodeRabbit on #170). It runs only for a commit in HEAD's history, as verify_served runs a
+    commit's verifier: any other is refused by name before any of its code is written out. The
+    planted assembler leaves a mark when it runs, and the commit in HEAD's history shows that it
+    does (the positive control)."""
+    mark = tmp_path / "it-ran"
+    where = str(mark)
+    planted = f"open({where!r}, 'w').close()\n".encode()
+    commit = _another_commit(tmp_path, monkeypatch, planted, in_history=in_history)
+    real = assemble.export_own_code
+    exported: list[str] = []
+
+    def export(named: str, into: Path) -> None:
+        exported.append(named)
+        real(named, into)
+
+    monkeypatch.setattr(assemble, "export_own_code", export)
+    argv = ["--out", str(tmp_path / "site"), "--commit", commit]
+    if in_history:
+        assert assemble.main(argv) == 1
+        assert (exported, mark.exists()) == ([commit], True)
+        return
+    with pytest.raises(assemble.AssembleError, match=f"commit {commit} is not in the history"):
+        assemble.main(argv)
+    assert (exported, mark.exists()) == ([], False)
+    assert not (tmp_path / "site").exists()
+
+
+def test_a_python_without_extraction_filters_is_refused_by_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Python's tarfile gained its extraction filters in 3.11.4, while ``pyproject.toml`` allowed
+    3.11.0. Without them, writing out another commit's code, which the assembler and
+    verify_served both do, raised a TypeError. It is refused by name, before any file is written
+    (truth session 8, F-127; reported by CodeRabbit on #170)."""
+    head = assemble._git("rev-parse", "HEAD").decode().strip()
+    monkeypatch.delattr(tarfile, "data_filter")
+    into = tmp_path / "rules"
+    into.mkdir()
+    with pytest.raises(assemble.AssembleError, match=r"Python 3\.11\.4"):
+        assemble.export_own_code(head, into)
+    assert list(into.iterdir()) == []
+
+
+def test_the_declared_python_has_extraction_filters() -> None:
+    """The floor ``pyproject.toml`` declares is one whose tarfile can filter (F-127)."""
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    floor = re.fullmatch(r">=\s*(\d+)\.(\d+)(?:\.(\d+))?", project["requires-python"])
+    assert floor is not None, project["requires-python"]
+    assert tuple(int(part or 0) for part in floor.groups()) >= (3, 11, 4)
+
+
+def test_head_s_site_is_built_by_this_checkout_in_this_process(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """HEAD's site is built by this checkout's own assembler, in this process, as before: the
+    loop that edits the assembler and rebuilds the test sites runs the edited code."""
+
+    def elsewhere(*args: object) -> int:
+        raise AssertionError(f"HEAD's site was built by another interpreter: {args}")
+
+    monkeypatch.setattr(assemble, "_by_its_own_assembler", elsewhere, raising=False)
+    head = assemble._git("rev-parse", "HEAD").decode().strip()
+    assert assemble.main(["--out", str(tmp_path / "default")]) == 0
+    assert assemble.main(["--out", str(tmp_path / "named"), "--commit", head]) == 0
+    for name in ("default", "named"):
+        manifest = json.loads((tmp_path / name / "manifest.json").read_bytes())
+        assert manifest["commit"] == head

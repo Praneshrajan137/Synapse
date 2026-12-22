@@ -180,7 +180,9 @@ jobs:
           python -m scripts.web.assemble --test-sites web/_sites --vendor web/_vendor
       - name: The served site equals git, checked from outside the page
         if: matrix.browser == 'chromium'
-        # GitHub runs this step as bash -e: the plant's expected failure is captured with || (E-TP-31).
+        # Each plant is shown refused by the difference it plants, named, never by an exit
+        # status: the test-build label every plant carries gives status 1, and so does a verifier
+        # that never finished (truth session 8, F-130). GitHub runs this step as bash -e (E-TP-31).
         run: |
           python -m scripts.web.serve --sites web/_sites --port 8797 --control 8798 &
           server=$!
@@ -189,13 +191,11 @@ jobs:
             sleep 1
           done
           python -m scripts.web.verify_served http://127.0.0.1:8797/clean/
-          code=0
-          python -m scripts.web.verify_served http://127.0.0.1:8797/plant-byte/ || code=$?
-          manifest=0
-          python -m scripts.web.verify_served http://127.0.0.1:8797/plant-vendor-manifest/ || manifest=$?
+          python -m scripts.web.verify_served http://127.0.0.1:8797/plant-byte/ \
+            --expect-refusal "repo/synapse_kernel/release/objective.py is not the file at "
+          python -m scripts.web.verify_served http://127.0.0.1:8797/plant-vendor-manifest/ \
+            --expect-refusal "manifest field 'vendor' is not what the lock at "
           kill "$server"
-          test "$code" -eq 1
-          test "$manifest" -eq 1
       - name: Install Playwright and its browser
         working-directory: web
         run: |
