@@ -155,6 +155,14 @@ function broken({ worker, checked, fetched, gaps }, browserName) {
   return [...gaps, ...caught, ...[...excused].map((path) => `${path} not listed for the worker (E-TP-48)`)];
 }
 
+// The page's own fetches from vendor/ or repo/. In Chromium each of the worker's own modules is
+// excused once, as in broken(). One not listed is not reported: a page that stops before its
+// engine's check can end before its worker's imports do, and is right in either order.
+function ownFetches(fetched, browserName) {
+  const excused = new Set(browserName === 'chromium' ? WORKER_OWN_IN_CHROMIUM : []);
+  return fetched.map(({ path }) => path).filter((path) => FOREIGN.test(path) && !excused.delete(path));
+}
+
 async function checked(page, name) {
   const open = new Set();
   let frames = 0;
@@ -392,7 +400,7 @@ const REPLACED_BOOTS = [
 ];
 
 for (const [how, boot] of REPLACED_BOOTS) {
-  test(`a contest page that replaces its engine's boot by ${how} stops there, and fetches nothing (F-118)`, async ({ page }) => {
+  test(`a contest page that replaces its engine's boot by ${how} stops there, and fetches nothing (F-118)`, async ({ page, browserName }) => {
     let planted = false;
     await page.route('**/contest/contest.mjs', async (route) => {
       const response = await route.fetch();
@@ -401,27 +409,27 @@ for (const [how, boot] of REPLACED_BOOTS) {
       const body = `${code.replace('await engine.boot();', boot)}\nfunction replaceTheBoot() {\n  engine.boot = async () => {};\n}\n`;
       await route.fulfill({ response, body });
     });
+    await page.addInitScript(watchTheRecord);
     await page.goto('/clean/contest/');
-    // A page whose boot was replaced goes on to import the verifier and noble with no check: wait
-    // for that too, so the plant fails at once rather than at the timeout.
+    // A page whose boot was replaced goes on to import the verifier, from repo/, with no check: wait
+    // for that too, so the plant fails at once rather than at the timeout. Its worker never imports
+    // from repo/, so Chromium's listing of the worker's own modules does not end the wait.
     await page.waitForFunction(
       () =>
         ['refused', 'error', 'verified', 'mismatch'].includes(document.body.dataset.state) ||
-        performance.getEntriesByType('resource').some((entry) => /\/(vendor|repo)\//.test(new URL(entry.name).pathname)),
+        performance.getEntriesByType('resource').some((entry) => new URL(entry.name).pathname.includes('/repo/')),
       null,
       { timeout: WAIT },
     );
     expect(planted, 'the plant changed the module').toBe(true);
+    const { fetched, gaps } = await record(page);
+    expect(gaps, 'the record of fetches is complete').toEqual([]);
     const seen = await page.evaluate(() => ({
-      foreign: performance
-        .getEntriesByType('resource')
-        .map((entry) => new URL(entry.name).pathname)
-        .filter((path) => /\/(vendor|repo)\//.test(path)),
       checked: performance.getEntriesByName('synapse:checked', 'mark').length,
       state: document.body.dataset.state ?? '',
       error: document.body.dataset.error ?? '',
     }));
-    expect(seen.foreign, 'the page fetched nothing from vendor/ or repo/').toEqual([]);
+    expect(ownFetches(fetched, browserName), 'the page fetched nothing from vendor/ or repo/').toEqual([]);
     expect(seen.checked, 'no check ran').toBe(0);
     expect(seen.state).toBe('error');
     expect(seen.error, "the engine's own refusal of the write").toMatch(/read.?only|redefine/i);
