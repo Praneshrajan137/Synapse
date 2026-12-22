@@ -3,8 +3,10 @@
 // The page verifies round 34714612's signature with the stamped verifier, derives two seeds again in
 // JavaScript, recomputes both worlds in the worker (synapse_web/proofmap.py) and rebuilds all eight
 // files of the map. Each check is shown failing on its plant: a part one unit in the last place
-// off, a published map file changed, a changed served byte, a changed noble module, and a manifest
-// that leaves the seal or the verifier out.
+// off, a published map file changed, a changed served byte, a changed noble module, a manifest
+// that leaves the seal or the verifier out, and the page's own three checks (a signature that does
+// not verify, a recorded seed that is not the one derived here, and a map recomputed from another
+// signature; F-119), and a published signature that is not hexadecimal bytes at all (F-122).
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
@@ -104,6 +106,49 @@ test('a sealed file that does not change by design is still refused by the blind
   expect(result.error).toContain('docs/truth/proof/sentences.json');
   expect(result.error).toContain('that docs/truth/proof/SHA256SUMS-BLIND seals');
   expect(await page.locator('#checks').isHidden()).toBe(true);
+});
+
+// The page's own three checks, each shown failing on its plant (F-119, CodeRabbit on #168). The
+// first two refuse before the map is asked for, so no file of it is rendered.
+test('a signature that does not verify is refused by the stamped verifier, before the map', async ({ page }) => {
+  const result = await settle(page, 'plant-proof-signature');
+  expect(result.state).toBe('refused');
+  expect(result.error).toBe("the round's signature does not verify");
+  expect(result.verified).toBe('false');
+  await expect(page.locator('#verified')).toHaveText('No');
+  expect(await page.locator('#map').isHidden()).toBe(true);
+  expect(await page.locator('#file-rows tr').count()).toBe(0);
+});
+
+test('a published signature that is not hexadecimal bytes is refused by name, before the map', async ({ page }) => {
+  const result = await settle(page, 'plant-proof-signature-hex');
+  expect(result.state).toBe('refused');
+  expect(result.error).toBe('the published signature is not lowercase hex of even length');
+  expect(await page.locator('#map').isHidden()).toBe(true);
+  expect(await page.locator('#file-rows tr').count()).toBe(0);
+});
+
+test('a recorded seed that is not the one derived here is refused, before the map', async ({ page }) => {
+  const result = await settle(page, 'plant-proof-seed');
+  expect(result.state).toBe('refused');
+  expect(result.error).toBe('JavaScript and the run derive different seeds');
+  expect(result.verified).toBe('true');
+  expect(result.seeds).toBe('disagree');
+  await expect(page.locator('#bootstrap-js')).toHaveText('5750896185605433587');
+  await expect(page.locator('#bootstrap-run')).toHaveText('5750896185605433588');
+  expect(await page.locator('#map').isHidden()).toBe(true);
+  expect(await page.locator('#file-rows tr').count()).toBe(0);
+});
+
+test('a map recomputed from a signature other than the one verified is refused', async ({ page }) => {
+  test.setTimeout(LONG + 60 * 1000);
+  const result = await settle(page, 'plant-proof-substituted');
+  expect(result.state).toBe('refused');
+  expect(result.error).toBe('the map was recomputed from a signature other than the one verified here');
+  expect(result.verified).toBe('true');
+  expect(result.seeds).toBe('agree');
+  expect(await page.locator('#map').isHidden()).toBe(true);
+  expect(await page.locator('#file-rows tr').count()).toBe(0);
 });
 
 // The page hashes with noble's sha2.js, and imports the beacon verifier, which the blind words'

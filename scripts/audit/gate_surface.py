@@ -539,6 +539,9 @@ class TriggerMatch(BaseModel):
 
     state: SelectionState
     reason: str
+    #: The event that started the workflow in this context ("" when none did). A pull request
+    #: starts `pull_request_target` workflows too, and their `if:` sees that event's name and ref.
+    event_name: str = ""
 
 
 def _event_specs(document: dict[str, object]) -> dict[str, object]:
@@ -588,7 +591,11 @@ def workflow_trigger_state(document: dict[str, object], context: TriggerContext)
     """
     events = _event_specs(document)
     if context.event_name == "pull_request":
-        spec_raw = events.get("pull_request", "__absent__")
+        # A pull request starts `pull_request` workflows from its own merge commit, and
+        # `pull_request_target` workflows from the base branch's copy (F-126's seals-base.yml).
+        # Both run on it, and both filter by the base branch.
+        event = "pull_request" if "pull_request" in events else "pull_request_target"
+        spec_raw = events.get(event, "__absent__")
         if spec_raw == "__absent__":
             return TriggerMatch(
                 state="not-executed", reason="workflow on: has no pull_request trigger"
@@ -598,18 +605,33 @@ def workflow_trigger_state(document: dict[str, object], context: TriggerContext)
         if branches is not None and not _matches_any(context.base_ref, branches):
             return TriggerMatch(
                 state="not-executed",
-                reason=(f"pull_request branches filter does not select base '{context.base_ref}'"),
+                reason=(f"{event} branches filter does not select base '{context.base_ref}'"),
+                event_name=event,
             )
         ignored = _filter_list(spec, "branches-ignore")
         if ignored is not None and _matches_any(context.base_ref, ignored):
             return TriggerMatch(
                 state="not-executed",
-                reason=f"pull_request branches-ignore excludes base '{context.base_ref}'",
+                reason=f"{event} branches-ignore excludes base '{context.base_ref}'",
+                event_name=event,
             )
         path_reason = _path_filter_reason(spec)
         if path_reason is not None:
-            return TriggerMatch(state="conditional", reason=path_reason)
-        return TriggerMatch(state="selected", reason="on: pull_request")
+            return TriggerMatch(state="conditional", reason=path_reason, event_name=event)
+        if event == "pull_request_target":
+            # From 2026-12-02 GitHub blocks this event in public repositories unless an Actions
+            # event policy allows it (GitHub changelog, 2026-11-02). The policy is a repository
+            # setting, not in this tree, so whether the job runs is not decidable here.
+            return TriggerMatch(
+                state="conditional",
+                reason=(
+                    "on: pull_request_target runs the default branch's copy, and only where the"
+                    " repository's Actions event policy allows the event (blocked by default in"
+                    " public repositories from 2026-12-02)"
+                ),
+                event_name=event,
+            )
+        return TriggerMatch(state="selected", reason="on: pull_request", event_name=event)
 
     spec_raw = events.get("push", "__absent__")
     if spec_raw == "__absent__":
@@ -714,6 +736,17 @@ def select_jobs(
     5. otherwise ``selected``.
     """
     trigger = workflow_trigger_state(document, context)
+    if trigger.event_name == "pull_request_target":
+        # GitHub sets these for the event (its docs' table of events): the event's own name, and
+        # the base branch as `github.ref`, where `pull_request` has the merge ref. The row keeps
+        # the context's id.
+        context = context.model_copy(
+            update={
+                "event_name": "pull_request_target",
+                "ref": f"refs/heads/{context.base_ref}",
+                "ref_name": context.base_ref,
+            }
+        )
     jobs = dict(iter_jobs(document))
     names = job_names or {}
     memo: dict[str, JobSelection] = {}

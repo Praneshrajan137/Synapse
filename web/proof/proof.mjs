@@ -29,6 +29,12 @@ function fail(state, message) {
   status(state === 'refused' ? `Refused: ${message}` : `The check could not run: ${message}`);
 }
 
+// One of this page's own checks failing: a refusal, named as the engine's refusals are. Each is
+// shown on its plant (proof-signature, proof-seed, proof-substituted; F-119).
+function refusal(message) {
+  return Object.assign(new Error(message), { refusal: true });
+}
+
 function cell(text, tag = 'td') {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -179,7 +185,14 @@ try {
 }
 try {
   const { result: head } = await engine.proofmap('head', {});
-  const signature = verifier.hexToBytes(head.signature);
+  // A signature that is not hexadecimal bytes cannot be checked at all: a refusal of what was
+  // published, not a failure to run (F-122, shown on the plant proof-signature-hex).
+  let signature;
+  try {
+    signature = verifier.hexToBytes(head.signature);
+  } catch {
+    throw refusal('the published signature is not lowercase hex of even length');
+  }
   const verified = verifier.verifyRound(head.round, head.signature);
   const seedJs = replicateSeed(signature, 0).toString();
   const bootstrapJs = bootstrapSeed(signature).toString();
@@ -188,18 +201,18 @@ try {
   const seedsAgree = worlds.every((w) => w.round === head.round && w.replicate_0_seed === seedJs && w.bootstrap_seed === bootstrapJs);
   body.dataset.verified = String(verified);
   body.dataset.seeds = seedsAgree ? 'agree' : 'disagree';
-  if (!verified) throw new Error("the round's signature does not verify");
-  if (!seedsAgree) throw new Error('JavaScript and the run derive different seeds');
+  if (!verified) throw refusal("the round's signature does not verify");
+  if (!seedsAgree) throw refusal('JavaScript and the run derive different seeds');
   body.dataset.state = 'running';
   status('Recomputing both worlds from the 100 files and rebuilding the map: about a minute.');
   const { result } = await engine.proofmap('map', {});
   if (!result.refused && result.substituted.signature !== head.signature) {
-    throw new Error('the map was recomputed from a signature other than the one verified here');
+    throw refusal('the map was recomputed from a signature other than the one verified here');
   }
   const equal = renderMap(result);
   if (!result.refused) renderClaims(result);
   body.dataset.state = equal ? 'verified' : 'mismatch';
   status(equal ? 'Every check passed.' : 'A check failed: see below.');
 } catch (error) {
-  fail('error', error.message);
+  fail(error.refusal ? 'refused' : 'error', error.message);
 }

@@ -20,6 +20,14 @@ kernel's tree for a visitor to compare with GitHub or Software Heritage. This mo
 same ids in Python and, for a clean build, refuses unless they equal git's own: the two
 implementations check each other.
 
+A commit's own rules decide its site: which files each page loads, and what its manifest says. So
+a commit other than this checkout's HEAD is built by that commit's own assembler, exported from git
+and run in a fresh isolated interpreter on this clone, as checking it out and running it would
+(truth session 8, F-123: main's rules had built F-108's commit with the lock left out of every
+group, a site that commit's own page refuses). HEAD's site is built here, by this checkout.
+That assembler is code, so it runs only for a commit in the history checked out here (HEAD's):
+a commit merely fetched by name is refused before any of its code is written out (F-131).
+
 **Plants** (``--plant``, for tests only; nothing of them ships in a clean build):
 
 * ``byte``: one byte of ``synapse_kernel/release/objective.py`` served changed, the manifest not;
@@ -38,6 +46,16 @@ implementations check each other.
 * ``proof-blind``: ``docs/truth/proof/sentences.json``, which the blind words' sums seal and which
   does not change by design, one byte longer, the manifest rebuilt: the page must refuse it by
   that list, as it shows the two files that do change by design (F-86).
+* ``proof-signature``: ``synapse_web/proofmap.py`` names the round's signature with its last digit
+  changed, the manifest rebuilt: the page's verifier must refuse it before the map is asked for;
+* ``proof-seed``: world W's results record the bootstrap's seed one higher, the manifest rebuilt:
+  the signature verifies, and the page must refuse the seeds it derives as different;
+* ``proof-substituted``: ``synapse_web/proofmap.py`` reports the map recomputed from a signature
+  other than the one the page verified, the manifest rebuilt: the page must refuse the map
+  (F-119, CodeRabbit on #168: each of the page's own checks is shown failing on its plant);
+* ``proof-signature-hex``: ``synapse_web/proofmap.py`` names the round's signature one digit
+  short, so it is not hexadecimal bytes at all, the manifest rebuilt: the page must refuse it by
+  name, not stop as if the check could not run (F-122, CodeRabbit on #168).
 """
 
 from __future__ import annotations
@@ -46,11 +64,14 @@ import argparse
 import base64
 import gzip
 import hashlib
+import io
 import json
 import shutil
 import struct
 import subprocess
 import sys
+import tarfile
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -59,6 +80,23 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping
 
 ROOT: Final[Path] = Path(__file__).resolve().parents[2]
+#: The commit whose code this module is, when :func:`main` runs that commit's own assembler and sets
+#: it; None when it runs from a checkout, whose HEAD it builds in this process (F-123).
+OWN_COMMIT: str | None = None
+#: Runs a commit's own assembler, exported by :func:`export_own_code`, on this clone.
+_BY_ITS_OWN: Final[str] = """
+import sys
+from pathlib import Path
+
+rules, clone, commit = sys.argv[1:4]
+sys.path.insert(0, rules)
+from scripts.web import assemble
+
+assemble.ROOT = Path(clone)
+assemble.OWN_COMMIT = commit
+sys.argv = ["python -m scripts.web.assemble", *sys.argv[4:]]
+raise SystemExit(assemble.main())
+"""
 DRY_RUN: Final[str] = "docs/truth/confirm/rehearsals/archive/46677876666"
 #: The confirmatory run's commit (truth session 7, S7-M-37) and its kernel tree (truth session 8,
 #: S8-M-06), shown on the page as claims a visitor checks elsewhere, never as the page's own proof.
@@ -158,6 +196,10 @@ PLANTS: Final[tuple[str, ...]] = (
     "memory",
     "vendor",
     "vendor-manifest",
+    "vendor-both",
+    "lock-unloaded",
+    "anchors",
+    "groups-outside",
     "contest-reference",
     "contest-computation",
     "contest-statistic",
@@ -169,12 +211,23 @@ PLANTS: Final[tuple[str, ...]] = (
     "proof-part",
     "proof-map",
     "proof-blind",
+    "proof-signature",
+    "proof-seed",
+    "proof-substituted",
+    "proof-signature-hex",
     "stall",
 )
 #: The third-party pins; a build reads them from the commit it builds, never the working tree.
 LOCK_PATH: Final[str] = "web/vendor.lock.json"
 #: A key the ``vendor-manifest`` plant adds to the served manifest's vendor mapping.
 PLANTED_WHEEL: Final[str] = "vendor/wheels/numpy-0.0.0-planted.whl"
+#: Paths the ``groups-outside`` plant adds to every served group. Each resolves outside ``repo/``,
+#: in one of the three spellings a URL parser normalises: "..", a backslash, a percent-encoded "..".
+OUTSIDE_REPO: Final[tuple[str, ...]] = (
+    "../planted-outside-1",
+    "..\\planted-outside-2",
+    "%2e%2e/planted-outside-3",
+)
 #: The contest rehearsal's round and its native reference (truth session 8, stage E).
 CONTEST_ROUND: Final[str] = "tests/beacon/fixtures/quicknet-round-34052212.json"
 CONTEST_REFERENCE: Final[str] = "web/contest/native.json"
@@ -188,6 +241,12 @@ MAP_OUT: Final[str] = "docs/truth/proof/map"
 #: The attempt's part the ``proof-part`` plant changes, and the map file ``proof-map`` changes.
 ATTEMPT_PART: Final[str] = "docs/truth/confirm/archive/48728451916/parts/part-W-L-0of10.json.gz"
 MAP_FILE: Final[str] = f"{MAP_OUT}/MAP.md"
+#: World W's committed results, whose bootstrap seed the ``proof-seed`` plant changes.
+ATTEMPT_RESULTS_W: Final[str] = (
+    "docs/truth/confirm/archive/48728451916/results/8d6ae8ff07eee40ccbfe75eddd348ce4-W.json"
+)
+#: The proof page's mirror of the map's build, which two plants change (F-119).
+PROOFMAP: Final[str] = "synapse_web/proofmap.py"
 
 
 class AssembleError(RuntimeError):
@@ -284,7 +343,7 @@ def page_groups(rev: str) -> dict[str, list[str]]:
     ``parity`` loads every file of the kernel's tree, so that tree's id is checked by content, not
     taken on trust; the Python its worker runs (:data:`PYTHON`); every file freeze W and deviation 1
     list, which the run-time checks read; the sealed sums; and the dry run's committed parts and
-    results.
+    results. Every page loads the lock, whose pins its worker fetches the third-party files by.
     """
     sealed = read_blobs(rev, SEALED)
     parity = {
@@ -365,13 +424,17 @@ def page_groups(rev: str) -> dict[str, list[str]]:
         *attempt,
         VERIFIER,
     }
-    return {
-        "parity": sorted(parity),
-        "budget": sorted(budget),
-        "play": sorted(play),
-        "contest": sorted(contest),
-        "proof": sorted(proof),
+    groups = {
+        "parity": parity,
+        "budget": budget,
+        "play": play,
+        "contest": contest,
+        "proof": proof,
     }
+    # Every page's worker takes the third-party files' paths and SRI hashes from the lock, so every
+    # page loads it, as a repository file it checks: the served manifest's own list of them binds
+    # nothing (truth session 8, F-108).
+    return {name: sorted({*paths, LOCK_PATH}) for name, paths in groups.items()}
 
 
 def _sri(data: bytes) -> str:
@@ -381,7 +444,8 @@ def _sri(data: bytes) -> str:
 def lock_vendor_mapping(lock: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     """The manifest's ``vendor`` mapping that a lock implies: each served path with its SHA-256,
     size, SRI hash, source and version. A build writes exactly this when every file is the
-    pinned bytes, and ``verify_served`` expects exactly this."""
+    pinned bytes; ``verify_served`` expects exactly this, and so does every page, which computes
+    it from the lock it checks (``web/engine/provenance.mjs``, truth session 8, F-108)."""
     out: dict[str, dict[str, Any]] = {}
     for source in lock["sources"]:
         for served, spec in source["files"].items():
@@ -458,6 +522,13 @@ def _replace_once(data: bytes, old: bytes, new: bytes, where: str) -> bytes:
 
 
 #: Plants that change a repository file before the manifest is built (the manifest then agrees).
+def _repack(target: Path) -> None:
+    """``target`` repacked in place by scripts/web/repack.py, run isolated (``python -I``), as every
+    script that reads a downloaded archive is run here."""
+    helper = Path(__file__).with_name("repack.py")
+    subprocess.run([sys.executable, "-I", str(helper), str(target), str(target)], check=True)
+
+
 def _plant_contest_digest(data: bytes) -> bytes:
     """Day 3's digest in the contest reference, its last hex digit changed."""
     digest = json.loads(data)["days"][3]["digest"]
@@ -495,6 +566,19 @@ def _plant_proof_part(data: bytes) -> bytes:
     old = f'"synapse":{{"cell":"L","cost":{cost!r},'.encode()
     new = f'"synapse":{{"cell":"L","cost":{changed!r},'.encode()
     return gzip.compress(_replace_once(raw, old, new, ATTEMPT_PART), mtime=0)
+
+
+def _plant_proof_seed(data: bytes) -> bytes:
+    """World W's results, the bootstrap's seed as the run recorded it one higher. The signature is
+    untouched, so the page must find the seed it derives from it different from this one."""
+    seed = json.loads(data)["analysis"]["seed"]
+    if type(seed) is not int or seed <= 0:
+        raise AssembleError(
+            f"plant: the results' bootstrap seed {seed!r} is not a positive integer"
+        )
+    return _replace_once(
+        data, f'"seed":{seed}'.encode(), f'"seed":{seed + 1}'.encode(), ATTEMPT_RESULTS_W
+    )
 
 
 CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
@@ -551,6 +635,38 @@ CONSISTENT_PLANTS: Final[dict[str, tuple[str, Callable[[bytes], bytes]]]] = {
         lambda d: _replace_once(d, b"C1 holds on W:", b"C1 fails on W:", MAP_FILE),
     ),
     "proof-blind": ("docs/truth/proof/sentences.json", lambda d: d + b"\n"),
+    # The page's own three checks (F-119): the signature, the seeds, the signature the map used.
+    "proof-signature": (
+        PROOFMAP,
+        lambda d: _replace_once(
+            d,
+            b'        "signature": signatures.pop(),\n',
+            b'        "signature": (lambda s: s[:-1] + ("1" if s[-1] == "0" else "0"))(\n'
+            b"            signatures.pop()\n"
+            b"        ),\n",
+            PROOFMAP,
+        ),
+    ),
+    "proof-seed": (ATTEMPT_RESULTS_W, _plant_proof_seed),
+    "proof-substituted": (
+        PROOFMAP,
+        lambda d: _replace_once(
+            d,
+            b"    return out, substituted\n",
+            b'    return out, {**substituted, "signature": "00" * 48}\n',
+            PROOFMAP,
+        ),
+    ),
+    # A signature that is not hexadecimal bytes at all, which decoding refuses (F-122).
+    "proof-signature-hex": (
+        PROOFMAP,
+        lambda d: _replace_once(
+            d,
+            b'        "signature": signatures.pop(),\n',
+            b'        "signature": signatures.pop()[:-1],\n',
+            PROOFMAP,
+        ),
+    ),
 }
 
 
@@ -580,6 +696,10 @@ def assemble(
         "byte",
         "vendor",
         "vendor-manifest",
+        "vendor-both",
+        "lock-unloaded",
+        "anchors",
+        "groups-outside",
         "verifier",
         "noble",
         "noble-hashes",
@@ -633,20 +753,58 @@ def assemble(
                     "version": source["version"],
                 }
     if plant == "vendor-manifest":
-        # The served mapping alone changed: an unpinned wheel listed beside the pinned one. Only
-        # the check from outside the page, verify_served, can see it (truth session 8, #163).
+        # The served mapping alone changed: an unpinned wheel listed beside the pinned one. The
+        # page refuses it by the lock it checks (truth session 8, F-108), and verify_served by the
+        # lock at the commit (#163).
         if not vendor_entries:
             raise AssembleError("the vendor-manifest plant needs the vendor files")
         pinned = next(p for p in vendor_entries if p.startswith("vendor/wheels/numpy-"))
         vendor_entries[PLANTED_WHEEL] = dict(vendor_entries[pinned])
-    if plant in ("blind-unloaded", "verifier-unloaded"):
-        # The served manifest's groups without the blind words' sums, or without the beacon
-        # verifier they seal, everything else as built. The files the groups still list are the
-        # commit's, so they pass the blob, tree and commit checks: only a page that requires the
-        # seal itself can see that its verifier went uncompared (truth session 8, F-99).
-        left_out = BLIND_SUMS if plant == "blind-unloaded" else VERIFIER
+    if plant == "vendor-both":
+        # The served NumPy wheel repacked, as the vendor plant repacks it, and its entry in the
+        # served manifest changed to match the new bytes. A worker that fetched with the served
+        # entry's SRI hash would accept it under the commit's own id: only one that takes its pins
+        # from the lock it has checked can refuse it (truth session 8, F-108).
+        if not vendor_entries:
+            raise AssembleError("the vendor-both plant needs the vendor files")
+        pinned = next(p for p in vendor_entries if p.startswith("vendor/wheels/numpy-"))
+        _repack(out / pinned)
+        repacked = (out / pinned).read_bytes()
+        vendor_entries[pinned] = {
+            **vendor_entries[pinned],
+            "sha256": hashlib.sha256(repacked).hexdigest(),
+            "size": len(repacked),
+            "sri": _sri(repacked),
+        }
+    if plant in ("blind-unloaded", "verifier-unloaded", "lock-unloaded"):
+        # The served manifest's groups without the blind words' sums, without the beacon verifier
+        # they seal, or without the lock the third-party pins come from, everything else as built.
+        # The files the groups still list are the commit's, so they pass the blob, tree and commit
+        # checks: only a page that requires the file itself can see that it went unread (truth
+        # session 8, F-99 and F-108).
+        left_out = {
+            "blind-unloaded": BLIND_SUMS,
+            "verifier-unloaded": VERIFIER,
+            "lock-unloaded": LOCK_PATH,
+        }[plant]
         for name, paths in manifest["groups"].items():
             manifest["groups"][name] = [path for path in paths if path != left_out]
+    if plant == "groups-outside":
+        # The served groups list paths that resolve outside repo/, its files and ids as built. A
+        # worker that allowed its group's paths unchecked would fetch each before any check
+        # refused it: a request outside the boundary the page promises (CodeRabbit on #169).
+        for name, paths in manifest["groups"].items():
+            manifest["groups"][name] = [*paths, *OUTSIDE_REPO]
+    if plant == "anchors":
+        # The served manifest's anchors changed, its files and ids as built: another loaded folder
+        # named as the kernel's, and the build's own commit as the confirmatory one. A page that
+        # showed what the manifest names would show that folder's tree id as the kernel's (truth
+        # session 8, F-108's class).
+        manifest["anchors"] = {
+            **manifest["anchors"],
+            "kernel": "synapse_web",
+            "confirmatory_commit": commit,
+        }
     manifest["vendor"] = vendor_entries
     manifest["static"] = served_static
     manifest["plant"] = plant
@@ -667,8 +825,7 @@ def assemble(
         # The archive is read by scripts/web/repack.py in an isolated interpreter (python -I),
         # as every script that reads a downloaded archive is run here.
         (target,) = (out / "vendor" / "wheels").glob("numpy-*.whl")
-        helper = Path(__file__).with_name("repack.py")
-        subprocess.run([sys.executable, "-I", str(helper), str(target), str(target)], check=True)
+        _repack(target)
     if plant == "noble":
         # One byte of a noble module the contest page imports, its size kept: the worker fetches
         # each such module with its SRI hash and must refuse this one by name (P7).
@@ -709,7 +866,66 @@ def assemble(
     return manifest
 
 
+def export_own_code(commit: str, into: Path) -> None:
+    """Write ``commit``'s own ``scripts/web`` under ``into``, from git's objects: the code that
+    builds and judges that commit's site by its own rules (F-120, F-123).
+
+    Python's tarfile gained the extraction filters this needs in 3.11.4 (PEP 706). An older one
+    has no ``filter`` argument and would raise a TypeError, so it is refused by name instead,
+    before anything is written (F-127)."""
+    if not hasattr(tarfile, "data_filter"):
+        raise AssembleError(
+            "this Python's tarfile has no extraction filters, which came in Python 3.11.4: use"
+            " Python 3.11.4 or later to build or check another commit's site"
+        )
+    archive = _git("archive", "--format=tar", commit, "scripts/web")
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        tar.extractall(into, filter="data")
+
+
+def _commit_of(rev: str) -> str:
+    return _git("rev-parse", "--verify", "--end-of-options", f"{rev}^{{commit}}").decode().strip()
+
+
+def _by_its_own_assembler(commit: str, argv: list[str]) -> int:
+    """Build ``commit``'s site with that commit's own assembler and arguments, in a fresh isolated
+    interpreter on this clone, and return its exit status: its own command line judges them.
+
+    That assembler is code, so it runs only for a commit in the history checked out here
+    (HEAD's), which whoever builds already runs, as :mod:`scripts.web.verify_served` runs a
+    commit's verifier: a commit merely fetched, a fork's included, is refused by name before any
+    of its code is written out (truth session 8, F-131; reported by CodeRabbit on #170)."""
+    try:
+        _git("merge-base", "--is-ancestor", commit, "HEAD")
+    except AssembleError:
+        raise AssembleError(
+            f"commit {commit} is not in the history checked out here (HEAD's): its assembler"
+            " is code, and runs only from history you already run. Check out a branch that"
+            " holds it, such as main"
+        ) from None
+    try:
+        _git("cat-file", "-e", f"{commit}:scripts/web/assemble.py")
+    except AssembleError:
+        raise AssembleError(
+            f"commit {commit} has no scripts/web/assemble.py to build with"
+        ) from None
+    with tempfile.TemporaryDirectory(prefix="synapse-assemble-") as rules:
+        export_own_code(commit, Path(rules))
+        command = [*argv, "--commit", commit]
+        done = subprocess.run(
+            [sys.executable, "-I", "-c", _BY_ITS_OWN, rules, str(ROOT), commit, *command],
+            check=False,
+        )
+    return done.returncode
+
+
 def main(argv: list[str] | None = None) -> int:
+    given = sys.argv[1:] if argv is None else list(argv)
+    named = argparse.ArgumentParser(add_help=False)
+    named.add_argument("--commit", default="HEAD")
+    commit = _commit_of(named.parse_known_args(given)[0].commit)
+    if commit != (OWN_COMMIT or _commit_of("HEAD")):
+        return _by_its_own_assembler(commit, given)
     parser = argparse.ArgumentParser(prog="python -m scripts.web.assemble")
     target = parser.add_mutually_exclusive_group(required=True)
     target.add_argument("--out", type=Path, help="write one site here")
@@ -717,7 +933,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--commit", default="HEAD")
     parser.add_argument("--vendor", type=Path, default=None, help="scripts.web.vendor's --out")
     parser.add_argument("--plant", choices=PLANTS, default=None)
-    args = parser.parse_args(argv)
+    args = parser.parse_args(given)
     summary: dict[str, Any] = {}
     if args.out is not None:
         manifest = assemble(args.out, args.commit, args.vendor, args.plant)
