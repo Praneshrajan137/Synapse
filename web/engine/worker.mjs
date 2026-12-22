@@ -1,11 +1,14 @@
 // The engine: a module Web Worker that checks what it is given, then runs the frozen kernel in
 // Pyodide (truth session 8, stages A and B).
 //
-// Before Pyodide starts, every fetch the worker makes is held to the build's manifest: a repository
-// file must be listed (and is then checked by provenance.mjs), a third-party file must be listed
-// and is fetched with its SRI hash, so the browser itself refuses altered bytes; any other URL is
-// refused. Module imports are not fetches, and a worker has no import map, so the modules the
-// worker imports run unchecked here, in every engine: noble's vendor/noble-hashes/legacy.js and
+// Every fetch the worker makes is held to what it checks. Before the check it may fetch only the
+// repository files its page's group lists, and provenance.mjs checks each. After it, it may fetch
+// the third-party files the checked lock pins, each with the SRI hash the lock gives, so the
+// browser itself refuses altered bytes. The served manifest's own list of them binds nothing, so
+// the worker never fetches by it (truth session 8, F-108). Any other URL is refused.
+//
+// Module imports are not fetches, and a worker has no import map, so the modules the worker
+// imports run unchecked here, in every engine: noble's vendor/noble-hashes/legacy.js and
 // vendor/noble-hashes/sha2.js (with the helpers they import), which hash.mjs computes every check
 // with, and Pyodide's vendor/pyodide/pyodide.mjs, which loads Pyodide's JavaScript half
 // (pyodide.asm.mjs). They are the engine's own code, as this file is: each is pinned in the lock
@@ -15,8 +18,8 @@ import { Refusal, VERIFYING, verify } from './provenance.mjs';
 
 const realFetch = self.fetch.bind(self);
 // The one NumPy wheel the lock pins (web/vendor.lock.json; tests/web/test_assemble.py holds the
-// two equal). The engine loads this name only, so another wheel a served manifest lists is never
-// loaded (truth session 8, #163's review).
+// two equal). The engine loads this name only, and only once the checked lock pins it (truth
+// session 8, #163's review; F-108).
 const WHEEL = 'vendor/wheels/numpy-2.4.6-cp314-cp314-pyemscripten_2026_0_wasm32.whl';
 const allowed = new Map();
 const SITE = new URL('../', self.location.href);
@@ -39,7 +42,9 @@ function guardFetches() {
     const method = String(given).toUpperCase();
     if (method !== 'GET') return Promise.reject(new TypeError(`the engine refused a ${method} to ${url}: it only reads`));
     const rule = allowed.get(url);
-    if (!rule) return Promise.reject(new TypeError(`the engine refused ${url}: it is not in the manifest`));
+    if (!rule) {
+      return Promise.reject(new TypeError(`the engine refused ${url}: it is neither a file of this page's group nor one the checked lock pins`));
+    }
     return realFetch(url, rule.integrity ? { ...options, integrity: rule.integrity } : options);
   };
 }
@@ -49,11 +54,22 @@ async function boot(group) {
   const t0 = performance.now();
   const marks = {};
   const manifest = await (await realFetch(new URL('manifest.json', SITE))).json();
-  for (const [served, entry] of Object.entries(manifest.vendor ?? {})) {
-    allowed.set(new URL(served, SITE).href, { integrity: entry.sri });
+  const listed = manifest.groups?.[group];
+  // A served group is the host's, so only a path that resolves inside repo/ is allowed: "..", a
+  // backslash or a percent-encoded ".." would resolve outside it and be fetched before any check
+  // refused it (CodeRabbit on #169; shown on the plant groups-outside).
+  const repo = new URL('repo/', SITE).href;
+  const outside = [];
+  for (const path of Array.isArray(listed) ? listed : []) {
+    const url = typeof path === 'string' ? new URL(`repo/${path}`, SITE).href : repo;
+    if (url.startsWith(repo) && url !== repo) allowed.set(url, {});
+    else outside.push(String(path));
   }
-  for (const path of Object.keys(manifest.files)) {
-    allowed.set(new URL(`repo/${path}`, SITE).href, {});
+  if (outside.length > 0) {
+    throw new Refusal(
+      'manifest.json',
+      `its group lists paths that resolve outside repo/, so the engine fetched none of them: ${outside.join(', ')}`,
+    );
   }
   guardFetches();
   const checked = await verify(
@@ -63,12 +79,15 @@ async function boot(group) {
     (done, total) => post({ type: 'progress', text: `Checked ${done} of ${total} files against the manifest` }),
   );
   files = checked.files;
+  for (const [served, pin] of checked.vendor) {
+    allowed.set(new URL(served, SITE).href, { integrity: pin.sri });
+  }
   if (VERIFYING.has(group)) {
     // The page imports the beacon verifier's noble modules itself, and WebKit does not hold an
     // import map to its integrity (truth session 8, F-76). So the worker fetches each of them
     // first, with the lock's SRI hash, which every engine enforces on fetch: a changed one is
     // refused here, by name, before the page imports anything (P7).
-    for (const served of Object.keys(manifest.vendor ?? {}).filter((p) => p.startsWith('vendor/noble-')).sort()) {
+    for (const served of [...checked.vendor.keys()].filter((p) => p.startsWith('vendor/noble-')).sort()) {
       try {
         await (await self.fetch(new URL(served, SITE))).arrayBuffer();
       } catch (error) {
@@ -83,8 +102,8 @@ async function boot(group) {
   const { loadPyodide } = await import('../vendor/pyodide/pyodide.mjs');
   pyodide = await loadPyodide({ indexURL: new URL('vendor/pyodide/', SITE).href });
   marks.pyodide = performance.now() - t0;
-  if (!Object.hasOwn(manifest.vendor ?? {}, WHEEL)) {
-    throw new Refusal(WHEEL, 'the manifest does not list the NumPy wheel the lock pins', manifest.commit);
+  if (!checked.vendor.has(WHEEL)) {
+    throw new Refusal(WHEEL, 'the checked lock does not pin the NumPy wheel this engine loads', manifest.commit);
   }
   const wheel = WHEEL;
   const failures = [];
