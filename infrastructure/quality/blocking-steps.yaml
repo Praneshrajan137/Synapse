@@ -835,6 +835,21 @@ steps:
     match: exact
     requirement: "R11.5"
 
+  # -------------------------------------------------------------------------
+  # Truth session 8's close, F-126. The seal checks: the four sealed checkers and the
+  # add-only gate, in `seals.yml` by the pull request's own copy of the rules and by
+  # main's, and in `seals-base.yml` by main's copy on `pull_request_target`. Every step
+  # judges or prepares a judgement: a `continue-on-error` or `|| true` on any of them
+  # would let an edit to a sealed file pass, so the whole job is declared, and any step
+  # added to it later is covered. Both jobs propagate every step today.
+  - workflow: .github/workflows/seals.yml
+    job: seals
+    all_steps: true
+
+  - workflow: .github/workflows/seals-base.yml
+    job: seals-base
+    all_steps: true
+
 # ---------------------------------------------------------------------------
 # Steps declared blocking ONLY after their remediation lands.
 #

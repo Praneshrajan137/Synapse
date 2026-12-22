@@ -71,7 +71,11 @@ reviews:
       - cd.yml and publish-audit-anchor.yml, for cosign keyless signing;
       - cd-gcp.yml and live-truth.yml, for Workload Identity Federation;
       - confirm.yml, for artifact attestations.
-      No workflow uses pull_request_target.
+      One workflow uses pull_request_target: seals-base.yml (F-126), which runs main's copy of
+      the seal rules on a pull request. Its token can only read, it names no secret, and checkout
+      keeps no credential. The only code of the pull request it runs is the four sealed checkers,
+      with python -I, after main's gate has shown that no sealed file changed. Any other use of
+      pull_request_target is a finding.
       The VM starts only cosign-verified images.
       The confirmatory workflow installs only hash-locked wheels (.github/confirm/requirements.txt).
     status:
