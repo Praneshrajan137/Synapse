@@ -3548,8 +3548,8 @@ stands: no superiority was shown.
   - That spread was fitted as whatever is left after each series' weekday mean. The fit read sales and stock-outs only
     (`scripts/world/fit_release_world.py::load`, six columns). The same file also holds each day's discount, holiday
     and activity flags, and weather. The fit never read them.
-  - So the one-time test asked whether SYNAPSE could beat a tuned rule in a world where the largest thing to win was out
-    of reach by construction. Session 6 came close to saying so, and expected the null (F-43 to F-46). It took the
+  - So the one-time test asked whether SYNAPSE's agents, run as simple fixed policies, could beat a tuned rule in a
+    world where the largest thing to win was out of reach by construction. Session 6 came close to saying so, and expected the null (F-43 to F-46). It took the
     independence as a fact of demand. It is an assumption of the fit.
 - **S8-M-111. How much can be foreseen in the real data.** `docs/truth/instruments/foresight.py <train.parquet> 0.2 7`:
   9,051 series in 179 stores of FreshRetailNet-50K. It learns on days 28 to 61 and scores days 62 to 89, in-stock days
@@ -3586,7 +3586,8 @@ stands: no superiority was shown.
   | Instead: one safety factor, average daily sales only | +171.3 (3.0) | +242.9 (3.1) |
 
   The sealed margin for a material win is 14.527 in both. On average a forecast of the strength measured above clears
-  it, and SYNAPSE's own tuned rule is worth ten times that margin or more against a simpler way of ordering.
+  it. And the tuned rule, which this project built as the opponent, beats a simpler way of ordering by ten times that
+  margin or more.
 - **Where this is weak.**
   - The data is one Chinese chain over 90 days, with one split in time. The "unseen" shops belong to the same chain,
     in the same weeks.
