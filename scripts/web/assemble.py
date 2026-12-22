@@ -123,12 +123,19 @@ PYTHON: Final[dict[str, tuple[str, ...]]] = {
         "synapse_web/frozen.py",
         "synapse_web/parity.py",
     ),
-    "store": (
+    # One group per page (truth session 8, F-97): Budget and Play once shared a group, so a file
+    # only Play runs could stop Budget.
+    "budget": (
+        "synapse_web/__init__.py",
+        "synapse_web/boot.py",
+        "synapse_web/budget.py",
+        "synapse_web/frozen.py",
+    ),
+    "play": (
         "synapse_contest/__init__.py",
         "synapse_contest/engine.py",
         "synapse_web/__init__.py",
         "synapse_web/boot.py",
-        "synapse_web/budget.py",
         "synapse_web/frozen.py",
         "synapse_web/play.py",
     ),
@@ -189,6 +196,10 @@ PLANTS: Final[tuple[str, ...]] = (
     "memory",
     "vendor",
     "vendor-manifest",
+    "vendor-both",
+    "lock-unloaded",
+    "anchors",
+    "groups-outside",
     "contest-reference",
     "contest-computation",
     "contest-statistic",
@@ -204,11 +215,19 @@ PLANTS: Final[tuple[str, ...]] = (
     "proof-seed",
     "proof-substituted",
     "proof-signature-hex",
+    "stall",
 )
 #: The third-party pins; a build reads them from the commit it builds, never the working tree.
 LOCK_PATH: Final[str] = "web/vendor.lock.json"
 #: A key the ``vendor-manifest`` plant adds to the served manifest's vendor mapping.
 PLANTED_WHEEL: Final[str] = "vendor/wheels/numpy-0.0.0-planted.whl"
+#: Paths the ``groups-outside`` plant adds to every served group. Each resolves outside ``repo/``,
+#: in one of the three spellings a URL parser normalises: "..", a backslash, a percent-encoded "..".
+OUTSIDE_REPO: Final[tuple[str, ...]] = (
+    "../planted-outside-1",
+    "..\\planted-outside-2",
+    "%2e%2e/planted-outside-3",
+)
 #: The contest rehearsal's round and its native reference (truth session 8, stage E).
 CONTEST_ROUND: Final[str] = "tests/beacon/fixtures/quicknet-round-34052212.json"
 CONTEST_REFERENCE: Final[str] = "web/contest/native.json"
@@ -324,7 +343,7 @@ def page_groups(rev: str) -> dict[str, list[str]]:
     ``parity`` loads every file of the kernel's tree, so that tree's id is checked by content, not
     taken on trust; the Python its worker runs (:data:`PYTHON`); every file freeze W and deviation 1
     list, which the run-time checks read; the sealed sums; and the dry run's committed parts and
-    results.
+    results. Every page loads the lock, whose pins its worker fetches the third-party files by.
     """
     sealed = read_blobs(rev, SEALED)
     parity = {
@@ -353,7 +372,8 @@ def page_groups(rev: str) -> dict[str, list[str]]:
         "docs/truth/composition/params-W.json",
         "docs/truth/world/incumbent-report.json",
     }
-    store = {*running, *PYTHON["store"]}
+    budget = {*running, *PYTHON["budget"]}
+    play = {*running, *PYTHON["play"]}
     # The contest rehearsal: what running the store needs, the contest's own Python, the beacon
     # verifier and the blind words' sums that seal it (stamped in Bitcoin before the confirmatory
     # run), the round and the reference.
@@ -404,12 +424,17 @@ def page_groups(rev: str) -> dict[str, list[str]]:
         *attempt,
         VERIFIER,
     }
-    return {
-        "parity": sorted(parity),
-        "store": sorted(store),
-        "contest": sorted(contest),
-        "proof": sorted(proof),
+    groups = {
+        "parity": parity,
+        "budget": budget,
+        "play": play,
+        "contest": contest,
+        "proof": proof,
     }
+    # Every page's worker takes the third-party files' paths and SRI hashes from the lock, so every
+    # page loads it, as a repository file it checks: the served manifest's own list of them binds
+    # nothing (truth session 8, F-108).
+    return {name: sorted({*paths, LOCK_PATH}) for name, paths in groups.items()}
 
 
 def _sri(data: bytes) -> str:
@@ -419,7 +444,8 @@ def _sri(data: bytes) -> str:
 def lock_vendor_mapping(lock: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     """The manifest's ``vendor`` mapping that a lock implies: each served path with its SHA-256,
     size, SRI hash, source and version. A build writes exactly this when every file is the
-    pinned bytes, and ``verify_served`` expects exactly this."""
+    pinned bytes; ``verify_served`` expects exactly this, and so does every page, which computes
+    it from the lock it checks (``web/engine/provenance.mjs``, truth session 8, F-108)."""
     out: dict[str, dict[str, Any]] = {}
     for source in lock["sources"]:
         for served, spec in source["files"].items():
@@ -496,6 +522,13 @@ def _replace_once(data: bytes, old: bytes, new: bytes, where: str) -> bytes:
 
 
 #: Plants that change a repository file before the manifest is built (the manifest then agrees).
+def _repack(target: Path) -> None:
+    """``target`` repacked in place by scripts/web/repack.py, run isolated (``python -I``), as every
+    script that reads a downloaded archive is run here."""
+    helper = Path(__file__).with_name("repack.py")
+    subprocess.run([sys.executable, "-I", str(helper), str(target), str(target)], check=True)
+
+
 def _plant_contest_digest(data: bytes) -> bytes:
     """Day 3's digest in the contest reference, its last hex digit changed."""
     digest = json.loads(data)["days"][3]["digest"]
@@ -663,6 +696,10 @@ def assemble(
         "byte",
         "vendor",
         "vendor-manifest",
+        "vendor-both",
+        "lock-unloaded",
+        "anchors",
+        "groups-outside",
         "verifier",
         "noble",
         "noble-hashes",
@@ -716,20 +753,58 @@ def assemble(
                     "version": source["version"],
                 }
     if plant == "vendor-manifest":
-        # The served mapping alone changed: an unpinned wheel listed beside the pinned one. Only
-        # the check from outside the page, verify_served, can see it (truth session 8, #163).
+        # The served mapping alone changed: an unpinned wheel listed beside the pinned one. The
+        # page refuses it by the lock it checks (truth session 8, F-108), and verify_served by the
+        # lock at the commit (#163).
         if not vendor_entries:
             raise AssembleError("the vendor-manifest plant needs the vendor files")
         pinned = next(p for p in vendor_entries if p.startswith("vendor/wheels/numpy-"))
         vendor_entries[PLANTED_WHEEL] = dict(vendor_entries[pinned])
-    if plant in ("blind-unloaded", "verifier-unloaded"):
-        # The served manifest's groups without the blind words' sums, or without the beacon
-        # verifier they seal, everything else as built. The files the groups still list are the
-        # commit's, so they pass the blob, tree and commit checks: only a page that requires the
-        # seal itself can see that its verifier went uncompared (truth session 8, F-99).
-        left_out = BLIND_SUMS if plant == "blind-unloaded" else VERIFIER
+    if plant == "vendor-both":
+        # The served NumPy wheel repacked, as the vendor plant repacks it, and its entry in the
+        # served manifest changed to match the new bytes. A worker that fetched with the served
+        # entry's SRI hash would accept it under the commit's own id: only one that takes its pins
+        # from the lock it has checked can refuse it (truth session 8, F-108).
+        if not vendor_entries:
+            raise AssembleError("the vendor-both plant needs the vendor files")
+        pinned = next(p for p in vendor_entries if p.startswith("vendor/wheels/numpy-"))
+        _repack(out / pinned)
+        repacked = (out / pinned).read_bytes()
+        vendor_entries[pinned] = {
+            **vendor_entries[pinned],
+            "sha256": hashlib.sha256(repacked).hexdigest(),
+            "size": len(repacked),
+            "sri": _sri(repacked),
+        }
+    if plant in ("blind-unloaded", "verifier-unloaded", "lock-unloaded"):
+        # The served manifest's groups without the blind words' sums, without the beacon verifier
+        # they seal, or without the lock the third-party pins come from, everything else as built.
+        # The files the groups still list are the commit's, so they pass the blob, tree and commit
+        # checks: only a page that requires the file itself can see that it went unread (truth
+        # session 8, F-99 and F-108).
+        left_out = {
+            "blind-unloaded": BLIND_SUMS,
+            "verifier-unloaded": VERIFIER,
+            "lock-unloaded": LOCK_PATH,
+        }[plant]
         for name, paths in manifest["groups"].items():
             manifest["groups"][name] = [path for path in paths if path != left_out]
+    if plant == "groups-outside":
+        # The served groups list paths that resolve outside repo/, its files and ids as built. A
+        # worker that allowed its group's paths unchecked would fetch each before any check
+        # refused it: a request outside the boundary the page promises (CodeRabbit on #169).
+        for name, paths in manifest["groups"].items():
+            manifest["groups"][name] = [*paths, *OUTSIDE_REPO]
+    if plant == "anchors":
+        # The served manifest's anchors changed, its files and ids as built: another loaded folder
+        # named as the kernel's, and the build's own commit as the confirmatory one. A page that
+        # showed what the manifest names would show that folder's tree id as the kernel's (truth
+        # session 8, F-108's class).
+        manifest["anchors"] = {
+            **manifest["anchors"],
+            "kernel": "synapse_web",
+            "confirmatory_commit": commit,
+        }
     manifest["vendor"] = vendor_entries
     manifest["static"] = served_static
     manifest["plant"] = plant
@@ -750,8 +825,7 @@ def assemble(
         # The archive is read by scripts/web/repack.py in an isolated interpreter (python -I),
         # as every script that reads a downloaded archive is run here.
         (target,) = (out / "vendor" / "wheels").glob("numpy-*.whl")
-        helper = Path(__file__).with_name("repack.py")
-        subprocess.run([sys.executable, "-I", str(helper), str(target), str(target)], check=True)
+        _repack(target)
     if plant == "noble":
         # One byte of a noble module the contest page imports, its size kept: the worker fetches
         # each such module with its SRI hash and must refuse this one by name (P7).
@@ -777,6 +851,18 @@ def assemble(
         # integrity: the engine must refuse it, and the browser must refuse to import it.
         target = out / "repo" / VERIFIER
         target.write_bytes(target.read_bytes() + b"// planted\n")
+    if plant == "stall":
+        # The engine stalls after its check, where WebKit's did once on CI (truth session 8, F-111):
+        # Pyodide never finishes starting, and no error is raised. Every page must say it is still
+        # waiting, not wait in silence.
+        target = out / "engine" / "worker.mjs"
+        start = b"pyodide = await loadPyodide({ indexURL: new URL('vendor/pyodide/', SITE).href });"
+        data = target.read_bytes()
+        if data.count(start) != 1:
+            raise AssembleError("the worker no longer starts Pyodide as the stall plant expects")
+        target.write_bytes(
+            data.replace(start, b"pyodide = await new Promise(() => {}); // planted: a stall")
+        )
     return manifest
 
 

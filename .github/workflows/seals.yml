@@ -6,6 +6,10 @@ name: Seals
 # an edit to PREREG-1 would have failed nothing. The checkers use the standard library and git
 # only; nothing is installed. Each runs isolated (-I), so no file beside it can stand in for a
 # module it imports (the attack on freeze C, finding B1).
+#
+# On a pull request GitHub runs the pull request's own copy of this file, so a pull request can
+# change what this workflow checks (F-126). seals-base.yml checks every pull request by main's
+# copy of the rules.
 on:
   pull_request:
     branches: [main]
@@ -33,24 +37,48 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Check the commit out with no attributes
+        # The checkers read a checkout, and git writes a checkout through the checked commit's
+        # own .gitattributes: a frozen file stored as other bytes, with an encoding that writes
+        # them as its sealed ones, passed every checker (F-136). This checkout applies no
+        # attribute and no line-ending conversion, so the checkers read the bytes git stores.
+        run: |
+          empty="$(git hash-object -t tree -w /dev/null)"
+          git -c core.autocrlf=false --attr-source="$empty" worktree add --detach "$RUNNER_TEMP/raw" HEAD
       - name: The seal of PREREG-1 holds
+        working-directory: ${{ runner.temp }}/raw
         run: python -I docs/truth/sealed/check_prereg.py
       - name: Freeze W holds
+        working-directory: ${{ runner.temp }}/raw
         run: python -I docs/truth/sealed/check_freeze_w.py
       - name: Deviation 1 holds
         # The calibration's other reading (truth session 6, S6-D-03): a second world beside
         # freeze W's, chained to it through SHA256SUMS-W's digest.
+        working-directory: ${{ runner.temp }}/raw
         run: python -I docs/truth/sealed/check_deviation_1.py
       - name: Freeze C holds
         # SYNAPSE's composition, trust map, power, analysis and runner (truth session 6), fixed
         # before the confirmatory round and chained to PREREG-1's seal, freeze W and deviation 1.
         # Its code trees are closed: a file added under one turns this red as an edit does.
+        working-directory: ${{ runner.temp }}/raw
         run: python -I docs/truth/sealed/check_freeze_c.py
       - name: Sealed files are only ever added (pull requests)
         # Each checker trusts its sums file, so an edit made together with its sums line would
         # pass both. A deviation adds files beside the sealed ones; it never edits them.
         if: github.event_name == 'pull_request'
         run: python -m scripts.audit.sealed_add_only "origin/${{ github.base_ref }}"
+      - name: Sealed files are only ever added, by main's copy of the rule (pull requests)
+        # The step above runs this pull request's own copy of the gate, so a pull request that
+        # moved the gate's SEALED constant rewrote a sealed file and passed it (F-126, S8-M-95).
+        # This step reads main's copy as data and runs it on the same commit. A pull request that
+        # also edits this file escapes it; seals-base.yml, which GitHub runs from main's copy of
+        # itself, does not, but it runs only once the repository's event policy allows it.
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git show "origin/$BASE_REF:scripts/audit/sealed_add_only.py" > "$RUNNER_TEMP/sealed_add_only.py"
+          python -I "$RUNNER_TEMP/sealed_add_only.py" "origin/$BASE_REF"
       - name: Sealed files are only ever added (pushes to main)
         # The same rule for a push that bypasses a pull request, against the commit it replaced,
         # which must be an ancestor: a push that rewrote history could re-add other sealed files.

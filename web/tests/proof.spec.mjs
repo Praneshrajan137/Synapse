@@ -10,6 +10,7 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { waitingSeen, watchWaiting } from './waiting-watch.mjs';
 
 const LONG = 8 * 60 * 1000;
 const STATES = ['verified', 'mismatch', 'refused', 'error'];
@@ -34,6 +35,7 @@ async function settle(page, site) {
 
 test('the clean site verifies the round, derives both seeds and rebuilds all eight files byte for byte', async ({ page }, info) => {
   test.setTimeout(LONG + 60 * 1000);
+  await watchWaiting(page);
   const started = Date.now();
   const result = await settle(page, 'clean');
   const seconds = (Date.now() - started) / 1000;
@@ -68,6 +70,7 @@ test('the clean site verifies the round, derives both seeds and rebuilds all eig
   await expect(page.locator('#claim-list li').first()).toContainText('C1 holds on W:');
   const rebuild = Number.parseFloat(await page.locator('#seconds').textContent());
   writeFileSync(`test-results/proof-${info.project.name}.json`, JSON.stringify({ engine: info.project.name, seconds_page: seconds, seconds_rebuild: rebuild }));
+  expect(await waitingSeen(page), 'a healthy run never says it is still waiting (F-113)').toBe(0);
 });
 
 test('a part one unit in the last place off gets the committed results refused, at the first difference', async ({ page }) => {

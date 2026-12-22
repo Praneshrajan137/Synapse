@@ -9,8 +9,13 @@
 //      words) has that file's SHA-256, read as the sealed checkers read it (a CR LF pair as LF):
 //      those lists are stamped in Bitcoin. The blind words' list alone is not a freeze, and two
 //      files it lists change by design after the round (CHANGED_BY_DESIGN): a loaded one that
-//      differs is shown with both digests, not refused (truth session 8, F-86).
-// Any other failure refuses, naming the file.
+//      differs is shown with both digests, not refused (truth session 8, F-86);
+//   5. the third-party files the engine may fetch are the ones the lock pins
+//      (web/vendor.lock.json), a repository file every page loads and checks by 1 to 3, each with
+//      the SRI hash the lock gives. The served manifest's own list of them binds nothing: it must
+//      equal the lock's, or the page refuses (truth session 8, F-108).
+// Any other failure refuses, naming the file. The kernel's folder and the confirmatory commit the
+// page shows are pinned here, as the sealed sums files are, never taken from the manifest (F-108).
 //
 // What this cannot do: a host that rewrites a file and the manifest together passes 1 to 3, and
 // then the page computes a different commit id. Check 4 binds each loaded file to the sums files
@@ -20,7 +25,7 @@
 // visitor compares them with GitHub, Software Heritage and the sums' Bitcoin timestamps. A host
 // that rewrites this file can fake everything; the check against that is outside the page
 // (python -m scripts.web.verify_served, or running the site from your own clone).
-import { blobId, canonicalSha256Hex, commitId, fromBase64, sha256Hex, treeId } from './hash.mjs';
+import { blobId, canonicalSha256Hex, commitId, fromBase64, fromHex, sha256Hex, treeId } from './hash.mjs';
 
 // The sealed sums files, pinned here (scripts/web/assemble.py's SEALED; tests/web holds the two
 // equal). Freeze W's and freeze C's list the kernel's files, so every page loads them.
@@ -48,6 +53,18 @@ const CHANGED_BY_DESIGN = {
 export const VERIFYING = new Set(['contest', 'proof']);
 const VERIFIER = 'scripts/beacon/confirm_core.mjs';
 const BLIND = 'docs/truth/proof/SHA256SUMS-BLIND';
+// The lock every page loads (scripts/web/assemble.py's LOCK_PATH), and the anchors the page
+// shows, pinned as the sealed sums files are (assemble.py's KERNEL and CONFIRMATORY_COMMIT;
+// tests/web/test_assemble.py holds each equal to the build's). A served manifest's own fields are
+// the host's to write, and no commit binds them (truth session 8, F-108).
+const LOCK = 'web/vendor.lock.json';
+const KERNEL = 'synapse_kernel';
+const CONFIRMATORY_COMMIT = '3c2756cab3ed4c5b9fc4541f0e71348d5121d978';
+const ANCHORS = { kernel: KERNEL, confirmatory_commit: CONFIRMATORY_COMMIT, sealed: SEALED };
+// A third-party file's path as the lock may give it: under vendor/, every segment plain, so the
+// URL the engine fetches is the site's own folder and that path, spelled no other way
+// (tests/web/test_assemble.py holds every path the lock pins to it).
+const PLAIN_VENDOR = /^vendor(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$/;
 
 export class Refusal extends Error {
   constructor(path, reason, commit = null) {
@@ -82,6 +99,77 @@ function parseSums(text) {
     out.set(trimmed.slice(gap).trim().replace(/^\*/, ''), trimmed.slice(0, gap));
   }
   return out;
+}
+
+// A value's JSON with every object's keys sorted, so two mappings compare by what they hold.
+function canonical(value) {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    const keys = Object.keys(value).sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'undefined';
+}
+
+function isMapping(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+// The third-party files the lock pins, each with what the build writes for it in the manifest
+// (scripts/web/assemble.py's lock_vendor_mapping, mirrored): its served path to its SHA-256, size,
+// SRI hash, source and version.
+function lockedVendor(bytes, commit) {
+  let lock;
+  try {
+    lock = JSON.parse(decoder.decode(bytes));
+  } catch (error) {
+    throw new Refusal(LOCK, `it is not JSON (${error.message})`, commit);
+  }
+  if (!Array.isArray(lock?.sources)) throw new Refusal(LOCK, 'it lists no sources', commit);
+  const vendor = new Map();
+  for (const source of lock.sources) {
+    if (!isMapping(source?.files)) throw new Refusal(LOCK, 'a source in it lists no files', commit);
+    for (const [served, pin] of Object.entries(source.files)) {
+      if (!PLAIN_VENDOR.test(served)) {
+        throw new Refusal(LOCK, `it pins ${JSON.stringify(served)}, which is not a plain path under vendor/`, commit);
+      }
+      if (typeof pin?.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(pin.sha256)) {
+        throw new Refusal(LOCK, `its pin for ${served} is not a SHA-256`, commit);
+      }
+      vendor.set(served, {
+        sha256: pin.sha256,
+        size: pin.size,
+        sri: `sha256-${btoa(String.fromCharCode(...fromHex(pin.sha256)))}`,
+        source: source.name,
+        version: source.version,
+      });
+    }
+  }
+  return vendor;
+}
+
+// The served manifest's own list of third-party files must be the lock's, entry for entry. The
+// engine never fetches by it, and a list that is not the lock's is one a host changed (F-108).
+// scripts/web/verify_served.py checks the same from outside the page.
+function checkServedVendor(served, vendor, commit) {
+  if (!isMapping(served)) throw new Refusal('the manifest', 'its vendor section is not a mapping', commit);
+  const listed = new Map(Object.entries(served));
+  for (const path of [...new Set([...vendor.keys(), ...listed.keys()])].sort()) {
+    if (!vendor.has(path)) {
+      throw new Refusal('the manifest', `its vendor section lists ${path}, which the checked ${LOCK} does not pin`, commit);
+    }
+    if (!listed.has(path)) {
+      throw new Refusal('the manifest', `its vendor section leaves out ${path}, which the checked ${LOCK} pins`, commit);
+    }
+    if (canonical(listed.get(path)) !== canonical(vendor.get(path))) {
+      const given = listed.get(path)?.sha256 ?? 'none';
+      throw new Refusal(
+        'the manifest',
+        `its vendor entry for ${path} is not what the checked ${LOCK} pins (SHA-256 ${given}, the lock's ${vendor.get(path).sha256})`,
+        commit,
+      );
+    }
+  }
 }
 
 async function fetchAll(paths, fetchBytes, onProgress, width = 8) {
@@ -156,12 +244,25 @@ export async function verify(manifest, group, fetchBytes, onProgress = () => {})
   const commit = commitId(commitObject);
   if (commit !== manifest.commit) throw new Refusal('the commit', `its object hashes to ${commit}, the manifest says ${manifest.commit}`);
 
-  if (JSON.stringify(manifest.anchors?.sealed) !== JSON.stringify(SEALED)) {
-    throw new Refusal('the manifest', 'its sealed anchors are not the four sealed sums files', commit);
+  const anchors = isMapping(manifest.anchors) ? manifest.anchors : {};
+  const differing = [...new Set([...Object.keys(ANCHORS), ...Object.keys(anchors)])].sort().filter(
+    (key) => Object.hasOwn(anchors, key) !== Object.hasOwn(ANCHORS, key) || canonical(anchors[key]) !== canonical(ANCHORS[key]),
+  );
+  if (differing.length) {
+    const told = differing.map((key) => {
+      const given = Object.hasOwn(anchors, key) ? canonical(anchors[key]) : 'absent';
+      return `${key} is ${given}, not ${Object.hasOwn(ANCHORS, key) ? canonical(ANCHORS[key]) : 'absent'}`;
+    });
+    throw new Refusal('the manifest', `its anchors are not the ones this page pins: ${told.join('; ')}`, commit);
   }
   for (const required of REQUIRED_SUMS) {
     if (!files.has(required)) throw new Refusal(required, 'not loaded: the kernel is checked against it', commit);
   }
+  if (!files.has(LOCK)) {
+    throw new Refusal(LOCK, 'not loaded: the engine takes every third-party file and its SRI hash from it', commit);
+  }
+  const vendor = lockedVendor(files.get(LOCK), commit);
+  checkServedVendor(manifest.vendor ?? {}, vendor, commit);
   if (VERIFYING.has(group) && !files.has(BLIND)) {
     throw new Refusal(BLIND, 'not loaded: it seals the beacon verifier this page runs', commit);
   }
@@ -199,7 +300,7 @@ export async function verify(manifest, group, fetchBytes, onProgress = () => {})
     throw new Refusal(VERIFIER, `not loaded and compared with ${BLIND}, which seals it: this page runs it`, commit);
   }
 
-  const kernel = manifest.anchors.kernel;
+  const kernel = KERNEL;
   let kernelComplete = Boolean(trees[kernel]);
   const stack = kernelComplete ? [kernel] : [];
   let kernelFiles = 0;
@@ -220,6 +321,7 @@ export async function verify(manifest, group, fetchBytes, onProgress = () => {})
   const kernelTree = computed.get(kernel) ?? null;
   return {
     files,
+    vendor,
     provenance: {
       commit,
       swh_revision: `swh:1:rev:${commit}`,
@@ -230,7 +332,7 @@ export async function verify(manifest, group, fetchBytes, onProgress = () => {})
       kernel_files: kernelFiles,
       files_checked: files.size,
       sealed,
-      confirmatory_commit: manifest.anchors.confirmatory_commit,
+      confirmatory_commit: CONFIRMATORY_COMMIT,
       plant: manifest.plant ?? null,
     },
   };

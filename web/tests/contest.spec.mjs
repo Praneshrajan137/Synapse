@@ -6,6 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { waitingSeen, watchWaiting } from './waiting-watch.mjs';
 
 const LONG = 5 * 60 * 1000;
 // The commit the sites were built from, read from git: the page must name it (P7).
@@ -18,6 +19,7 @@ async function settle(page, site, states) {
 }
 
 test('the clean site verifies the round, agrees on the seed, and matches all 120 days', async ({ page }, info) => {
+  await watchWaiting(page);
   const first = await settle(page, 'clean', ['verified', 'mismatch', 'refused', 'error']);
   expect(first.error ?? '').toBe('');
   expect(first.state).toBe('verified');
@@ -50,6 +52,7 @@ test('the clean site verifies the round, agrees on the seed, and matches all 120
   await expect(page.locator('#stat-estimate')).toContainText('exactly -0.3319099362633163');
   await expect(page.locator('#stat-interval')).toContainText('exactly -0.7254738017265959 to 0.14734343244625406');
   writeFileSync(`test-results/contest-${info.project.name}.json`, JSON.stringify({ engine: info.project.name, seconds_120_days: seconds }));
+  expect(await waitingSeen(page), 'a healthy run never says it is still waiting (F-113)').toBe(0);
 });
 
 test('a reference digest changed on day 3 is reported at day 3 and nowhere else', async ({ page }) => {
