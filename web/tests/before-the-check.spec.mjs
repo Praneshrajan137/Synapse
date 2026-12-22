@@ -27,7 +27,8 @@
 //   fails here: a record that filled up or was cleared, any worker besides the engine's, and a
 //   frame. And a browser lists a fetch only once it has finished, so on a page with none of those,
 //   each request still open when the check is seen is waited for.
-// Fifteen plants rewrite the contest page's module in flight, and each shows a rule failing.
+// Fifteen plants rewrite the contest page's module in flight, and each shows a rule failing. Three
+// more replace the page's engine boot, and show the engine refusing the write (F-118).
 import { existsSync, readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 
@@ -152,6 +153,14 @@ function broken({ worker, checked, fetched, gaps }, browserName) {
     else if (start < checked && !excused.delete(path)) caught.push(`${path} before the check`);
   }
   return [...gaps, ...caught, ...[...excused].map((path) => `${path} not listed for the worker (E-TP-48)`)];
+}
+
+// The page's own fetches from vendor/ or repo/. In Chromium each of the worker's own modules is
+// excused once, as in broken(). One not listed is not reported: a page that stops before its
+// engine's check can end before its worker's imports do, and is right in either order.
+function ownFetches(fetched, browserName) {
+  const excused = new Set(browserName === 'chromium' ? WORKER_OWN_IN_CHROMIUM : []);
+  return fetched.map(({ path }) => path).filter((path) => FOREIGN.test(path) && !excused.delete(path));
 }
 
 async function checked(page, name) {
@@ -374,5 +383,55 @@ for (const [what, rewrite, caught, premise] of PLANTS) {
     expect(planted, 'the plant changed the module').toBe(true);
     expect(broken(seen, browserName)).toContain(caught);
     premise?.(seen);
+  });
+}
+
+// A page's own code cannot replace its engine's boot (F-118; CodeRabbit on #167). The page guard
+// reads a page's form, not whether its code is honest, so it passes a page that writes its own
+// boot over the engine's (tests/web/test_page_imports.py). So the engine refuses the write itself:
+// startEngine returns a frozen engine, and a write to it throws where it is made, in every engine.
+// The page then stops in its boot's try, before it imports anything. Each plant writes the boot a
+// different way: in the boot's statement, by Object.defineProperty, and in a function declared
+// after the boot and hoisted, which a statement that names no engine calls.
+const REPLACED_BOOTS = [
+  ['an assignment', 'engine.boot = async () => {};\n  await engine.boot();'],
+  ['Object.defineProperty', "Object.defineProperty(engine, 'boot', { value: async () => {} });\n  await engine.boot();"],
+  ['a hoisted function', 'replaceTheBoot();\n  await engine.boot();'],
+];
+
+for (const [how, boot] of REPLACED_BOOTS) {
+  test(`a contest page that replaces its engine's boot by ${how} stops there, and fetches nothing (F-118)`, async ({ page, browserName }) => {
+    let planted = false;
+    await page.route('**/contest/contest.mjs', async (route) => {
+      const response = await route.fetch();
+      const code = await response.text();
+      planted = code.includes('await engine.boot();');
+      const body = `${code.replace('await engine.boot();', boot)}\nfunction replaceTheBoot() {\n  engine.boot = async () => {};\n}\n`;
+      await route.fulfill({ response, body });
+    });
+    await page.addInitScript(watchTheRecord);
+    await page.goto('/clean/contest/');
+    // A page whose boot was replaced goes on to import the verifier, from repo/, with no check: wait
+    // for that too, so the plant fails at once rather than at the timeout. Its worker never imports
+    // from repo/, so Chromium's listing of the worker's own modules does not end the wait.
+    await page.waitForFunction(
+      () =>
+        ['refused', 'error', 'verified', 'mismatch'].includes(document.body.dataset.state) ||
+        performance.getEntriesByType('resource').some((entry) => new URL(entry.name).pathname.includes('/repo/')),
+      null,
+      { timeout: WAIT },
+    );
+    expect(planted, 'the plant changed the module').toBe(true);
+    const { fetched, gaps } = await record(page);
+    expect(gaps, 'the record of fetches is complete').toEqual([]);
+    const seen = await page.evaluate(() => ({
+      checked: performance.getEntriesByName('synapse:checked', 'mark').length,
+      state: document.body.dataset.state ?? '',
+      error: document.body.dataset.error ?? '',
+    }));
+    expect(ownFetches(fetched, browserName), 'the page fetched nothing from vendor/ or repo/').toEqual([]);
+    expect(seen.checked, 'no check ran').toBe(0);
+    expect(seen.state).toBe('error');
+    expect(seen.error, "the engine's own refusal of the write").toMatch(/read.?only|redefine/i);
   });
 }

@@ -123,12 +123,19 @@ PYTHON: Final[dict[str, tuple[str, ...]]] = {
         "synapse_web/frozen.py",
         "synapse_web/parity.py",
     ),
-    "store": (
+    # One group per page (truth session 8, F-97): Budget and Play once shared a group, so a file
+    # only Play runs could stop Budget.
+    "budget": (
+        "synapse_web/__init__.py",
+        "synapse_web/boot.py",
+        "synapse_web/budget.py",
+        "synapse_web/frozen.py",
+    ),
+    "play": (
         "synapse_contest/__init__.py",
         "synapse_contest/engine.py",
         "synapse_web/__init__.py",
         "synapse_web/boot.py",
-        "synapse_web/budget.py",
         "synapse_web/frozen.py",
         "synapse_web/play.py",
     ),
@@ -208,6 +215,7 @@ PLANTS: Final[tuple[str, ...]] = (
     "proof-seed",
     "proof-substituted",
     "proof-signature-hex",
+    "stall",
 )
 #: The third-party pins; a build reads them from the commit it builds, never the working tree.
 LOCK_PATH: Final[str] = "web/vendor.lock.json"
@@ -364,7 +372,8 @@ def page_groups(rev: str) -> dict[str, list[str]]:
         "docs/truth/composition/params-W.json",
         "docs/truth/world/incumbent-report.json",
     }
-    store = {*running, *PYTHON["store"]}
+    budget = {*running, *PYTHON["budget"]}
+    play = {*running, *PYTHON["play"]}
     # The contest rehearsal: what running the store needs, the contest's own Python, the beacon
     # verifier and the blind words' sums that seal it (stamped in Bitcoin before the confirmatory
     # run), the round and the reference.
@@ -415,7 +424,13 @@ def page_groups(rev: str) -> dict[str, list[str]]:
         *attempt,
         VERIFIER,
     }
-    groups = {"parity": parity, "store": store, "contest": contest, "proof": proof}
+    groups = {
+        "parity": parity,
+        "budget": budget,
+        "play": play,
+        "contest": contest,
+        "proof": proof,
+    }
     # Every page's worker takes the third-party files' paths and SRI hashes from the lock, so every
     # page loads it, as a repository file it checks: the served manifest's own list of them binds
     # nothing (truth session 8, F-108).
@@ -836,6 +851,18 @@ def assemble(
         # integrity: the engine must refuse it, and the browser must refuse to import it.
         target = out / "repo" / VERIFIER
         target.write_bytes(target.read_bytes() + b"// planted\n")
+    if plant == "stall":
+        # The engine stalls after its check, where WebKit's did once on CI (truth session 8, F-111):
+        # Pyodide never finishes starting, and no error is raised. Every page must say it is still
+        # waiting, not wait in silence.
+        target = out / "engine" / "worker.mjs"
+        start = b"pyodide = await loadPyodide({ indexURL: new URL('vendor/pyodide/', SITE).href });"
+        data = target.read_bytes()
+        if data.count(start) != 1:
+            raise AssembleError("the worker no longer starts Pyodide as the stall plant expects")
+        target.write_bytes(
+            data.replace(start, b"pyodide = await new Promise(() => {}); // planted: a stall")
+        )
     return manifest
 
 
