@@ -16,7 +16,10 @@ repository's root: none of those is followed.
 From those entries the closure is every repository file the jobs can run, to a fixed point:
 
 - every module a file imports, deferred imports included (the exactness guard's rule,
-  ``tests/kernel/test_exactness_closure.py``), with every package initializer on the way;
+  ``tests/kernel/test_exactness_closure.py``), with every package initializer on the way. A
+  package that a run line installs from a repository folder (``pip install -e packages/``
+  serves ``synapse_common``) is read where the install serves it, unless the root holds the
+  name, and the folder's ``pyproject.toml`` joins the closure;
 - every ``conftest.py`` pytest loads above a test, and pytest's configuration, ``pyproject.toml``;
 - what an import no literal settles can load (:data:`DYNAMIC`, read from the literal that drives
   it);
@@ -35,7 +38,8 @@ Every file of the closure must be selected by each filtered event, with two exac
 - a held workflow whose own file is blind-listed cannot change, so its misses are pinned in
   :data:`FROZEN`, each with its reason, and a new or vanished miss fails.
 
-Limits: data files a test reads, and code that Node runs, are not followed.
+Only tracked files count, since a change can touch nothing else. Limits: data files a test
+reads, and code that Node runs, are not followed.
 """
 
 from __future__ import annotations
@@ -824,7 +828,7 @@ def held_closure(name: str) -> tuple[frozenset[str], tuple[str, ...]]:
     provided = installed_packages(run.installed, files)
     found, problems = closure(entry_files(HELD[name], files), files, installed=provided)
     found |= run.named | {f"{folder}/pyproject.toml" for folder in run.installed}
-    return frozenset(found), tuple(problems)
+    return frozenset(found & files), tuple(problems)
 
 
 def test_every_path_filtered_workflow_is_held_or_listed() -> None:

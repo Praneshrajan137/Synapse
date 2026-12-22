@@ -20,6 +20,20 @@ on:
       - "digital_twin/**"
       - "orchestrator/guardrails/**"
       - "orchestrator/audit/**"
+      # What the jobs run beyond the subjects above (F-93): this file, the tests it names,
+      # what they import, and what pytest and the installs read. The trigger gate,
+      # tests/verify/test_workflow_triggers.py, names any file a job runs that these lists miss.
+      - ".github/workflows/policy.yml"
+      - "tests/compliance/**"
+      - "tests/security/__init__.py"
+      - "tests/security/test_audit_immutability.py"
+      - "agents/*/__init__.py"
+      - "infrastructure/postgres/init_audit.sql"
+      - "constraints.txt"
+      - "packages/requirements.txt"
+      - "packages/requirements-dev.txt"
+      - "conftest.py"
+      - "pyproject.toml"
   pull_request:
     branches: [main]
     paths:
@@ -30,6 +44,20 @@ on:
       - "digital_twin/**"
       - "orchestrator/guardrails/**"
       - "orchestrator/audit/**"
+      # What the jobs run beyond the subjects above (F-93): this file, the tests it names,
+      # what they import, and what pytest and the installs read. The trigger gate,
+      # tests/verify/test_workflow_triggers.py, names any file a job runs that these lists miss.
+      - ".github/workflows/policy.yml"
+      - "tests/compliance/**"
+      - "tests/security/__init__.py"
+      - "tests/security/test_audit_immutability.py"
+      - "agents/*/__init__.py"
+      - "infrastructure/postgres/init_audit.sql"
+      - "constraints.txt"
+      - "packages/requirements.txt"
+      - "packages/requirements-dev.txt"
+      - "conftest.py"
+      - "pyproject.toml"
   workflow_dispatch:
 
 jobs:
