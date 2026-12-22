@@ -19,6 +19,8 @@ carry their label by convention, as in session 7:
 
 ## How to resume
 
+**Session 8 is closed (2026-12-22).** Read "The final account" first, then F-138. The steps below held while it ran.
+
 0. **Where the work is.** This file is on branch `docs/truth-session-8` (worktree
    `.claude/worktrees/s8-record`). The approved gate is at the bottom ("The gate"), and the operator's answers
    are S8-D-00. The close's gate is S8-D-12, and its work is in "The close: check the checks". Each stage has its own branch and worktree, named in "Stages" when it is cut.
@@ -175,6 +177,17 @@ carry their label by convention, as in session 7:
   - This record's privacy guard has no exception (S8-D-14).
   - Next: #173, #169, F-134 and the follow-up land in turn; then the final account, the record's pull request and
     session 9's prompt.
+
+- **2026-12-22, about 06:30Z. The operator ended the close's loop and turned the work to the product (S8-D-16).**
+  - Merged today: #169 at 05:30:37Z as `25688ce`, #173 at 06:02:58Z as `74c66e2`, and #174 at 06:09:50Z as
+    `efe8b89`. #175 (Play's worker) and #176 (the workflow triggers) land next, in that order, and then this record
+    (S8-D-17). `git log --first-parent main` gives each merge's id and time.
+  - No further search for weaknesses in checks runs in this session. What was cut is listed in "The final account".
+  - **F-138** came from asking what a win would need. It is exploratory, it reopens nothing that is sealed, and it is
+    where the next session starts.
+  - The owner's step: allow `pull_request_target` for `seals-base.yml` (Settings, Actions, Policies). Until then the
+    second seal check does not run, and nothing on a pull request says so (S8-M-98).
+  - Preservation: `15f381d03b8eebcc`.
 
 ## Decisions of this session
 
@@ -394,6 +407,25 @@ carry their label by convention, as in session 7:
   - **Would prove it wrong:** a fork's or a late push's run reported on the wrong commit before #172 merges. Its
     exposure is small: the gate fails before it tests anything, and a fork's token cannot push.
   - **What lifts it:** #132, or another fix that makes `frontend.yml` green. Session 9's prompt carries it.
+
+- **S8-D-16 (2026-12-22). The close ends here. The next session starts from the person who orders, not from the
+  checks.**
+  - **The operator:** "We got trapped in CodeRabbit's code review. Which went on forever. ... We have to take a new
+    approach. ... Product win is the moat here, not perfecting the proof of the loss."
+  - **The measurement agrees** (S8-M-114). Of the 21 pull requests merged between the one-time test and #169, one gives a
+    visitor something to use. Of the lines added since that test, 6% are that.
+  - **What follows.**
+    - The finished fixes land, each read once.
+    - Cut: an inventory of every boundary's planted fault (B4), why the browser is 1.9 times faster (B5), and any
+      further census.
+    - The sealed result stays exactly as published. No superiority was shown, and nothing in this session changes that.
+  - **Would prove it wrong:** a fault that reaches a visitor, and that B4's inventory would have found.
+
+- **S8-D-17 (2026-12-22). The last pull requests land as a stack.**
+  - Each head is a merge that holds `main` and the pull requests before it, so CI tests the tree that will land.
+  - Before each merge, that is checked: `git merge-tree --write-tree origin/main origin/<branch>` must print the
+    branch's own tree, `git rev-parse origin/<branch>^{tree}`. Then no run needs repeating.
+  - **Would prove it wrong:** a merge on `main` whose tree no run tested.
 
 ## Stages
 
@@ -3465,6 +3497,200 @@ that resolves imports, so it goes to session 9 with this table as the record.
   - The planted examples are now joined at run time, so the guard reads its own file with no exception.
 - **Git's history still holds every replaced string.** Rewriting published history was not considered: it would
   change every commit id this record and the seals cite.
+
+#### The last landings, F-137 and F-139 (2026-12-21 and 2026-12-22)
+
+- **#169 merged at 05:30:37Z on 2026-12-22, as `25688ce`.** At `1186298` its browser run here passed 102 of 102 in
+  three engines, and its native run gave 264 passed and 2 skipped. `main`'s own web run for the merge failed in WebKit
+  only, on the stall of S8-M-115.
+- **#173 merged at 06:02:58Z, as `74c66e2`: 19 checks passed, 4 skipped.** It holds F-126, F-136 and S8-M-105's fix.
+- **#174 merged at 06:09:50Z, as `efe8b89`: 24 checks passed, 4 skipped.** It holds F-134.
+- **F-137. A workflow's trigger can leave out files that its jobs run** (found by B6, the gate F-93 asked for).
+  - **S8-M-108 (measured on `04f92bd`).** Following each workflow's commands to every file they import or name:
+    `kernel.yml` missed 141 files, `policy.yml` 12, `verdict.yml` 9, `web.yml` 3 and `beacon.yml` 2. `proof.yml`
+    misses 2 and is blind-listed, so those are pinned as a known limit, not repaired.
+  - **Red `5ad0c15`** (5 failed, 20 passed: exactly those five workflows). **Green `803b705`** (25 passed).
+    `tests/verify/test_workflow_triggers.py` holds every path-filtered workflow to the rule. E-TP-60.
+  - Its cause is 3. F-93 was its first instance and closes with it, in #176.
+- **S8-M-109. The stack's checks, run here at `2d9ef76`** (05:36 to 05:53Z). `mypy`, the four sealed checkers,
+  `sealed_add_only`, the hooks and the test files the stack changes all exited 0 (349 passed, 2 skipped).
+  `GATE_SURFACE.md` was stale, and `a28fdc7` regenerates it.
+- **F-139. F-118's own browser test counted the worker's imports as the page's** (CI on `a28fdc7`, job 157399401619:
+  2 failed, 72 passed, in Chromium).
+  - Chromium lists a module worker's static imports in the page's record (E-TP-48). This test read that record
+    directly, not through the helper its neighbours use. So it failed whenever those imports finished before it read.
+  - The page was right: it had stopped, and had fetched nothing.
+  - **S8-M-110.** With the read held back three seconds, the old test fails 3 of 3 in Chromium. The corrected one
+    (`93dc338`) passes 9 of 9 in three engines, read at once or late, and fails 9 of 9 when the engine's freeze is
+    removed.
+  - Its cause is 3: a rule known to one test was not used by the next.
+
+- **S8-M-115. WebKit's stall came back, twice in one run, at the same step** (F-111's cause, still open). Run
+  50981587675 on `main` at `25688ce`, job 157390729652: 66 passed, and two of Play's tests waited 3 minutes for a page
+  that never became ready.
+  - **The traces.** In both, all 87 requests were answered 200. The last was the NumPy wheel, about 2 s after the
+    page opened, and the page still said "Starting Python (Pyodide)" at the end. F-111's stall stopped at the same
+    step: inside `pyodide.loadPackage`, after the wheel's download.
+  - **How often.** Three stalls, in 2 of the 46 WebKit jobs that have finished. Each job starts Python many times. It is
+    Playwright's WebKit on Linux: Safari is unmeasured.
+  - **For a visitor.** A reload recovers it. Since #175 the page says that it is still waiting, and what to do.
+  - **A remedy to try, not built:** the page restarts its engine by itself while it is still starting. No game exists
+    yet, and Play's promise of no request begins only when it is ready.
+
+#### F-138: the sealed world treats as unforeseeable what its own data shows can be foreseen
+
+**Exploratory.** It tests no claim, reads no confirmatory seed and changes nothing sealed. The confirmatory result
+stands: no superiority was shown.
+
+- **What.**
+  - In the release world each day's demand level is "an independent draw no policy can see before the day" (F-44).
+    Not knowing it is most of what calm conditions cost (F-45).
+  - That spread was fitted as whatever is left after each series' weekday mean. The fit read sales and stock-outs only
+    (`scripts/world/fit_release_world.py::load`, six columns). The same file also holds each day's discount, holiday
+    and activity flags, and weather. The fit never read them.
+  - So the one-time test asked whether SYNAPSE could beat a tuned rule in a world where the largest thing to win was out
+    of reach by construction. Session 6 came close to saying so, and expected the null (F-43 to F-46). It took the
+    independence as a fact of demand. It is an assumption of the fit.
+- **S8-M-111. How much can be foreseen in the real data.** `docs/truth/instruments/foresight.py <train.parquet> 0.2 7`:
+  9,051 series in 179 stores of FreshRetailNet-50K. It learns on days 28 to 61 and scores days 62 to 89, in-stock days
+  only. The number is the share of day-to-day variance a forecast removes, against one that is given each series' own
+  90-day mean. Ranges are 95%, resampling stores.
+
+  | The forecast knows | 1 day ahead | 2 days ahead |
+  |---|---|---|
+  | Past sales, all stores | 24.6% (22.2 to 27.2) | 17.2% (15.4 to 19.1) |
+  | + discounts and holidays | **46.6%** (44.3 to 48.6) | **40.6%** (38.3 to 42.6) |
+  | + weather as it turned out | 46.9% (44.7 to 48.9) | 39.4% (37.2 to 41.3) |
+  | Own store's sales only, + discounts and holidays (`own`) | 43.0% (40.4 to 45.4) | 38.1% (35.4 to 40.5) |
+
+- **S8-M-112. In a shop the model has never seen,** from that shop's own records, discounts and holidays.
+  `foresight_new_shop.py`, same arguments: 59 shops, 3,156 series.
+
+  | The model was learned | 1 day ahead | 2 days ahead |
+  |---|---|---|
+  | on other shops | **41.8%** (37.9 to 45.5), better in 98% of shops | **36.6%** (31.7 to 40.7), 93% |
+  | on this shop alone | 25.7% (22.4 to 28.8), 88% | 18.4% (14.6 to 22.7), 76% |
+  | on this shop alone, by a small regression | 27.4% (23.7 to 30.3), 90% | 19.6% (15.4 to 22.8), 85% |
+
+- **S8-M-113. What it is worth on the sealed world, in simulation.** `foresight_value.py . 32 1012`; the frozen kernel
+  is only read, and the seeds are development seeds. Money per store-day, on a store selling about 3,823 a day;
+  standard errors in brackets. N is the normal shelf life and L the short one.
+
+  | | N | L |
+  |---|---|---|
+  | The tuned rule's own cost | 188.6 (4.93% of sales) | 395.1 (10.34%) |
+  | + a forecast that explains 40% | -17.6 (1.2) | -28.1 (1.5) |
+  | + a forecast that explains 47% | -23.6 (1.4) | -37.2 (1.5) |
+  | Told every day's level | -56.3 (1.9) | -85.8 (2.3) |
+  | Instead: one safety factor for the whole store, weekday and hourly profile kept | +145.5 (2.4) | +183.9 (2.5) |
+  | Instead: one safety factor, average daily sales only | +171.3 (3.0) | +242.9 (3.1) |
+
+  The sealed margin for a material win is 14.527 in both. On average a forecast of the strength measured above clears
+  it, and SYNAPSE's own tuned rule is worth ten times that margin or more against a simpler way of ordering.
+- **Where this is weak.**
+  - The data is one Chinese chain over 90 days, with one split in time. The "unseen" shops belong to the same chain,
+    in the same weeks.
+  - Stock-out days are left out, and series are chosen by their 90-day mean. Discounts are taken as known two days
+    ahead.
+  - The money is simulated, with the sealed world's assumed prices. The forecast is injected at a set strength, not
+    computed from the world. The two simpler rules are this session's own stand-in for practice, at their best factor
+    on the seeds they are scored on, which favours them.
+- **Status: suspected, open.** What would settle it: a forecast fixed in advance, and scored once on data that neither
+  this project nor the forecast has seen, with the ordering simulated on those real days.
+
+#### S8-M-114: where the work went
+
+Measured with git from the one-time test (`5592eef`, 2026-12-11) to the stack's tip.
+
+- **Pull requests:** 46 merged since 2026-11-18. Of the 21 merged between the test and #169, one (#166, Play) gives a
+  visitor something to use.
+- **About 18,800 lines added:**
+
+  | Part | Lines |
+  |---|---|
+  | Browser tests | 6,447 |
+  | Gates, workflows and build tooling | 4,620 |
+  | Browser engine, checks, and the proof and contest pages | 4,365 |
+  | Other | 1,930 |
+  | What a visitor uses | 1,130 (6%) |
+  | Records | 302 |
+
+#### The final account (for a reader who saw none of the work)
+
+**What session 8 was for.** To put the frozen simulator, and the evidence of its one-time test, in a visitor's own
+browser, beside a game (Play) that sends nothing anywhere.
+
+**Acceptance** (the prompt's Section 7):
+
+| Item | Result | Evidence |
+|---|---|---|
+| Parity: a browser gives the laptop's exact numbers | Met in Chromium, Firefox and WebKit, on Windows and Linux | S8-M-14, S8-M-42; #163 |
+| Provenance: each page checks the files it runs, and refuses a changed one | Met. The pages state what this cannot prove (F-72, F-76, F-100) | S8-M-14, S8-M-37; #163, #167 to #170, #174 |
+| Budget: a simulated day in 3 s | Met: at most 0.23 s on the laptop and 0.275 s on the CI runner. The phone is unknown (S8-D-04) | S8-M-17, S8-M-42 |
+| Play: a playable day, and no request once it is ready | Met | S8-M-20, S8-M-41; #166, #175 |
+| Contest: its result can be checked in a browser | Met, as a rehearsal | S8-M-37; #164, #167 |
+| Guard: the exactness rules cover all the code the pages run | Met | #162, #163, #168 |
+| The close | Met when this record merges | this section |
+
+**Scorecard P32 to P38.** Six rows end level: each met its target, and none is claimed as beyond (P32, P33, and P35 to
+P38). P34, speed, is beyond its start on the laptop (0.19 to 0.22 s a day against 0.26 s, the same replicate), and
+behind on the phone, which nobody measured.
+
+**Causes, one row each.** Every finding from F-70 to F-139 is in exactly one row. Its own entry above holds the evidence
+and, for a fix, the test that failed before it and passed after it.
+
+| Cause | Findings | Now |
+|---|---|---|
+| 1. Checked against the code, not the sealed text | F-70, F-79, F-80, F-99 | Removed: one test for each output a sealed text names |
+| 2. Behaviour assumed, not measured | F-73, F-74, F-75, F-76, F-77, F-84, F-85, F-88, F-102, F-109, F-113, F-115, F-119, F-122, F-125, F-127, F-128, F-135 | These instances removed or stated as limits. No guard can remove the habit |
+| 3. Scope by a list, not by what runs | F-71, F-89, F-91, F-93, F-97, F-101, F-103, F-104, F-105, F-106, F-107, F-110, F-112, F-114, F-116, F-117, F-118, F-131, F-137, F-139 | Removed: import closures and the browser's own record replace the lists |
+| 4. Test conditions outside the test's control | F-78, F-87, F-121 | Removed |
+| 5. An exchange designed as if it could not fail | F-90, F-92, F-94, F-96, F-98, F-111 | Removed. Why WebKit sometimes stalls while it loads NumPy is unknown (S8-M-115) |
+| 6. Drift outside the repository | F-82, F-83 | Open: CI does not install from a lock file |
+| 7. A sealed list's designed exceptions, unknown to its reader | F-86 | Removed |
+| 8. A reference taken from the thing it checks | F-108, F-124, F-130, F-133, F-134, F-136 | Removed |
+| 9. A rule applied at another version | F-120, F-123, F-126, F-129, F-132 | Removed, except F-132, which waits in #172 (S8-D-15) |
+| Suspected: the fit's leftover variance taken as a fact of demand | F-138 | Open: the next session's starting point |
+| Found, not fixed: no page says that a reload recovers it | F-95 | The next session |
+| Not weaknesses: limits the pages state, or designs confirmed | F-72, F-81, F-100 | Recorded |
+
+**Who found the close's fourteen.** CodeRabbit found six (F-127, F-128, F-130, F-131, F-133, F-135). The close's own
+work found seven (F-126, F-129, F-132, F-134, F-136, F-137, F-138), and CI found one (F-139).
+
+**Diagnoses that were confident and wrong,** kept because each cost time:
+- F-49's cause, which was really F-73;
+- F-90, judged complete twice before F-92 and F-94;
+- F-96's first design;
+- F-98's premise, and F-102's "cannot be told apart";
+- F-103's copy of the server's rules, which F-104 replaced by asking the server;
+- F-120's first fix, which had F-125's fault;
+- F-93's "45 minutes a run", which is a time limit: the runs took 4 to 6 minutes;
+- this account's first count of merged pull requests, 171, which counted every merge commit: it is 46.
+
+**Not achieved, or unknown.**
+- The phone's speed (S8-D-04), Safari itself, and a real host's behaviour.
+- A person who has never seen SYNAPSE reading any page.
+- Why the browser is 1.9 times faster than the laptop's own Python.
+- Whether anything here helps a real shop. No visitor and no shop has used it.
+
+**Worse than before.** `CLAUDE.md`, which every session reads whole, grew from 84 KB to 112 KB in this session. A pull
+request that touches a page now waits for the browser suite in three engines, about 9 to 15 minutes each.
+
+**Open, and where it goes.** The next session's prompt carries F-95, F-96's edge (a reload loses the game), F-100's
+suggestion (a WebKit canary), S8-M-115's stall, cause 6 and F-138. #172 waits for `frontend.yml` to run again.
+
+**For the owner to decide.**
+- Allow `pull_request_target` for `seals-base.yml`.
+- The open pull requests #89, #114, #122, #123, #126 and #132. #114 changes the same three files as #132, which is newer.
+- When the site goes public, and which phone, readers and shops can try it.
+
+**What the prompt did not ask.**
+- It asked whether each check could be trusted. It never asked whether the sealed test could have shown a win at
+  all, or who would use SYNAPSE on an ordinary morning.
+- F-138 is a first answer to the first question. The second has no evidence yet, and the next session starts there.
+
+This record cannot hold its own merge, or the Software Heritage save that follows it. Both are in the next session's
+prompt, and `git log --first-parent main` shows the first.
 
 ## The gate (approved 2026-12-12, S8-D-00)
 
