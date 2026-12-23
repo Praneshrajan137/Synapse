@@ -1,0 +1,96 @@
+name: Replenishment v2 Scale Benchmark
+
+# Offloads multi-store FreshRetailNet-50K Session 2/3 benchmarking (64 stores, 1,000 SKUs,
+# 5 C-Residual seeds, corrected B-Opt M=64 + AR(1)/SharedLegacy ablations) to public 4-vCPU /
+# 16 GB GitHub Actions runners. Manual workflow_dispatch only — no paths filter, so
+# tests/verify/test_workflow_triggers.py remains unaffected.
+
+on:
+  workflow_dispatch:
+    inputs:
+      config:
+        description: "YAML config path"
+        required: false
+        default: "synapse_replenishment/configs/session2_scale.yaml"
+        type: string
+      bopt_samples:
+        description: "Override B-Opt CRN samples (M)"
+        required: false
+        default: "64"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: replenishment-scale-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  scale:
+    name: Scale benchmark (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [exposure_profile, synthetic_planted]
+        case_pack: ["1", "6"]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install minimal CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install "numpy==2.4.4" "pandas>=2.2,<3.0" "pyarrow>=18,<24" \
+            "lightgbm>=4.5,<5.0" "scikit-learn>=1.5,<1.7" "scipy>=1.14,<2.0" \
+            "pyyaml>=6.0,<7.0" "pytest>=8.2,<9.0"
+          pip install "torch>=2.5,<2.16" --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Run targeted replenishment unit tests
+        run: |
+          python -m pytest tests/replenishment -q -o addopts="--strict-markers" -p no:cacheprovider
+
+      - name: Run multi-store Session 2 benchmark
+        env:
+          INPUT_CONFIG: ${{ inputs.config }}
+          INPUT_BOPT_SAMPLES: ${{ inputs.bopt_samples }}
+          LEG_MODE: ${{ matrix.mode }}
+          LEG_PACK: ${{ matrix.case_pack }}
+        run: |
+          EXTRA_FLAGS=""
+          if [ "${LEG_MODE}" != "exposure_profile" ] || [ "${LEG_PACK}" != "1" ]; then
+            EXTRA_FLAGS="--skip-dp --skip-stress --skip-card"
+          fi
+          python -m synapse_replenishment.run_session2 \
+            --config "${INPUT_CONFIG}" \
+            --download \
+            --modes "${LEG_MODE}" \
+            --case-packs "${LEG_PACK}" \
+            --bopt-samples "${INPUT_BOPT_SAMPLES}" \
+            --output-dir artifacts/replenishment_v2 \
+            ${EXTRA_FLAGS}
+
+      - name: Append summary to job summary
+        if: always()
+        run: |
+          SUMMARY=$(ls -t artifacts/replenishment_v2/*/summary.md 2>/dev/null | head -n 1 || true)
+          if [ -n "${SUMMARY}" ]; then
+            cat "${SUMMARY}" >> "${GITHUB_STEP_SUMMARY}"
+          else
+            echo "No summary.md produced." >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: Upload benchmark artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: replenishment-v2-scale-${{ matrix.mode }}-p${{ matrix.case_pack }}
+          path: artifacts/replenishment_v2/
+          retention-days: 90

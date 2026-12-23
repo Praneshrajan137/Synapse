@@ -5,12 +5,16 @@ Implements two non-strawman competitors to ``B1`` (causal LightGBM base-stock):
 1. **``B-Opt``** (:class:`ForecastStochasticOptPolicy`):
    Forecast-conditioned, overdispersion-aware stochastic cost-minimizing policy.
    Uses ``B1``'s exact causal hourly forecasts plus Negative Binomial /
-   Gamma-Poisson overdispersion ``phi`` fitted strictly on validation days
-   ``[val_start, eval_start)`` (clamped ``>= 0.0``). At each deciding item and
-   cutoff, evaluates candidate integer ``case_pack``-multiple orders via
-   paired-CRN event-aggregated Monte Carlo rollouts (default ``M = 24`` using
-   stratified Gamma mixing rates) with ``B1`` continuation, picking the exact
-   cost minimizer under ``synapse_kernel.release.objective.Weights``.
+   Gamma-Poisson overdispersion ``phi`` (and optional lag-1 residual persistence
+   ``daily_ar1_rho``) fitted strictly on validation days ``[val_start, eval_start)``
+   (clamped ``>= 0.0``). At each deciding item and cutoff, evaluates candidate
+   integer ``case_pack``-multiple orders via exact discrete NB PMF summation
+   when no pre-existing stock or future receipt overlaps the batch lifetime, or
+   via paired-CRN event-aggregated rollouts (default ``M = 64``,
+   ``correlation_mode="independent_daily"`` with midnight splitting so daily
+   noise is not conflated into ``rho = +1.0`` across the full horizon) with
+   ``B1`` continuation, picking the exact cost minimizer under
+   ``synapse_kernel.release.objective.Weights``.
 
 2. **``C-Residual``** (:class:`DeepStockResidualPolicy`, :class:`ResidualPolicyNet`):
    DeepStock-style shared bounded residual policy (arXiv:2603.19621) trained via
@@ -41,7 +45,7 @@ import json
 import logging
 import math
 import time
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 import numpy as np
 import numpy.typing as npt
@@ -77,6 +81,7 @@ __all__ = [
     "NULL_ALPHA_INDEX",
     "PROMO_FEATURE_NAMES",
     "CounterfactualDataset",
+    "CorrelationMode",
     "DeepStockResidualPolicy",
     "ForecastStochasticOptPolicy",
     "OverdispersionModel",
@@ -84,6 +89,7 @@ __all__ = [
     "TrainedResidualBundle",
     "build_causal_hourly_by_decision",
     "compute_counterfactual_action_costs",
+    "estimate_daily_ar1_rho",
     "extract_decision_features",
     "fit_overdispersion",
     "load_checkpoint",
@@ -291,6 +297,11 @@ def quantile_ratios_from_bundle(
 # ---------------------------------------------------------------------------
 
 
+CorrelationMode = Literal["independent_daily", "ar1_daily", "shared_rollout"]
+_MAX_AR1_RHO: Final[float] = 0.90
+_ANALYTIC_TAIL_PROB: Final[float] = 1e-6
+
+
 @dataclasses.dataclass(frozen=True)
 class OverdispersionModel:
     """Validation-fitted Negative Binomial / Gamma-Poisson overdispersion ``phi >= 0``.
@@ -305,11 +316,61 @@ class OverdispersionModel:
     stratify_by: str
     item_phi: F64
     rate_tercile_edges: tuple[float, float] | None = None
+    daily_ar1_rho: float = 0.0
 
     def __post_init__(self) -> None:
         frozen = np.ascontiguousarray(self.item_phi, dtype=np.float64).copy()
         frozen.setflags(write=False)
         object.__setattr__(self, "item_phi", frozen)
+        rho = float(self.daily_ar1_rho)
+        if not math.isfinite(rho):
+            rho = 0.0
+        object.__setattr__(self, "daily_ar1_rho", min(max(rho, 0.0), _MAX_AR1_RHO))
+
+
+def estimate_daily_ar1_rho(
+    val_obs_daily: F64,
+    val_pred_daily: F64,
+    *,
+    val_mask: BoolArr | None = None,
+    phi_per_item: F64 | None = None,
+    min_pairs: int = 20,
+    max_rho: float = _MAX_AR1_RHO,
+) -> float:
+    """Estimate lag-1 autocorrelation of standardized daily residuals on validation.
+
+    Uses only consecutive valid days ``(t, t + 1)`` strictly inside the passed
+    validation matrix. Returns a value clamped to ``[0.0, max_rho]``.
+    """
+    obs = np.asarray(val_obs_daily, dtype=np.float64)
+    pred = np.asarray(val_pred_daily, dtype=np.float64)
+    if obs.ndim != 2 or pred.shape != obs.shape:
+        raise ValueError(
+            f"val_obs_daily {obs.shape} and val_pred_daily {pred.shape} must match 2-D"
+        )
+    if obs.shape[1] < 2:
+        return 0.0
+    mask = np.ones(obs.shape, dtype=bool) if val_mask is None else np.asarray(val_mask, dtype=bool)
+    if phi_per_item is None:
+        phi_arr = np.zeros((obs.shape[0], 1), dtype=np.float64)
+    else:
+        phi_arr = np.maximum(np.asarray(phi_per_item, dtype=np.float64), 0.0)[:, None]
+    var = np.maximum(pred + phi_arr * (pred**2), 1e-6)
+    valid = mask & np.isfinite(obs) & np.isfinite(pred) & (pred > 1e-6)
+    z = np.where(valid, (obs - pred) / np.sqrt(var), 0.0)
+    pair_ok = valid[:, :-1] & valid[:, 1:]
+    if int(pair_ok.sum()) < min_pairs:
+        return 0.0
+    z0 = z[:, :-1][pair_ok]
+    z1 = z[:, 1:][pair_ok]
+    s0 = float(np.std(z0))
+    s1 = float(np.std(z1))
+    if s0 <= 1e-9 or s1 <= 1e-9:
+        return 0.0
+    rho = float(np.mean((z0 - float(np.mean(z0))) * (z1 - float(np.mean(z1)))) / (s0 * s1))
+    if not math.isfinite(rho):
+        return 0.0
+    return float(min(max(rho, 0.0), max_rho))
 
 
 def _estimate_phi(obs: F64, pred: F64, max_phi: float) -> float:
@@ -332,6 +393,8 @@ def fit_overdispersion(
     stratify_by: str = "shelf_life",
     min_obs: int = _MIN_STRATUM_OBS,
     max_phi: float = _MAX_PHI,
+    estimate_ar1: bool = True,
+    max_ar1_rho: float = _MAX_AR1_RHO,
 ) -> OverdispersionModel:
     """Fit Gamma-Poisson overdispersion ``phi`` strictly on validation residuals.
 
@@ -399,6 +462,17 @@ def fit_overdispersion(
         stratum_phi[s_val] = phi_s
         item_phi[item_sel] = phi_s
 
+    daily_ar1_rho = (
+        estimate_daily_ar1_rho(
+            obs,
+            pred,
+            val_mask=val_mask,
+            phi_per_item=item_phi,
+            max_rho=max_ar1_rho,
+        )
+        if estimate_ar1
+        else 0.0
+    )
     return OverdispersionModel(
         global_phi=global_phi,
         stratum_phi=stratum_phi,
@@ -406,6 +480,7 @@ def fit_overdispersion(
         stratify_by=stratify_by,
         item_phi=item_phi,
         rate_tercile_edges=rate_edges,
+        daily_ar1_rho=daily_ar1_rho,
     )
 
 
@@ -430,6 +505,8 @@ def _build_supplier_event_grid(
     open_due_rel: list[int],
     shelf_life: int,
     horizon_hours: int,
+    *,
+    split_days: bool = False,
 ) -> tuple[list[int], dict[int, int]]:
     """Event schedule respecting exact supplier ``cutoff_hours`` and ``delivery_hours``."""
     events: set[int] = {0, horizon_hours}
@@ -446,6 +523,11 @@ def _build_supplier_event_grid(
         if 0 < due <= horizon_hours:
             events.add(due)
 
+    if split_days:
+        for rel_h in range(1, horizon_hours):
+            if (start_hod + rel_h) % HOURS_PER_DAY == 0:
+                events.add(rel_h)
+
     cutoff_set = set(spec.cutoff_hours)
     future_cutoffs: dict[int, int] = {}
     for rel_h in range(1, horizon_hours):
@@ -459,6 +541,133 @@ def _build_supplier_event_grid(
                 if arr_rel + shelf_life <= horizon_hours:
                     events.add(arr_rel + shelf_life)
     return sorted(events), future_cutoffs
+
+
+def _discrete_nb_pmf(mu: float, phi: float, tail_prob: float = _ANALYTIC_TAIL_PROB) -> F64:
+    """Discrete Poisson or Negative Binomial PMF truncated strictly below ``tail_prob``."""
+    if mu <= 0.0:
+        return np.array([1.0], dtype=np.float64)
+    if phi <= 1e-12:
+        std = math.sqrt(mu)
+        hi = max(1, int(math.ceil(mu + 6.0 * std + 8.0)))
+        while float(scipy_stats.poisson.sf(hi, mu)) > tail_prob and hi < 10000:
+            hi = int(hi * 1.5) + 4
+        support = np.arange(hi + 1, dtype=np.int64)
+        pmf = np.asarray(scipy_stats.poisson.pmf(support, mu), dtype=np.float64)
+    else:
+        r = 1.0 / phi
+        p = r / (r + mu)
+        std = math.sqrt(mu + phi * (mu**2))
+        hi = max(1, int(math.ceil(mu + 7.0 * std + 8.0)))
+        while float(scipy_stats.nbinom.sf(hi, r, p)) > tail_prob and hi < 20000:
+            hi = int(hi * 1.5) + 4
+        support = np.arange(hi + 1, dtype=np.int64)
+        pmf = np.asarray(scipy_stats.nbinom.pmf(support, r, p), dtype=np.float64)
+    rem = max(0.0, 1.0 - float(pmf.sum()))
+    pmf[-1] += rem
+    return pmf
+
+
+def _can_use_analytic_single_period(
+    *,
+    lead_time: int,
+    shelf_life: int,
+    init_qty: I64,
+    init_hte: I64,
+    open_due_init: list[int],
+    future_cutoffs: dict[int, int],
+) -> bool:
+    """Return True iff order ``q`` serves ``[lead, lead + shelf_life)`` with no overlap."""
+    batch_end = lead_time + shelf_life
+    if any(lead_time < d < batch_end for d in open_due_init):
+        return False
+    if any(lead_time < arr < batch_end for arr in future_cutoffs.values()):
+        return False
+    if init_qty.size == 0:
+        return True
+    if lead_time == 0:
+        return bool(np.all(init_hte == shelf_life))
+    return bool(np.all(init_hte <= lead_time))
+
+
+def _analytic_single_period_costs(
+    *,
+    candidates: I64,
+    mu_life: float,
+    phi: float,
+    shelf_life: int,
+    init_stock_at_arrival: int,
+    price: float,
+    weights: Weights,
+) -> F64:
+    """Exact discrete NB/Poisson expected cost per candidate with zero MC variance."""
+    pmf = _discrete_nb_pmf(mu_life, phi)
+    d_vals = np.arange(pmf.shape[0], dtype=np.float64)
+    e_d = float(np.dot(d_vals, pmf))
+    # Fold any truncated extreme tail mean mass cleanly into lost sales expectation.
+    extra_tail_mean = mu_life - e_d if mu_life > 0.0 and e_d < mu_life else 0.0
+    totals = (candidates + init_stock_at_arrival).astype(np.float64)
+    sold = np.minimum(totals[:, None], d_vals[None, :])
+    e_sold = sold @ pmf
+    e_lost = (e_d - e_sold) + extra_tail_mean
+    e_waste = totals - e_sold
+    # Exact trapezoidal holding2 over shelf_life hours: (start + end) * dt, where end = waste.
+    e_hold2 = (totals + e_waste) * float(shelf_life)
+    return np.asarray(
+        price
+        * (weights.lost_sale * e_lost + weights.waste * e_waste + weights.holding_per_h2 * e_hold2),
+        dtype=np.float64,
+    )
+
+
+def _sample_daily_gamma_multipliers(
+    *,
+    rng: np.random.Generator,
+    n_days: int,
+    n_samples: int,
+    phi: float,
+    gamma_mult: F64,
+    correlation_mode: CorrelationMode,
+    ar1_rho: float,
+) -> F64:
+    """Build ``(n_samples, n_days)`` mean-1 Gamma multipliers under chosen noise mode."""
+    if phi <= 1e-12 or n_days == 0:
+        return np.ones((n_samples, max(n_days, 1)), dtype=np.float64)
+    if correlation_mode == "shared_rollout":
+        perm = rng.permutation(n_samples)
+        return np.broadcast_to(gamma_mult[perm][:, None], (n_samples, n_days)).copy()
+    if correlation_mode == "independent_daily":
+        out = np.empty((n_samples, n_days), dtype=np.float64)
+        for d in range(n_days):
+            perm = rng.permutation(n_samples)
+            out[:, d] = gamma_mult[perm]
+        return out
+    # ar1_daily: antithetic Gaussian AR(1) copula mapped through Gamma(1/phi, phi) PPF.
+    rho = min(max(float(ar1_rho), 0.0), _MAX_AR1_RHO)
+    innov_scale = math.sqrt(max(1.0 - rho * rho, 0.0))
+    half = n_samples // 2
+    if half > 0:
+        z_half = np.empty((half, n_days), dtype=np.float64)
+        z_half[:, 0] = rng.standard_normal(half)
+        for d in range(1, n_days):
+            z_half[:, d] = rho * z_half[:, d - 1] + innov_scale * rng.standard_normal(half)
+        z = np.concatenate([z_half, -z_half], axis=0)
+        if z.shape[0] < n_samples:
+            extra = np.empty((1, n_days), dtype=np.float64)
+            extra[0, 0] = 0.0
+            for d in range(1, n_days):
+                extra[0, d] = rho * extra[0, d - 1]
+            z = np.concatenate([z, extra], axis=0)
+    else:
+        z = np.zeros((n_samples, n_days), dtype=np.float64)
+    u = np.clip(scipy_stats.norm.cdf(z), 1e-6, 1.0 - 1e-6)
+    shape = 1.0 / phi
+    mult = np.asarray(scipy_stats.gamma.ppf(u, a=shape, scale=phi), dtype=np.float64)
+    mult = np.where(np.isfinite(mult) & (mult >= 0.0), mult, 1.0)
+    if n_samples >= 16:
+        col_means = mult.mean(axis=0, keepdims=True)
+        mult = np.where(col_means > 1e-12, mult / np.where(col_means > 1e-12, col_means, 1.0), 1.0)
+    return mult
 
 
 def _candidate_order_grid(
@@ -671,8 +880,8 @@ class ForecastStochasticOptPolicy:
         prices: F64 | None = None,
         weights: Weights = PRIMARY,
         continuation_factors: F64 | float = 1.0,
-        n_samples: int = 24,
-        max_candidates: int = 13,
+        n_samples: int = 64,
+        max_candidates: int = 15,
         max_rollout_hours: int = 240,
         seed: int = 20261224,
         sim_start_offset: int = 0,
@@ -680,6 +889,9 @@ class ForecastStochasticOptPolicy:
         pack_mode: str = "nearest",
         tail_mean_168: F64 | None = None,
         day_of_week_start: int = 0,
+        correlation_mode: CorrelationMode = "independent_daily",
+        ar1_rho: float | None = None,
+        use_analytic_when_exact: bool = True,
     ) -> None:
         if (hourly_forecast is None) == (hourly_by_decision is None):
             raise ValueError("provide exactly one of hourly_forecast or hourly_by_decision")
@@ -687,6 +899,8 @@ class ForecastStochasticOptPolicy:
             raise ValueError(f"n_samples must be >= 4, got {n_samples}")
         if max_candidates < 3:
             raise ValueError(f"max_candidates must be >= 3, got {max_candidates}")
+        if correlation_mode not in ("independent_daily", "ar1_daily", "shared_rollout"):
+            raise ValueError(f"unknown correlation_mode {correlation_mode!r}")
 
         sup_idx = np.asarray(item_supplier, dtype=np.int64)
         n_items = int(sup_idx.shape[0])
@@ -717,8 +931,12 @@ class ForecastStochasticOptPolicy:
         self._elapsed_hours = int(sim_start_offset)
         self.waste_aware = bool(waste_aware)
         self.pack_mode = pack_mode
+        self.correlation_mode: CorrelationMode = correlation_mode
+        self.use_analytic_when_exact = bool(use_analytic_when_exact)
         self._hourly_by_decision = hourly_by_decision
         self._cum: F64 | None = None
+        self.analytic_evals = 0
+        self.crn_evals = 0
 
         if hourly_forecast is not None:
             padded = _pad_hourly_with_tail(
@@ -732,13 +950,17 @@ class ForecastStochasticOptPolicy:
                     f"overdispersion.item_phi shape {overdispersion.item_phi.shape} != ({n_items},)"
                 )
             self.item_phi = np.maximum(overdispersion.item_phi.copy(), 0.0)
+            resolved_rho = overdispersion.daily_ar1_rho if ar1_rho is None else float(ar1_rho)
         elif isinstance(overdispersion, (int, float)):
             self.item_phi = np.full(n_items, max(0.0, float(overdispersion)), dtype=np.float64)
+            resolved_rho = 0.0 if ar1_rho is None else float(ar1_rho)
         else:
             phi_arr = np.asarray(overdispersion, dtype=np.float64)
             if phi_arr.shape != (n_items,):
                 raise ValueError(f"overdispersion shape {phi_arr.shape} != ({n_items},)")
             self.item_phi = np.maximum(phi_arr.copy(), 0.0)
+            resolved_rho = 0.0 if ar1_rho is None else float(ar1_rho)
+        self.ar1_rho = min(max(float(resolved_rho), 0.0), _MAX_AR1_RHO)
 
         # Precompute deterministic stratified Gamma mixing multipliers per unique phi.
         self._gamma_mult_cache: dict[float, F64] = {}
@@ -754,6 +976,8 @@ class ForecastStochasticOptPolicy:
             raise ValueError(f"expected {self._n_items} items, got {n_items}")
         self._elapsed_hours = self._sim_start_offset
         self._rng = np.random.default_rng(self.seed)
+        self.analytic_evals = 0
+        self.crn_evals = 0
         self.last_decision_meta = None
 
     def _window_cum_and_start(self, obs: V2Observation) -> tuple[F64, int]:
@@ -832,7 +1056,7 @@ class ForecastStochasticOptPolicy:
             mu_i = float(mu_prot[i])
 
             cands = _candidate_order_grid(q_b1_i, cp_i, mu_i, self.max_candidates)
-            if cands.size == 1:
+            if cands.size == 1 and not self.use_analytic_when_exact:
                 chosen[i] = int(cands[0])
                 raw_out[i] = int(cands[0])
                 continue
@@ -863,54 +1087,97 @@ class ForecastStochasticOptPolicy:
                 open_due_init,
                 sl_i,
                 horizon_h,
+                split_days=(self.correlation_mode != "shared_rollout"),
             )
             cum_item = cum[:, i]
-            cont_targets: dict[int, int] = {}
-            for rel_h in future_cutoffs:
-                hod_f = (obs.hour_of_day + rel_h) % HOURS_PER_DAY
-                prot_f = int(self.protection[i, hod_f])
-                s_idx = min(max(start_c + rel_h, 0), max_t)
-                e_idx = min(s_idx + prot_f, max_t)
-                mu_f = max(0.0, float(cum_item[e_idx] - cum_item[s_idx]))
-                fac_f = float(self.continuation_factors[i, hod_f // 4])
-                cont_targets[rel_h] = int(math.ceil(fac_f * mu_f))
-
-            # Draw paired-CRN Negative Binomial (Gamma-Poisson) demand matrix (M, n_iv).
-            n_iv = len(events) - 1
             phi_i = float(self.item_phi[i])
-            gamma_mult = self._gamma_mult_cache[phi_i]
-            demand_paths = np.zeros((self.n_samples, n_iv), dtype=np.int64)
-            # Shuffle stratified multipliers once per decision-item so slots aren't locked.
-            perm = self._rng.permutation(self.n_samples)
-            day_rates = gamma_mult[perm]
-            for iv in range(n_iv):
-                e0 = min(max(start_c + events[iv], 0), max_t)
-                e1 = min(max(start_c + events[iv + 1], 0), max_t)
-                mu_iv = max(0.0, float(cum_item[e1] - cum_item[e0]))
-                if mu_iv > 0.0:
-                    rates = np.maximum(mu_iv * day_rates, 0.0)
-                    demand_paths[:, iv] = self._rng.poisson(rates)
 
-            cand_costs = _simulate_item_candidates_crn(
-                candidates=cands,
-                demand_paths=demand_paths,
-                events=events,
-                future_cutoffs=future_cutoffs,
+            if self.use_analytic_when_exact and _can_use_analytic_single_period(
                 lead_time=lead,
                 shelf_life=sl_i,
                 init_qty=init_qty,
                 init_hte=init_hte,
-                open_qty_init=open_qty_init,
                 open_due_init=open_due_init,
-                cont_target_by_cutoff=cont_targets,
-                cum_item=cum_item,
-                start_c=start_c,
-                case_pack=cp_i,
-                pack_mode=self.pack_mode,
-                waste_aware=self.waste_aware,
-                price=float(self.prices[i]),
-                weights=self.weights,
-            )
+                future_cutoffs=future_cutoffs,
+            ):
+                s_arr = min(max(start_c + lead, 0), max_t)
+                e_arr = min(s_arr + sl_i, max_t)
+                mu_life = max(0.0, float(cum_item[e_arr] - cum_item[s_arr]))
+                init_at_arr = int(init_qty.sum()) if lead == 0 else 0
+                std_life = math.sqrt(max(mu_life + phi_i * (mu_life**2), 1.0))
+                cp_step = max(1, cp_i)
+                hi_exact = max(
+                    q_b1_i + 2 * cp_step,
+                    int(math.ceil((mu_life + 4.0 * std_life) / cp_step)) * cp_step,
+                )
+                cands = np.arange(0, hi_exact + cp_step, cp_step, dtype=np.int64)
+                cand_costs = _analytic_single_period_costs(
+                    candidates=cands,
+                    mu_life=mu_life,
+                    phi=phi_i,
+                    shelf_life=sl_i,
+                    init_stock_at_arrival=init_at_arr,
+                    price=float(self.prices[i]),
+                    weights=self.weights,
+                )
+                self.analytic_evals += 1
+            else:
+                cont_targets: dict[int, int] = {}
+                for rel_h in future_cutoffs:
+                    hod_f = (obs.hour_of_day + rel_h) % HOURS_PER_DAY
+                    prot_f = int(self.protection[i, hod_f])
+                    s_idx = min(max(start_c + rel_h, 0), max_t)
+                    e_idx = min(s_idx + prot_f, max_t)
+                    mu_f = max(0.0, float(cum_item[e_idx] - cum_item[s_idx]))
+                    fac_f = float(self.continuation_factors[i, hod_f // 4])
+                    cont_targets[rel_h] = int(math.ceil(fac_f * mu_f))
+
+                # Per-item/decision deterministic RNG keeps CRN variance low and order-independent.
+                item_rng = np.random.default_rng(
+                    np.random.SeedSequence([self.seed, i, self._elapsed_hours])
+                )
+                n_iv = len(events) - 1
+                day_ids = [(obs.hour_of_day + events[iv]) // HOURS_PER_DAY for iv in range(n_iv)]
+                max_day = max(day_ids) if day_ids else 0
+                daily_mult = _sample_daily_gamma_multipliers(
+                    rng=item_rng,
+                    n_days=max_day + 1,
+                    n_samples=self.n_samples,
+                    phi=phi_i,
+                    gamma_mult=self._gamma_mult_cache[phi_i],
+                    correlation_mode=self.correlation_mode,
+                    ar1_rho=self.ar1_rho,
+                )
+                demand_paths = np.zeros((self.n_samples, n_iv), dtype=np.int64)
+                for iv in range(n_iv):
+                    e0 = min(max(start_c + events[iv], 0), max_t)
+                    e1 = min(max(start_c + events[iv + 1], 0), max_t)
+                    mu_iv = max(0.0, float(cum_item[e1] - cum_item[e0]))
+                    if mu_iv > 0.0:
+                        rates = np.maximum(mu_iv * daily_mult[:, day_ids[iv]], 0.0)
+                        demand_paths[:, iv] = item_rng.poisson(rates)
+
+                cand_costs = _simulate_item_candidates_crn(
+                    candidates=cands,
+                    demand_paths=demand_paths,
+                    events=events,
+                    future_cutoffs=future_cutoffs,
+                    lead_time=lead,
+                    shelf_life=sl_i,
+                    init_qty=init_qty,
+                    init_hte=init_hte,
+                    open_qty_init=open_qty_init,
+                    open_due_init=open_due_init,
+                    cont_target_by_cutoff=cont_targets,
+                    cum_item=cum_item,
+                    start_c=start_c,
+                    case_pack=cp_i,
+                    pack_mode=self.pack_mode,
+                    waste_aware=self.waste_aware,
+                    price=float(self.prices[i]),
+                    weights=self.weights,
+                )
+                self.crn_evals += 1
             min_cost = float(cand_costs.min())
             b1_matches = np.nonzero(cands == q_b1_i)[0]
             if b1_matches.size > 0 and float(cand_costs[int(b1_matches[0])]) <= min_cost + 1e-12:

@@ -164,9 +164,20 @@ def _get_peak_rss_mb() -> float:
             counters = _ProcessMemoryCounters()
             counters.cb = ctypes.sizeof(counters)
             kernel32 = ctypes.windll.kernel32
-            psapi = ctypes.windll.psapi
-            handle = kernel32.GetCurrentProcess()
-            if psapi.GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
+            get_current = kernel32.GetCurrentProcess
+            get_current.argtypes = ()
+            get_current.restype = ctypes.c_void_p
+            handle = get_current()
+            get_mem = getattr(kernel32, "K32GetProcessMemoryInfo", None)
+            if get_mem is None:
+                get_mem = ctypes.windll.psapi.GetProcessMemoryInfo
+            get_mem.argtypes = (
+                ctypes.c_void_p,
+                ctypes.POINTER(_ProcessMemoryCounters),
+                ctypes.c_ulong,
+            )
+            get_mem.restype = ctypes.c_int
+            if get_mem(handle, ctypes.byref(counters), counters.cb):
                 return float(counters.PeakWorkingSetSize) / (1024.0 * 1024.0)
         except (AttributeError, OSError):
             pass

@@ -414,7 +414,12 @@ def build_decision_card(
 
     sel_item, sel_hour = key
     present_arms = indexed[key]
-    ref_rec = present_arms.get("A", next(iter(present_arms.values())))
+    ref_arm = "A" if "A" in present_arms else next(iter(present_arms))
+    ref_rec = present_arms[ref_arm]
+    unique_states = {
+        (rec.on_hand, rec.on_order, rec.oldest_hours_to_expiry) for rec in present_arms.values()
+    }
+    states_differ_across_arms = len(unique_states) > 1
 
     meta_entry = item_metadata.get(sel_item) if item_metadata is not None else None
     if meta_entry is not None:
@@ -480,6 +485,9 @@ def build_decision_card(
                     "arm": arm_key,
                     "label": label,
                     "available": False,
+                    "on_hand": None,
+                    "on_order": None,
+                    "oldest_hours_to_expiry": None,
                     "forecast_mu": None,
                     "expected_outdating": None,
                     "raw_order": None,
@@ -494,6 +502,9 @@ def build_decision_card(
                     "arm": arm_key,
                     "label": label,
                     "available": True,
+                    "on_hand": rec.on_hand,
+                    "on_order": rec.on_order,
+                    "oldest_hours_to_expiry": rec.oldest_hours_to_expiry,
                     "forecast_mu": rec.forecast_mu,
                     "expected_outdating": rec.expected_outdating,
                     "raw_order": rec.raw_order,
@@ -524,8 +535,13 @@ def build_decision_card(
             "mode; sudden promotions may cause unmodeled demand spikes."
         ),
         (
-            f"Book on-hand ({ref_rec.on_hand} units) has not been physically verified; phantom "
-            "stock, shrinkage, and unrecorded waste are unobserved."
+            f"Book on-hand ({ref_rec.on_hand} units in reference arm {ref_arm}) has not been "
+            "physically verified; phantom stock, shrinkage, and unrecorded waste are unobserved."
+            if states_differ_across_arms
+            else (
+                f"Book on-hand ({ref_rec.on_hand} units) has not been physically verified; "
+                "phantom stock, shrinkage, and unrecorded waste are unobserved."
+            )
         ),
     ]
     if fcc_warning is not None:
@@ -537,7 +553,7 @@ def build_decision_card(
         )
 
     return {
-        "schema_version": "synapse.replenishment.decision_card.v1",
+        "schema_version": "synapse.replenishment.decision_card.v2",
         "header": {
             "item_index": sel_item,
             "item_name": item_name,
@@ -554,6 +570,8 @@ def build_decision_card(
             "fcc_gt_1_warning": fcc_warning,
         },
         "current_state": {
+            "reference_arm": ref_arm,
+            "states_differ_across_arms": states_differ_across_arms,
             "on_hand_units": ref_rec.on_hand,
             "oldest_batch_remaining_hours": ref_rec.oldest_hours_to_expiry,
             "on_order_units": ref_rec.on_order,
@@ -663,32 +681,51 @@ def render_decision_card_markdown(card: Mapping[str, Any]) -> str:
     if hdr.get("fcc_gt_1_warning"):
         lines.append(f"- **FCC Warning**: {hdr['fcc_gt_1_warning']}")
 
+    ref_arm_label = state.get("reference_arm", "A")
     lines.extend(
         [
             "",
-            "## Current State",
+            f"## Current State (reference arm: `{ref_arm_label}`)",
             f"- **On-Hand Units**: `{state['on_hand_units']}`",
             f"- **Oldest Batch Remaining**: `{oldest_str}`",
             f"- **On-Order Units**: `{state['on_order_units']}`",
             f"- **Data Quality OK**: `{state['data_quality_ok']}`",
+        ]
+    )
+    if state.get("states_differ_across_arms"):
+        lines.extend(
+            [
+                "",
+                "> **Note**: Simulated inventory trajectories differ across arms at this cutoff; "
+                "see per-arm `on_hand`, `on_order`, and `oldest_hte` columns below.",
+            ]
+        )
+    lines.extend(
+        [
             "",
             "## Policy Comparison",
             "",
             f"Recommended arm: **`{card['recommended_arm']}`** "
             f"(`{card['recommended_projected_order']}` units)",
             "",
-            "| Arm | forecast_mu | expected_outdating | raw_order | projected_order | "
-            "delta_vs_A | used_fallback |",
-            "| --- | ---: | ---: | ---: | ---: | ---: | :---: |",
+            "| Arm | on_hand | on_order | oldest_hte | forecast_mu | expected_outdating | "
+            "raw_order | projected_order | delta_vs_A | used_fallback |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |",
         ]
     )
     for row in card["comparison"]:
         if not row["available"]:
-            lines.append(f"| {row['label']} | n/a | n/a | n/a | n/a | n/a | n/a |")
+            lines.append(
+                f"| {row['label']} | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |"
+            )
             continue
         fb = "yes" if row["used_fallback"] else "no"
+        row_hte = row.get("oldest_hours_to_expiry")
+        row_hte_str = "n/a" if row_hte is None else ("empty (-1)" if row_hte < 0 else f"{row_hte}h")
         lines.append(
-            f"| {row['label']} | {_fmt_opt_float(row['forecast_mu'])} | "
+            f"| {row['label']} | {_fmt_opt_int(row.get('on_hand'))} | "
+            f"{_fmt_opt_int(row.get('on_order'))} | {row_hte_str} | "
+            f"{_fmt_opt_float(row['forecast_mu'])} | "
             f"{_fmt_opt_float(row['expected_outdating'])} | "
             f"{_fmt_opt_int(row['raw_order'])} | "
             f"{_fmt_opt_int(row['projected_order'])} | "

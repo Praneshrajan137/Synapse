@@ -57,6 +57,7 @@ from synapse_replenishment.learned_policy import (
     DEFAULT_ALPHA_GRID,
     DEFAULT_REG_LAMBDAS,
     DEFAULT_TRAIN_SEEDS,
+    CorrelationMode,
     DeepStockResidualPolicy,
     ForecastStochasticOptPolicy,
     build_causal_hourly_by_decision,
@@ -121,8 +122,27 @@ SESSION2_CASE_PACKS: Final[tuple[int, ...]] = (1, 6)
 ROLLOUT_HOURS: Final[int] = 96
 TRAIN_EPOCHS: Final[int] = 20
 TRAIN_EVAL_EVERY: Final[int] = 5
-BOPT_SAMPLES: Final[int] = 16
-BOPT_MAX_CANDIDATES: Final[int] = 11
+BOPT_SAMPLES: Final[int] = 64
+BOPT_MAX_CANDIDATES: Final[int] = 15
+BOPT_CORRELATION_MODE: Final[CorrelationMode] = "independent_daily"
+
+
+def _paired_store_stats(
+    base_costs: dict[int, float],
+    cand_costs: dict[int, float],
+) -> tuple[float, float | None]:
+    """Return ``(win_rate, cohens_d)`` for ``cand < base`` across shared store IDs."""
+    shared = sorted(set(base_costs) & set(cand_costs))
+    if not shared:
+        return 0.0, None
+    diffs = np.array([cand_costs[s] - base_costs[s] for s in shared], dtype=np.float64)
+    win_rate = float(np.mean(diffs < 0.0))
+    if diffs.size < 2:
+        return win_rate, None
+    sd = float(np.std(diffs, ddof=1))
+    if sd <= 1e-12:
+        return win_rate, None
+    return win_rate, float(np.mean(diffs) / sd)
 
 
 def _assert_same_orders(
@@ -259,6 +279,8 @@ def _cell_verdict(
         ci_a = paired_store_bootstrap(base_a.per_store_cost, m.per_store_cost, seed=seed)
         ci_b1 = paired_store_bootstrap(base_b1.per_store_cost, m.per_store_cost, seed=seed)
         ci_bopt = paired_store_bootstrap(base_bopt.per_store_cost, m.per_store_cost, seed=seed)
+        win_b1, d_b1 = _paired_store_stats(base_b1.per_store_cost, m.per_store_cost)
+        win_bopt, d_bopt = _paired_store_stats(base_bopt.per_store_cost, m.per_store_cost)
         fill_ok_b1 = (m.fill_rate - base_b1.fill_rate) >= -max_fill_drop
         fill_ok_bopt = (m.fill_rate - base_bopt.fill_rate) >= -max_fill_drop
         beats_b1 = (ci_b1[2] < 0.0) and fill_ok_b1
@@ -273,32 +295,38 @@ def _cell_verdict(
                 "delta_vs_A_ci95": list(ci_a),
                 "delta_vs_B1_ci95": list(ci_b1),
                 "delta_vs_BOpt_ci95": list(ci_bopt),
+                "win_rate_vs_B1": win_b1,
+                "cohens_d_vs_B1": d_b1,
+                "win_rate_vs_BOpt": win_bopt,
+                "cohens_d_vs_BOpt": d_bopt,
                 "beats_B1": beats_b1,
                 "beats_BOpt": beats_bopt,
             }
         )
 
+    n_seeds = len(seed_arms)
     if all_beat_b1 and all_beat_bopt:
         verdict = "learned_policy_wins"
         rationale = (
-            "All 3 C-Residual seeds beat both B1 and B-Opt (95% CI < 0) with fill within 1 pp."
+            f"All {n_seeds} C-Residual seeds beat both B1 and B-Opt (95% CI < 0) "
+            "with fill within 1 pp."
         )
     elif bopt_beats_b1 and not all_beat_bopt:
         verdict = "b_opt_captures_gain"
         rationale = (
-            "B-Opt beats B1 (95% CI < 0) and C-Residual does not consistently beat B-Opt "
-            "across all 3 seeds."
+            f"B-Opt beats B1 (95% CI < 0) and C-Residual does not consistently beat B-Opt "
+            f"across all {n_seeds} seeds."
         )
     elif all_beat_b1 and not all_beat_bopt:
         verdict = "beats_b1_not_bopt"
         rationale = (
-            "C-Residual beats B1 across all 3 seeds, but does not clear B-Opt with CI < 0 "
-            "across all 3 seeds."
+            f"C-Residual beats B1 across all {n_seeds} seeds, but does not clear B-Opt with CI < 0 "
+            f"across all {n_seeds} seeds."
         )
     else:
         verdict = "b1_sufficient_or_inconclusive"
         rationale = (
-            "C-Residual does not consistently beat both B1 and B-Opt across all 3 seeds "
+            f"C-Residual does not consistently beat both B1 and B-Opt across all {n_seeds} seeds "
             "with fill within 1 pp."
         )
 
@@ -331,7 +359,7 @@ def _render_summary_md(
     *,
     run_id: str,
     manifest: dict[str, Any],
-    dp_summary: dict[str, Any],
+    dp_summary: dict[str, Any] | None,
     all_metrics: dict[tuple[str, int], dict[str, StoreMetrics]],
     diag_by_arm: dict[tuple[str, int, str], dict[str, Any]],
     verdicts: dict[tuple[str, int], dict[str, Any]],
@@ -348,28 +376,36 @@ def _render_summary_md(
         f"- **Seed**: `{manifest['seed']}` | "
         f"**Runtime**: `{manifest['runtime_seconds']:.2f}s` | "
         f"**Peak RSS**: `{manifest['peak_rss_mb']:.1f} MiB`",
-        f"- **Training Seeds**: `{list(DEFAULT_TRAIN_SEEDS)}` | "
-        f"**Rollout Hours**: `{ROLLOUT_HOURS}` | "
-        f"**B-Opt Samples**: `{BOPT_SAMPLES}`",
-        "",
-        "## Part 1 — Exact Bellman DP Micro-Benchmark (`DP*` vs tuned `I2`)",
-        f"- Specs: `{dp_summary['count']}` | "
-        f"Dominance violations: `{dp_summary['dominance_violations']}` | "
-        f"Max truncation tail: `{dp_summary['max_truncation_tail_prob']:.2e}`",
-        f"- Overall `i2_gap_pct`: min `{dp_summary['min_i2_gap_pct']:.2f}%`, "
-        f"median `{dp_summary['median_i2_gap_pct']:.2f}%`, "
-        f"mean `{dp_summary['mean_i2_gap_pct']:.2f}%`, "
-        f"p90 `{dp_summary['p90_i2_gap_pct']:.2f}%`, "
-        f"max `{dp_summary['max_i2_gap_pct']:.2f}%` "
-        f"(worst: `{dp_summary['worst_case']['spec_name']}`)",
-        f"- Worst regime: `{dp_summary['worst_regime']['regime']}` "
-        f"(median `{dp_summary['worst_regime']['median_gap_pct']:.2f}%`, "
-        f"max `{dp_summary['worst_regime']['max_gap_pct']:.2f}%`)",
-        f"- {dp_summary['comparison_to_farrington']}",
-        "",
-        "## Part 2 — Head-to-Head Evaluation (Unseen Eval Tape)",
+        f"- **Training Seeds**: `{manifest['train_seeds']}` | "
+        f"**Rollout Hours**: `{manifest['rollout_hours']}` | "
+        f"**B-Opt**: `M={manifest['bopt_samples']}`, "
+        f"`mode={manifest['bopt_correlation_mode']}`, "
+        f"`analytic={manifest['bopt_use_analytic']}`",
         "",
     ]
+    if dp_summary is not None:
+        lines.extend(
+            [
+                "## Part 1 — Exact Bellman DP Micro-Benchmark (`DP*` vs tuned `I2`)",
+                f"- Specs: `{dp_summary['count']}` | "
+                f"Dominance violations: `{dp_summary['dominance_violations']}` | "
+                f"Max truncation tail: `{dp_summary['max_truncation_tail_prob']:.2e}`",
+                f"- Overall `i2_gap_pct`: min `{dp_summary['min_i2_gap_pct']:.2f}%`, "
+                f"median `{dp_summary['median_i2_gap_pct']:.2f}%`, "
+                f"mean `{dp_summary['mean_i2_gap_pct']:.2f}%`, "
+                f"p90 `{dp_summary['p90_i2_gap_pct']:.2f}%`, "
+                f"max `{dp_summary['max_i2_gap_pct']:.2f}%` "
+                f"(worst: `{dp_summary['worst_case']['spec_name']}`)",
+                f"- Worst regime: `{dp_summary['worst_regime']['regime']}` "
+                f"(median `{dp_summary['worst_regime']['median_gap_pct']:.2f}%`, "
+                f"max `{dp_summary['worst_regime']['max_gap_pct']:.2f}%`)",
+                f"- {dp_summary['comparison_to_farrington']}",
+                "",
+            ]
+        )
+    else:
+        lines.extend(["## Part 1 — Exact Bellman DP Micro-Benchmark", "- Skipped.", ""])
+    lines.extend(["## Part 2 — Head-to-Head Evaluation (Unseen Eval Tape)", ""])
 
     for (mode, pack), m_by_arm in sorted(all_metrics.items()):
         lines.extend(
@@ -386,7 +422,9 @@ def _render_summary_md(
             "B1",
             "C-Null",
             "B-Opt",
-            *(f"C-Residual-s{s}" for s in DEFAULT_TRAIN_SEEDS),
+            "B-Opt-AR1",
+            "B-Opt-SharedLegacy",
+            *(f"C-Residual-s{s}" for s in manifest["train_seeds"]),
             "O-Oracle",
         ]
         for arm in ordered:
@@ -415,6 +453,15 @@ def _render_summary_md(
             ]
         )
         for sc in vd["seed_checks"]:
+            win_b1 = sc.get("win_rate_vs_B1")
+            win_bopt = sc.get("win_rate_vs_BOpt")
+            d_bopt = sc.get("cohens_d_vs_BOpt")
+            win_txt = (
+                f", store-win B1 `{100.0 * win_b1:.0f}%` / B-Opt `{100.0 * win_bopt:.0f}%`"
+                if win_b1 is not None and win_bopt is not None
+                else ""
+            )
+            d_txt = f", d=`{d_bopt:+.2f}`" if d_bopt is not None else ""
             lines.append(
                 f"- `{sc['arm']}`: ΔvsA `{sc['delta_vs_A_ci95'][0]:+.3f} "
                 f"[{sc['delta_vs_A_ci95'][1]:+.3f}, {sc['delta_vs_A_ci95'][2]:+.3f}]`, "
@@ -423,15 +470,26 @@ def _render_summary_md(
                 f"(beats={sc['beats_B1']}), "
                 f"ΔvsB-Opt `{sc['delta_vs_BOpt_ci95'][0]:+.3f} "
                 f"[{sc['delta_vs_BOpt_ci95'][1]:+.3f}, {sc['delta_vs_BOpt_ci95'][2]:+.3f}]` "
-                f"(beats={sc['beats_BOpt']})"
+                f"(beats={sc['beats_BOpt']}){win_txt}{d_txt}"
             )
         lines.append("")
 
-    lines.extend(
-        [stress_md.rstrip(), "", "## Part 4 — Decision Card Preview", "", card_md.rstrip()]
-    )
+    if stress_md:
+        lines.extend([stress_md.rstrip(), ""])
+    if card_md:
+        lines.extend(["## Part 4 — Decision Card Preview", "", card_md.rstrip()])
     lines.append("")
     return "\n".join(lines)
+
+
+def _parse_corr_mode(raw: str) -> CorrelationMode:
+    if raw == "independent_daily":
+        return "independent_daily"
+    if raw == "ar1_daily":
+        return "ar1_daily"
+    if raw == "shared_rollout":
+        return "shared_rollout"
+    raise ValueError(f"invalid bopt_correlation_mode {raw!r}")
 
 
 def run_session2(
@@ -440,12 +498,22 @@ def run_session2(
     data_dir: Path,
     download: bool,
     output_dir: Path,
+    modes_override: Sequence[str] | None = None,
+    packs_override: Sequence[int] | None = None,
+    bopt_samples_override: int | None = None,
+    bopt_correlation_mode_override: CorrelationMode | None = None,
+    skip_dp: bool = False,
+    skip_stress: bool = False,
+    skip_card: bool = False,
 ) -> Path:
     """Run Session 2 DP benchmark, head-to-head comparison, stress suite, and Decision Card."""
-    torch.set_num_threads(2)
     t0 = time.perf_counter()
 
     cfg = load_config(config_path)
+    s2_cfg: dict[str, Any] = dict(cfg.get("session2", {}))
+    torch_threads = int(s2_cfg.get("torch_threads", 2))
+    torch.set_num_threads(torch_threads)
+
     ds_cfg = _extract_dataset_settings(cfg)
     seed = ds_cfg["seed"]
     suppliers = _parse_suppliers(cfg["suppliers"])
@@ -456,30 +524,72 @@ def run_session2(
     warmup_days = _compute_warmup_days(suppliers, shelf_grid)
     max_horizon_hours = max(shelf_grid) + max(s.lead_time_hours for s in suppliers) + 48
 
+    rollout_hours = int(s2_cfg.get("rollout_hours", ROLLOUT_HOURS))
+    train_epochs = int(s2_cfg.get("train_epochs", TRAIN_EPOCHS))
+    train_eval_every = int(s2_cfg.get("eval_every", TRAIN_EVAL_EVERY))
+    train_seeds = tuple(int(s) for s in s2_cfg.get("train_seeds", DEFAULT_TRAIN_SEEDS))
+    bopt_samples = (
+        int(bopt_samples_override)
+        if bopt_samples_override is not None
+        else int(s2_cfg.get("bopt_samples", BOPT_SAMPLES))
+    )
+    bopt_max_candidates = int(s2_cfg.get("bopt_max_candidates", BOPT_MAX_CANDIDATES))
+    bopt_corr_mode: CorrelationMode = (
+        bopt_correlation_mode_override
+        if bopt_correlation_mode_override is not None
+        else _parse_corr_mode(str(s2_cfg.get("bopt_correlation_mode", BOPT_CORRELATION_MODE)))
+    )
+    bopt_use_analytic = bool(s2_cfg.get("bopt_use_analytic", True))
+    bopt_ablation_ar1 = bool(s2_cfg.get("bopt_ablation_ar1", False))
+    bopt_ablation_shared = bool(s2_cfg.get("bopt_ablation_shared", False))
+    do_dp = bool(s2_cfg.get("run_dp", True)) and not skip_dp
+    do_stress = bool(s2_cfg.get("run_stress", True)) and not skip_stress
+    do_card = bool(s2_cfg.get("run_card", True)) and not skip_card
+
     cfg_hash = hashlib.sha256(_canonical_json(cfg).encode("utf-8")).hexdigest()[:7]
     stamp = datetime.now(tz=UTC).strftime("%Y%m%dT%H%M%SZ")
     run_id = f"session2_{stamp}_{cfg_hash}"
     run_dir = output_dir / run_id
     ckpt_dir = run_dir / "checkpoints"
     ckpt_dir.mkdir(parents=True, exist_ok=True)
-    logger.info("Starting Session 2 run_id=%s output=%s", run_id, run_dir)
+    logger.info(
+        "Starting Session 2 run_id=%s output=%s (bopt=%s M=%d analytic=%s seeds=%s)",
+        run_id,
+        run_dir,
+        bopt_corr_mode,
+        bopt_samples,
+        bopt_use_analytic,
+        list(train_seeds),
+    )
 
     # Part 1: Exact Bellman DP micro-benchmark.
-    t_dp = time.perf_counter()
-    dp_results = run_dp_micro_benchmark(weights=weights)
-    dp_summary = dp_benchmark_summary(dp_results)
-    dp_runtime = time.perf_counter() - t_dp
-    dp_payload = {
-        "runtime_seconds": round(dp_runtime, 3),
-        "summary": dp_summary,
-        "results": [dataclasses.asdict(r) for r in dp_results],
-    }
-    _write_json(run_dir / "dp_benchmark.json", dp_payload)
-    logger.info("DP benchmark done in %.2fs (%d specs)", dp_runtime, len(dp_results))
+    dp_summary: dict[str, Any] | None = None
+    if do_dp:
+        t_dp = time.perf_counter()
+        dp_results = run_dp_micro_benchmark(weights=weights)
+        dp_summary = dp_benchmark_summary(dp_results)
+        dp_runtime = time.perf_counter() - t_dp
+        dp_payload = {
+            "runtime_seconds": round(dp_runtime, 3),
+            "summary": dp_summary,
+            "results": [dataclasses.asdict(r) for r in dp_results],
+        }
+        _write_json(run_dir / "dp_benchmark.json", dp_payload)
+        logger.info("DP benchmark done in %.2fs (%d specs)", dp_runtime, len(dp_results))
 
-    # Part 2: Head-to-head comparison across exposure_profile & synthetic_planted x pack (1, 6).
-    modes = ("synthetic_planted",) if cfg.get("source") == "synthetic" else SESSION2_MODES
-    packs = tuple(int(p) for p in cfg.get("session2_case_packs", SESSION2_CASE_PACKS))
+    # Part 2: Head-to-head comparison across configured modes x packs.
+    default_modes = tuple(str(m) for m in s2_cfg.get("modes", SESSION2_MODES))
+    if cfg.get("source") == "synthetic" and modes_override is None:
+        modes: tuple[str, ...] = ("synthetic_planted",)
+    elif modes_override is not None:
+        modes = tuple(str(m) for m in modes_override)
+    else:
+        modes = default_modes
+    default_packs = tuple(
+        int(p)
+        for p in s2_cfg.get("case_packs", cfg.get("session2_case_packs", SESSION2_CASE_PACKS))
+    )
+    packs = tuple(int(p) for p in packs_override) if packs_override is not None else default_packs
     episode_rows: list[dict[str, Any]] = []
     all_metrics: dict[tuple[str, int], dict[str, StoreMetrics]] = {}
     diag_by_arm: dict[tuple[str, int, str], dict[str, Any]] = {}
@@ -488,6 +598,7 @@ def run_session2(
     datasets_by_mode: dict[str, dict[str, Any]] = {}
     tape_digests: dict[str, dict[str, str]] = {}
     overdisp_meta: dict[str, dict[str, Any]] = {}
+    bopt_eval_stats: dict[str, dict[str, int]] = {}
     null_parity_checks: dict[str, bool] = {}
 
     stress_ctx: dict[str, Any] = {}
@@ -706,6 +817,7 @@ def run_session2(
             )
             overdisp_meta[key_str] = {
                 "global_phi": float(overdisp.global_phi),
+                "daily_ar1_rho": float(overdisp.daily_ar1_rho),
                 "stratum_phi": {str(k): float(v) for k, v in overdisp.stratum_phi.items()},
                 "stratum_counts": {str(k): int(v) for k, v in overdisp.stratum_counts.items()},
             }
@@ -719,7 +831,7 @@ def run_session2(
                 initial_on_hand=init_stock,
                 fit_start_hour=cf_fit_start_h,
                 train_end_hour=train_end_h,
-                rollout_hours=ROLLOUT_HOURS,
+                rollout_hours=rollout_hours,
                 b1_factors=k_b1,
                 hourly_by_decision=train_by_dec,
                 quantile_ratios=q_ratios,
@@ -773,9 +885,11 @@ def run_session2(
                 prices=eval_tape.prices,
                 weights=weights,
                 continuation_factors=k_b1,
-                n_samples=BOPT_SAMPLES,
-                max_candidates=BOPT_MAX_CANDIDATES,
+                n_samples=bopt_samples,
+                max_candidates=bopt_max_candidates,
                 seed=seed,
+                correlation_mode=bopt_corr_mode,
+                use_analytic_when_exact=bopt_use_analytic,
             )
             pol_oracle = WasteAwareForecastPolicy(
                 eval_tape.suppliers,
@@ -786,13 +900,57 @@ def run_session2(
                 day_of_week_start=eval_tape.day_of_week_start,
             )
 
-            for arm_id, pol in (
+            base_arms: list[tuple[str, V2Policy]] = [
                 ("A", pol_a),
                 ("B1", pol_b1),
                 ("C-Null", pol_cnull),
                 ("B-Opt", pol_bopt),
-                ("O-Oracle", pol_oracle),
-            ):
+            ]
+            if bopt_ablation_ar1 and bopt_corr_mode != "ar1_daily":
+                base_arms.append(
+                    (
+                        "B-Opt-AR1",
+                        ForecastStochasticOptPolicy(
+                            eval_tape.suppliers,
+                            eval_tape.item_supplier,
+                            eval_tape.shelf_life_hours,
+                            overdispersion=overdisp,
+                            hourly_by_decision=eval_by_dec,
+                            prices=eval_tape.prices,
+                            weights=weights,
+                            continuation_factors=k_b1,
+                            n_samples=bopt_samples,
+                            max_candidates=bopt_max_candidates,
+                            seed=seed,
+                            correlation_mode="ar1_daily",
+                            use_analytic_when_exact=bopt_use_analytic,
+                        ),
+                    )
+                )
+            if bopt_ablation_shared and bopt_corr_mode != "shared_rollout":
+                base_arms.append(
+                    (
+                        "B-Opt-SharedLegacy",
+                        ForecastStochasticOptPolicy(
+                            eval_tape.suppliers,
+                            eval_tape.item_supplier,
+                            eval_tape.shelf_life_hours,
+                            overdispersion=overdisp,
+                            hourly_by_decision=eval_by_dec,
+                            prices=eval_tape.prices,
+                            weights=weights,
+                            continuation_factors=k_b1,
+                            n_samples=min(16, bopt_samples),
+                            max_candidates=11,
+                            seed=seed,
+                            correlation_mode="shared_rollout",
+                            use_analytic_when_exact=False,
+                        ),
+                    )
+                )
+            base_arms.append(("O-Oracle", pol_oracle))
+
+            for arm_id, pol in base_arms:
                 t_arm = time.perf_counter()
                 out, met = _run_arm(
                     eval_tape,
@@ -805,12 +963,19 @@ def run_session2(
                     weights=weights,
                     expected_daily_rate=baseline.daily_rate,
                 )
-                if arm_id == "B-Opt":
+                if isinstance(pol, ForecastStochasticOptPolicy):
+                    bopt_eval_stats[f"{key_str}:{arm_id}"] = {
+                        "analytic_evals": pol.analytic_evals,
+                        "crn_evals": pol.crn_evals,
+                    }
                     logger.info(
-                        "Cell %s B-Opt eval done in %.2fs (cost=%.3f)",
+                        "Cell %s %s eval done in %.2fs (cost=%.3f, analytic=%d, crn=%d)",
                         key_str,
+                        arm_id,
                         time.perf_counter() - t_arm,
                         met.total_cost_per_day,
+                        pol.analytic_evals,
+                        pol.crn_evals,
                     )
                 m_by_arm[arm_id] = met
                 dec_by_arm[arm_id] = out.decisions
@@ -826,7 +991,7 @@ def run_session2(
             best_seed_ckpt: Path | None = None
             best_seed_val_cost = math.inf
             best_seed_arm = ""
-            for tr_seed in DEFAULT_TRAIN_SEEDS:
+            for tr_seed in train_seeds:
                 s_arm = f"C-Residual-s{tr_seed}"
                 seed_arms.append(s_arm)
                 trained = train_residual_policy(
@@ -839,8 +1004,8 @@ def run_session2(
                     quantile_ratios=q_ratios,
                     seed=tr_seed,
                     reg_lambdas=DEFAULT_REG_LAMBDAS,
-                    epochs=TRAIN_EPOCHS,
-                    eval_every=TRAIN_EVAL_EVERY,
+                    epochs=train_epochs,
+                    eval_every=train_eval_every,
                     enforce_case_pack=(pack > 1),
                     weights=weights,
                 )
@@ -997,69 +1162,75 @@ def run_session2(
                 }
 
     # Part 3: 8-scenario stress suite on primary mode p=1.
-    s_tape: ScenarioTape = stress_ctx["eval_tape"]
-    s_factories: dict[str, Callable[[], V2Policy]] = {
-        "A": lambda: WasteAwareStaticPolicy(
-            s_tape.suppliers,
-            s_tape.item_supplier,
-            stress_ctx["baseline"].mean_table_168,
-            stress_ctx["k_a"],
-            waste_aware=True,
-        ),
-        "B1": lambda: WasteAwareForecastPolicy(
-            s_tape.suppliers,
-            s_tape.item_supplier,
-            hourly_by_decision=stress_ctx["eval_by_dec"],
-            factors=stress_ctx["k_b1"],
-        ),
-        "B-Opt": lambda: ForecastStochasticOptPolicy(
-            s_tape.suppliers,
-            s_tape.item_supplier,
-            s_tape.shelf_life_hours,
-            overdispersion=stress_ctx["overdisp"],
-            hourly_by_decision=stress_ctx["eval_by_dec"],
-            prices=s_tape.prices,
+    stress_md = ""
+    if do_stress and stress_ctx:
+        s_tape: ScenarioTape = stress_ctx["eval_tape"]
+        s_factories: dict[str, Callable[[], V2Policy]] = {
+            "A": lambda: WasteAwareStaticPolicy(
+                s_tape.suppliers,
+                s_tape.item_supplier,
+                stress_ctx["baseline"].mean_table_168,
+                stress_ctx["k_a"],
+                waste_aware=True,
+            ),
+            "B1": lambda: WasteAwareForecastPolicy(
+                s_tape.suppliers,
+                s_tape.item_supplier,
+                hourly_by_decision=stress_ctx["eval_by_dec"],
+                factors=stress_ctx["k_b1"],
+            ),
+            "B-Opt": lambda: ForecastStochasticOptPolicy(
+                s_tape.suppliers,
+                s_tape.item_supplier,
+                s_tape.shelf_life_hours,
+                overdispersion=stress_ctx["overdisp"],
+                hourly_by_decision=stress_ctx["eval_by_dec"],
+                prices=s_tape.prices,
+                weights=weights,
+                continuation_factors=stress_ctx["k_b1"],
+                n_samples=bopt_samples,
+                max_candidates=bopt_max_candidates,
+                seed=seed,
+                correlation_mode=bopt_corr_mode,
+                use_analytic_when_exact=bopt_use_analytic,
+            ),
+            "C-Residual": lambda: make_residual_policy_from_checkpoint(
+                stress_ctx["best_ckpt"],
+                suppliers=s_tape.suppliers,
+                item_supplier=s_tape.item_supplier,
+                shelf_life_hours=s_tape.shelf_life_hours,
+                factors=stress_ctx["k_b1"],
+                hourly_by_decision=stress_ctx["eval_by_dec"],
+                quantile_ratios=stress_ctx["q_ratios"],
+            ),
+        }
+        t_stress = time.perf_counter()
+        stress_results = run_stress_suite(
+            s_tape,
+            stress_ctx["init_stock"],
+            s_factories,
+            measured_start_hour=stress_ctx["measured_start_hour"],
             weights=weights,
-            continuation_factors=stress_ctx["k_b1"],
-            n_samples=BOPT_SAMPLES,
-            max_candidates=BOPT_MAX_CANDIDATES,
-            seed=seed,
-        ),
-        "C-Residual": lambda: make_residual_policy_from_checkpoint(
-            stress_ctx["best_ckpt"],
-            suppliers=s_tape.suppliers,
-            item_supplier=s_tape.item_supplier,
-            shelf_life_hours=s_tape.shelf_life_hours,
-            factors=stress_ctx["k_b1"],
-            hourly_by_decision=stress_ctx["eval_by_dec"],
-            quantile_ratios=stress_ctx["q_ratios"],
-        ),
-    }
-    t_stress = time.perf_counter()
-    stress_results = run_stress_suite(
-        s_tape,
-        stress_ctx["init_stock"],
-        s_factories,
-        measured_start_hour=stress_ctx["measured_start_hour"],
-        weights=weights,
-        expected_daily_rate=stress_ctx["baseline"].daily_rate,
-        reference_arm="A",
-    )
-    logger.info("Stress suite (8 scenarios) done in %.2fs", time.perf_counter() - t_stress)
-    stress_dict = stress_results_to_dict(stress_results)
-    _write_json(run_dir / "stress_report.json", stress_dict)
-    stress_md = render_stress_markdown(stress_results)
+            expected_daily_rate=stress_ctx["baseline"].daily_rate,
+            reference_arm="A",
+        )
+        logger.info("Stress suite (8 scenarios) done in %.2fs", time.perf_counter() - t_stress)
+        stress_dict = stress_results_to_dict(stress_results)
+        _write_json(run_dir / "stress_report.json", stress_dict)
+        stress_md = render_stress_markdown(stress_results)
 
     # Part 4: Inspectable single SKU-day Decision Card.
-    card = build_decision_card(
-        card_ctx["decisions_by_arm"],
-        card_ctx["assumptions"],
-        tape=card_ctx["eval_tape"],
-        expected_daily_rate=card_ctx["daily_rate"],
-        measured_start_hour=card_ctx["measured_start_hour"],
-    )
-    _card_json_path, card_md_path = write_decision_card(card, run_dir)
-    card_md = card_md_path.read_text(encoding="utf-8")
+    card_md = ""
+    if do_card and card_ctx:
+        card = build_decision_card(
+            card_ctx["decisions_by_arm"],
+            card_ctx["assumptions"],
+            tape=card_ctx["eval_tape"],
+            expected_daily_rate=card_ctx["daily_rate"],
+            measured_start_hour=card_ctx["measured_start_hour"],
+        )
+        _card_json_path, card_md_path = write_decision_card(card, run_dir)
+        card_md = card_md_path.read_text(encoding="utf-8")
 
     runtime_s = time.perf_counter() - t0
     peak_rss_mb = _get_peak_rss_mb()
@@ -1072,11 +1243,15 @@ def run_session2(
         "pinned_revision": PINNED_REVISION,
         "versions": _package_versions(),
         "seed": seed,
-        "train_seeds": list(DEFAULT_TRAIN_SEEDS),
+        "train_seeds": list(train_seeds),
         "modes": list(modes),
         "case_packs": list(packs),
-        "rollout_hours": ROLLOUT_HOURS,
-        "bopt_samples": BOPT_SAMPLES,
+        "rollout_hours": rollout_hours,
+        "bopt_samples": bopt_samples,
+        "bopt_max_candidates": bopt_max_candidates,
+        "bopt_correlation_mode": bopt_corr_mode,
+        "bopt_use_analytic": bopt_use_analytic,
+        "bopt_eval_stats": bopt_eval_stats,
         "datasets_by_mode": datasets_by_mode,
         "tape_digests": tape_digests,
         "overdispersion": overdisp_meta,
@@ -1118,6 +1293,20 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--data-dir", type=Path, default=Path("data/freshretailnet"))
     parser.add_argument("--download", action="store_true")
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/replenishment_v2"))
+    parser.add_argument("--modes", type=str, default=None, help="Comma-separated modes override.")
+    parser.add_argument(
+        "--case-packs", type=str, default=None, help="Comma-separated case packs override."
+    )
+    parser.add_argument("--bopt-samples", type=int, default=None)
+    parser.add_argument(
+        "--bopt-correlation-mode",
+        type=str,
+        choices=("independent_daily", "ar1_daily", "shared_rollout"),
+        default=None,
+    )
+    parser.add_argument("--skip-dp", action="store_true")
+    parser.add_argument("--skip-stress", action="store_true")
+    parser.add_argument("--skip-card", action="store_true")
     return parser
 
 
@@ -1127,11 +1316,27 @@ def main(argv: Sequence[str] | None = None) -> int:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     args = _build_parser().parse_args(argv)
+    modes_override = [m.strip() for m in args.modes.split(",") if m.strip()] if args.modes else None
+    packs_override = (
+        [int(p.strip()) for p in args.case_packs.split(",") if p.strip()]
+        if args.case_packs
+        else None
+    )
+    corr_override = (
+        _parse_corr_mode(args.bopt_correlation_mode) if args.bopt_correlation_mode else None
+    )
     run_session2(
         args.config,
         data_dir=args.data_dir,
         download=bool(args.download),
         output_dir=args.output_dir,
+        modes_override=modes_override,
+        packs_override=packs_override,
+        bopt_samples_override=args.bopt_samples,
+        bopt_correlation_mode_override=corr_override,
+        skip_dp=bool(args.skip_dp),
+        skip_stress=bool(args.skip_stress),
+        skip_card=bool(args.skip_card),
     )
     return 0
 
