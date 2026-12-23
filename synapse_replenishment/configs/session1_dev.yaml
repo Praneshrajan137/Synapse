@@ -1,0 +1,63 @@
+# Synapse Replenishment v2 — Session 1 Dev Configuration
+# Unsealed experimental config reusing Freeze W suppliers, shelf lives, and primary weights.
+
+dataset:
+  name: freshretailnet-50k
+  revision: c374e85975c82816c495acfa904cc55ab14a47d3
+  data_dir: data/freshretailnet
+  max_stores: 16
+  max_series: 240
+  seed: 20261223
+  train_days: 54
+  fit_start_day: 14
+  val_days: 14
+  min_train_mean_units: 1.0
+  min_train_instock_days: 10
+
+synthetic_planted:
+  n_stores: 8
+  series_per_store: 15
+  total_days: 90
+  seed: 20261223
+
+censoring_modes:
+  - uniform_fill
+  - no_recovery
+  - exposure_profile
+  - synthetic_planted
+
+case_packs:
+  - 1
+  - 6
+
+# Freeze W suppliers (docs/truth/sealed/freeze-w.json)
+suppliers:
+  - name: fresh_morning
+    delivery_hours: [6]
+    lead_time_hours: 8
+  - name: chilled_morning
+    delivery_hours: [5]
+    lead_time_hours: 12
+  - name: hub_twice
+    delivery_hours: [6, 15]
+    lead_time_hours: 4
+
+# Freeze W shelf-life grid (hours)
+shelf_life_hours_grid: [17, 34, 51, 85, 119]
+
+price: 1.0
+
+# PREREG-1 primary economic weights (synapse_kernel.release.objective.PRIMARY)
+weights:
+  margin: 0.38
+  beyond: 0.0
+  carrying: 0.25
+
+lightgbm:
+  num_leaves: 31
+  min_data_in_leaf: 50
+  learning_rate: 0.05
+  n_estimators: 400
+  early_stopping_rounds: 30
+  num_threads: 2
+  deterministic: true
