@@ -218,6 +218,17 @@ def _build_shared_drain_tape(
         (eval_tape.day_of_week_start + (start_h // HOURS_PER_DAY)) + np.arange(drain_days)
     ) % 7
     tail_dq = np.ones((ext_hours, n_items), dtype=bool)
+    tail_bool = np.zeros((ext_hours, n_items), dtype=bool)
+    ext_stockout = (
+        np.concatenate([eval_tape.stockout_flags, tail_bool], axis=0)
+        if eval_tape.stockout_flags is not None
+        else None
+    )
+    ext_censored = (
+        np.concatenate([eval_tape.censored_mask, tail_bool], axis=0)
+        if eval_tape.censored_mask is not None
+        else None
+    )
     return dataclasses.replace(
         eval_tape,
         name=f"{eval_tape.name}_drain",
@@ -227,6 +238,8 @@ def _build_shared_drain_tape(
         known_holiday=None,
         known_discount=None,
         known_activity=None,
+        stockout_flags=ext_stockout,
+        censored_mask=ext_censored,
         covariate_mode="history_only",
     )
 
