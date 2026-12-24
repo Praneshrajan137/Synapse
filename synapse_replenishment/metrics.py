@@ -31,7 +31,13 @@ from synapse_kernel.proof.analysis import bootstrap as _bca_bootstrap
 from synapse_kernel.proof.analysis import endpoint as _bca_endpoint
 from synapse_kernel.proof.analysis import holm as _holm_step_down
 from synapse_kernel.release.objective import PRIMARY, Weights
-from uplift.interval import IntervalUnavailableError
+
+try:
+    from uplift.interval import IntervalUnavailableError
+except ModuleNotFoundError:
+
+    class IntervalUnavailableError(Exception):  # type: ignore[no-redef]
+        """No admissible interval could be estimated. Never substituted with a bound."""
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -41,6 +47,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "PRIMARY",
+    "IntervalUnavailableError",
     "StoreMetrics",
     "Weights",
     "evaluate_outcome",
