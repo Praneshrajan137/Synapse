@@ -45,15 +45,20 @@ import json
 import logging
 import math
 import time
-from typing import TYPE_CHECKING, Any, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal, NoReturn
 
 import numpy as np
 import numpy.typing as npt
+import scipy.special as scipy_special
 import scipy.stats as scipy_stats
 import torch
 import torch.nn as nn
 
+from synapse_kernel.release.integrity import canonical_sha256
 from synapse_kernel.release.objective import PRIMARY, Weights
+from synapse_kernel.release.rng import Purpose, uniforms
+from synapse_kernel.release.sampling import MAX_MEAN as _POISSON_INV_MAX_MEAN
+from synapse_kernel.release.sampling import poisson_inverse
 from synapse_replenishment.env import OPEN_ORDER_SLOTS, V2Config, V2Observation, run_tape
 from synapse_replenishment.policies import (
     HOURS_PER_DAY,
@@ -89,7 +94,10 @@ __all__ = [
     "TrainedResidualBundle",
     "build_causal_hourly_by_decision",
     "compute_counterfactual_action_costs",
+    "convolve_discrete_pmfs",
+    "convolve_with_common_shock",
     "estimate_daily_ar1_rho",
+    "exact_nb_pmf",
     "extract_decision_features",
     "fit_overdispersion",
     "load_checkpoint",
@@ -161,7 +169,11 @@ _ZERO_STOCK_EMA_ALPHA: Final[float] = 0.25
 
 
 def _canonical_json(obj: Any) -> str:
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"))
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def _reject_json_constant(token: str) -> NoReturn:
+    raise ValueError(f"non-finite JSON constant {token!r} forbidden in checkpoint")
 
 
 def _sha256_text(text: str) -> str:
@@ -230,6 +242,7 @@ def build_causal_hourly_by_decision(
     end_day: int,
     day_of_week_start: int,
     max_horizon_hours: int = HOURS_PER_WEEK,
+    shelf_life_hours: I64 | None = None,
 ) -> dict[int, F64]:
     """Build per-decision-hour causal hourly forecast windows for ``[start_day, end_day)``.
 
@@ -237,6 +250,12 @@ def build_causal_hourly_by_decision(
       - Remaining hours of day ``d`` read ``bundle_gap1.hourly_table[d, hod:, :]``.
       - Day ``d + 1`` reads ``bundle_gap2.hourly_table[d + 1, :, :]`` when in range.
       - Hours from ``d + 2`` onward read train-only ``tail_mean_168``.
+
+    When ``shelf_life_hours`` is supplied, ``window_len`` expands to cover
+    ``max_prot + max_shelf_life + 24`` plus one full ``max_prot`` lookahead for
+    future continuation cutoffs inside ``[0, horizon_h)`` (and at least
+    ``max_horizon_hours + max_prot`` when ``suppliers`` is non-empty) so
+    downstream rollouts never clamp to zero demand past hour 168.
     """
     n_days = end_day - start_day
     if n_days <= 0:
@@ -244,7 +263,20 @@ def build_causal_hourly_by_decision(
     n_hours = n_days * HOURS_PER_DAY
     n_items = tail_mean_168.shape[1]
     cutoff_hours = sorted({h for spec in suppliers for h in spec.cutoff_hours})
-    window_len = max(HOURS_PER_WEEK, max_horizon_hours)
+    max_prot = (
+        max(spec.lead_time_hours + spec.review_hours for spec in suppliers) if suppliers else 0
+    )
+    min_needed = int(max_horizon_hours) + max_prot
+    if shelf_life_hours is not None and suppliers:
+        max_lead = max(spec.lead_time_hours for spec in suppliers)
+        max_shelf = int(np.asarray(shelf_life_hours, dtype=np.int64).max())
+        base_horizon = max(
+            max_prot + max_shelf + HOURS_PER_DAY,
+            max_lead + max_shelf + HOURS_PER_DAY,
+        )
+        # Future cutoffs rel_h < base_horizon read up to rel_h + max_prot.
+        min_needed = max(min_needed, base_horizon + max_prot)
+    window_len = max(HOURS_PER_WEEK, min_needed)
     by_decision: dict[int, F64] = {}
 
     for rel_day in range(n_days):
@@ -298,6 +330,7 @@ def quantile_ratios_from_bundle(
 
 
 CorrelationMode = Literal["independent_daily", "ar1_daily", "shared_rollout"]
+_MIN_AR1_RHO: Final[float] = -0.50
 _MAX_AR1_RHO: Final[float] = 0.90
 _ANALYTIC_TAIL_PROB: Final[float] = 1e-6
 
@@ -308,6 +341,8 @@ class OverdispersionModel:
 
     Under ``Y ~ NB(mu, r = 1/phi)``, ``Var(Y) = mu + phi * mu^2``.
     Fitted strictly on validation days ``[val_start, eval_start)``.
+    ``daily_ar1_rho`` is clamped to ``[-0.50, 0.90]`` to retain negative
+    autocorrelation (pantry-loading / mean-reversion).
     """
 
     global_phi: float
@@ -317,6 +352,9 @@ class OverdispersionModel:
     item_phi: F64
     rate_tercile_edges: tuple[float, float] | None = None
     daily_ar1_rho: float = 0.0
+    selection_bias_flagged: bool = False
+    masked_fraction: float = 0.0
+    n_valid_obs: int = 0
 
     def __post_init__(self) -> None:
         frozen = np.ascontiguousarray(self.item_phi, dtype=np.float64).copy()
@@ -325,7 +363,7 @@ class OverdispersionModel:
         rho = float(self.daily_ar1_rho)
         if not math.isfinite(rho):
             rho = 0.0
-        object.__setattr__(self, "daily_ar1_rho", min(max(rho, 0.0), _MAX_AR1_RHO))
+        object.__setattr__(self, "daily_ar1_rho", min(max(rho, _MIN_AR1_RHO), _MAX_AR1_RHO))
 
 
 def estimate_daily_ar1_rho(
@@ -335,12 +373,13 @@ def estimate_daily_ar1_rho(
     val_mask: BoolArr | None = None,
     phi_per_item: F64 | None = None,
     min_pairs: int = 20,
+    min_rho: float = _MIN_AR1_RHO,
     max_rho: float = _MAX_AR1_RHO,
 ) -> float:
     """Estimate lag-1 autocorrelation of standardized daily residuals on validation.
 
     Uses only consecutive valid days ``(t, t + 1)`` strictly inside the passed
-    validation matrix. Returns a value clamped to ``[0.0, max_rho]``.
+    validation matrix. Returns a value clamped to ``[min_rho, max_rho]``.
     """
     obs = np.asarray(val_obs_daily, dtype=np.float64)
     pred = np.asarray(val_pred_daily, dtype=np.float64)
@@ -370,7 +409,7 @@ def estimate_daily_ar1_rho(
     rho = float(np.mean((z0 - float(np.mean(z0))) * (z1 - float(np.mean(z1)))) / (s0 * s1))
     if not math.isfinite(rho):
         return 0.0
-    return float(min(max(rho, 0.0), max_rho))
+    return float(min(max(rho, min_rho), max_rho))
 
 
 def _estimate_phi(obs: F64, pred: F64, max_phi: float) -> float:
@@ -473,6 +512,11 @@ def fit_overdispersion(
         if estimate_ar1
         else 0.0
     )
+    total_cells = int(obs.size)
+    n_valid = int(valid.sum())
+    masked_frac = (
+        float(1.0 - float(mask.mean())) if val_mask is not None and total_cells > 0 else 0.0
+    )
     return OverdispersionModel(
         global_phi=global_phi,
         stratum_phi=stratum_phi,
@@ -481,6 +525,9 @@ def fit_overdispersion(
         item_phi=item_phi,
         rate_tercile_edges=rate_edges,
         daily_ar1_rho=daily_ar1_rho,
+        selection_bias_flagged=(masked_frac > 0.0),
+        masked_fraction=masked_frac,
+        n_valid_obs=n_valid,
     )
 
 
@@ -543,29 +590,167 @@ def _build_supplier_event_grid(
     return sorted(events), future_cutoffs
 
 
-def _discrete_nb_pmf(mu: float, phi: float, tail_prob: float = _ANALYTIC_TAIL_PROB) -> F64:
-    """Discrete Poisson or Negative Binomial PMF truncated strictly below ``tail_prob``."""
-    if mu <= 0.0:
-        return np.array([1.0], dtype=np.float64)
-    if phi <= 1e-12:
-        std = math.sqrt(mu)
-        hi = max(1, int(math.ceil(mu + 6.0 * std + 8.0)))
-        while float(scipy_stats.poisson.sf(hi, mu)) > tail_prob and hi < 10000:
+def exact_nb_pmf(
+    mu: float,
+    phi: float,
+    max_d: int | None = None,
+    *,
+    tail_prob: float = _ANALYTIC_TAIL_PROB,
+) -> F64:
+    """Exact discrete Poisson or Negative Binomial PMF, non-negative and normalized.
+
+    Uses ``Var(Y) = mu + phi * mu^2`` (``r = 1 / phi``, ``p = r / (r + mu)``).
+    When ``max_d`` is omitted, expands support until survival probability drops
+    strictly below ``tail_prob`` (folding residual mass into the final bin).
+    """
+    mu_f = float(mu)
+    phi_f = max(float(phi), 0.0)
+    if mu_f <= 0.0:
+        if max_d is None:
+            return np.array([1.0], dtype=np.float64)
+        out = np.zeros(int(max_d) + 1, dtype=np.float64)
+        out[0] = 1.0
+        return out
+    if max_d is not None:
+        hi = max(0, int(max_d))
+    elif phi_f <= 1e-12:
+        std = math.sqrt(mu_f)
+        hi = max(1, int(math.ceil(mu_f + 6.0 * std + 8.0)))
+        while float(scipy_stats.poisson.sf(hi, mu_f)) > tail_prob and hi < 50_000:
             hi = int(hi * 1.5) + 4
-        support = np.arange(hi + 1, dtype=np.int64)
-        pmf = np.asarray(scipy_stats.poisson.pmf(support, mu), dtype=np.float64)
     else:
-        r = 1.0 / phi
-        p = r / (r + mu)
-        std = math.sqrt(mu + phi * (mu**2))
-        hi = max(1, int(math.ceil(mu + 7.0 * std + 8.0)))
-        while float(scipy_stats.nbinom.sf(hi, r, p)) > tail_prob and hi < 20000:
+        r = 1.0 / phi_f
+        p = r / (r + mu_f)
+        std = math.sqrt(mu_f + phi_f * (mu_f**2))
+        hi = max(1, int(math.ceil(mu_f + 7.0 * std + 8.0)))
+        while float(scipy_stats.nbinom.sf(hi, r, p)) > tail_prob and hi < 50_000:
             hi = int(hi * 1.5) + 4
-        support = np.arange(hi + 1, dtype=np.int64)
+    support = np.arange(hi + 1, dtype=np.int64)
+    if phi_f <= 1e-12:
+        pmf = np.asarray(scipy_stats.poisson.pmf(support, mu_f), dtype=np.float64)
+    else:
+        r = 1.0 / phi_f
+        p = r / (r + mu_f)
         pmf = np.asarray(scipy_stats.nbinom.pmf(support, r, p), dtype=np.float64)
+    pmf = np.maximum(np.where(np.isfinite(pmf), pmf, 0.0), 0.0)
     rem = max(0.0, 1.0 - float(pmf.sum()))
     pmf[-1] += rem
+    total = float(pmf.sum())
+    if total > 0.0:
+        pmf = pmf / total
     return pmf
+
+
+def convolve_discrete_pmfs(pmfs: Sequence[F64]) -> F64:
+    """Exact FFT convolution of non-negative discrete PMFs over ``{0, 1, ...}``."""
+    if not pmfs:
+        return np.array([1.0], dtype=np.float64)
+    cleaned: list[F64] = []
+    for raw in pmfs:
+        arr = np.maximum(np.asarray(raw, dtype=np.float64), 0.0)
+        if arr.ndim != 1 or arr.size == 0:
+            raise ValueError(f"PMF must be non-empty 1-D, got shape {arr.shape}")
+        s = float(arr.sum())
+        if s <= 0.0 or not math.isfinite(s):
+            raise ValueError("PMF sum must be finite and > 0")
+        cleaned.append(arr / s)
+    if len(cleaned) == 1:
+        return cleaned[0].copy()
+    total_len = sum(int(p.size) for p in cleaned) - len(cleaned) + 1
+    n_fft = 1 << (total_len - 1).bit_length()
+    spec = np.ones(n_fft // 2 + 1, dtype=np.complex128)
+    for p in cleaned:
+        spec *= np.fft.rfft(p, n=n_fft)
+    out = np.asarray(np.fft.irfft(spec, n=n_fft)[:total_len], dtype=np.float64)
+    out = np.maximum(np.where(np.isfinite(out), out, 0.0), 0.0)
+    total = float(out.sum())
+    if total <= 0.0:
+        raise ValueError("FFT convolution produced non-positive mass")
+    return out / total
+
+
+def convolve_with_common_shock(
+    day_mus: Sequence[float],
+    phi: float,
+    *,
+    n_quad: int = 32,
+    tail_prob: float = _ANALYTIC_TAIL_PROB,
+) -> F64:
+    """Aggregate PMF for days sharing one Gamma(1/phi, phi) common shock via quadrature.
+
+    Uses generalized Gauss-Laguerre quadrature for ``0 < 1/phi <= 50`` (valid for
+    all ``alpha = shape - 1 > -1``) and checks both mean ``E[L] == 1`` and variance
+    ``Var[L] == phi`` before accepting nodes; falls back to high-resolution
+    (``>= 128``-point) stratified Gamma quantile quadrature outside that range so
+    ``gamma(1/phi)`` never overflows. Conditioned on the shared multiplier ``L``,
+    independent Poisson days sum identically to ``Poisson(L * sum(day_mus))``; we
+    never sum Gamma shapes across differing scales.
+    """
+    mu_tot = float(sum(max(float(m), 0.0) for m in day_mus))
+    phi_f = max(float(phi), 0.0)
+    if mu_tot <= 0.0:
+        return np.array([1.0], dtype=np.float64)
+    if phi_f <= 1e-12:
+        return exact_nb_pmf(mu_tot, 0.0, tail_prob=tail_prob)
+    shape = 1.0 / phi_f
+    lam_pts: F64
+    quad_w: F64
+    used_gl = False
+    if 0.0 < shape <= 50.0 and n_quad >= 4:
+        try:
+            n_gl = int(n_quad)
+            roots, weights = scipy_special.roots_genlaguerre(n_gl, shape - 1.0)
+            roots_f = np.asarray(roots, dtype=np.float64)
+            weights_f = np.maximum(np.asarray(weights, dtype=np.float64), 0.0)
+            w_sum = float(weights_f.sum())
+            if (
+                bool(np.isfinite(roots_f).all())
+                and bool(np.isfinite(weights_f).all())
+                and w_sum > 0.0
+            ):
+                lam_try = np.maximum(roots_f * phi_f, 0.0)
+                w_try = weights_f / w_sum
+                mean_try = float(w_try @ lam_try)
+                var_try = float(w_try @ ((lam_try - mean_try) ** 2))
+                if abs(mean_try - 1.0) < 1e-3 and abs(var_try - phi_f) <= max(1e-3, 1e-2 * phi_f):
+                    lam_pts = lam_try
+                    quad_w = w_try
+                    used_gl = True
+        except Exception:  # noqa: BLE001 - fall back to quantile quadrature
+            used_gl = False
+    if not used_gl:
+        n_q = max(int(n_quad), 128)
+        probs = (np.arange(n_q, dtype=np.float64) + 0.5) / float(n_q)
+        lam_pts = np.asarray(scipy_stats.gamma.ppf(probs, a=shape, scale=phi_f), dtype=np.float64)
+        lam_pts = np.maximum(np.where(np.isfinite(lam_pts), lam_pts, 1.0), 0.0)
+        mean_l = float(lam_pts.mean())
+        if mean_l > 1e-12:
+            lam_pts = lam_pts / mean_l
+        quad_w = np.full(n_q, 1.0 / float(n_q), dtype=np.float64)
+
+    max_rate = float(mu_tot * float(lam_pts.max()))
+    hi = max(1, int(math.ceil(max_rate + 6.0 * math.sqrt(max(max_rate, 1.0)) + 8.0)))
+    hi = min(hi, 50_000)
+    support = np.arange(hi + 1, dtype=np.int64)
+    pmf = np.zeros(hi + 1, dtype=np.float64)
+    for lk, wk in zip(lam_pts, quad_w, strict=True):
+        if float(wk) <= 0.0:
+            continue
+        p_k = np.asarray(scipy_stats.poisson.pmf(support, mu_tot * float(lk)), dtype=np.float64)
+        p_k = np.maximum(np.where(np.isfinite(p_k), p_k, 0.0), 0.0)
+        rem_k = max(0.0, 1.0 - float(p_k.sum()))
+        p_k[-1] += rem_k
+        pmf += float(wk) * p_k
+    pmf = np.maximum(pmf, 0.0)
+    total = float(pmf.sum())
+    if total > 0.0:
+        pmf = pmf / total
+    return pmf
+
+
+def _discrete_nb_pmf(mu: float, phi: float, tail_prob: float = _ANALYTIC_TAIL_PROB) -> F64:
+    """Backward-compatible wrapper around :func:`exact_nb_pmf`."""
+    return exact_nb_pmf(mu, phi, tail_prob=tail_prob)
 
 
 def _can_use_analytic_single_period(
@@ -576,18 +761,64 @@ def _can_use_analytic_single_period(
     init_hte: I64,
     open_due_init: list[int],
     future_cutoffs: dict[int, int],
+    ar1_rho: float = 0.0,
+    correlation_mode: CorrelationMode = "shared_rollout",
 ) -> bool:
-    """Return True iff order ``q`` serves ``[lead, lead + shelf_life)`` with no overlap."""
+    """Return True iff order ``q`` serves ``[lead, lead + shelf_life)`` cleanly with zero overlap.
+
+    Refuses when:
+      - ``ar1_rho != 0.0`` or ``correlation_mode != "shared_rollout"`` (single-NB
+        cannot represent independent-daily or AR(1) cross-midnight demand).
+      - ANY open order lands in ``(0, batch_end)`` and remains alive on shelf at
+        or after ``lead_time`` (``d + shelf_life > lead_time``), including
+        in-transit orders arriving before or at ``lead_time``.
+      - ANY future cutoff order lands strictly inside ``(lead_time, batch_end)``.
+      - ANY live initial batch survives past ``lead_time`` (or differs from
+        ``shelf_life`` when ``lead_time == 0``).
+    """
+    if float(ar1_rho) != 0.0:
+        return False
+    if correlation_mode != "shared_rollout":
+        return False
     batch_end = lead_time + shelf_life
-    if any(lead_time < d < batch_end for d in open_due_init):
+    if any(0 < d < batch_end and (d + shelf_life) > lead_time for d in open_due_init):
         return False
     if any(lead_time < arr < batch_end for arr in future_cutoffs.values()):
         return False
     if init_qty.size == 0:
         return True
+    live = init_qty > 0
+    if not bool(live.any()):
+        return True
+    live_hte = init_hte[live]
     if lead_time == 0:
-        return bool(np.all(init_hte == shelf_life))
-    return bool(np.all(init_hte <= lead_time))
+        return bool(np.all(live_hte == shelf_life))
+    return bool(np.all(live_hte <= lead_time))
+
+
+def _can_use_exact_independent_daily_fft(
+    *,
+    lead_time: int,
+    shelf_life: int,
+    init_qty: I64,
+    init_hte: I64,
+    open_due_init: list[int],
+    future_cutoffs: dict[int, int],
+    ar1_rho: float,
+) -> bool:
+    """Structural non-overlap check for exact day-by-day FFT PMF convolution."""
+    if float(ar1_rho) != 0.0:
+        return False
+    return _can_use_analytic_single_period(
+        lead_time=lead_time,
+        shelf_life=shelf_life,
+        init_qty=init_qty,
+        init_hte=init_hte,
+        open_due_init=open_due_init,
+        future_cutoffs=future_cutoffs,
+        ar1_rho=0.0,
+        correlation_mode="shared_rollout",
+    )
 
 
 def _analytic_single_period_costs(
@@ -599,9 +830,20 @@ def _analytic_single_period_costs(
     init_stock_at_arrival: int,
     price: float,
     weights: Weights,
+    day_mus: Sequence[float] | None = None,
+    correlation_mode: CorrelationMode = "shared_rollout",
 ) -> F64:
-    """Exact discrete NB/Poisson expected cost per candidate with zero MC variance."""
-    pmf = _discrete_nb_pmf(mu_life, phi)
+    """Exact discrete expected cost per candidate with stockout-time holding integral.
+
+    When ``correlation_mode == "independent_daily"`` and ``day_mus`` is provided,
+    convolves per-day NB PMFs via :func:`convolve_discrete_pmfs` (never collapsing
+    multi-day independent Gamma shocks into one NB).
+    """
+    if correlation_mode == "independent_daily" and day_mus is not None:
+        daily_pmfs = [exact_nb_pmf(float(m), phi) for m in day_mus if float(m) > 0.0]
+        pmf = convolve_discrete_pmfs(daily_pmfs)
+    else:
+        pmf = exact_nb_pmf(mu_life, phi)
     d_vals = np.arange(pmf.shape[0], dtype=np.float64)
     e_d = float(np.dot(d_vals, pmf))
     # Fold any truncated extreme tail mean mass cleanly into lost sales expectation.
@@ -611,8 +853,18 @@ def _analytic_single_period_costs(
     e_sold = sold @ pmf
     e_lost = (e_d - e_sold) + extra_tail_mean
     e_waste = totals - e_sold
-    # Exact trapezoidal holding2 over shelf_life hours: (start + end) * dt, where end = waste.
-    e_hold2 = (totals + e_waste) * float(shelf_life)
+    # Continuous linear-depletion trapezoid over shelf_life hours:
+    #   d <= Q: (2Q - d) * T
+    #   d >  Q: Q * (Q / d) * T  (stops holding once stock hits 0 at t* = T * Q / d)
+    t_life = float(shelf_life)
+    q_col = totals[:, None]
+    d_row = d_vals[None, :]
+    hold2_mat = np.where(
+        d_row <= q_col,
+        (2.0 * q_col - d_row) * t_life,
+        (q_col * q_col / np.maximum(d_row, 1.0)) * t_life,
+    )
+    e_hold2 = hold2_mat @ pmf
     return np.asarray(
         price
         * (weights.lost_sale * e_lost + weights.waste * e_waste + weights.holding_per_h2 * e_hold2),
@@ -622,35 +874,60 @@ def _analytic_single_period_costs(
 
 def _sample_daily_gamma_multipliers(
     *,
-    rng: np.random.Generator,
+    rng: np.random.Generator | None,
     n_days: int,
     n_samples: int,
     phi: float,
     gamma_mult: F64,
     correlation_mode: CorrelationMode,
     ar1_rho: float,
+    seed: int | None = None,
+    item_idx: int = 0,
+    elapsed_hour: int = 0,
 ) -> F64:
-    """Build ``(n_samples, n_days)`` mean-1 Gamma multipliers under chosen noise mode."""
+    """Build ``(n_samples, n_days)`` mean-1 Gamma multipliers under chosen noise mode.
+
+    When ``seed`` is provided, uses stateless Threefry-2x32 draws from
+    ``synapse_kernel.release.rng.uniforms`` so draws are order-independent with
+    zero per-item ``SeedSequence`` overhead.
+    """
     if phi <= 1e-12 or n_days == 0:
         return np.ones((n_samples, max(n_days, 1)), dtype=np.float64)
+
+    def _u_vec(day_idx: int, count: int) -> F64:
+        if seed is not None and count <= 1024:
+            seed_u = int(seed) & ((1 << 64) - 1)
+            slot_base = (int(elapsed_hour) & 0x3FFF) * 1024
+            slots = slot_base + (np.arange(count, dtype=np.int64) & 0x3FF)
+            return np.asarray(
+                uniforms(seed_u, Purpose.DAY_ITEM, int(item_idx) & 0xFFFFF, slots, day_idx & 0xFF),
+                dtype=np.float64,
+            )
+        local_rng = rng if rng is not None else np.random.default_rng(
+            [int(seed or 0), int(item_idx), int(elapsed_hour), int(day_idx)]
+        )
+        return np.asarray(local_rng.random(count), dtype=np.float64)
+
     if correlation_mode == "shared_rollout":
-        perm = rng.permutation(n_samples)
+        perm = np.argsort(_u_vec(0, n_samples), kind="stable")
         return np.broadcast_to(gamma_mult[perm][:, None], (n_samples, n_days)).copy()
     if correlation_mode == "independent_daily":
         out = np.empty((n_samples, n_days), dtype=np.float64)
         for d in range(n_days):
-            perm = rng.permutation(n_samples)
+            perm = np.argsort(_u_vec(d, n_samples), kind="stable")
             out[:, d] = gamma_mult[perm]
         return out
     # ar1_daily: antithetic Gaussian AR(1) copula mapped through Gamma(1/phi, phi) PPF.
-    rho = min(max(float(ar1_rho), 0.0), _MAX_AR1_RHO)
+    rho = min(max(float(ar1_rho), _MIN_AR1_RHO), _MAX_AR1_RHO)
     innov_scale = math.sqrt(max(1.0 - rho * rho, 0.0))
     half = n_samples // 2
     if half > 0:
         z_half = np.empty((half, n_days), dtype=np.float64)
-        z_half[:, 0] = rng.standard_normal(half)
+        u0 = np.clip(_u_vec(0, half), 1e-6, 1.0 - 1e-6)
+        z_half[:, 0] = scipy_stats.norm.ppf(u0)
         for d in range(1, n_days):
-            z_half[:, d] = rho * z_half[:, d - 1] + innov_scale * rng.standard_normal(half)
+            ud = np.clip(_u_vec(d, half), 1e-6, 1.0 - 1e-6)
+            z_half[:, d] = rho * z_half[:, d - 1] + innov_scale * scipy_stats.norm.ppf(ud)
         z = np.concatenate([z_half, -z_half], axis=0)
         if z.shape[0] < n_samples:
             extra = np.empty((1, n_days), dtype=np.float64)
@@ -674,29 +951,50 @@ def _candidate_order_grid(
     q_b1: int,
     case_pack: int,
     mu_prot: float,
-    max_candidates: int,
+    max_candidates: int | None,
+    *,
+    phi: float = 0.0,
 ) -> I64:
-    """Build sorted unique non-negative ``case_pack``-multiple candidate orders around ``q_b1``."""
+    """Build sorted unique non-negative ``case_pack``-multiple candidate orders.
+
+    Uses Negative Binomial std ``sqrt(mu_prot + phi * mu_prot^2)`` (never Poisson
+    ``sqrt(mu)``) and enumerates the full feasible grid up to
+    ``max(q_b1, mu_prot) + 4 * NB_std`` when ``max_candidates`` is ``None`` or ``0``.
+    """
     cp = max(1, int(case_pack))
     q0 = max(0, (int(q_b1) // cp) * cp)
-    step = max(cp, int(math.ceil(math.sqrt(max(mu_prot, 1.0)) / cp)) * cp)
-    raw: set[int] = {0, q0}
-    for k in (1, 2, 3):
-        raw.add(max(0, q0 - k * cp))
-        raw.add(q0 + k * cp)
-    for k in (1, 2, 3, 4):
-        raw.add(max(0, q0 - k * step))
-        raw.add(q0 + k * step)
-    ordered = sorted(raw)
-    if len(ordered) > max_candidates:
-        # Always keep 0, q0, and candidates closest to q0.
-        keep = {0, q0}
-        for val in sorted(ordered, key=lambda v: (abs(v - q0), v)):
-            if len(keep) >= max_candidates:
-                break
-            keep.add(val)
-        ordered = sorted(keep)
-    return np.asarray(ordered, dtype=np.int64)
+    mu_pos = max(float(mu_prot), 0.0)
+    phi_pos = max(float(phi), 0.0)
+    nb_std = math.sqrt(max(mu_pos + phi_pos * (mu_pos**2), 1.0))
+    hi_target = max(float(q0) + 2.0 * float(cp), max(float(q0), mu_pos) + 4.0 * nb_std)
+    hi_grid = int(math.ceil(hi_target / cp)) * cp
+    full = np.arange(0, hi_grid + cp, cp, dtype=np.int64)
+    if q0 > 0 and q0 not in full:
+        full = np.unique(np.append(full, np.int64(q0)))
+    if max_candidates is None or max_candidates <= 0 or full.size <= max_candidates:
+        return full
+    # When explicitly capped, span the full [0, hi_grid] NB range instead of dropping tails.
+    k_cap = int(max_candidates)
+    idx = np.unique(np.linspace(0, full.size - 1, num=k_cap, dtype=np.int64))
+    keep = {int(full[j]) for j in idx}
+    keep.add(0)
+    keep.add(q0)
+    keep.add(int(full[-1]))
+    while len(keep) > k_cap:
+        removable = [v for v in sorted(keep) if v not in (0, q0, int(full[-1]))]
+        if not removable:
+            break
+        # Drop the most densely spaced interior point.
+        s_keep = sorted(keep)
+        best_r = min(
+            removable,
+            key=lambda v: min(
+                v - s_keep[s_keep.index(v) - 1],
+                s_keep[s_keep.index(v) + 1] - v,
+            ),
+        )
+        keep.remove(best_r)
+    return np.asarray(sorted(keep), dtype=np.int64)
 
 
 def _simulate_item_candidates_crn(
@@ -720,11 +1018,12 @@ def _simulate_item_candidates_crn(
     price: float,
     weights: Weights,
 ) -> F64:
-    """Vectorized paired-CRN event-aggregated FIFO simulation for one item.
+    """Vectorized paired-CRN ring-buffer event-aggregated FIFO simulation for one item.
 
     Evaluates every candidate ``q`` in ``candidates`` against the exact same
     ``(M, n_intervals)`` demand matrix, using ``B1`` continuation for future
-    cutoffs ``rel_h > 0``. Returns mean rollout cost per candidate, shape ``(K,)``.
+    cutoffs ``rel_h > 0``. Uses a fixed ring buffer (zero ``np.concatenate``
+    allocations on expiry) and stockout-time holding trapezoid adjustment.
     """
     n_samples = int(demand_paths.shape[0])
     n_cands = int(candidates.shape[0])
@@ -733,6 +1032,8 @@ def _simulate_item_candidates_crn(
 
     qty = np.zeros((n_trajs, n_slots), dtype=np.int64)
     exp = np.full((n_trajs, n_slots), _NO_EXPIRY, dtype=np.int64)
+    head = np.zeros(n_trajs, dtype=np.int64)
+    traj_rows = np.arange(n_trajs, dtype=np.int64)
     n_init = int(init_qty.shape[0])
     if n_init > 0:
         qty[:, :n_init] = init_qty[None, :]
@@ -764,6 +1065,7 @@ def _simulate_item_candidates_crn(
     cp_arr = np.full(n_trajs, case_pack, dtype=np.int64)
     batches = np.full(n_trajs, n_init, dtype=np.int64)
     active = n_init
+    oh_cur = np.full(n_trajs, int(init_qty.sum()), dtype=np.int64)
 
     for iv in range(n_intervals):
         h0 = events[iv]
@@ -772,23 +1074,21 @@ def _simulate_item_candidates_crn(
         if dt <= 0:
             continue
 
-        # 1. Expiry at h0 (batches are tracked oldest-first, matching env.py).
+        # 1. Expiry at h0 (O(1) ring-buffer head pop, zero concatenation).
         if h0 > 0:
             while active > 0:
-                front = exp[:, 0] <= h0
+                front = (batches > 0) & (exp[traj_rows, head] <= h0)
                 if not bool(front.any()):
                     break
-                waste_tot += np.where(front, qty[:, 0], 0).astype(np.float64)
-                f_col = front[:, None]
-                live_q = qty[:, :active]
-                live_e = exp[:, :active]
-                sq = np.concatenate([live_q[:, 1:], np.zeros_like(live_q[:, :1])], axis=1)
-                se = np.concatenate(
-                    [live_e[:, 1:], np.full_like(live_e[:, :1], _NO_EXPIRY)], axis=1
-                )
-                qty[:, :active] = np.where(f_col, sq, live_q)
-                exp[:, :active] = np.where(f_col, se, live_e)
-                batches = batches - front.astype(np.int64)
+                fi = np.nonzero(front)[0]
+                fh = head[fi]
+                w_qty = qty[fi, fh]
+                waste_tot[fi] += w_qty.astype(np.float64)
+                oh_cur[fi] -= w_qty
+                qty[fi, fh] = 0
+                exp[fi, fh] = _NO_EXPIRY
+                head[fi] = (fh + 1) % n_slots
+                batches[fi] -= 1
                 active = int(batches.max())
 
         # 2. Arrivals at h0.
@@ -796,12 +1096,14 @@ def _simulate_item_candidates_crn(
             arr_q = pending.pop(h0)
             if bool((arr_q > 0).any()):
                 row_idx = np.nonzero(arr_q > 0)[0]
-                col_idx = batches[row_idx]
-                if int(col_idx.max()) >= n_slots:
+                if bool((batches[row_idx] >= n_slots).any()):
                     raise ValueError("B-Opt internal batch slot overflow")
-                qty[row_idx, col_idx] = arr_q[row_idx]
+                col_idx = (head[row_idx] + batches[row_idx]) % n_slots
+                arr_vals = arr_q[row_idx]
+                qty[row_idx, col_idx] = arr_vals
                 exp[row_idx, col_idx] = h0 + shelf_life
                 batches[row_idx] += 1
+                oh_cur[row_idx] += arr_vals
                 active = int(batches.max())
             open_list = [(d, oq) for (d, oq) in open_list if d > h0]
 
@@ -809,13 +1111,10 @@ def _simulate_item_candidates_crn(
         if h0 in future_cutoffs:
             arr_rel = future_cutoffs[h0]
             target_s = cont_target_by_cutoff[h0]
-            on_hand_sum = (
-                qty[:, :active].sum(axis=1) if active > 0 else np.zeros(n_trajs, dtype=np.int64)
-            )
             on_order_sum = np.zeros(n_trajs, dtype=np.int64)
             for _, oq_arr in open_list:
                 on_order_sum += oq_arr
-            ip_val = on_hand_sum + on_order_sum
+            ip_val = oh_cur + on_order_sum
 
             if waste_aware and active > 0:
                 s_idx = min(max(start_c + h0, 0), max_t)
@@ -823,10 +1122,13 @@ def _simulate_item_candidates_crn(
                 outdating = np.zeros(n_trajs, dtype=np.float64)
                 base_cum = float(cum_item[s_idx])
                 for b in range(active):
-                    qb = qty[:, b].astype(np.float64)
+                    valid_b = b < batches
+                    col_b = (head + b) % n_slots
+                    qb = np.where(valid_b, qty[traj_rows, col_b], 0).astype(np.float64)
                     if not bool((qb > 0.0).any()):
                         continue
-                    eb = np.maximum(exp[:, b] - h0, 0)
+                    eb_raw = np.where(valid_b, exp[traj_rows, col_b] - h0, 0)
+                    eb = np.maximum(eb_raw, 0)
                     end_idx = np.minimum(s_idx + eb, max_t)
                     dem_b = cum_item[end_idx] - base_cum
                     used = np.minimum(qb, np.maximum(0.0, dem_b - consumed))
@@ -845,17 +1147,30 @@ def _simulate_item_candidates_crn(
 
         # 4. FIFO sales over [h0, h1) using paired CRN demand path.
         dem_iv = np.tile(demand_paths[:, iv], n_cands)
-        oh_start = qty[:, :active].sum(axis=1) if active > 0 else np.zeros(n_trajs, dtype=np.int64)
+        oh_start = oh_cur
         sold = np.minimum(dem_iv, oh_start)
         if active > 0 and bool((sold > 0).any()):
-            live_q = qty[:, :active]
+            offs = np.arange(active, dtype=np.int64)[None, :]
+            ring_idx = (head[:, None] + offs) % n_slots
+            valid = offs < batches[:, None]
+            live_q = np.where(valid, qty[traj_rows[:, None], ring_idx], 0)
             before = np.cumsum(live_q, axis=1) - live_q
             take = np.clip(sold[:, None] - before, 0, live_q)
-            qty[:, :active] = live_q - take
+            qty[traj_rows[:, None], ring_idx] = np.where(
+                valid, live_q - take, qty[traj_rows[:, None], ring_idx]
+            )
         oh_end = oh_start - sold
+        oh_cur = oh_end
         lost_tot += (dem_iv - sold).astype(np.float64)
-        # 5. Trapezoid holding2 over interval length dt.
-        hold2_tot += (oh_start + oh_end).astype(np.float64) * float(dt)
+        # 5. Stockout-time-adjusted trapezoid holding2 over interval length dt.
+        oh_s_f = oh_start.astype(np.float64)
+        oh_e_f = oh_end.astype(np.float64)
+        dem_f = dem_iv.astype(np.float64)
+        hold2_tot += np.where(
+            dem_iv <= oh_start,
+            (oh_s_f + oh_e_f) * float(dt),
+            (oh_s_f * oh_s_f / np.maximum(dem_f, 1.0)) * float(dt),
+        )
 
     total_costs = price * (
         weights.lost_sale * lost_tot
@@ -881,7 +1196,7 @@ class ForecastStochasticOptPolicy:
         weights: Weights = PRIMARY,
         continuation_factors: F64 | float = 1.0,
         n_samples: int = 64,
-        max_candidates: int = 15,
+        max_candidates: int | None = None,
         max_rollout_hours: int = 240,
         seed: int = 20261224,
         sim_start_offset: int = 0,
@@ -891,14 +1206,18 @@ class ForecastStochasticOptPolicy:
         day_of_week_start: int = 0,
         correlation_mode: CorrelationMode = "independent_daily",
         ar1_rho: float | None = None,
-        use_analytic_when_exact: bool = True,
+        use_analytic_when_exact: bool = False,
+        use_analytic: bool | None = None,
+        expected_due_rel_fn: Callable[[int, int, int, int], int | None] | None = None,
     ) -> None:
         if (hourly_forecast is None) == (hourly_by_decision is None):
             raise ValueError("provide exactly one of hourly_forecast or hourly_by_decision")
         if n_samples < 4:
             raise ValueError(f"n_samples must be >= 4, got {n_samples}")
-        if max_candidates < 3:
-            raise ValueError(f"max_candidates must be >= 3, got {max_candidates}")
+        if max_candidates is not None and max_candidates != 0 and max_candidates < 3:
+            raise ValueError(
+                f"max_candidates must be None, 0 (unlimited), or >= 3, got {max_candidates}"
+            )
         if correlation_mode not in ("independent_daily", "ar1_daily", "shared_rollout"):
             raise ValueError(f"unknown correlation_mode {correlation_mode!r}")
 
@@ -924,7 +1243,9 @@ class ForecastStochasticOptPolicy:
             raise ValueError(f"prices must have shape ({n_items},), got {self.prices.shape}")
         self.continuation_factors = _normalize_factor_input(continuation_factors, n_items)
         self.n_samples = int(n_samples)
-        self.max_candidates = int(max_candidates)
+        self.max_candidates: int | None = (
+            None if max_candidates is None or int(max_candidates) == 0 else int(max_candidates)
+        )
         self.max_rollout_hours = int(max_rollout_hours)
         self.seed = int(seed)
         self._sim_start_offset = int(sim_start_offset)
@@ -932,8 +1253,17 @@ class ForecastStochasticOptPolicy:
         self.waste_aware = bool(waste_aware)
         self.pack_mode = pack_mode
         self.correlation_mode: CorrelationMode = correlation_mode
-        self.use_analytic_when_exact = bool(use_analytic_when_exact)
+        self.use_analytic_when_exact = (
+            bool(use_analytic_when_exact) if use_analytic is None else bool(use_analytic)
+        )
+        self._expected_due_rel_fn = expected_due_rel_fn
         self._hourly_by_decision = hourly_by_decision
+        self._cum_by_decision: dict[int, F64] | None = None
+        if hourly_by_decision is not None and not callable(hourly_by_decision):
+            self._cum_by_decision = {
+                int(k): _cum_from_hourly(np.asarray(v, dtype=np.float64))
+                for k, v in hourly_by_decision.items()
+            }
         self._cum: F64 | None = None
         self.analytic_evals = 0
         self.crn_evals = 0
@@ -960,7 +1290,7 @@ class ForecastStochasticOptPolicy:
                 raise ValueError(f"overdispersion shape {phi_arr.shape} != ({n_items},)")
             self.item_phi = np.maximum(phi_arr.copy(), 0.0)
             resolved_rho = 0.0 if ar1_rho is None else float(ar1_rho)
-        self.ar1_rho = min(max(float(resolved_rho), 0.0), _MAX_AR1_RHO)
+        self.ar1_rho = min(max(float(resolved_rho), _MIN_AR1_RHO), _MAX_AR1_RHO)
 
         # Precompute deterministic stratified Gamma mixing multipliers per unique phi.
         self._gamma_mult_cache: dict[float, F64] = {}
@@ -984,13 +1314,13 @@ class ForecastStochasticOptPolicy:
         hour = self._elapsed_hours
         if self._cum is not None:
             return self._cum, hour
-        assert self._hourly_by_decision is not None
-        if callable(self._hourly_by_decision):
-            local = np.asarray(self._hourly_by_decision(hour, obs), dtype=np.float64)
-        else:
-            if hour not in self._hourly_by_decision:
+        if self._cum_by_decision is not None:
+            if hour not in self._cum_by_decision:
                 raise KeyError(f"no pre-issued causal forecast for decision hour {hour}")
-            local = np.asarray(self._hourly_by_decision[hour], dtype=np.float64)
+            return self._cum_by_decision[hour], 0
+        assert self._hourly_by_decision is not None
+        assert callable(self._hourly_by_decision)
+        local = np.asarray(self._hourly_by_decision(hour, obs), dtype=np.float64)
         if local.ndim != 2 or local.shape[1] != self._n_items:
             raise ValueError(
                 f"decision forecast at hour {hour} must have shape (W, {self._n_items}), "
@@ -1055,11 +1385,8 @@ class ForecastStochasticOptPolicy:
             q_b1_i = int(proj_b1[i])
             mu_i = float(mu_prot[i])
 
-            cands = _candidate_order_grid(q_b1_i, cp_i, mu_i, self.max_candidates)
-            if cands.size == 1 and not self.use_analytic_when_exact:
-                chosen[i] = int(cands[0])
-                raw_out[i] = int(cands[0])
-                continue
+            phi_i = float(self.item_phi[i])
+            cands = _candidate_order_grid(q_b1_i, cp_i, mu_i, self.max_candidates, phi=phi_i)
 
             horizon_h = min(self.max_rollout_hours, prot_i + sl_i + HOURS_PER_DAY)
             horizon_h = max(horizon_h, lead + sl_i + 1)
@@ -1075,7 +1402,16 @@ class ForecastStochasticOptPolicy:
                 if oq <= 0:
                     continue
                 age = int(obs.open_age_hours[i, s_slot])
-                due_rel = max(1, lead - max(age, 0))
+                custom_due = (
+                    self._expected_due_rel_fn(i, s_slot, age, lead)
+                    if self._expected_due_rel_fn is not None
+                    else None
+                )
+                due_rel = (
+                    max(1, int(custom_due))
+                    if custom_due is not None
+                    else max(1, lead - max(age, 0))
+                )
                 if due_rel <= horizon_h:
                     open_qty_init.append(oq)
                     open_due_init.append(due_rel)
@@ -1090,20 +1426,55 @@ class ForecastStochasticOptPolicy:
                 split_days=(self.correlation_mode != "shared_rollout"),
             )
             cum_item = cum[:, i]
-            phi_i = float(self.item_phi[i])
+            if start_c + events[-1] > max_t:
+                raise ValueError(
+                    f"forecast horizon too short for B-Opt item {i} "
+                    f"at elapsed={self._elapsed_hours}: "
+                    f"need {start_c + events[-1]}h, have {max_t}h (no silent zero-demand clamp)"
+                )
 
-            if self.use_analytic_when_exact and _can_use_analytic_single_period(
+            use_shared_analytic = self.use_analytic_when_exact and _can_use_analytic_single_period(
                 lead_time=lead,
                 shelf_life=sl_i,
                 init_qty=init_qty,
                 init_hte=init_hte,
                 open_due_init=open_due_init,
                 future_cutoffs=future_cutoffs,
-            ):
-                s_arr = min(max(start_c + lead, 0), max_t)
-                e_arr = min(s_arr + sl_i, max_t)
+                ar1_rho=self.ar1_rho,
+                correlation_mode=self.correlation_mode,
+            )
+            use_indep_fft = (
+                self.use_analytic_when_exact
+                and self.correlation_mode == "independent_daily"
+                and _can_use_exact_independent_daily_fft(
+                    lead_time=lead,
+                    shelf_life=sl_i,
+                    init_qty=init_qty,
+                    init_hte=init_hte,
+                    open_due_init=open_due_init,
+                    future_cutoffs=future_cutoffs,
+                    ar1_rho=self.ar1_rho,
+                )
+            )
+            if use_shared_analytic or use_indep_fft:
+                s_arr = start_c + lead
+                e_arr = s_arr + sl_i
+                if e_arr > max_t:
+                    raise ValueError(
+                        f"forecast horizon too short for analytic B-Opt item {i}: "
+                        f"need {e_arr}h, have {max_t}h"
+                    )
                 mu_life = max(0.0, float(cum_item[e_arr] - cum_item[s_arr]))
-                init_at_arr = int(init_qty.sum()) if lead == 0 else 0
+                # Never silently drop live carryover or co-arriving open orders.
+                carryover_live = (
+                    int(init_qty[init_hte == sl_i].sum())
+                    if lead == 0
+                    else int(init_qty[init_hte > lead].sum())
+                )
+                co_arriving = sum(
+                    oq for oq, od in zip(open_qty_init, open_due_init, strict=True) if od == lead
+                )
+                init_at_arr = carryover_live + co_arriving
                 std_life = math.sqrt(max(mu_life + phi_i * (mu_life**2), 1.0))
                 cp_step = max(1, cp_i)
                 hi_exact = max(
@@ -1111,6 +1482,17 @@ class ForecastStochasticOptPolicy:
                     int(math.ceil((mu_life + 4.0 * std_life) / cp_step)) * cp_step,
                 )
                 cands = np.arange(0, hi_exact + cp_step, cp_step, dtype=np.int64)
+                day_mus_life: list[float] | None = None
+                if use_indep_fft:
+                    day_mus_life = []
+                    cur_h = lead
+                    while cur_h < lead + sl_i:
+                        hod_cur = (obs.hour_of_day + cur_h) % HOURS_PER_DAY
+                        nxt_h = min(lead + sl_i, cur_h + (HOURS_PER_DAY - hod_cur))
+                        day_mus_life.append(
+                            max(0.0, float(cum_item[start_c + nxt_h] - cum_item[start_c + cur_h]))
+                        )
+                        cur_h = nxt_h
                 cand_costs = _analytic_single_period_costs(
                     candidates=cands,
                     mu_life=mu_life,
@@ -1119,6 +1501,8 @@ class ForecastStochasticOptPolicy:
                     init_stock_at_arrival=init_at_arr,
                     price=float(self.prices[i]),
                     weights=self.weights,
+                    day_mus=day_mus_life,
+                    correlation_mode=("independent_daily" if use_indep_fft else "shared_rollout"),
                 )
                 self.analytic_evals += 1
             else:
@@ -1126,36 +1510,58 @@ class ForecastStochasticOptPolicy:
                 for rel_h in future_cutoffs:
                     hod_f = (obs.hour_of_day + rel_h) % HOURS_PER_DAY
                     prot_f = int(self.protection[i, hod_f])
-                    s_idx = min(max(start_c + rel_h, 0), max_t)
-                    e_idx = min(s_idx + prot_f, max_t)
+                    s_idx = start_c + rel_h
+                    e_idx = s_idx + prot_f
+                    if e_idx > max_t:
+                        raise ValueError(
+                            f"forecast horizon too short for continuation item {i} "
+                            f"at rel_h={rel_h}: need {e_idx}h, have {max_t}h"
+                        )
                     mu_f = max(0.0, float(cum_item[e_idx] - cum_item[s_idx]))
                     fac_f = float(self.continuation_factors[i, hod_f // 4])
                     cont_targets[rel_h] = int(math.ceil(fac_f * mu_f))
 
-                # Per-item/decision deterministic RNG keeps CRN variance low and order-independent.
-                item_rng = np.random.default_rng(
-                    np.random.SeedSequence([self.seed, i, self._elapsed_hours])
-                )
                 n_iv = len(events) - 1
                 day_ids = [(obs.hour_of_day + events[iv]) // HOURS_PER_DAY for iv in range(n_iv)]
                 max_day = max(day_ids) if day_ids else 0
                 daily_mult = _sample_daily_gamma_multipliers(
-                    rng=item_rng,
+                    rng=None,
                     n_days=max_day + 1,
                     n_samples=self.n_samples,
                     phi=phi_i,
                     gamma_mult=self._gamma_mult_cache[phi_i],
                     correlation_mode=self.correlation_mode,
                     ar1_rho=self.ar1_rho,
+                    seed=self.seed,
+                    item_idx=i,
+                    elapsed_hour=self._elapsed_hours,
                 )
                 demand_paths = np.zeros((self.n_samples, n_iv), dtype=np.int64)
+                seed_u = int(self.seed) & ((1 << 64) - 1)
+                slot_base = (int(self._elapsed_hours) & 0x3FFF) * 1024
+                slots_vec = slot_base + (np.arange(self.n_samples, dtype=np.int64) & 0x3FF)
+                fallback_rng: np.random.Generator | None = None
                 for iv in range(n_iv):
-                    e0 = min(max(start_c + events[iv], 0), max_t)
-                    e1 = min(max(start_c + events[iv + 1], 0), max_t)
+                    e0 = start_c + events[iv]
+                    e1 = start_c + events[iv + 1]
                     mu_iv = max(0.0, float(cum_item[e1] - cum_item[e0]))
                     if mu_iv > 0.0:
                         rates = np.maximum(mu_iv * daily_mult[:, day_ids[iv]], 0.0)
-                        demand_paths[:, iv] = item_rng.poisson(rates)
+                        if (
+                            float(rates.max()) <= min(40.0, _POISSON_INV_MAX_MEAN)
+                            and iv < 128
+                            and self.n_samples <= 1024
+                        ):
+                            u_p = uniforms(
+                                seed_u, Purpose.DEMAND, i & 0xFFFFF, slots_vec, 128 + iv
+                            )
+                            demand_paths[:, iv] = poisson_inverse(u_p, rates)
+                        else:
+                            if fallback_rng is None:
+                                fallback_rng = np.random.default_rng(
+                                    [self.seed, i, self._elapsed_hours]
+                                )
+                            demand_paths[:, iv] = fallback_rng.poisson(rates)
 
                 cand_costs = _simulate_item_candidates_crn(
                     candidates=cands,
@@ -1282,14 +1688,18 @@ def extract_decision_features(
 
     if covariate_mode == "promo_known_hypothetical":
         cov = obs.covariates
-        if cov is not None and "discount_p0" in cov:
-            out[:, 18] = np.clip(np.asarray(cov["discount_p0"], dtype=np.float64), 0.0, 5.0)
-        else:
-            out[:, 18] = 1.0
-        if cov is not None and "activity_p0" in cov:
-            out[:, 19] = np.clip(np.asarray(cov["activity_p0"], dtype=np.float64), 0.0, 5.0)
-        else:
-            out[:, 19] = 0.0
+        if cov is None or "discount_p0" not in cov or "activity_p0" not in cov:
+            missing = [
+                k
+                for k in ("discount_p0", "activity_p0")
+                if cov is None or k not in cov
+            ]
+            raise ValueError(
+                f"covariate_mode='promo_known_hypothetical' requires covariates {missing}; "
+                "refusing to silently fill discount=1.0 / activity=0.0"
+            )
+        out[:, 18] = np.clip(np.asarray(cov["discount_p0"], dtype=np.float64), 0.0, 5.0)
+        out[:, 19] = np.clip(np.asarray(cov["activity_p0"], dtype=np.float64), 0.0, 5.0)
 
     out = np.where(np.isfinite(out), out, 0.0)
     return out
@@ -1335,6 +1745,53 @@ class _CapturedCutoff:
     case_pack: I64
 
 
+def _update_soldout_ema_state(
+    obs: V2Observation,
+    *,
+    zero_ema: F64,
+    prev_oh: I64,
+    prev_qty: I64 | None,
+    prev_hte: I64 | None,
+    has_prev: bool,
+) -> tuple[F64, I64, I64, I64]:
+    """Update causal sold-out EMA distinguishing true stockouts from expiry-to-zero.
+
+    Bounds ``expired_est`` by ``max(0, prev_oh - sold_tot)`` so expiring units
+    already sold under FIFO are never double-subtracted, and aligns the
+    ``receipts`` slice strictly to ``sales``'s ``dt``-hour window (dropping the
+    trailing receipt row belonging to the decision hour itself, which has not
+    yet been exposed to sales).
+    """
+    oh_tot = obs.on_hand.sum(axis=-1)
+    if has_prev and prev_qty is not None and prev_hte is not None:
+        dt = int(obs.sales.shape[0])
+        sold_tot = obs.sales.sum(axis=0)
+        # obs.receipts spans [prev_decision, cur_decision] (dt + 1 rows); align to sales's dt rows.
+        rec_slice = obs.receipts[:dt] if obs.receipts.shape[0] > dt else obs.receipts
+        rec_tot = rec_slice.sum(axis=0)
+        # Units from prior snapshot whose remaining shelf life elapsed in (0, dt].
+        exp_mask = (prev_qty > 0) & (prev_hte >= 0) & (prev_hte <= dt)
+        raw_expired = np.where(exp_mask, prev_qty, 0).sum(axis=-1)
+        # FIFO consumes expiring batches first, so at most max(0, prev_oh - sold_tot) could expire.
+        expired_est = np.minimum(raw_expired, np.maximum(prev_oh - sold_tot, 0))
+        non_expired_avail = np.maximum(prev_oh - expired_est, 0) + rec_tot
+        # Depleted by sales iff sales consumed all non-expired available supply > 0.
+        depleted_by_sales = (non_expired_avail > 0) & (sold_tot >= non_expired_avail)
+        # Exclude pure expiry-to-zero (sold_tot == 0) from stockout signal.
+        hit_zero = (sold_tot > 0) & depleted_by_sales
+    else:
+        hit_zero = np.zeros(oh_tot.shape, dtype=bool)
+    new_ema = (1.0 - _ZERO_STOCK_EMA_ALPHA) * zero_ema + (
+        _ZERO_STOCK_EMA_ALPHA * hit_zero.astype(np.float64)
+    )
+    return (
+        new_ema,
+        oh_tot.copy(),
+        np.asarray(obs.on_hand, dtype=np.int64).copy(),
+        np.asarray(obs.hours_to_expiry, dtype=np.int64).copy(),
+    )
+
+
 class _SnapshotRecorderPolicy:
     """Wraps ``WasteAwareForecastPolicy`` (B1) to capture train states without altering orders."""
 
@@ -1365,6 +1822,8 @@ class _SnapshotRecorderPolicy:
         self._elapsed = 0
         self._zero_ema = np.zeros(self.item_supplier.shape[0], dtype=np.float64)
         self._prev_oh = np.zeros(self.item_supplier.shape[0], dtype=np.int64)
+        self._prev_qty: I64 | None = None
+        self._prev_hte: I64 | None = None
         self._has_prev = False
         self.snapshots: list[_CapturedCutoff] = []
         self.last_decision_meta: dict[str, npt.NDArray[Any]] | None = None
@@ -1374,24 +1833,21 @@ class _SnapshotRecorderPolicy:
         self._elapsed = 0
         self._zero_ema = np.zeros(n_items, dtype=np.float64)
         self._prev_oh = np.zeros(n_items, dtype=np.int64)
+        self._prev_qty = None
+        self._prev_hte = None
         self._has_prev = False
         self.snapshots = []
         self.last_decision_meta = None
 
     def _update_soldout_ema(self, obs: V2Observation) -> F64:
-        oh_tot = obs.on_hand.sum(axis=-1)
-        if self._has_prev:
-            sold_tot = obs.sales.sum(axis=0)
-            rec_tot = obs.receipts.sum(axis=0)
-            hit_zero = (oh_tot == 0) | (
-                (self._prev_oh + rec_tot > 0) & (sold_tot >= self._prev_oh + rec_tot)
-            )
-        else:
-            hit_zero = oh_tot == 0
-        self._zero_ema = (1.0 - _ZERO_STOCK_EMA_ALPHA) * self._zero_ema + (
-            _ZERO_STOCK_EMA_ALPHA * hit_zero.astype(np.float64)
+        self._zero_ema, self._prev_oh, self._prev_qty, self._prev_hte = _update_soldout_ema_state(
+            obs,
+            zero_ema=self._zero_ema,
+            prev_oh=self._prev_oh,
+            prev_qty=self._prev_qty,
+            prev_hte=self._prev_hte,
+            has_prev=self._has_prev,
         )
-        self._prev_oh = oh_tot.copy()
         self._has_prev = True
         return self._zero_ema
 
@@ -1505,7 +1961,7 @@ def compute_counterfactual_action_costs(
     initial_on_hand: I64,
     fit_start_hour: int,
     train_end_hour: int | None = None,
-    rollout_hours: int = 96,
+    rollout_hours: int | None = None,
     b1_factors: F64 | float = 1.0,
     hourly_forecast: F64 | None = None,
     hourly_by_decision: Mapping[int, F64] | None = None,
@@ -1517,21 +1973,39 @@ def compute_counterfactual_action_costs(
     pack_mode: str = "nearest",
     enforce_case_pack: bool = True,
     covariate_mode: CovariateMode | None = None,
+    allow_truncated_rollout: bool = False,
+    drain_tail: bool = False,
 ) -> CounterfactualDataset:
     """Compute exact train-only counterfactual costs ``C(s, alpha_j)`` with zero spillover.
 
-    Slices ``train_tape.demand`` strictly to ``[:train_end_hour]`` before rolling
-    ``B1`` or evaluating any counterfactual action, and asserts every recorded
-    decision satisfies ``fit_start_hour <= t`` and ``t + rollout_hours <= train_end_hour``.
-    Verifies incremental hourly step costs sum identically to total rollout cost.
+    Requires ``rollout_hours >= max_lead_time + max_shelf_life + 24`` unless
+    ``allow_truncated_rollout=True`` is explicitly passed (preventing the 96h
+    horizon-cliff bias where waste of ``orders0`` falls past rollout end).
+    When ``rollout_hours`` is ``None``, defaults to
+    ``max(156, max_lead_time + max_shelf_life + 24)``.
     """
     if (hourly_forecast is None) == (hourly_by_decision is None):
         raise ValueError("provide exactly one of hourly_forecast or hourly_by_decision")
     grid = tuple(float(a) for a in alpha_grid)
     if not grid:
         raise ValueError("alpha_grid must be non-empty")
-    if rollout_hours < 1:
-        raise ValueError(f"rollout_hours must be >= 1, got {rollout_hours}")
+
+    max_lead_time = max(spec.lead_time_hours for spec in train_tape.suppliers)
+    max_shelf_life = int(np.asarray(train_tape.shelf_life_hours, dtype=np.int64).max())
+    min_required_rollout = max_lead_time + max_shelf_life + HOURS_PER_DAY
+    eff_rollout = (
+        max(156, min_required_rollout) if rollout_hours is None else int(rollout_hours)
+    )
+    if eff_rollout < 1:
+        raise ValueError(f"rollout_hours must be >= 1, got {eff_rollout}")
+    if eff_rollout < min_required_rollout and not allow_truncated_rollout:
+        raise ValueError(
+            f"rollout_hours={eff_rollout} < max_lead_time + max_shelf_life + 24 "
+            f"({min_required_rollout}); pass allow_truncated_rollout=True only for "
+            "explicit truncation diagnostics"
+        )
+    drain_hours = (max_lead_time + max_shelf_life) if drain_tail else 0
+    total_sim_hours = eff_rollout + drain_hours
 
     full_h, n_items = train_tape.demand.shape
     end_h = full_h if train_end_hour is None else int(train_end_hour)
@@ -1540,10 +2014,11 @@ def compute_counterfactual_action_costs(
             f"invalid train window: fit_start_hour={fit_start_hour}, "
             f"train_end_hour={end_h}, tape_hours={full_h}"
         )
-    last_decision_h = end_h - rollout_hours
+    last_decision_h = end_h - total_sim_hours
     if last_decision_h < fit_start_hour:
         raise ValueError(
-            f"rollout_hours={rollout_hours} exceeds train window [{fit_start_hour}, {end_h})"
+            f"rollout_hours+drain_hours={total_sim_hours} exceeds train window "
+            f"[{fit_start_hour}, {end_h})"
         )
 
     cov_mode: CovariateMode = (
@@ -1554,6 +2029,7 @@ def compute_counterfactual_action_costs(
     dq_slice = np.array(train_tape.data_quality_ok[:end_h], dtype=bool, copy=True)
     shelf = np.asarray(train_tape.shelf_life_hours, dtype=np.int64)
     item_sup = np.asarray(train_tape.item_supplier, dtype=np.int64)
+    sup_leads = np.array([spec.lead_time_hours for spec in train_tape.suppliers], dtype=np.int64)
     prices = np.asarray(train_tape.prices, dtype=np.float64)
     factors_mat = _normalize_factor_input(b1_factors, n_items)
     protection = protection_hours_table(train_tape.suppliers, item_sup)
@@ -1623,6 +2099,17 @@ def compute_counterfactual_action_costs(
         ),
         censoring_mode=train_tape.censoring_mode,
         covariate_mode=train_tape.covariate_mode,
+        stockout_flags=(
+            train_tape.stockout_flags[:end_h]
+            if train_tape.stockout_flags is not None
+            else None
+        ),
+        censored_mask=(
+            train_tape.censored_mask[:end_h]
+            if train_tape.censored_mask is not None
+            else None
+        ),
+        use_by_metadata=train_tape.use_by_metadata,
     )
     run_tape(
         strict_train_tape,
@@ -1656,22 +2143,25 @@ def compute_counterfactual_action_costs(
 
     for snap in recorder.snapshots:
         t0 = snap.hour
-        if t0 < fit_start_hour or t0 + rollout_hours > end_h:
+        if t0 < fit_start_hour or t0 + total_sim_hours > end_h:
             raise AssertionError(
-                f"train rollout spillover: t={t0}, rollout={rollout_hours}, end={end_h}"
+                f"train rollout spillover: t={t0}, sim_hours={total_sim_hours}, end={end_h}"
             )
         m_items = int(snap.item_indices.shape[0])
         n_trajs = m_items * n_alphas
+        traj_rows = np.arange(n_trajs, dtype=np.int64)
         traj_items = np.tile(snap.item_indices, n_alphas)
         traj_sups = item_sup[traj_items]
         traj_shelf = shelf[traj_items]
         traj_cp = np.tile(snap.case_pack, n_alphas)
         traj_prices = prices[traj_items]
 
-        # Replicate live FIFO batches (compacted oldest-first so zeroed slots never hide tail).
+        # Replicate live FIFO batches in a fixed ring buffer (compacted oldest-first).
         qty = np.zeros((n_trajs, n_slots), dtype=np.int64)
         exp = np.full((n_trajs, n_slots), _NO_EXPIRY, dtype=np.int64)
+        head = np.zeros(n_trajs, dtype=np.int64)
         batches = np.zeros(n_trajs, dtype=np.int64)
+        oh_cur = np.zeros(n_trajs, dtype=np.int64)
         for r in range(m_items):
             live_mask = snap.on_hand[r] > 0
             n_live = int(live_mask.sum())
@@ -1683,10 +2173,11 @@ def compute_counterfactual_action_costs(
             qty[rows, :n_live] = live_q[None, :]
             exp[rows, :n_live] = live_e[None, :]
             batches[rows] = n_live
+            oh_cur[rows] = int(live_q.sum())
         active = int(batches.max()) if n_trajs > 0 else 0
 
-        # Reconstruct open orders and arrival schedule strictly within [t0, t0 + rollout_hours).
-        arrivals = np.zeros((n_trajs, rollout_hours), dtype=np.int64)
+        # Reconstruct open orders and arrival schedule strictly within [t0, t0 + total_sim_hours).
+        arrivals = np.zeros((n_trajs, total_sim_hours), dtype=np.int64)
         open_qty = np.zeros((n_trajs, OPEN_ORDER_SLOTS), dtype=np.int64)
         open_due = np.full((n_trajs, OPEN_ORDER_SLOTS), -1, dtype=np.int64)
         base_oq = snap.open_qty
@@ -1707,7 +2198,7 @@ def compute_counterfactual_action_costs(
                 open_qty[rows, s_slot] = oq_val
                 open_due[rows, s_slot] = due_h
                 rel_due = due_h - t0
-                if 0 <= rel_due < rollout_hours:
+                if 0 <= rel_due < total_sim_hours:
                     arrivals[rows, rel_due] += oq_val
 
         # Compute initial t0 orders for every alpha_j in alpha_grid.
@@ -1732,24 +2223,25 @@ def compute_counterfactual_action_costs(
         waste_tot = np.zeros(n_trajs, dtype=np.int64)
         hold2_tot = np.zeros(n_trajs, dtype=np.int64)
         step_cost_sum = np.zeros(n_trajs, dtype=np.float64)
+        has_override = train_tape.arrival_override is not None
 
-        for rel_h in range(rollout_hours):
+        for rel_h in range(total_sim_hours):
             abs_h = t0 + rel_h
-            # 1. Expiry.
+            # 1. Expiry (O(1) ring-buffer head pop, zero concatenation).
             waste_h = np.zeros(n_trajs, dtype=np.int64)
             while active > 0:
-                front = exp[:, 0] <= abs_h
+                front = (batches > 0) & (exp[traj_rows, head] <= abs_h)
                 if not bool(front.any()):
                     break
-                waste_h += np.where(front, qty[:, 0], 0)
-                f_col = front[:, None]
-                lq = qty[:, :active]
-                le = exp[:, :active]
-                sq = np.concatenate([lq[:, 1:], np.zeros_like(lq[:, :1])], axis=1)
-                se = np.concatenate([le[:, 1:], np.full_like(le[:, :1], _NO_EXPIRY)], axis=1)
-                qty[:, :active] = np.where(f_col, sq, lq)
-                exp[:, :active] = np.where(f_col, se, le)
-                batches = batches - front.astype(np.int64)
+                fi = np.nonzero(front)[0]
+                fh = head[fi]
+                w_qty = qty[fi, fh]
+                waste_h[fi] += w_qty
+                oh_cur[fi] -= w_qty
+                qty[fi, fh] = 0
+                exp[fi, fh] = _NO_EXPIRY
+                head[fi] = (fh + 1) % n_slots
+                batches[fi] -= 1
                 active = int(batches.max())
             waste_tot += waste_h
 
@@ -1757,18 +2249,20 @@ def compute_counterfactual_action_costs(
             landing = arrivals[:, rel_h]
             if bool(landing.any()):
                 in_idx = np.nonzero(landing)[0]
-                pos_b = batches[in_idx]
-                if int(pos_b.max()) >= n_slots:
+                if bool((batches[in_idx] >= n_slots).any()):
                     raise ValueError("counterfactual rollout batch slot overflow")
-                qty[in_idx, pos_b] = landing[in_idx]
+                pos_b = (head[in_idx] + batches[in_idx]) % n_slots
+                arr_vals = landing[in_idx]
+                qty[in_idx, pos_b] = arr_vals
                 exp[in_idx, pos_b] = abs_h + traj_shelf[in_idx]
                 batches[in_idx] += 1
+                oh_cur[in_idx] += arr_vals
                 active = int(batches.max())
                 due_now = open_due == abs_h
                 open_qty = np.where(due_now, 0, open_qty)
                 open_due = np.where(due_now, -1, open_due)
 
-            # 3. Decision: forced alpha_j at rel_h == 0, B1 continuation thereafter.
+            # 3. Decision: forced alpha_j at rel_h == 0, B1 continuation incl. drain tail.
             placed = np.zeros(n_trajs, dtype=np.int64)
             if rel_h == 0:
                 placed = orders0
@@ -1796,22 +2290,26 @@ def compute_counterfactual_action_costs(
                         mu_sub = cum_h[end_sub, sub_items] - cum_h[sc, sub_items]
                         fac_sub = factors_mat[sub_items, hod // 4]
                         target_sub = np.ceil(fac_sub * mu_sub).astype(np.int64)
-                        oh_sub = qty[sub_idx, : max(active, 1)].sum(axis=1)
+                        oh_sub = oh_cur[sub_idx]
                         oo_sub = open_qty[sub_idx].sum(axis=1)
                         ip_sub = oh_sub + oo_sub
                         if waste_aware and active > 0:
-                            sub_q = qty[sub_idx, :active].astype(np.float64)
-                            sub_e = np.where(
-                                sub_q > 0.0, np.maximum(exp[sub_idx, :active] - abs_h, 0), 0
-                            )
+                            sub_head = head[sub_idx]
+                            sub_bat = batches[sub_idx]
                             cons = np.zeros(sub_idx.shape[0], dtype=np.float64)
                             outd = np.zeros(sub_idx.shape[0], dtype=np.float64)
                             for b in range(active):
-                                eb_idx = np.minimum(sc + sub_e[:, b], max_t)
+                                vb = b < sub_bat
+                                cb = (sub_head + b) % n_slots
+                                qb = np.where(vb, qty[sub_idx, cb], 0).astype(np.float64)
+                                if not bool((qb > 0.0).any()):
+                                    continue
+                                eb = np.where(vb, np.maximum(exp[sub_idx, cb] - abs_h, 0), 0)
+                                eb_idx = np.minimum(sc + eb, max_t)
                                 dem_b = cum_h[eb_idx, sub_items] - cum_h[sc, sub_items]
-                                used = np.minimum(sub_q[:, b], np.maximum(0.0, dem_b - cons))
+                                used = np.minimum(qb, np.maximum(0.0, dem_b - cons))
                                 cons += used
-                                outd += sub_q[:, b] - used
+                                outd += qb - used
                             raw_sub = np.maximum(0, np.ceil(target_sub - ip_sub + outd)).astype(
                                 np.int64
                             )
@@ -1828,30 +2326,49 @@ def compute_counterfactual_action_costs(
                 free = np.argmax(open_qty[put_idx] == 0, axis=1)
                 if bool((open_qty[put_idx, free] != 0).any()):
                     raise ValueError("counterfactual rollout open-order slot overflow")
-                open_qty[put_idx, free] = placed[put_idx]
-                for p_pos in range(put_idx.shape[0]):
-                    row = int(put_idx[p_pos])
-                    due_h = _resolve_nominal_due(
-                        train_tape.suppliers,
-                        train_tape.arrival_override,
-                        int(traj_sups[row]),
-                        abs_h,
-                    )
-                    open_due[row, int(free[p_pos])] = due_h
-                    rel_due = due_h - t0
-                    if 0 <= rel_due < rollout_hours:
-                        arrivals[row, rel_due] += int(placed[row])
+                put_vals = placed[put_idx]
+                open_qty[put_idx, free] = put_vals
+                if not has_override:
+                    due_arr = abs_h + sup_leads[traj_sups[put_idx]]
+                    open_due[put_idx, free] = due_arr
+                    rel_due_arr = due_arr - t0
+                    in_win = (rel_due_arr >= 0) & (rel_due_arr < total_sim_hours)
+                    if bool(in_win.any()):
+                        np.add.at(
+                            arrivals,
+                            (put_idx[in_win], rel_due_arr[in_win]),
+                            put_vals[in_win],
+                        )
+                else:
+                    for p_pos in range(put_idx.shape[0]):
+                        row = int(put_idx[p_pos])
+                        due_h = _resolve_nominal_due(
+                            train_tape.suppliers,
+                            train_tape.arrival_override,
+                            int(traj_sups[row]),
+                            abs_h,
+                        )
+                        open_due[row, int(free[p_pos])] = due_h
+                        rel_due = due_h - t0
+                        if 0 <= rel_due < total_sim_hours:
+                            arrivals[row, rel_due] += int(placed[row])
 
             # 4. FIFO sales against realized train demand ONLY (abs_h < end_h).
             wanted = demand_slice[abs_h, traj_items]
-            live_q = qty[:, :active]
-            oh_start = live_q.sum(axis=1) if active > 0 else np.zeros(n_trajs, dtype=np.int64)
+            oh_start = oh_cur
             sold = np.minimum(wanted, oh_start)
-            if active > 0:
+            if active > 0 and bool((sold > 0).any()):
+                offs = np.arange(active, dtype=np.int64)[None, :]
+                ring_idx = (head[:, None] + offs) % n_slots
+                valid = offs < batches[:, None]
+                live_q = np.where(valid, qty[traj_rows[:, None], ring_idx], 0)
                 before = np.cumsum(live_q, axis=1) - live_q
                 take = np.clip(sold[:, None] - before, 0, live_q)
-                qty[:, :active] = live_q - take
+                qty[traj_rows[:, None], ring_idx] = np.where(
+                    valid, live_q - take, qty[traj_rows[:, None], ring_idx]
+                )
             oh_end = oh_start - sold
+            oh_cur = oh_end
             lost_h = wanted - sold
             # 5. Trapezoid holding2.
             hold2_h = oh_start + oh_end
@@ -1898,7 +2415,7 @@ def compute_counterfactual_action_costs(
         alpha_grid=grid,
         feature_names=_feature_names_for_mode(cov_mode),
         covariate_mode=cov_mode,
-        rollout_hours=rollout_hours,
+        rollout_hours=total_sim_hours,
         fit_start_hour=fit_start_hour,
         train_end_hour=end_h,
         max_incremental_sum_err=max_sum_err,
@@ -2016,6 +2533,12 @@ class DeepStockResidualPolicy:
         self._sim_start_offset = int(sim_start_offset)
         self._elapsed_hours = int(sim_start_offset)
         self._hourly_by_decision = hourly_by_decision
+        self._cum_by_decision: dict[int, F64] | None = None
+        if hourly_by_decision is not None and not callable(hourly_by_decision):
+            self._cum_by_decision = {
+                int(k): _cum_from_hourly(np.asarray(v, dtype=np.float64))
+                for k, v in hourly_by_decision.items()
+            }
         self._cum: F64 | None = None
 
         if hourly_forecast is not None:
@@ -2041,6 +2564,8 @@ class DeepStockResidualPolicy:
         # Internal causal EMA state & diagnostics (reset on start()).
         self._zero_ema = np.zeros(n_items, dtype=np.float64)
         self._prev_oh = np.zeros(n_items, dtype=np.int64)
+        self._prev_qty: I64 | None = None
+        self._prev_hte: I64 | None = None
         self._has_prev = False
         self._n_decisions = 0
         self._n_overrides = 0
@@ -2057,6 +2582,8 @@ class DeepStockResidualPolicy:
         self._elapsed_hours = self._sim_start_offset
         self._zero_ema = np.zeros(n_items, dtype=np.float64)
         self._prev_oh = np.zeros(n_items, dtype=np.int64)
+        self._prev_qty = None
+        self._prev_hte = None
         self._has_prev = False
         self._n_decisions = 0
         self._n_overrides = 0
@@ -2084,13 +2611,13 @@ class DeepStockResidualPolicy:
         hour = self._elapsed_hours
         if self._cum is not None:
             return self._cum, hour
-        assert self._hourly_by_decision is not None
-        if callable(self._hourly_by_decision):
-            local = np.asarray(self._hourly_by_decision(hour, obs), dtype=np.float64)
-        else:
-            if hour not in self._hourly_by_decision:
+        if self._cum_by_decision is not None:
+            if hour not in self._cum_by_decision:
                 raise KeyError(f"no pre-issued causal forecast for decision hour {hour}")
-            local = np.asarray(self._hourly_by_decision[hour], dtype=np.float64)
+            return self._cum_by_decision[hour], 0
+        assert self._hourly_by_decision is not None
+        assert callable(self._hourly_by_decision)
+        local = np.asarray(self._hourly_by_decision(hour, obs), dtype=np.float64)
         if local.ndim != 2 or local.shape[1] != self._n_items:
             raise ValueError(
                 f"decision forecast at hour {hour} must have shape (W, {self._n_items}), "
@@ -2099,19 +2626,14 @@ class DeepStockResidualPolicy:
         return _cum_from_hourly(local), 0
 
     def _update_soldout_ema(self, obs: V2Observation) -> F64:
-        oh_tot = obs.on_hand.sum(axis=-1)
-        if self._has_prev:
-            sold_tot = obs.sales.sum(axis=0)
-            rec_tot = obs.receipts.sum(axis=0)
-            hit_zero = (oh_tot == 0) | (
-                (self._prev_oh + rec_tot > 0) & (sold_tot >= self._prev_oh + rec_tot)
-            )
-        else:
-            hit_zero = oh_tot == 0
-        self._zero_ema = (1.0 - _ZERO_STOCK_EMA_ALPHA) * self._zero_ema + (
-            _ZERO_STOCK_EMA_ALPHA * hit_zero.astype(np.float64)
+        self._zero_ema, self._prev_oh, self._prev_qty, self._prev_hte = _update_soldout_ema_state(
+            obs,
+            zero_ema=self._zero_ema,
+            prev_oh=self._prev_oh,
+            prev_qty=self._prev_qty,
+            prev_hte=self._prev_hte,
+            has_prev=self._has_prev,
         )
-        self._prev_oh = oh_tot.copy()
         self._has_prev = True
         return self._zero_ema
 
@@ -2230,11 +2752,30 @@ def save_checkpoint(
 ) -> str:
     """Save ``ResidualPolicyNet`` weights, scaler, and config to canonical JSON.
 
-    Returns the lowercase SHA-256 hex digest of the written file bytes.
+    Rejects non-finite weights/scalers and returns the LF-normalized SHA-256
+    digest via ``synapse_kernel.release.integrity.canonical_sha256``.
     """
+    expected_names = _feature_names_for_mode(covariate_mode)
+    if tuple(str(f) for f in feature_names) != expected_names:
+        raise ValueError(
+            f"feature_names {tuple(feature_names)!r} do not match schema for "
+            f"covariate_mode={covariate_mode!r}: expected {expected_names!r}"
+        )
+    if len(expected_names) != net.d_in:
+        raise ValueError(f"net.d_in={net.d_in} != len(feature_names)={len(expected_names)}")
+    mean_f32 = np.asarray(feat_mean, dtype=np.float32)
+    std_f32 = np.asarray(feat_std, dtype=np.float32)
+    if not bool(np.isfinite(mean_f32).all()) or not bool(np.isfinite(std_f32).all()):
+        raise ValueError("checkpoint scaler feat_mean/feat_std must be finite")
+    if bool((std_f32 <= 0.0).any()):
+        raise ValueError("checkpoint scaler feat_std must be strictly positive")
+
     state_json: dict[str, Any] = {}
     for key, tensor in net.state_dict().items():
-        state_json[str(key)] = tensor.detach().cpu().numpy().astype(np.float32).tolist()
+        arr = tensor.detach().cpu().numpy().astype(np.float32)
+        if not bool(np.isfinite(arr).all()):
+            raise ValueError(f"checkpoint tensor {key!r} contains non-finite values")
+        state_json[str(key)] = arr.tolist()
 
     payload: dict[str, Any] = {
         "format_version": _CHECKPOINT_FORMAT_VERSION,
@@ -2248,8 +2789,8 @@ def save_checkpoint(
         "alpha_grid": [float(a) for a in alpha_grid],
         "feature_names": [str(f) for f in feature_names],
         "covariate_mode": str(covariate_mode),
-        "feat_mean": np.asarray(feat_mean, dtype=np.float32).tolist(),
-        "feat_std": np.asarray(feat_std, dtype=np.float32).tolist(),
+        "feat_mean": mean_f32.tolist(),
+        "feat_std": std_f32.tolist(),
         "state_dict": state_json,
         "metadata": dict(metadata) if metadata is not None else {},
     }
@@ -2260,12 +2801,25 @@ def save_checkpoint(
     path.parent.mkdir(parents=True, exist_ok=True)
     text = _canonical_json(envelope) + "\n"
     path.write_text(text, encoding="utf-8", newline="\n")
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return canonical_sha256(path)
 
 
-def load_checkpoint(path: Path) -> dict[str, Any]:
+def load_checkpoint(
+    path: Path,
+    *,
+    expected_covariate_mode: CovariateMode | None = None,
+    expected_feature_names: Sequence[str] | None = None,
+    expected_file_sha256: str | None = None,
+) -> dict[str, Any]:
     """Load and integrity-verify a canonical JSON checkpoint saved by :func:`save_checkpoint`."""
-    raw = json.loads(path.read_text(encoding="utf-8"))
+    if expected_file_sha256 is not None:
+        actual_file_sha = canonical_sha256(path)
+        if actual_file_sha != expected_file_sha256:
+            raise ValueError(
+                f"checkpoint file SHA-256 mismatch at {path}: "
+                f"expected {expected_file_sha256}, got {actual_file_sha}"
+            )
+    raw = json.loads(path.read_text(encoding="utf-8"), parse_constant=_reject_json_constant)
     if not isinstance(raw, dict):
         raise ValueError(f"checkpoint at {path} must be a JSON object")
     expected_sha = str(raw.get("payload_sha256", ""))
@@ -2278,30 +2832,65 @@ def load_checkpoint(path: Path) -> dict[str, Any]:
     if int(payload["format_version"]) != _CHECKPOINT_FORMAT_VERSION:
         raise ValueError(f"unsupported checkpoint format_version {payload['format_version']!r}")
 
+    cov_mode_str = str(payload["covariate_mode"])
+    if cov_mode_str not in ("history_only", "calendar_only", "promo_known_hypothetical"):
+        raise ValueError(f"checkpoint has unknown covariate_mode {cov_mode_str!r}")
+    cov_mode: CovariateMode = cov_mode_str  # type: ignore[assignment]
+    feat_names = tuple(str(f) for f in payload["feature_names"])
+    schema_names = _feature_names_for_mode(cov_mode)
+    if feat_names != schema_names:
+        raise ValueError(
+            f"checkpoint feature_names {feat_names!r} != schema {schema_names!r} "
+            f"for covariate_mode={cov_mode!r}"
+        )
+    if expected_covariate_mode is not None and cov_mode != expected_covariate_mode:
+        raise ValueError(
+            f"checkpoint covariate_mode={cov_mode!r} != expected {expected_covariate_mode!r}"
+        )
+    if expected_feature_names is not None and feat_names != tuple(expected_feature_names):
+        raise ValueError(
+            f"checkpoint feature_names={feat_names!r} != expected {tuple(expected_feature_names)!r}"
+        )
+
     arch = payload["architecture"]
+    d_in = int(arch["d_in"])
+    if d_in != len(feat_names):
+        raise ValueError(f"checkpoint d_in={d_in} != len(feature_names)={len(feat_names)}")
+    feat_mean = np.asarray(payload["feat_mean"], dtype=np.float32)
+    feat_std = np.asarray(payload["feat_std"], dtype=np.float32)
+    if feat_mean.shape != (d_in,) or feat_std.shape != (d_in,):
+        raise ValueError("checkpoint scaler shape mismatch with d_in")
+    if not bool(np.isfinite(feat_mean).all()) or not bool(np.isfinite(feat_std).all()):
+        raise ValueError("checkpoint scaler contains non-finite values")
+    if bool((feat_std <= 0.0).any()):
+        raise ValueError("checkpoint feat_std must be strictly positive")
+
     net = ResidualPolicyNet(
-        d_in=int(arch["d_in"]),
+        d_in=d_in,
         n_actions=int(arch["n_actions"]),
         hidden1=int(arch["hidden1"]),
         hidden2=int(arch["hidden2"]),
         dropout=float(arch["dropout"]),
     )
-    restored = {
-        k: torch.from_numpy(np.asarray(v, dtype=np.float32).copy())
-        for k, v in payload["state_dict"].items()
-    }
+    restored: dict[str, torch.Tensor] = {}
+    for k, v in payload["state_dict"].items():
+        arr = np.asarray(v, dtype=np.float32).copy()
+        if not bool(np.isfinite(arr).all()):
+            raise ValueError(f"checkpoint tensor {k!r} contains non-finite values")
+        restored[k] = torch.from_numpy(arr)
     net.load_state_dict(restored, strict=True)
     net.eval()
 
     return {
         "net": net,
-        "feat_mean": np.asarray(payload["feat_mean"], dtype=np.float32),
-        "feat_std": np.asarray(payload["feat_std"], dtype=np.float32),
+        "feat_mean": feat_mean,
+        "feat_std": feat_std,
         "alpha_grid": tuple(float(a) for a in payload["alpha_grid"]),
-        "feature_names": tuple(str(f) for f in payload["feature_names"]),
-        "covariate_mode": str(payload["covariate_mode"]),
+        "feature_names": feat_names,
+        "covariate_mode": cov_mode,
         "metadata": dict(payload.get("metadata", {})),
         "payload_sha256": expected_sha,
+        "file_sha256": canonical_sha256(path),
     }
 
 
@@ -2321,9 +2910,17 @@ def make_residual_policy_from_checkpoint(
     tail_mean_168: F64 | None = None,
     day_of_week_start: int = 0,
     force_null: bool = False,
+    expected_covariate_mode: CovariateMode | None = None,
+    expected_feature_names: Sequence[str] | None = None,
+    expected_file_sha256: str | None = None,
 ) -> DeepStockResidualPolicy:
-    """Reload a checkpoint and instantiate :class:`DeepStockResidualPolicy`."""
-    ckpt = load_checkpoint(checkpoint_path)
+    """Reload a verified checkpoint and instantiate :class:`DeepStockResidualPolicy`."""
+    ckpt = load_checkpoint(
+        checkpoint_path,
+        expected_covariate_mode=expected_covariate_mode,
+        expected_feature_names=expected_feature_names,
+        expected_file_sha256=expected_file_sha256,
+    )
     return DeepStockResidualPolicy(
         suppliers,
         item_supplier,
@@ -2370,6 +2967,7 @@ class TrainedResidualBundle:
     train_rows: int
     train_max_hour_accessed: int
     rollout_hours: int
+    l2_penalty_mode: str = "second_moment"
 
 
 def _clone_state_dict(net: ResidualPolicyNet) -> dict[str, Any]:
@@ -2480,6 +3078,12 @@ def train_residual_policy(
     factors_mat = _normalize_factor_input(b1_factors, n_items)
     n_rows, d_in = dataset.features.shape
     n_actions = len(dataset.alpha_grid)
+    expected_names = _feature_names_for_mode(dataset.covariate_mode)
+    if tuple(dataset.feature_names) != expected_names or d_in != len(expected_names):
+        raise ValueError(
+            f"dataset feature schema mismatch: got names={dataset.feature_names!r}, d_in={d_in}; "
+            f"expected {expected_names!r} for mode={dataset.covariate_mode!r}"
+        )
 
     # Strictly train-only standardization.
     x_raw = np.asarray(dataset.features, dtype=np.float64)
@@ -2535,9 +3139,13 @@ def train_residual_policy(
                 logits = net(xb)
                 probs = torch.softmax(logits, dim=-1)
                 expected_regret = (probs * rb).sum(dim=-1).mean()
-                expected_alpha = (probs * alpha_tensor).sum(dim=-1)
-                l2_pen = ((expected_alpha - 1.0) ** 2).mean()
+                # Exact second-moment shrinkage E[(alpha - 1)^2], penalizing bimodal splits.
+                l2_pen = (probs * ((alpha_tensor - 1.0) ** 2)).sum(dim=-1).mean()
                 loss = expected_regret + lam * l2_pen
+                if not bool(torch.isfinite(loss).item()):
+                    raise FloatingPointError(
+                        f"non-finite training loss at epoch={epoch}, lam={lam}"
+                    )
                 loss.backward()  # type: ignore[no-untyped-call]
                 torch.nn.utils.clip_grad_norm_(net.parameters(), max_norm=5.0)
                 optimizer.step()

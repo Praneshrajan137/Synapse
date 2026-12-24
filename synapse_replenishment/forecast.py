@@ -52,6 +52,7 @@ __all__ = [
     "SeasonalMeanBaseline",
     "evaluate_forecasts",
     "in_stock_day_mask",
+    "mask_future_stock_status",
     "validate_feature_columns",
 ]
 
@@ -133,6 +134,102 @@ def in_stock_day_mask(oos: BoolArr) -> BoolArr:
     return out
 
 
+_AZAR_STOCK_STATUS_KEYS: Final[tuple[str, ...]] = (
+    "so1",
+    "sor7",
+    "sor14",
+    "soh7",
+    "soh14",
+    "oos",
+    "hours_stock_status",
+)
+
+
+def mask_future_stock_status(data: Any, origin_day: int) -> Any:
+    """Hold stock-status flags at or after ``origin_day`` at their origin value (Azar v1.2.0).
+
+    Prevents future realized stockout indicators (``so1``, ``sor7``, ``sor14``, ``soh7``,
+    ``soh14``, ``oos``, ``hours_stock_status``) from leaking across the forecast origin.
+    Supports ``CohortData``, ``np.ndarray`` (1D ``(D,)``, 2D ``(S, D)``, or 3D ``(S, D, 24)``),
+    ``dict`` mappings of arrays, and ``pandas.DataFrame`` objects without mutating the input.
+    """
+    if isinstance(origin_day, bool) or int(origin_day) < 0:
+        raise ValueError(f"origin_day must be an int >= 0, got {origin_day!r}")
+    origin = int(origin_day)
+
+    def _mask_arr(arr: npt.NDArray[Any]) -> npt.NDArray[Any]:
+        out = np.array(arr, copy=True)
+        if out.ndim == 1:
+            if origin >= out.shape[0]:
+                return out
+            fill = False if out.dtype == np.bool_ else 0
+            out[origin:] = fill if origin == 0 else out[origin - 1]
+            return out
+        if out.ndim in (2, 3):
+            if origin >= out.shape[1]:
+                return out
+            fill = False if out.dtype == np.bool_ else 0
+            if origin == 0:
+                out[:, origin:, ...] = fill
+            else:
+                out[:, origin:, ...] = out[:, origin - 1 : origin, ...]
+            return out
+        raise ValueError(f"expected 1D/2D/3D stock-status array, got shape {out.shape}")
+
+    if hasattr(data, "oos") and dataclasses.is_dataclass(data):
+        masked_oos = _mask_arr(np.asarray(data.oos))
+        return dataclasses.replace(data, oos=masked_oos)
+
+    if isinstance(data, np.ndarray):
+        return _mask_arr(data)
+
+    if isinstance(data, dict):
+        out_dict = dict(data)
+        for key in _AZAR_STOCK_STATUS_KEYS:
+            if key in out_dict and out_dict[key] is not None:
+                out_dict[key] = _mask_arr(np.asarray(out_dict[key]))
+        return out_dict
+
+    if hasattr(data, "columns") and hasattr(data, "copy"):
+        df = data.copy()
+        day_col = next((c for c in ("day_index", "day", "dt") if c in df.columns), None)
+        if day_col is None:
+            raise ValueError("DataFrame input requires a 'day_index', 'day', or 'dt' column")
+        status_cols = [c for c in _AZAR_STOCK_STATUS_KEYS if c in df.columns]
+        if not status_cols:
+            return df
+        id_cols = [c for c in ("store_id", "product_id", "series_id") if c in df.columns]
+        day_vals = df[day_col]
+        if day_col == "dt":
+            uniq_days = sorted(day_vals.unique())
+            cutoff_val = uniq_days[origin] if origin < len(uniq_days) else None
+            if cutoff_val is None:
+                return df
+            future_mask = day_vals >= cutoff_val
+        else:
+            future_mask = day_vals.astype(np.int64) >= origin
+        if not bool(future_mask.any()):
+            return df
+        if id_cols:
+            pre_df = df.loc[~future_mask].sort_values(day_col, kind="stable")
+            last_pre = pre_df.groupby(id_cols, sort=False)[status_cols].last()
+            for col in status_cols:
+                mapped = df.loc[future_mask, id_cols].merge(
+                    last_pre[[col]].reset_index(), on=id_cols, how="left"
+                )[col]
+                default_val: Any = False if df[col].dtype == np.bool_ else 0
+                df.loc[future_mask, col] = mapped.fillna(default_val).to_numpy()
+        else:
+            pre_df = df.loc[~future_mask].sort_values(day_col, kind="stable")
+            for col in status_cols:
+                default_val = False if df[col].dtype == np.bool_ else 0
+                fill_val = pre_df[col].iloc[-1] if len(pre_df) > 0 else default_val
+                df.loc[future_mask, col] = fill_val
+        return df
+
+    raise TypeError(f"unsupported data type for mask_future_stock_status: {type(data)!r}")
+
+
 def validate_feature_columns(
     cols: Sequence[str],
     covariate_mode: CovariateMode,
@@ -194,6 +291,7 @@ class ForecastBundle:
     horizon_days: int
     covariate_mode: CovariateMode
     feature_names: tuple[str, ...]
+    diagnostics: dict[str, Any] = dataclasses.field(default_factory=dict)
 
 
 def _disaggregate_hourly(
@@ -484,6 +582,8 @@ def _build_feature_dict(
     holiday_flag: F64 | None,
     discount: F64 | None,
     activity_flag: F64 | None,
+    category_code_map: Mapping[int, int] | None = None,
+    clearance_mask: BoolArr | None = None,
 ) -> tuple[dict[str, F64], dict[str, int], F64, F64]:
     """Construct strictly causal feature matrices for days ``[0, D)``."""
     n_series, n_days = daily_x.shape
@@ -492,13 +592,21 @@ def _build_feature_dict(
     w_mat: F64 = weekday_factor[:, dow_mod]
     deseas = daily_x / w_mat
 
-    l28_raw = _trailing_mean(deseas, ok, 28, gap)
+    if clearance_mask is not None:
+        cm = np.asarray(clearance_mask, dtype=bool)
+        if cm.shape != (n_series, n_days):
+            raise ValueError(f"clearance_mask shape {cm.shape} != {(n_series, n_days)}")
+        ok_regular: BoolArr = ok & (~cm)
+    else:
+        ok_regular = ok
+
+    l28_raw = _trailing_mean(deseas, ok_regular, 28, gap)
     l28 = np.where(np.isfinite(l28_raw) & (l28_raw > 0.0), l28_raw, np.nan)
 
     # One-step lagged baseline so obs_ratio[u] reads only days <= u (never > u).
-    l28_base_raw = _trailing_mean(deseas, ok, 28, 1)
+    l28_base_raw = _trailing_mean(deseas, ok_regular, 28, 1)
     l28_base = np.where(np.isfinite(l28_base_raw) & (l28_base_raw > 0.0), l28_base_raw, np.nan)
-    obs_ratio = np.where(ok & np.isfinite(l28_base), deseas / l28_base, np.nan)
+    obs_ratio = np.where(ok_regular & np.isfinite(l28_base), deseas / l28_base, np.nan)
 
     ratio_lags = sorted({gap, gap + 1, gap + 2, max(7, gap), max(14, gap)})
     feats: dict[str, F64] = {"log_l28": np.log(l28)}
@@ -511,7 +619,7 @@ def _build_feature_dict(
 
     for span in (3, 7, 14):
         name = f"m{span}_over_l28"
-        feats[name] = _trailing_mean(deseas, ok, span, gap) / l28
+        feats[name] = _trailing_mean(deseas, ok_regular, span, gap) / l28
         lag_map[name] = gap
 
     # Own-store lagged store_day ratio (no cross-store pooling across other stores).
@@ -524,9 +632,14 @@ def _build_feature_dict(
     lag_map["sold_out_recently"] = gap
 
     feats["dow"] = np.broadcast_to(dow_mod.astype(np.float64)[None, :], (n_series, n_days)).copy()
-    feats["category_id"] = np.broadcast_to(
-        category_ids.astype(np.float64)[:, None], (n_series, n_days)
-    ).copy()
+    if category_code_map is not None:
+        cat_codes = np.array(
+            [float(category_code_map.get(int(c), -1)) for c in category_ids],
+            dtype=np.float64,
+        )
+    else:
+        cat_codes = category_ids.astype(np.float64)
+    feats["category_id"] = np.broadcast_to(cat_codes[:, None], (n_series, n_days)).copy()
 
     if covariate_mode in ("calendar_only", "promo_known_hypothetical"):
         if holiday_flag is None:
@@ -579,6 +692,9 @@ class LightGBMForecaster:
         global_residual_quantiles: dict[str, float],
         bucket_val_counts: dict[int, int],
         best_iteration: int,
+        category_code_map: dict[int, int] | None = None,
+        overdispersion: float = 0.09,
+        diagnostics: dict[str, Any] | None = None,
     ) -> None:
         self.booster = booster
         self.baseline = baseline
@@ -591,6 +707,11 @@ class LightGBMForecaster:
         self.global_residual_quantiles = global_residual_quantiles
         self.bucket_val_counts = bucket_val_counts
         self.best_iteration = best_iteration
+        self.category_code_map = (
+            dict(category_code_map) if category_code_map is not None else {}
+        )
+        self.overdispersion = float(overdispersion)
+        self.diagnostics = dict(diagnostics) if diagnostics is not None else {}
 
     @classmethod
     def fit(
@@ -602,6 +723,8 @@ class LightGBMForecaster:
         horizon_days: int = 1,
         seed: int = 20261223,
         lgb_params: Mapping[str, Any] | None = None,
+        clearance_mask: BoolArr | None = None,
+        overdispersion: float | None = None,
     ) -> LightGBMForecaster:
         """Fit on ``[fit_start, val_start)``, early-stop & calibrate on ``[val_start, eval_start)``.
 
@@ -629,6 +752,18 @@ class LightGBMForecaster:
         hourly_pre = np.asarray(cohort.hours_sale_units[:, :eval_start, :], dtype=np.float64)
         oos_pre = np.asarray(cohort.oos[:, :eval_start, :], dtype=bool)
         dow_pre = np.asarray(cohort.dow[:eval_start], dtype=np.int64)
+        cat_ids = np.asarray(cohort.category_ids, dtype=np.int64)
+        cat_code_map = {int(c): idx for idx, c in enumerate(sorted({int(x) for x in cat_ids}))}
+        clearance_pre: BoolArr | None = None
+        if clearance_mask is not None:
+            cm_full = np.asarray(clearance_mask, dtype=bool)
+            if cm_full.ndim != 2 or cm_full.shape[0] != cat_ids.shape[0]:
+                raise ValueError(f"clearance_mask shape {cm_full.shape} incompatible with cohort")
+            if cm_full.shape[1] < eval_start:
+                raise ValueError(
+                    f"clearance_mask length {cm_full.shape[1]} < eval_start={eval_start}"
+                )
+            clearance_pre = cm_full[:, :eval_start]
         holiday_pre = (
             np.asarray(cohort.holiday_flag[:, :eval_start], dtype=np.float64)
             if covariate_mode in ("calendar_only", "promo_known_hypothetical")
@@ -647,18 +782,21 @@ class LightGBMForecaster:
 
         daily_x = hourly_pre.sum(axis=-1)
         ok = in_stock_day_mask(oos_pre)
+        ok_regular = ok & (~clearance_pre) if clearance_pre is not None else ok
         feats, lag_map, l28, w_mat = _build_feature_dict(
             daily_x=daily_x,
             ok=ok,
             dow=dow_pre,
             store_ids=np.asarray(cohort.store_ids, dtype=np.int64),
-            category_ids=np.asarray(cohort.category_ids, dtype=np.int64),
+            category_ids=cat_ids,
             weekday_factor=baseline.weekday_factor,
             covariate_mode=covariate_mode,
             horizon_days=horizon_days,
             holiday_flag=holiday_pre,
             discount=discount_pre,
             activity_flag=activity_pre,
+            category_code_map=cat_code_map,
+            clearance_mask=clearance_pre,
         )
         feature_names = tuple(feats.keys())
         stack = _stack_features(feats, feature_names)
@@ -667,18 +805,56 @@ class LightGBMForecaster:
         denom = np.where(can, l28 * w_mat, 1.0)
         y = np.where(can, daily_x / denom, 0.0)
 
-        # Sample weights strictly from train-only baseline.daily_rate (fixes foresight.py:147).
-        ref = np.maximum(baseline.daily_rate[:, None], 0.0)
-        weights = 1.0 / (1.0 / np.maximum(ref * w_mat, 0.3) + 0.09)
-
         day_idx = np.arange(eval_start)[None, :]
-        fit_mask = (day_idx >= fit_start) & (day_idx < val_start) & ok & can
-        val_mask = (day_idx >= val_start) & (day_idx < eval_start) & ok & can
+        fit_all_can = (day_idx >= fit_start) & (day_idx < val_start) & can
+        val_all_can = (day_idx >= val_start) & (day_idx < eval_start) & can
+        fit_mask = fit_all_can & ok_regular
+        val_mask = val_all_can & ok_regular
         if not bool(fit_mask.any()):
             raise ValueError(
                 f"no valid in-stock training rows in [{fit_start}, {val_start}) "
                 f"for horizon_days={horizon_days}"
             )
+
+        # Fit NB overdispersion strictly on train days when not explicitly supplied.
+        ref = np.maximum(baseline.daily_rate[:, None], 0.0)
+        if overdispersion is not None:
+            fitted_phi = max(0.0, float(overdispersion))
+            phi_source = "caller_supplied"
+        else:
+            mu_fit = np.maximum((ref * w_mat)[fit_mask], 1e-6)
+            y_fit_units = daily_x[fit_mask]
+            mom = ((y_fit_units - mu_fit) ** 2 - y_fit_units) / (mu_fit**2)
+            finite_mom = mom[np.isfinite(mom)]
+            if finite_mom.size > 0:
+                fitted_phi = float(np.clip(float(finite_mom.mean()), 0.0, 2.0))
+                phi_source = "train_mom"
+            else:
+                fitted_phi = 0.09
+                phi_source = "fallback_default"
+
+        # Sample weights strictly from train-only baseline.daily_rate and fitted overdispersion.
+        weights = 1.0 / (1.0 / np.maximum(ref * w_mat, 0.3) + fitted_phi)
+
+        fit_dropped = int((fit_all_can & (~ok_regular)).sum())
+        fit_total = max(int(fit_all_can.sum()), 1)
+        val_dropped = int((val_all_can & (~ok_regular)).sum())
+        val_total = max(int(val_all_can.sum()), 1)
+        diagnostics: dict[str, Any] = {
+            "overdispersion": fitted_phi,
+            "overdispersion_source": phi_source,
+            "categorical_features": ["category_id"],
+            "clearance_mask_applied": clearance_mask is not None,
+            "mnar_complete_case_conditioning": True,
+            "mnar_fit_dropped_rows": fit_dropped,
+            "mnar_fit_dropped_share": fit_dropped / fit_total,
+            "mnar_val_dropped_rows": val_dropped,
+            "mnar_val_dropped_share": val_dropped / val_total,
+            "mnar_complete_case_warning": (
+                "Training and validation condition on complete-case in-stock days (fit_mask=ok); "
+                "results may suffer MNAR selection bias under heavy stockouts."
+            ),
+        }
 
         params = dict(DEFAULT_LGB_PARAMS)
         n_estimators = DEFAULT_N_ESTIMATORS
@@ -696,11 +872,13 @@ class LightGBMForecaster:
         params.setdefault("bagging_seed", seed)
         params.setdefault("data_random_seed", seed)
 
+        cat_feats = [name for name in ("category_id",) if name in feature_names]
         train_ds = lgb.Dataset(
             stack[fit_mask],
             label=y[fit_mask],
             weight=weights[fit_mask],
             feature_name=list(feature_names),
+            categorical_feature=cat_feats,
             free_raw_data=True,
         )
 
@@ -775,6 +953,9 @@ class LightGBMForecaster:
             global_residual_quantiles=global_q,
             bucket_val_counts=bucket_counts,
             best_iteration=best_iter,
+            category_code_map=cat_code_map,
+            overdispersion=fitted_phi,
+            diagnostics=diagnostics,
         )
 
     def _series_buckets(self) -> I64:
@@ -788,6 +969,7 @@ class LightGBMForecaster:
         cohort: CohortData,
         *,
         end_day: int | None = None,
+        clearance_mask: BoolArr | None = None,
     ) -> ForecastBundle:
         """Predict daily means, calibrated quantiles, and hourly table for days ``[0, end_day)``.
 
@@ -802,6 +984,12 @@ class LightGBMForecaster:
         hourly_in = np.asarray(cohort.hours_sale_units[:, :stop, :], dtype=np.float64)
         oos_in = np.asarray(cohort.oos[:, :stop, :], dtype=bool)
         dow_in = np.asarray(cohort.dow[:stop], dtype=np.int64)
+        clearance_in: BoolArr | None = None
+        if clearance_mask is not None:
+            cm_full = np.asarray(clearance_mask, dtype=bool)
+            if cm_full.shape[1] < stop:
+                raise ValueError(f"clearance_mask length {cm_full.shape[1]} < end_day={stop}")
+            clearance_in = cm_full[:, :stop]
         holiday_in = (
             np.asarray(cohort.holiday_flag[:, :stop], dtype=np.float64)
             if self.covariate_mode in ("calendar_only", "promo_known_hypothetical")
@@ -832,6 +1020,8 @@ class LightGBMForecaster:
             holiday_flag=holiday_in,
             discount=discount_in,
             activity_flag=activity_in,
+            category_code_map=self.category_code_map or None,
+            clearance_mask=clearance_in,
         )
         stack = _stack_features(feats, self.feature_names)
         static = self.baseline.daily_rate[:, None] * w_mat
@@ -868,6 +1058,7 @@ class LightGBMForecaster:
             horizon_days=self.horizon_days,
             covariate_mode=self.covariate_mode,
             feature_names=self.feature_names,
+            diagnostics=dict(self.diagnostics),
         )
 
 
@@ -962,15 +1153,18 @@ def evaluate_forecasts(
     eval_end: int,
     baseline_daily_mean: F64,
     eval_oos_mask: BoolArr | None = None,
+    train_daily_rate: F64 | None = None,
 ) -> dict[str, Any]:
     """Evaluate ``bundle`` on ``[eval_start, eval_end)``, separating in-stock and all days.
 
     ``baseline_daily_mean`` may be shape ``(S,)`` (train-only daily rate) or ``(S, D)`` /
     ``(S, eval_end - eval_start)`` (train-only static weekday-adjusted daily forecast).
+    ``train_daily_rate`` optionally supplies the explicit train-only ``(S,)`` denominator for
+    excess-variance normalization so eval-window weekday mix never leaks into ``train_ref``.
     ``eval_oos_mask`` optionally supplies the original raw ``(S, D, 24)`` or
     ``(S, eval_end - eval_start, 24)`` out-of-stock mask so callers passing a recovered-demand
-    ``cohort`` still score ``in_stock`` (all 24h) and ``stock_hour6_22_in_stock`` (hours 6..21)
-    strictly on genuinely uncensored days.
+    ``cohort`` still score ``in_stock`` (all 24h) and ``stock_hour6_22_in_stock`` (hours 6..22
+    inclusive) strictly on genuinely uncensored days.
     Coverage metrics are one-sided upper empirical coverage ``P(y <= q_k)`` for each quantile key.
     """
     n_eval = eval_end - eval_start
@@ -1005,7 +1199,7 @@ def evaluate_forecasts(
             )
 
     ok_eval = in_stock_day_mask(oos_eval)
-    ok_6_22_eval: BoolArr = np.asarray(~oos_eval[:, :, 6:22].any(axis=-1), dtype=bool)
+    ok_6_22_eval: BoolArr = np.asarray(~oos_eval[:, :, 6:23].any(axis=-1), dtype=bool)
     all_eval = np.ones_like(ok_eval, dtype=bool)
     f_eval = np.asarray(bundle.mean[:, eval_start:eval_end], dtype=np.float64)
     q_eval = {
@@ -1014,6 +1208,7 @@ def evaluate_forecasts(
     }
 
     base_arr = np.asarray(baseline_daily_mean, dtype=np.float64)
+    train_ref_source = "baseline_1d"
     if base_arr.ndim == 1:
         if base_arr.shape != (n_series,):
             raise ValueError(f"1D baseline_daily_mean shape {base_arr.shape} != ({n_series},)")
@@ -1021,12 +1216,32 @@ def evaluate_forecasts(
         train_ref = base_arr
     elif base_arr.ndim == 2 and base_arr.shape[0] == n_series and base_arr.shape[1] == n_eval:
         base_eval = base_arr
-        train_ref = base_arr.mean(axis=1)
+        if train_daily_rate is not None:
+            train_ref = np.asarray(train_daily_rate, dtype=np.float64)
+            train_ref_source = "explicit_train_daily_rate"
+        else:
+            train_ref = np.asarray(
+                cohort.hours_sale_units[:, :eval_start, :].sum(axis=-1).mean(axis=1),
+                dtype=np.float64,
+            )
+            train_ref_source = "pre_eval_history_mean"
     elif base_arr.ndim == 2 and base_arr.shape[0] == n_series and base_arr.shape[1] >= eval_end:
         base_eval = base_arr[:, eval_start:eval_end]
-        train_ref = base_eval.mean(axis=1)
+        if train_daily_rate is not None:
+            train_ref = np.asarray(train_daily_rate, dtype=np.float64)
+            train_ref_source = "explicit_train_daily_rate"
+        else:
+            train_ref = base_arr[:, :eval_start].mean(axis=1)
+            train_ref_source = "pre_eval_baseline_mean"
     else:
         raise ValueError(f"unexpected baseline_daily_mean shape {base_arr.shape}")
+
+    if train_daily_rate is not None:
+        tr = np.asarray(train_daily_rate, dtype=np.float64)
+        if tr.shape != (n_series,):
+            raise ValueError(f"train_daily_rate shape {tr.shape} != ({n_series},)")
+        train_ref = tr
+        train_ref_source = "explicit_train_daily_rate"
 
     store_ids = np.asarray(cohort.store_ids, dtype=np.int64)
     return {
@@ -1036,6 +1251,7 @@ def evaluate_forecasts(
         "covariate_mode": bundle.covariate_mode,
         "censoring_mode": recovered.mode,
         "feature_names": list(bundle.feature_names),
+        "train_ref_source": train_ref_source,
         "signed_bias_convention": "sum(pred - actual) / sum(actual)",
         "coverage_convention": "one_sided_upper: mean(actual <= quantile)",
         "in_stock": _subset_metrics(

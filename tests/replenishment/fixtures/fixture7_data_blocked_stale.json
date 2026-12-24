@@ -1,0 +1,26 @@
+{
+  "snapshot": {
+    "sku_id": "SKU-FIX7-STALE",
+    "store_id": "STORE-01",
+    "as_of": "2026-12-24T06:00:00Z",
+    "on_hand": 4,
+    "incumbent_qty": 6,
+    "case_pack": 6,
+    "moq": 0,
+    "max_qty": 24,
+    "shelf_life_days": 1,
+    "last_event_age_hours": 48.0,
+    "stale_ttl_hours": 24.0,
+    "declared_x_max": 24,
+    "x_max_source": "fixture_cap_stale",
+    "aisle_group": "dairy"
+  },
+  "worlds": [
+    {
+      "world_id": "w0",
+      "factor_tag": "stat",
+      "prob": 1.0,
+      "demand_pmf": [[6, 1.0]]
+    }
+  ]
+}

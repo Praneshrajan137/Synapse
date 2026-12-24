@@ -1,0 +1,30 @@
+{
+  "snapshot": {
+    "sku_id": "SKU-FIX4-PACK6",
+    "store_id": "STORE-01",
+    "as_of": "2026-12-24T06:00:00Z",
+    "on_hand": 0,
+    "incumbent_qty": 0,
+    "case_pack": 6,
+    "moq": 0,
+    "max_qty": 12,
+    "shelf_life_days": 2,
+    "receipt_age_days": 1,
+    "lead_time_days": 0,
+    "cost_overage": 1.0,
+    "cost_underage": 4.0,
+    "expected_daily_demand": 2.0,
+    "declared_x_max": 6,
+    "x_max_source": "fixture_physical_constraint",
+    "aisle_group": "produce"
+  },
+  "worlds": [
+    {
+      "world_id": "det_2",
+      "factor_tag": "stat",
+      "prob": 1.0,
+      "demand_pmf": [[2, 1.0]],
+      "description": "Deterministic 2 units/day demand"
+    }
+  ]
+}

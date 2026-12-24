@@ -6,6 +6,10 @@ dataset:
   name: freshretailnet-50k
   revision: c374e85975c82816c495acfa904cc55ab14a47d3
   data_dir: data/freshretailnet
+  # Placeholder store count: lock final S from Kill Gate 0 empirical ICC (disambiguate.py).
+  min_stores_placeholder_note: >-
+    max_stores=64 is a provisional placeholder pending Kill Gate 0 empirical ICC and
+    paired store-level sigma_store from store_metrics.csv (python -m synapse_replenishment.disambiguate).
   max_stores: 64
   max_series: 1000
   seed: 20261223
@@ -16,7 +20,8 @@ dataset:
   min_train_instock_days: 10
 
 synthetic_planted:
-  n_stores: 32
+  # Bumped from underpowered 32 to 64 stores (pending KG-0 ICC lock).
+  n_stores: 64
   series_per_store: 20
   total_days: 90
   seed: 20261223
@@ -31,15 +36,19 @@ session2:
     - synthetic_planted
   case_packs: [1, 6]
   train_seeds: [101, 202, 303, 404, 505]
-  rollout_hours: 96
+  # >= max_lead (12h) + max_shelf (119h) + 25h = 156h (fixes 96h cliff truncation bug).
+  rollout_hours: 156
   train_epochs: 25
   eval_every: 5
   bopt_samples: 64
-  bopt_max_candidates: 15
+  # 0 means full pack-multiple grid up to mu + 4 * NB_std (no silent truncation at 15).
+  bopt_max_candidates: 0
   bopt_correlation_mode: independent_daily
-  bopt_use_analytic: true
+  bopt_use_analytic: false
   bopt_ablation_ar1: true
   bopt_ablation_shared: true
+  weights_grid: band
+  eval_drain_out: true
   run_dp: true
   run_stress: true
   run_card: true

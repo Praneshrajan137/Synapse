@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
+import pytest
 import yaml
 
 from synapse_kernel.release.objective import PRIMARY
@@ -152,6 +153,7 @@ def _build_small_setup(
         start_day=0,
         end_day=splits.val_start,
         day_of_week_start=int(cohort.dow[0]),
+        shelf_life_hours=train_tape.shelf_life_hours,
     )
     va_dec = build_causal_hourly_by_decision(
         bundle_gap1=b1,
@@ -161,6 +163,7 @@ def _build_small_setup(
         start_day=splits.val_start,
         end_day=splits.eval_start,
         day_of_week_start=int(cohort.dow[splits.val_start]),
+        shelf_life_hours=val_tape.shelf_life_hours,
     )
     ev_dec = build_causal_hourly_by_decision(
         bundle_gap1=b1,
@@ -170,6 +173,7 @@ def _build_small_setup(
         start_day=splits.eval_start,
         end_day=splits.total_days,
         day_of_week_start=int(cohort.dow[splits.eval_start]),
+        shelf_life_hours=eval_tape.shelf_life_hours,
     )
     return (
         train_tape,
@@ -237,12 +241,26 @@ def test_learned_policy_null_parity_checkpoint_leakage_and_bopt_fallback(
     train_end_h = train_tape.demand.shape[0]
     rollout_h = 72
     fit_start_h = 28 * 24
+    # Truncated rollout (< max_lead + max_shelf + 24) must raise unless explicitly allowed.
+    with pytest.raises(ValueError, match="rollout_hours"):
+        compute_counterfactual_action_costs(
+            train_tape,
+            initial_on_hand=init,
+            fit_start_hour=fit_start_h,
+            train_end_hour=train_end_h,
+            rollout_hours=rollout_h,
+            b1_factors=k_b1,
+            hourly_by_decision=tr_dec,
+            quantile_ratios=q_ratios,
+            enforce_case_pack=True,
+        )
     ds_clean = compute_counterfactual_action_costs(
         train_tape,
         initial_on_hand=init,
         fit_start_hour=fit_start_h,
         train_end_hour=train_end_h,
         rollout_hours=rollout_h,
+        allow_truncated_rollout=True,
         b1_factors=k_b1,
         hourly_by_decision=tr_dec,
         quantile_ratios=q_ratios,
@@ -259,6 +277,7 @@ def test_learned_policy_null_parity_checkpoint_leakage_and_bopt_fallback(
         fit_start_hour=fit_start_h,
         train_end_hour=short_end_h,
         rollout_hours=rollout_h,
+        allow_truncated_rollout=True,
         b1_factors=k_b1,
         hourly_by_decision=tr_dec,
         quantile_ratios=q_ratios,
@@ -270,6 +289,7 @@ def test_learned_policy_null_parity_checkpoint_leakage_and_bopt_fallback(
         fit_start_hour=fit_start_h,
         train_end_hour=short_end_h,
         rollout_hours=rollout_h,
+        allow_truncated_rollout=True,
         b1_factors=k_b1,
         hourly_by_decision=tr_dec,
         quantile_ratios=q_ratios,
@@ -527,20 +547,6 @@ def test_bopt_analytic_matches_exact_newsvendor() -> None:
     # With shelf_life=17h and existing stock expiring at hte=10h <= 12h, the order placed at 17:00
     # arrives at h=12 to an empty shelf and expires at h=29 before the next delivery at h=36.
     spec = SupplierSpec("chilled_morning", (5,), 12)
-    hf = np.full((72, 1), mu / float(sl_h), dtype=np.float64)
-    pol = ForecastStochasticOptPolicy(
-        (spec,),
-        np.array([0], dtype=np.int64),
-        np.array([sl_h], dtype=np.int64),
-        overdispersion=phi,
-        hourly_forecast=hf,
-        weights=PRIMARY,
-        continuation_factors=1.0,
-        n_samples=64,
-        max_candidates=15,
-        use_analytic_when_exact=True,
-    )
-    pol.start(1)
     obs = V2Observation(
         hour_of_day=17,
         day_of_week=0,
@@ -555,6 +561,38 @@ def test_bopt_analytic_matches_exact_newsvendor() -> None:
         case_pack=np.array([1], dtype=np.int64),
         data_quality_ok=np.array([True]),
     )
+    # Short forecast window (< 77h) must raise instead of silently clamping to zero demand.
+    hf_short = np.full((72, 1), mu / float(sl_h), dtype=np.float64)
+    pol_short = ForecastStochasticOptPolicy(
+        (spec,),
+        np.array([0], dtype=np.int64),
+        np.array([sl_h], dtype=np.int64),
+        overdispersion=phi,
+        hourly_forecast=hf_short,
+        weights=PRIMARY,
+        continuation_factors=1.0,
+        n_samples=64,
+        max_candidates=15,
+        use_analytic=True,
+    )
+    pol_short.start(1)
+    with pytest.raises(ValueError, match="forecast horizon too short"):
+        pol_short.decide(obs)
+
+    hf = np.full((96, 1), mu / float(sl_h), dtype=np.float64)
+    pol = ForecastStochasticOptPolicy(
+        (spec,),
+        np.array([0], dtype=np.int64),
+        np.array([sl_h], dtype=np.int64),
+        overdispersion=phi,
+        hourly_forecast=hf,
+        weights=PRIMARY,
+        continuation_factors=1.0,
+        n_samples=64,
+        max_candidates=15,
+        use_analytic=True,
+    )
+    pol.start(1)
     q = int(pol.decide(obs)[0])
     assert pol.analytic_evals == 1
     assert pol.crn_evals == 0
@@ -573,15 +611,21 @@ def test_bopt_analytic_matches_exact_newsvendor() -> None:
         price=1.0,
         weights=PRIMARY,
     )
-    # Also verify direct formula matches manual loop at q=5.
+    # Also verify direct formula matches manual loop at q=5 (exact stockout-time holding).
     sold_5 = np.minimum(5.0, d_vals)
     e_sold_5 = float(np.dot(sold_5, pmf))
     e_lost_5 = (e_d - e_sold_5) + max(0.0, mu - e_d)
     e_waste_5 = 5.0 - e_sold_5
+    hold2_5 = np.where(
+        d_vals <= 5.0,
+        (2.0 * 5.0 - d_vals) * float(sl_h),
+        (25.0 / np.maximum(d_vals, 1.0)) * float(sl_h),
+    )
+    e_hold2_5 = float(np.dot(hold2_5, pmf))
     manual_5 = (
         PRIMARY.lost_sale * e_lost_5
         + PRIMARY.waste * e_waste_5
-        + PRIMARY.holding_per_h2 * (5.0 + e_waste_5) * float(sl_h)
+        + PRIMARY.holding_per_h2 * e_hold2_5
     )
     assert np.isclose(direct[5], manual_5, atol=1e-12)
     assert q == int(cands[int(np.argmin(direct))])

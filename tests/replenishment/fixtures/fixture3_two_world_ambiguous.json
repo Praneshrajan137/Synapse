@@ -1,0 +1,36 @@
+{
+  "snapshot": {
+    "sku_id": "SKU-FIX3-AMBIG",
+    "store_id": "STORE-01",
+    "as_of": "2026-12-24T06:00:00Z",
+    "on_hand": 0,
+    "incumbent_qty": 10,
+    "case_pack": 1,
+    "moq": 0,
+    "max_qty": 32,
+    "shelf_life_days": 1,
+    "lead_time_days": 0,
+    "cost_overage": 1.0,
+    "cost_underage": 4.0,
+    "expected_daily_demand": 12.0,
+    "declared_x_max": 32,
+    "x_max_source": "fixture_cap_two_world_spec",
+    "aisle_group": "dairy"
+  },
+  "worlds": [
+    {
+      "world_id": "low",
+      "factor_tag": "id",
+      "prob": 0.5,
+      "demand_pmf": [[4, 0.5], [10, 0.5]],
+      "description": "Low censored-upper-bound world (4, 10)"
+    },
+    {
+      "world_id": "high",
+      "factor_tag": "id",
+      "prob": 0.5,
+      "demand_pmf": [[4, 0.5], [30, 0.5]],
+      "description": "High censored-upper-bound world (4, 30)"
+    }
+  ]
+}

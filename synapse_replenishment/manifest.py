@@ -7,10 +7,16 @@ validation and evaluation demand never influences which stores or series enter a
 
 from __future__ import annotations
 
+import ctypes
 import dataclasses
 import hashlib
+import importlib.metadata
+import json
 import logging
 import os
+import subprocess
+import sys
+import tracemalloc
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -23,8 +29,10 @@ import pyarrow.compute as pc  # type: ignore[import-untyped]
 import pyarrow.parquet as pq  # type: ignore[import-untyped]
 import yaml
 
+from synapse_kernel.release.integrity import canonical_sha256
+
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
 logger = logging.getLogger(__name__)
 
@@ -354,6 +362,278 @@ def _validate_no_weather_columns(columns: Sequence[str]) -> None:
         raise ValueError(f"Weather columns are forbidden in cohort loading: {forbidden}")
 
 
+def _canonical_json(obj: Any) -> str:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"))
+
+
+def get_git_sha(cwd: Path | None = None) -> str:
+    """Return full HEAD git SHA, or ``'unknown'`` when unavailable."""
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+            timeout=10,
+        )
+        if proc.returncode == 0:
+            return proc.stdout.strip()
+    except OSError:
+        pass
+    return "unknown"
+
+
+def get_git_dirty(cwd: Path | None = None) -> tuple[bool | None, list[str]]:
+    """Return ``(is_dirty, status_lines)`` from ``git status --porcelain``."""
+    try:
+        proc = subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+            timeout=10,
+        )
+        if proc.returncode != 0:
+            return None, []
+        lines = [line.rstrip("\r\n") for line in proc.stdout.splitlines() if line.strip()]
+        return bool(lines), lines[:50]
+    except OSError:
+        return None, []
+
+
+_TRACKED_PACKAGES: Final[tuple[str, ...]] = (
+    "numpy",
+    "pandas",
+    "pyarrow",
+    "lightgbm",
+    "scikit-learn",
+    "scipy",
+    "pyyaml",
+    "pytest",
+    "torch",
+    "numba",
+)
+
+
+def collect_package_versions(extra: Sequence[str] = ()) -> dict[str, str]:
+    """Collect installed versions of core ML/OR packages (including ``torch`` & ``numba``)."""
+    versions: dict[str, str] = {"python": sys.version.split()[0]}
+    for pkg in (*_TRACKED_PACKAGES, *extra):
+        try:
+            versions[pkg] = importlib.metadata.version(pkg)
+        except importlib.metadata.PackageNotFoundError:
+            versions[pkg] = "not-installed"
+    return versions
+
+
+def collect_pip_freeze() -> list[str]:
+    """Return deterministic sorted ``name==version`` inventory via ``importlib.metadata``."""
+    entries: set[str] = set()
+    for dist in importlib.metadata.distributions():
+        name = dist.name
+        if name:
+            entries.add(f"{name}=={dist.version}")
+    return sorted(entries, key=str.lower)
+
+
+class _ProcessMemoryCounters(ctypes.Structure):
+    _fields_ = [
+        ("cb", ctypes.c_ulong),
+        ("PageFaultCount", ctypes.c_ulong),
+        ("PeakWorkingSetSize", ctypes.c_size_t),
+        ("WorkingSetSize", ctypes.c_size_t),
+        ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+        ("QuotaPagedPoolUsage", ctypes.c_size_t),
+        ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+        ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+        ("PagefileUsage", ctypes.c_size_t),
+        ("PeakPagefileUsage", ctypes.c_size_t),
+    ]
+
+
+def get_peak_rss_mb() -> float:
+    """Return peak process RSS in MiB (Win32, POSIX resource, psutil, or tracemalloc)."""
+    if sys.platform == "win32":
+        try:
+            counters = _ProcessMemoryCounters()
+            counters.cb = ctypes.sizeof(counters)
+            kernel32 = ctypes.windll.kernel32
+            get_current = kernel32.GetCurrentProcess
+            get_current.argtypes = ()
+            get_current.restype = ctypes.c_void_p
+            handle = get_current()
+            get_mem = getattr(kernel32, "K32GetProcessMemoryInfo", None)
+            if get_mem is None:
+                get_mem = ctypes.windll.psapi.GetProcessMemoryInfo
+            get_mem.argtypes = (
+                ctypes.c_void_p,
+                ctypes.POINTER(_ProcessMemoryCounters),
+                ctypes.c_ulong,
+            )
+            get_mem.restype = ctypes.c_int
+            if get_mem(handle, ctypes.byref(counters), counters.cb):
+                return float(counters.PeakWorkingSetSize) / (1024.0 * 1024.0)
+        except (AttributeError, OSError):
+            pass
+    else:
+        try:
+            import resource
+
+            rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            if sys.platform == "darwin":
+                return float(rss) / (1024.0 * 1024.0)
+            return float(rss) / 1024.0
+        except (ImportError, OSError):
+            pass
+    try:
+        import psutil  # type: ignore[import-untyped]
+
+        return float(psutil.Process().memory_info().rss) / (1024.0 * 1024.0)
+    except (ImportError, OSError):
+        pass
+    if tracemalloc.is_tracing():
+        _, peak = tracemalloc.get_traced_memory()
+        return float(peak) / (1024.0 * 1024.0)
+    return 0.0
+
+
+def compute_config_sha256(cfg: Mapping[str, Any]) -> str:
+    """Return full lowercase SHA-256 hex digest of canonical JSON-serialized config."""
+    return hashlib.sha256(_canonical_json(dict(cfg)).encode("utf-8")).hexdigest()
+
+
+DEFAULT_SOURCE_SET_PATTERNS: Final[tuple[str, ...]] = (
+    "synapse_replenishment/*.py",
+    "synapse_replenishment/configs/*.yaml",
+)
+
+
+def compute_source_set_digest(
+    root: Path | None = None,
+    patterns: Sequence[str] = DEFAULT_SOURCE_SET_PATTERNS,
+) -> str:
+    """Compute CRLF-normalized SHA-256 digest matching ``uplift.power.source_set_digest``.
+
+    Avoids importing ``uplift`` directly (which pulls in the digital twin and heavy optional
+    deps) while using the exact same ``path + b"\\0" + content_lf + b"\\0"`` framing.
+    """
+    base = (root if root is not None else Path(__file__).resolve().parents[1]).resolve()
+    files: dict[str, Path] = {}
+    for pattern in patterns:
+        matched = 0
+        for candidate in base.glob(pattern):
+            if not candidate.is_file():
+                continue
+            rel = candidate.relative_to(base)
+            if "__pycache__" in rel.parts:
+                continue
+            files[rel.as_posix()] = candidate
+            matched += 1
+        if matched == 0:
+            raise ValueError(f"source pattern {pattern!r} matched no files under {base}")
+    digest = hashlib.sha256()
+    for rel_posix in sorted(files):
+        content = files[rel_posix].read_bytes().replace(b"\r\n", b"\n")
+        digest.update(rel_posix.encode("utf-8") + b"\0")
+        digest.update(content + b"\0")
+    return digest.hexdigest()
+
+
+def normalize_posix_relpath(path: Path, root: Path) -> str:
+    """Return repo/run-relative path using POSIX forward slashes on all platforms."""
+    return path.resolve().relative_to(root.resolve()).as_posix()
+
+
+def assert_holdout_access_allowed(
+    filename: str,
+    *,
+    allow_holdout_eval: bool = False,
+    prereg_manifest_path: Path | None = None,
+    expected_prereg_sha256: str | None = None,
+) -> str | None:
+    """Block accidental loading of ``eval.parquet`` without verified pre-registration.
+
+    Returns the verified canonical SHA-256 of ``prereg_manifest_path`` when holdout access
+    is explicitly authorized, or ``None`` for non-holdout files.
+    """
+    if Path(filename).name != "eval.parquet":
+        return None
+    if not allow_holdout_eval:
+        raise PermissionError(
+            "Refusing to read holdout eval.parquet during dev/exploratory execution; pass "
+            "allow_holdout_eval=True with a verified pre-registration manifest SHA-256."
+        )
+    if prereg_manifest_path is None or not expected_prereg_sha256:
+        raise PermissionError(
+            "allow_holdout_eval=True requires both prereg_manifest_path and "
+            "expected_prereg_sha256."
+        )
+    prereg_path = Path(prereg_manifest_path)
+    if not prereg_path.is_file():
+        raise FileNotFoundError(f"Pre-registration manifest not found: {prereg_path}")
+    actual = canonical_sha256(prereg_path)
+    if actual != expected_prereg_sha256.strip().lower():
+        raise ValueError(
+            f"Pre-registration manifest SHA-256 mismatch for {prereg_path}: "
+            f"expected {expected_prereg_sha256}, got {actual}"
+        )
+    return actual
+
+
+def build_input_data_sha256(
+    datasets_by_mode: Mapping[str, Any],
+    *,
+    eval_parquet_excluded: bool = True,
+    prereg_manifest_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Build structured input-data SHA provenance block without reading ``eval.parquet``."""
+    by_mode: dict[str, Any] = {}
+    for mode_name in sorted(datasets_by_mode):
+        entry = datasets_by_mode[mode_name]
+        if isinstance(entry, dict):
+            by_mode[mode_name] = dict(entry.get("source_sha256", {}))
+    return {
+        "eval_parquet_excluded": bool(eval_parquet_excluded),
+        "prereg_manifest_sha256": prereg_manifest_sha256,
+        "by_mode": by_mode,
+    }
+
+
+def build_run_provenance(
+    *,
+    run_id: str,
+    cfg: Mapping[str, Any],
+    datasets_by_mode: Mapping[str, Any],
+    repo_root: Path | None = None,
+    eval_parquet_excluded: bool = True,
+    prereg_manifest_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Build complete reproducible run-provenance fields for ``manifest.json``."""
+    root = repo_root if repo_root is not None else Path(__file__).resolve().parents[1]
+    dirty, status_entries = get_git_dirty(cwd=root)
+    return {
+        "run_id": run_id,
+        "git_sha": get_git_sha(cwd=root),
+        "git_dirty": dirty,
+        "git_status_entries": status_entries,
+        "source_set_digest": compute_source_set_digest(root=root),
+        "config": dict(cfg),
+        "config_sha256": compute_config_sha256(cfg),
+        "input_data_sha256": build_input_data_sha256(
+            datasets_by_mode,
+            eval_parquet_excluded=eval_parquet_excluded,
+            prereg_manifest_sha256=prereg_manifest_sha256,
+        ),
+        "versions": collect_package_versions(),
+        "pip_freeze": collect_pip_freeze(),
+        "peak_rss_mb": round(get_peak_rss_mb(), 2),
+    }
+
+
 def load_cohort(
     data_dir: Path,
     max_stores: int = 16,
@@ -367,13 +647,23 @@ def load_cohort(
     *,
     filename: str = "train.parquet",
     verify_pinned_sha: bool = True,
+    allow_holdout_eval: bool = False,
+    prereg_manifest_path: Path | None = None,
+    expected_prereg_sha256: str | None = None,
 ) -> CohortData:
     """Load a causal rectangular cohort from FreshRetailNet-50K parquet without weather columns.
 
     Store sampling uses only store IDs; series eligibility (``min_train_mean_units`` and
     ``min_train_instock_days``) is evaluated strictly on train days ``[0, train_days)`` so val and
-    eval demand never leak into cohort selection.
+    eval demand never leak into cohort selection. Access to ``eval.parquet`` is refused unless
+    ``allow_holdout_eval=True`` and a pre-registration manifest SHA-256 is verified.
     """
+    assert_holdout_access_allowed(
+        filename,
+        allow_holdout_eval=allow_holdout_eval,
+        prereg_manifest_path=prereg_manifest_path,
+        expected_prereg_sha256=expected_prereg_sha256,
+    )
     _require_whole_int(max_stores, "max_stores", 1)
     _require_whole_int(max_series, "max_series", 1)
     _require_whole_int(train_days, "train_days", 2)

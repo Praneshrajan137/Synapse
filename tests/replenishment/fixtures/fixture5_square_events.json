@@ -1,0 +1,67 @@
+{
+  "sku_id": "SKU-FIX5-SQ",
+  "store_id": "STORE-01",
+  "as_of": "2026-12-24T12:00:00Z",
+  "initial_on_hand": 10,
+  "incumbent_qty": 4,
+  "case_pack": 2,
+  "shelf_life_days": 3,
+  "declared_x_max": 20,
+  "x_max_source": "fixture_square_cap",
+  "events": [
+    {
+      "event_id": "sq-late-sale",
+      "event_seq": 1,
+      "event_type": "ADJUSTMENT",
+      "occurred_at": "2026-12-24T09:00:00Z",
+      "available_at": "2026-12-24T11:00:00Z",
+      "adjustment": {
+        "catalog_object_id": "SKU-FIX5-SQ",
+        "location_id": "STORE-01",
+        "quantity": 3,
+        "from_state": "IN_STOCK",
+        "to_state": "SOLD",
+        "batch_id": "B-001",
+        "use_by": "2026-12-27"
+      }
+    },
+    {
+      "event_id": "sq-phys-count",
+      "event_seq": 2,
+      "event_type": "PHYSICAL_COUNT",
+      "occurred_at": "2026-12-24T10:00:00Z",
+      "available_at": "2026-12-24T10:05:00Z",
+      "physical_count": {
+        "catalog_object_id": "SKU-FIX5-SQ",
+        "location_id": "STORE-01",
+        "quantity": 5,
+        "batch_id": "B-001",
+        "use_by": "2026-12-27"
+      }
+    },
+    {
+      "event_id": "sq-future-hidden",
+      "event_seq": 3,
+      "event_type": "ADJUSTMENT",
+      "occurred_at": "2026-12-24T10:30:00Z",
+      "available_at": "2026-12-24T13:00:00Z",
+      "adjustment": {
+        "catalog_object_id": "SKU-FIX5-SQ",
+        "location_id": "STORE-01",
+        "quantity": 4,
+        "from_state": "IN_STOCK",
+        "to_state": "SOLD",
+        "batch_id": "B-001",
+        "use_by": "2026-12-27"
+      }
+    }
+  ],
+  "worlds": [
+    {
+      "world_id": "nominal",
+      "factor_tag": "stat",
+      "prob": 1.0,
+      "demand_pmf": [[4, 0.5], [8, 0.5]]
+    }
+  ]
+}

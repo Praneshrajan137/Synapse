@@ -8,12 +8,18 @@ import numpy as np
 import pytest
 
 from synapse_replenishment.censoring import build_synthetic_planted_cohort, recover_demand
-from synapse_replenishment.env import V2Config, initial_stock_from_means, run_tape
+from synapse_replenishment.env import (
+    V2Config,
+    V2Observation,
+    initial_stock_from_means,
+    run_tape,
+)
 from synapse_replenishment.forecast import (
     QUANTILE_KEYS,
     CausalLeakageError,
     LightGBMForecaster,
     SeasonalMeanBaseline,
+    mask_future_stock_status,
     validate_feature_columns,
 )
 from synapse_replenishment.manifest import CohortData, StoreAssumptions, SupplierSpec
@@ -266,3 +272,226 @@ def test_perturbing_eval_sales_does_not_change_baseline_or_val_predictions() -> 
             pred_a.quantiles[q_key][:, val_start:val_end],
             pred_b.quantiles[q_key][:, val_start:val_end],
         )
+
+
+def _assert_no_future_leak(
+    predict_fn: object,
+    cohort: CohortData,
+    cutoff_day: int,
+) -> None:
+    """Shared leakage detector: mutating future sales AND nonconstant future oos."""
+    assert callable(predict_fn)
+    rng = np.random.default_rng(4242)
+    sales_mut = cohort.hours_sale_units.copy()
+    oos_mut = cohort.oos.copy()
+    shape = sales_mut[:, cutoff_day:, :].shape
+    sales_mut[:, cutoff_day:, :] = rng.integers(5, 90, size=shape).astype(np.float64)
+    # Nonconstant future stockout flags (mix of True/False varying across days & hours).
+    oos_mut[:, cutoff_day:, :] = rng.random(size=shape) < np.linspace(
+        0.1, 0.9, shape[1], dtype=np.float64
+    )[None, :, None]
+    cohort_mut = dataclasses.replace(cohort, hours_sale_units=sales_mut, oos=oos_mut)
+
+    out_clean = np.asarray(predict_fn(cohort, cutoff_day), dtype=np.float64)
+    out_mut = np.asarray(predict_fn(cohort_mut, cutoff_day), dtype=np.float64)
+    np.testing.assert_array_equal(out_clean, out_mut)
+
+
+def test_azar_v120_nonconstant_future_oos_and_sales_invariance() -> None:
+    cohort, _ = build_synthetic_planted_cohort(
+        n_stores=2,
+        series_per_store=6,
+        total_days=72,
+        seed=41,
+        train_days=44,
+        fit_start_day=14,
+        val_days=14,
+    )
+    cutoff_day = cohort.splits.val_start + 5
+    assert cutoff_day < cohort.splits.eval_start
+
+    # Check mask_future_stock_status directly holds stockout flags at origin.
+    rng = np.random.default_rng(91)
+    oos_mut = cohort.oos.copy()
+    oos_mut[:, cutoff_day:, :] = rng.random(size=oos_mut[:, cutoff_day:, :].shape) < 0.5
+    masked_a = mask_future_stock_status(cohort, cutoff_day)
+    masked_b = mask_future_stock_status(dataclasses.replace(cohort, oos=oos_mut), cutoff_day)
+    np.testing.assert_array_equal(masked_a.oos, masked_b.oos)
+
+    # Full forecaster + policy action invariance with mutated future sales AND nonconstant oos.
+    baseline = SeasonalMeanBaseline.fit(cohort)
+    model = LightGBMForecaster.fit(
+        cohort,
+        baseline,
+        "history_only",
+        horizon_days=1,
+        seed=41,
+        lgb_params=_FAST_LGB_PARAMS,
+    )
+
+    def _causal_pred(c: CohortData, end_day: int) -> np.ndarray:
+        c_masked = mask_future_stock_status(c, end_day)
+        bundle = model.predict_daily_matrix(c_masked, end_day=end_day)
+        return bundle.mean[:, :end_day]
+
+    _assert_no_future_leak(_causal_pred, cohort, cutoff_day)
+
+    # Verify policy orders over [val_start, cutoff_day) are bit-identical under future mutation.
+    sales_mut = cohort.hours_sale_units.copy()
+    sales_mut[:, cutoff_day:, :] = rng.integers(0, 60, size=sales_mut[:, cutoff_day:, :].shape)
+    cohort_mut = dataclasses.replace(cohort, hours_sale_units=sales_mut, oos=oos_mut)
+    b_clean = model.predict_daily_matrix(
+        mask_future_stock_status(cohort, cutoff_day), end_day=cutoff_day
+    )
+    b_mut = model.predict_daily_matrix(
+        mask_future_stock_status(cohort_mut, cutoff_day), end_day=cutoff_day
+    )
+    np.testing.assert_array_equal(b_clean.hourly_table, b_mut.hourly_table)
+    rec = recover_demand(cohort, "uniform_fill", seed=41)
+    assump = _tiny_assumptions(case_pack=1)
+    tape = build_store_tape(
+        cohort,
+        rec,
+        assump,
+        start_day=cohort.splits.val_start,
+        end_day=cutoff_day,
+        covariate_mode="history_only",
+        seed=41,
+        name="azar_v120",
+    )
+    n_items = tape.demand.shape[1]
+    init = initial_stock_from_means(tape.suppliers, tape.item_supplier, baseline.mean_table_168)
+    cfg = V2Config(enforce_case_pack=False, record_decisions=True)
+    h_clean = b_clean.hourly_table[cohort.splits.val_start : cutoff_day].reshape(-1, n_items)
+    h_mut = b_mut.hourly_table[cohort.splits.val_start : cutoff_day].reshape(-1, n_items)
+    out_c = run_tape(
+        tape,
+        WasteAwareForecastPolicy(
+            tape.suppliers,
+            tape.item_supplier,
+            hourly_forecast=h_clean,
+            factors=np.ones((n_items, 6)),
+        ),
+        measured_start_hour=0,
+        initial_on_hand=init,
+        config=cfg,
+    )
+    out_m = run_tape(
+        tape,
+        WasteAwareForecastPolicy(
+            tape.suppliers, tape.item_supplier, hourly_forecast=h_mut, factors=np.ones((n_items, 6))
+        ),
+        measured_start_hour=0,
+        initial_on_hand=init,
+        config=cfg,
+    )
+    assert out_c.decisions == out_m.decisions
+
+
+def test_deliberate_leaky_negative_control_is_caught() -> None:
+    cohort, _ = build_synthetic_planted_cohort(
+        n_stores=2,
+        series_per_store=4,
+        total_days=40,
+        seed=63,
+        train_days=24,
+        fit_start_day=8,
+        val_days=8,
+    )
+    cutoff_day = 28
+
+    def _leaky_predictor(c: CohortData, end_day: int) -> np.ndarray:
+        # Deliberately peeks at future oos flags and sales after end_day!
+        future_oos_rate = c.oos[:, end_day:, :].mean(axis=(1, 2), keepdims=True)
+        future_sales = c.hours_sale_units[:, end_day:, :].mean(axis=(1, 2), keepdims=True)
+        return c.hours_sale_units[:, :end_day, :].sum(axis=-1) + future_oos_rate + future_sales
+
+    with pytest.raises(AssertionError):
+        _assert_no_future_leak(_leaky_predictor, cohort, cutoff_day)
+
+
+def test_exposure_profile_day_d_causality_as_of_hour() -> None:
+    cohort, _ = build_synthetic_planted_cohort(
+        n_stores=2,
+        series_per_store=6,
+        total_days=48,
+        seed=55,
+        train_days=30,
+        fit_start_day=10,
+        val_days=10,
+    )
+    as_of_hour = 10
+    target_day = cohort.splits.eval_start + 2
+    sales_mut = cohort.hours_sale_units.copy()
+    oos_mut = cohort.oos.copy()
+    # Mutate post-stockout hours (>= as_of_hour) on day d strictly.
+    sales_mut[:, target_day, as_of_hour:] = 999.0
+    oos_mut[:, target_day, as_of_hour:] = True
+    cohort_mut = dataclasses.replace(cohort, hours_sale_units=sales_mut, oos=oos_mut)
+
+    rec_clean = recover_demand(cohort, "exposure_profile", seed=55, as_of_hour=as_of_hour)
+    rec_mut = recover_demand(cohort_mut, "exposure_profile", seed=55, as_of_hour=as_of_hour)
+    np.testing.assert_array_equal(
+        rec_clean.hourly_units[:, target_day, :as_of_hour],
+        rec_mut.hourly_units[:, target_day, :as_of_hour],
+    )
+
+
+def test_discount_p1_p2_near_tape_end_never_pads_zero() -> None:
+    cohort, _ = build_synthetic_planted_cohort(
+        n_stores=1,
+        series_per_store=2,
+        total_days=10,
+        seed=71,
+        train_days=6,
+        fit_start_day=2,
+        val_days=2,
+    )
+    rec = recover_demand(cohort, "no_recovery", seed=71)
+    assump = _tiny_assumptions(case_pack=1)
+    # Set known_discount strictly positive (e.g. 0.85 on final day).
+    disc_cohort = dataclasses.replace(
+        cohort,
+        discount=np.full_like(cohort.discount, 0.85, dtype=np.float64),
+    )
+    tape = build_store_tape(
+        disc_cohort,
+        rec,
+        assump,
+        start_day=8,
+        end_day=10,  # 2-day tape so day 9 asks for discount_p1 (day 10) and discount_p2 (day 11)!
+        covariate_mode="promo_known_hypothetical",
+        seed=71,
+        name="disc_end",
+    )
+
+    class _CovSpy:
+        def __init__(self) -> None:
+            self.seen_p1: list[np.ndarray] = []
+            self.seen_p2: list[np.ndarray] = []
+
+        def start(self, n_items: int) -> None:
+            self._n = n_items
+
+        def decide(self, obs: V2Observation) -> np.ndarray:
+            if obs.covariates is not None:
+                if "discount_p1" in obs.covariates:
+                    self.seen_p1.append(obs.covariates["discount_p1"].copy())
+                if "discount_p2" in obs.covariates:
+                    self.seen_p2.append(obs.covariates["discount_p2"].copy())
+            return np.zeros(self._n, dtype=np.int64)
+
+    spy = _CovSpy()
+    init = np.zeros(tape.demand.shape[1], dtype=np.int64)
+    run_tape(
+        tape,
+        spy,
+        measured_start_hour=0,
+        initial_on_hand=init,
+        config=V2Config(enforce_case_pack=False),
+    )
+    assert len(spy.seen_p1) > 0
+    assert len(spy.seen_p2) > 0
+    for arr in spy.seen_p1 + spy.seen_p2:
+        assert bool((arr > 0.0).all()), f"discount padded with 0.0 near tape end: {arr}"
+        np.testing.assert_allclose(arr, 0.85)

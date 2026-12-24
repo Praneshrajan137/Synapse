@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Final, Literal
 
 import numpy as np
 import numpy.typing as npt
 
+from synapse_kernel.release.integrity import canonical_sha256
 from synapse_replenishment.manifest import (
     HOURS_PER_DAY,
     CohortData,
@@ -22,6 +25,8 @@ from synapse_replenishment.manifest import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from synapse_replenishment.censoring import RecoveredDemand
 
 CovariateMode = Literal["history_only", "calendar_only", "promo_known_hypothetical"]
@@ -49,6 +54,59 @@ def _require_whole_int(value: object, name: str, low: int, high: int | None = No
     return value
 
 
+def _canonical_json_bytes(obj: Any) -> bytes:
+    import json
+
+    text = json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return text.encode("utf-8").replace(b"\r\n", b"\n")
+
+
+def _to_jsonable(value: Any) -> Any:
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if isinstance(value, Path):
+        return {"path": value.as_posix(), "sha256": canonical_sha256(value)}
+    if isinstance(value, np.ndarray):
+        arr = np.ascontiguousarray(value)
+        return {
+            "dtype": str(arr.dtype),
+            "shape": list(arr.shape),
+            "sha256": hashlib.sha256(arr.tobytes()).hexdigest(),
+        }
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return {
+            f.name: _to_jsonable(getattr(value, f.name)) for f in dataclasses.fields(value)
+        }
+    if isinstance(value, (dict, MappingProxyType)):
+        items = sorted(value.items(), key=lambda kv: str(kv[0]))
+        return {str(k): _to_jsonable(v) for k, v in items}
+    if isinstance(value, (list, tuple)):
+        return [_to_jsonable(v) for v in value]
+    if isinstance(value, (np.integer,)):
+        return int(value)
+    if isinstance(value, (np.floating,)):
+        return float(value)
+    if isinstance(value, (np.bool_,)):
+        return bool(value)
+    return str(value)
+
+
+def _freeze_metadata(meta: Mapping[str, Any] | None) -> Mapping[str, Any] | None:
+    if meta is None:
+        return None
+    out: dict[str, Any] = {}
+    for k, v in meta.items():
+        if isinstance(v, np.ndarray):
+            out[str(k)] = _freeze_array(v, v.dtype)
+        elif isinstance(v, list):
+            out[str(k)] = tuple(v)
+        elif isinstance(v, dict):
+            out[str(k)] = MappingProxyType(dict(v))
+        else:
+            out[str(k)] = v
+    return MappingProxyType(out)
+
+
 @dataclasses.dataclass(frozen=True)
 class ScenarioTape:
     """Immutable hourly replay tape for a multi-item, multi-store cohort window."""
@@ -71,6 +129,9 @@ class ScenarioTape:
     known_activity: npt.NDArray[np.int64] | None
     censoring_mode: str
     covariate_mode: CovariateMode
+    stockout_flags: npt.NDArray[np.bool_] | None = None
+    censored_mask: npt.NDArray[np.bool_] | None = None
+    use_by_metadata: Mapping[str, Any] | None = None
 
     def __post_init__(self) -> None:
         if self.covariate_mode not in COVARIATE_MODES:
@@ -152,6 +213,24 @@ class ScenarioTape:
         ):
             raise ValueError("calendar_only tape must not carry discount or activity")
 
+        stockout_flags = (
+            _freeze_array(self.stockout_flags, np.bool_)
+            if self.stockout_flags is not None
+            else None
+        )
+        censored_mask = (
+            _freeze_array(self.censored_mask, np.bool_)
+            if self.censored_mask is not None
+            else None
+        )
+        for label, bmat in (
+            ("stockout_flags", stockout_flags),
+            ("censored_mask", censored_mask),
+        ):
+            if bmat is not None and bmat.shape != (n_hours, n_items):
+                raise ValueError(f"{label} shape {bmat.shape} != {(n_hours, n_items)}")
+        use_by_meta = _freeze_metadata(self.use_by_metadata)
+
         override_copy = (
             {(int(sup), int(hr)): int(arr) for (sup, hr), arr in self.arrival_override.items()}
             if self.arrival_override is not None
@@ -172,11 +251,73 @@ class ScenarioTape:
         object.__setattr__(self, "known_holiday", known_holiday)
         object.__setattr__(self, "known_discount", known_discount)
         object.__setattr__(self, "known_activity", known_activity)
+        object.__setattr__(self, "stockout_flags", stockout_flags)
+        object.__setattr__(self, "censored_mask", censored_mask)
+        object.__setattr__(self, "use_by_metadata", use_by_meta)
 
     def demand_digest(self) -> str:
         """Return SHA-256 hex digest of contiguous int64 demand bytes."""
         raw = np.ascontiguousarray(self.demand, dtype=np.int64).tobytes()
         return hashlib.sha256(raw).hexdigest()
+
+    def replay_digest(
+        self,
+        *,
+        initial_on_hand: npt.NDArray[np.int64] | None = None,
+        config: Any | None = None,
+        policy_sha: str | Path | None = None,
+        rng_seed: int | None = None,
+        extra: Mapping[str, Any] | None = None,
+    ) -> str:
+        """Return canonical LF-normalized SHA-256 digest of full replay inputs.
+
+        Matches ``synapse_kernel.release.integrity.canonical_sha256`` normalization
+        and calls it directly when ``policy_sha`` is a filesystem ``Path``.
+        """
+        resolved_policy_sha: str | None
+        if isinstance(policy_sha, Path):
+            resolved_policy_sha = canonical_sha256(policy_sha)
+        else:
+            resolved_policy_sha = None if policy_sha is None else str(policy_sha)
+
+        override_items = (
+            [
+                [int(sup), int(hr), int(arr)]
+                for (sup, hr), arr in sorted(self.arrival_override.items())
+            ]
+            if self.arrival_override is not None
+            else None
+        )
+        payload: dict[str, Any] = {
+            "name": self.name,
+            "censoring_mode": self.censoring_mode,
+            "covariate_mode": self.covariate_mode,
+            "day_of_week_start": self.day_of_week_start,
+            "item_names": list(self.item_names),
+            "suppliers": _to_jsonable(self.suppliers),
+            "demand_sha256": self.demand_digest(),
+            "demand_shape": list(self.demand.shape),
+            "shelf_life_hours": _to_jsonable(self.shelf_life_hours),
+            "item_supplier": _to_jsonable(self.item_supplier),
+            "case_pack": _to_jsonable(self.case_pack),
+            "store_ids": _to_jsonable(self.store_ids),
+            "prices": _to_jsonable(self.prices),
+            "arrival_override": override_items,
+            "data_quality_ok": _to_jsonable(self.data_quality_ok),
+            "known_dow": _to_jsonable(self.known_dow),
+            "known_holiday": _to_jsonable(self.known_holiday),
+            "known_discount": _to_jsonable(self.known_discount),
+            "known_activity": _to_jsonable(self.known_activity),
+            "stockout_flags": _to_jsonable(self.stockout_flags),
+            "censored_mask": _to_jsonable(self.censored_mask),
+            "use_by_metadata": _to_jsonable(self.use_by_metadata),
+            "initial_on_hand": _to_jsonable(initial_on_hand),
+            "config": _to_jsonable(config),
+            "policy_sha": resolved_policy_sha,
+            "rng_seed": None if rng_seed is None else int(rng_seed),
+            "extra": _to_jsonable(extra),
+        }
+        return hashlib.sha256(_canonical_json_bytes(payload)).hexdigest()
 
 
 def _assign_suppliers_and_shelf_lives(
@@ -230,6 +371,11 @@ def build_store_tape(
     covariate_mode: CovariateMode,
     seed: int,
     name: str = "eval",
+    data_quality_ok: npt.NDArray[np.bool_] | None = None,
+    prices: npt.NDArray[np.float64] | float | None = None,
+    stockout_flags: npt.NDArray[np.bool_] | None = None,
+    censored_mask: npt.NDArray[np.bool_] | None = None,
+    use_by_metadata: Mapping[str, Any] | None = None,
 ) -> ScenarioTape:
     """Slice a cohort window ``[start_day, end_day)`` into an immutable ``ScenarioTape``."""
     _require_whole_int(start_day, "start_day", 0, cohort.splits.total_days - 1)
@@ -254,11 +400,41 @@ def build_store_tape(
     )
     item_supplier, shelf_life = _assign_suppliers_and_shelf_lives(cohort, assumptions, seed)
     case_pack = np.full(n_items, assumptions.case_pack, dtype=np.int64)
-    prices = np.full(n_items, assumptions.price, dtype=np.float64)
+    if prices is None:
+        prices_arr = np.full(n_items, assumptions.price, dtype=np.float64)
+    elif isinstance(prices, (int, float)):
+        prices_arr = np.full(n_items, float(prices), dtype=np.float64)
+    else:
+        prices_arr = np.asarray(prices, dtype=np.float64)
     item_names = tuple(
         f"s{int(s)}-p{int(p)}" for s, p in zip(cohort.store_ids, cohort.product_ids, strict=True)
     )
-    data_quality_ok = np.ones((n_hours, n_items), dtype=bool)
+    dq_arr = (
+        np.ones((n_hours, n_items), dtype=bool)
+        if data_quality_ok is None
+        else np.asarray(data_quality_ok, dtype=bool)
+    )
+    raw_oos = (
+        cohort.oos[:, start_day:end_day, :]
+        .transpose(1, 2, 0)
+        .reshape(n_hours, n_items)
+        .astype(np.bool_)
+        if stockout_flags is None
+        else np.asarray(stockout_flags, dtype=np.bool_)
+    )
+    cens_arr = raw_oos if censored_mask is None else np.asarray(censored_mask, dtype=np.bool_)
+    shelf_sha = hashlib.sha256(
+        np.ascontiguousarray(shelf_life, dtype=np.int64).tobytes()
+    ).hexdigest()
+    use_by_meta: Mapping[str, Any] = (
+        {
+            "immutable_use_by": True,
+            "shelf_life_hours_sha256": shelf_sha,
+            "censoring_mode": recovered.mode,
+        }
+        if use_by_metadata is None
+        else use_by_metadata
+    )
     known_dow = cohort.dow[start_day:end_day].astype(np.int64)
 
     known_holiday: npt.NDArray[np.int64] | None = None
@@ -279,9 +455,9 @@ def build_store_tape(
         case_pack=case_pack,
         item_names=item_names,
         store_ids=cohort.store_ids,
-        prices=prices,
+        prices=prices_arr,
         arrival_override=None,
-        data_quality_ok=data_quality_ok,
+        data_quality_ok=dq_arr,
         day_of_week_start=int(cohort.dow[start_day]),
         known_dow=known_dow,
         known_holiday=known_holiday,
@@ -289,6 +465,9 @@ def build_store_tape(
         known_activity=known_activity,
         censoring_mode=recovered.mode,
         covariate_mode=covariate_mode,
+        stockout_flags=raw_oos,
+        censored_mask=cens_arr,
+        use_by_metadata=use_by_meta,
     )
 
 
@@ -306,6 +485,14 @@ def corrupt_after(tape: ScenarioTape, cutoff_hour: int, seed: int = 999) -> Scen
         noise = rng.integers(0, high, size=demand[cutoff_hour:].shape, dtype=np.int64)
         # Ensure corrupted values differ visibly even on zero entries.
         demand[cutoff_hour:] = np.where(noise == demand[cutoff_hour:], noise + 1, noise)
+
+    stockout_flags = tape.stockout_flags.copy() if tape.stockout_flags is not None else None
+    censored_mask = tape.censored_mask.copy() if tape.censored_mask is not None else None
+    if cutoff_hour < n_hours:
+        if stockout_flags is not None:
+            stockout_flags[cutoff_hour:] = ~stockout_flags[cutoff_hour:]
+        if censored_mask is not None:
+            censored_mask[cutoff_hour:] = ~censored_mask[cutoff_hour:]
 
     cutoff_day = cutoff_hour // HOURS_PER_DAY
     n_days = n_hours // HOURS_PER_DAY
@@ -343,4 +530,7 @@ def corrupt_after(tape: ScenarioTape, cutoff_hour: int, seed: int = 999) -> Scen
         known_activity=known_activity,
         censoring_mode=tape.censoring_mode,
         covariate_mode=tape.covariate_mode,
+        stockout_flags=stockout_flags,
+        censored_mask=censored_mask,
+        use_by_metadata=tape.use_by_metadata,
     )

@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     import numpy as np
     import numpy.typing as npt
 
+    from synapse_replenishment.contracts import DecisionRecord as DecisionRecordV3
     from synapse_replenishment.manifest import StoreAssumptions
     from synapse_replenishment.tape import ScenarioTape
 
@@ -36,6 +37,7 @@ __all__ = [
     "build_decision_card_from_orders_gz",
     "load_decisions_from_orders_gz",
     "render_decision_card_markdown",
+    "render_decision_card_v3",
     "write_decision_card",
 ]
 
@@ -760,3 +762,271 @@ def write_decision_card(card: Mapping[str, Any], out_dir: Path) -> tuple[Path, P
     json_path.write_text(payload, encoding="utf-8", newline="\n")
     md_path.write_text(render_decision_card_markdown(card), encoding="utf-8", newline="\n")
     return json_path, md_path
+
+
+def render_decision_card_v3(record: DecisionRecordV3) -> tuple[dict[str, Any], str]:
+    """Render Decision Card v3 ``(card_dict, markdown)`` from a v3 ``DecisionRecord``.
+
+    Advisory-only: never issues live purchase orders, never alters ``use_by`` expiry dates, and
+    never falls back to hardcoded boilerplate bullets or blind arm priority.
+    """
+    top_voi = record.voi_recommendations[0] if record.voi_recommendations else None
+    override_codes = tuple(record.override_slot_codes)
+
+    world_rows: list[dict[str, Any]] = []
+    factor_by_world: dict[str, str] = {}
+    for share in record.factor_regret_share:
+        factor_by_world[share.worst_world_id] = share.factor_tag
+        factor_by_world[share.best_world_id] = share.factor_tag
+    if record.strongest_counterexample:
+        ce_wid = str(record.strongest_counterexample.get("world_id", ""))
+        ce_tag = str(record.strongest_counterexample.get("factor_tag", ""))
+        if ce_wid and ce_tag:
+            factor_by_world[ce_wid] = ce_tag
+
+    for world_id in sorted(record.cost_by_world):
+        world_rows.append(
+            {
+                "world_id": world_id,
+                "factor_tag": factor_by_world.get(world_id, ""),
+                "incumbent_cost": record.incumbent_cost_by_world.get(world_id),
+                "proposed_cost": record.cost_by_world.get(world_id),
+                "delta_vs_incumbent": record.delta_vs_incumbent_by_world.get(world_id),
+                "regret": record.regret_by_world.get(world_id),
+                "fill_rate": record.fill_rate_by_world.get(world_id),
+                "waste_cvar95": record.waste_cvar95_by_world.get(world_id),
+            }
+        )
+
+    levers_json = [
+        {
+            "lever_type": lv.lever_type,
+            "current_value": lv.current_value,
+            "candidate_value": lv.candidate_value,
+            "waste_per_day_current": lv.waste_per_day_current,
+            "waste_per_day_candidate": lv.waste_per_day_candidate,
+            "waste_reduction_per_day": lv.waste_reduction_per_day,
+            "binding": lv.binding,
+            "note": lv.note,
+        }
+        for lv in record.counterfactual_levers
+    ]
+    factor_json = [
+        {
+            "factor_tag": fs.factor_tag,
+            "regret_spread": fs.regret_spread,
+            "share": fs.share,
+            "worst_world_id": fs.worst_world_id,
+            "best_world_id": fs.best_world_id,
+        }
+        for fs in record.factor_regret_share
+    ]
+    top_voi_json: dict[str, Any] | None = (
+        {
+            "channel": top_voi.channel,
+            "aisle_group": top_voi.aisle_group,
+            "batch_key": top_voi.batch_key,
+            "voi_1day": top_voi.voi_1day,
+            "voi_horizon": top_voi.voi_horizon,
+            "evsi_bayes": top_voi.evsi_bayes,
+            "voi_mmr": top_voi.voi_mmr,
+            "c_meas": top_voi.c_meas,
+            "net_value": top_voi.net_value,
+            "triggered": top_voi.triggered,
+            "reason": top_voi.reason,
+        }
+        if top_voi is not None
+        else None
+    )
+
+    disclaimer = (
+        "Advisory only — no live purchase order issued. Existing batch use_by expiry dates "
+        "are immutable food-safety floors and must never be extended or altered."
+    )
+    card_dict: dict[str, Any] = {
+        "schema_version": "synapse.replenishment.decision_card.v3",
+        "advisory_only": True,
+        "disclaimer": disclaimer,
+        "sku_id": record.sku_id,
+        "store_id": record.store_id,
+        "item_name": record.item_name,
+        "supplier_name": record.supplier_name,
+        "as_of": record.as_of,
+        "decision_status": record.decision_status.value,
+        "review_disposition": record.review_disposition.value,
+        "constraint_binding_flag": record.constraint_binding_flag,
+        "counterfactual_levers": levers_json,
+        "incumbent_qty": record.incumbent_qty,
+        "proposed_qty": record.proposed_qty,
+        "guard_projected_qty": record.guard_projected_qty,
+        "guard_reasons": list(record.guard_reasons),
+        "case_pack": record.case_pack,
+        "moq": record.moq,
+        "max_qty": record.max_qty,
+        "safe_interval": list(record.safe_interval) if record.safe_interval is not None else None,
+        "mmr_qty": record.mmr_qty,
+        "max_regret_at_mmr": record.max_regret_at_mmr,
+        "worst_case_improvement": record.worst_case_improvement,
+        "x_max_source": record.x_max_source,
+        "declared_x_max": record.declared_x_max,
+        "x_max_sensitivity": record.x_max_sensitivity,
+        "world_comparison": world_rows,
+        "factor_regret_share": factor_json,
+        "strongest_counterexample": record.strongest_counterexample,
+        "voi_request": top_voi_json,
+        "test_stocking_recommended": record.test_stocking_recommended,
+        "test_stocking_note": record.test_stocking_note,
+        "cap_staleness_logged": record.cap_staleness_logged,
+        "reason_codes": list(record.reason_codes),
+        "override_slot": {
+            "required_when_overriding": True,
+            "allowed_reason_codes": list(override_codes),
+            "selected_reason_code": None,
+            "override_qty": None,
+            "note": "",
+        },
+        "provenance": {
+            "as_of_hash": record.as_of_hash,
+            "replay_hash": record.replay_hash,
+            "policy_version": record.policy_version,
+            "record_schema_version": record.schema_version,
+        },
+    }
+
+    safe_iv_str = (
+        f"[{record.safe_interval[0]}, {record.safe_interval[1]}]"
+        if record.safe_interval is not None
+        else "empty"
+    )
+    lines: list[str] = [
+        f"# Decision Card v3 — `{record.sku_id}` "
+        f"(store `{record.store_id}`, as of `{record.as_of}`)",
+        "",
+        f"> **{disclaimer}**",
+        "",
+        "## Decision Summary",
+        f"- **Decision Status**: `{record.decision_status.value}`",
+        f"- **Review Disposition**: `{record.review_disposition.value}`",
+        f"- **Proposed vs Incumbent Qty**: `{record.proposed_qty}` vs `{record.incumbent_qty}` "
+        f"(pack `{record.case_pack}`, MOQ `{record.moq}`, max `{record.max_qty}`)",
+        f"- **Safe Improvement Interval (`S_strict`)**: `{safe_iv_str}`",
+        f"- **Minimax-Regret Qty (`Q_MMR`)**: `{_fmt_opt_int(record.mmr_qty)}` "
+        f"(max regret `{_fmt_opt_float(record.max_regret_at_mmr)}`)",
+        f"- **Worst-Case Improvement**: `{_fmt_opt_float(record.worst_case_improvement)}`",
+        "- **Reason Codes**: "
+        f"`{', '.join(record.reason_codes) if record.reason_codes else 'none'}`",
+        f"- **Guard Projection**: `{_fmt_opt_int(record.guard_projected_qty)}` "
+        f"({', '.join(record.guard_reasons) if record.guard_reasons else 'none'})",
+        "",
+        "## Structural Constraint Diagnostics (Orthogonal)",
+        f"- **Constraint Binding**: `{record.constraint_binding_flag}`",
+    ]
+    if record.counterfactual_levers:
+        for lv in record.counterfactual_levers:
+            lines.append(
+                f"- Lever `{lv.lever_type}`: `{lv.current_value}` -> "
+                f"`{lv.candidate_value}` "
+                f"(waste/day `{_fmt_opt_float(lv.waste_per_day_current)}` -> "
+                f"`{_fmt_opt_float(lv.waste_per_day_candidate)}`, "
+                f"delta `{_fmt_opt_float(lv.waste_reduction_per_day)}`): {lv.note}"
+            )
+    else:
+        lines.append("- No counterfactual constraint levers triggered.")
+
+    lines.extend(
+        [
+            "",
+            "## Identification Cap Provenance",
+            f"- **x_max_source**: `{record.x_max_source}`",
+            f"- **declared_x_max**: `{_fmt_opt_int(record.declared_x_max)}`",
+        ]
+    )
+    if record.x_max_sensitivity:
+        sens_parts = [
+            f"{k}: worst_delta={_fmt_opt_float(v.get('worst_case_improvement'))} "
+            f"(stable={v.get('stable')})"
+            for k, v in sorted(record.x_max_sensitivity.items())
+        ]
+        lines.append(f"- **x_max Sensitivity**: {'; '.join(sens_parts)}")
+
+    lines.extend(
+        [
+            "",
+            "## Per-World Cost & Regret Comparison",
+            "",
+            "| World | Incumbent Cost | Proposed Cost | Delta (Q0 - Q) | Regret | "
+            "Fill Rate | Waste CVaR95 |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+    )
+    if world_rows:
+        for row in world_rows:
+            lines.append(
+                f"| `{row['world_id']}` | {_fmt_opt_float(row['incumbent_cost'])} | "
+                f"{_fmt_opt_float(row['proposed_cost'])} | "
+                f"{_fmt_opt_float(row['delta_vs_incumbent'])} | "
+                f"{_fmt_opt_float(row['regret'])} | "
+                f"{_fmt_opt_float(row['fill_rate'], '.3f')} | "
+                f"{_fmt_opt_float(row['waste_cvar95'])} |"
+            )
+    else:
+        lines.append("| none | n/a | n/a | n/a | n/a | n/a | n/a |")
+
+    lines.extend(["", "## Factor Regret Attribution"])
+    if factor_json:
+        for fs in factor_json:
+            lines.append(
+                f"- `{fs['factor_tag']}`: share=`{fs['share']:.3f}`, "
+                f"spread=`{fs['regret_spread']:.2f}` "
+                f"(worst=`{fs['worst_world_id']}`, best=`{fs['best_world_id']}`)"
+            )
+    else:
+        lines.append("- No factor regret attribution available.")
+
+    lines.extend(["", "## Strongest Counterexample"])
+    if record.strongest_counterexample:
+        ce = record.strongest_counterexample
+        lines.append(
+            f"- World `{ce.get('world_id')}` (`{ce.get('factor_tag')}`): "
+            f"incumbent={_fmt_opt_float(ce.get('incumbent_cost'))}, "
+            f"proposed={_fmt_opt_float(ce.get('proposed_cost'))}, "
+            f"delta={_fmt_opt_float(ce.get('delta_vs_incumbent'))}, "
+            f"regret={_fmt_opt_float(ce.get('regret'))}."
+        )
+    else:
+        lines.append("- None.")
+
+    lines.extend(["", "## Single Ranked VOI Observation Request"])
+    if top_voi is not None:
+        lines.append(
+            f"- **Channel**: `{top_voi.channel}` (aisle=`{top_voi.aisle_group}`, "
+            f"batch_key=`{top_voi.batch_key}`)"
+        )
+        lines.append(
+            f"- **Value**: `VOI_1d={top_voi.voi_1day:.2f}`, "
+            f"`VOI_horizon={top_voi.voi_horizon:.2f}`, `c_meas={top_voi.c_meas:.2f}`, "
+            f"`net={top_voi.net_value:.2f}`, `triggered={top_voi.triggered}` "
+            f"({top_voi.reason})"
+        )
+    else:
+        lines.append("- None.")
+
+    if record.test_stocking_recommended and record.test_stocking_note:
+        lines.extend(["", "## Bounded Exploration Note", f"- {record.test_stocking_note}"])
+
+    lines.extend(
+        [
+            "",
+            "## Mandatory Override Reason-Code Slot",
+            f"- Allowed codes: `{', '.join(override_codes)}`",
+            "- Selected reason code: `________________` | Override qty: `________`",
+            "",
+            "## Replay Provenance",
+            f"- **as_of_hash**: `{record.as_of_hash}`",
+            f"- **replay_hash**: `{record.replay_hash}`",
+            f"- **policy_version**: `{record.policy_version}` | "
+            f"**schema**: `{record.schema_version}`",
+            "",
+        ]
+    )
+    return card_dict, "\n".join(lines)

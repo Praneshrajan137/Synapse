@@ -48,6 +48,7 @@ __all__ = [
     "V2Policy",
     "build_tape_from_release_scenario",
     "initial_stock_from_means",
+    "run_common_tail_drain",
     "run_tape",
 ]
 
@@ -201,6 +202,10 @@ class V2Outcome:
     selling_hours: I64
     decisions: tuple[DecisionRecord, ...]
     conserved: bool
+    ordered_total: I64 = dataclasses.field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    end_age_vectors: I64 = dataclasses.field(
+        default_factory=lambda: np.zeros((0, 0), dtype=np.int64)
+    )
 
 
 def initial_stock_from_means(
@@ -354,9 +359,11 @@ def _check_orders(
 def _build_relative_covariates(tape: ScenarioTape, hour: int, n_items: int) -> dict[str, F64]:
     """Build strictly relative covariate slices for day offsets k = 0, 1, 2.
 
-    Always emits the same keys for every offset (padding past the end of the
-    tape with zeros for optional arrays and modulo-7 for weekday) so key
-    presence never leaks the remaining horizon.
+    Always emits the same keys for every offset so key presence never leaks the
+    remaining horizon. Past the end of the tape, ``discount`` forward-fills the
+    last known value (never ``0.0``, which means 100%-off in FreshRetailNet);
+    ``holiday``/``activity`` default to ``0.0`` when the table is empty or
+    forward-fill the last known day when non-empty.
     """
     base_day = hour // HOURS_PER_DAY
     n_dow = tape.known_dow.shape[0]
@@ -374,8 +381,12 @@ def _build_relative_covariates(tape: ScenarioTape, hour: int, n_items: int) -> d
                 continue
             if d < table.shape[0]:
                 cov[f"{prefix}_p{k}"] = np.asarray(table[d], dtype=np.float64)
+            elif table.shape[0] > 0:
+                # Forward-fill last known row (prevents fake discount=0.0 mega-sale cliff).
+                cov[f"{prefix}_p{k}"] = np.asarray(table[-1], dtype=np.float64)
             else:
-                cov[f"{prefix}_p{k}"] = np.zeros(n_items, dtype=np.float64)
+                fill = 1.0 if prefix == "discount" else 0.0
+                cov[f"{prefix}_p{k}"] = np.full(n_items, fill, dtype=np.float64)
     return cov
 
 
@@ -446,18 +457,30 @@ def _record_decision_rows(
         )
 
 
-def _apply_sales(live: I64, sold: I64, non_fifo_share: float) -> I64:
-    """Deduct ``sold`` from ``live`` batches using FIFO or LIFO/FIFO split."""
+def _apply_sales(live: I64, sold: I64, non_fifo_share: float, *, hour: int = 0) -> I64:
+    """Deduct ``sold`` from ``live`` batches using FIFO or unbiased LIFO/FIFO split.
+
+    For ``0 < non_fifo_share < 1``, fractional LIFO targets use deterministic
+    unbiased threshold rounding keyed by ``(hour, item_index)`` so ``sold == 1``
+    with ``non_fifo_share == 0.5`` is never biased 100% toward LIFO.
+    """
     if non_fifo_share == 0.0:
         before = np.cumsum(live, axis=-1) - live
         take: I64 = np.clip(sold[:, None] - before, 0, live)
         fifo_out: I64 = live - take
         return fifo_out
-    lifo_target = np.clip(
-        np.floor(sold.astype(np.float64) * non_fifo_share + 0.5).astype(np.int64),
-        0,
-        sold,
-    )
+    if non_fifo_share == 1.0:
+        lifo_target = sold
+    else:
+        exact = sold.astype(np.float64) * non_fifo_share
+        floored = np.floor(exact)
+        frac = exact - floored
+        item_idx = np.arange(sold.shape[0], dtype=np.uint64)
+        h_u = np.uint64((int(hour) + 1) * 2654435761)
+        hashed = ((h_u ^ (item_idx * np.uint64(2246822519))) & np.uint64(0xFFFF)).astype(np.float64)
+        threshold = (hashed + 0.5) / 65536.0
+        bump = (threshold < frac).astype(np.int64)
+        lifo_target = np.clip(floored.astype(np.int64) + bump, 0, sold)
     rev_live = live[:, ::-1]
     rev_before = np.cumsum(rev_live, axis=-1) - rev_live
     take_lifo = np.clip(lifo_target[:, None] - rev_before, 0, rev_live)[:, ::-1]
@@ -467,6 +490,81 @@ def _apply_sales(live: I64, sold: I64, non_fifo_share: float) -> I64:
     take_fifo = np.clip(rem_sold[:, None] - before, 0, rem_live)
     split_out: I64 = rem_live - take_fifo
     return split_out
+
+
+def _gather_ring_live(
+    qty: I64,
+    expiry: I64,
+    head: I64,
+    batches: I64,
+    slots: int,
+    width: int,
+) -> tuple[I64, I64]:
+    """Gather compacted oldest-first ``(n_items, width)`` slices from the ring buffer."""
+    n_items = qty.shape[0]
+    offs = np.arange(width, dtype=np.int64)[None, :]
+    ring_idx = (head[:, None] + offs) % slots
+    valid = offs < batches[:, None]
+    rows = np.arange(n_items, dtype=np.int64)[:, None]
+    qty_live: I64 = np.where(valid, qty[rows, ring_idx], 0)
+    exp_live: I64 = np.where(valid, expiry[rows, ring_idx], _NO_EXPIRY)
+    return qty_live, exp_live
+
+
+def _apply_sales_ring(
+    qty: I64,
+    head: I64,
+    batches: I64,
+    sold: I64,
+    slots: int,
+    active: int,
+    non_fifo_share: float,
+    *,
+    hour: int,
+) -> None:
+    """Apply FIFO or mixed LIFO/FIFO depletion directly against ring-buffer slots."""
+    if active <= 0 or not bool((sold > 0).any()):
+        return
+    n_items = qty.shape[0]
+    offs = np.arange(active, dtype=np.int64)[None, :]
+    ring_idx = (head[:, None] + offs) % slots
+    valid = offs < batches[:, None]
+    rows = np.arange(n_items, dtype=np.int64)[:, None]
+    live = np.where(valid, qty[rows, ring_idx], 0)
+    updated = _apply_sales(live, sold, non_fifo_share, hour=hour)
+    if active < slots:
+        for i in np.nonzero(sold > 0)[0]:
+            cnt = int(batches[i])
+            if cnt > 0:
+                idx = (int(head[i]) + np.arange(cnt, dtype=np.int64)) % slots
+                qty[i, idx] = updated[i, :cnt]
+    else:
+        qty[rows, ring_idx] = np.where(valid, updated, qty[rows, ring_idx])
+
+
+def _build_end_age_vectors(
+    qty_live: I64,
+    expiry_live: I64,
+    shelf: I64,
+    horizon: int,
+) -> I64:
+    """Build per-item remaining-life histogram ``(I, max_life_days)`` at ``horizon``.
+
+    Column ``0`` holds oldest units expiring within ``<= 24h`` (including ``<= 0h``);
+    column ``d`` holds units with remaining life in ``(24*d, 24*(d+1)]`` hours.
+    Column ``max_life_days - 1`` is freshest, guaranteeing ``sum(axis=1) == end_on_hand``.
+    """
+    n_items = qty_live.shape[0]
+    max_life_days = max(1, math.ceil(int(shelf.max()) / HOURS_PER_DAY))
+    hist = np.zeros((n_items, max_life_days), dtype=np.int64)
+    rows, cols = np.nonzero(qty_live > 0)
+    if rows.size == 0:
+        return hist
+    rem_h = expiry_live[rows, cols] - horizon
+    buckets = np.where(rem_h <= 0, 0, (rem_h - 1) // HOURS_PER_DAY)
+    buckets = np.clip(buckets, 0, max_life_days - 1).astype(np.int64)
+    np.add.at(hist, (rows, buckets), qty_live[rows, cols])
+    return hist
 
 
 def _resolve_due_hour(
@@ -490,6 +588,9 @@ def run_tape(
 ) -> V2Outcome:
     """Simulate ``policy`` hour-by-hour on ``tape`` and return exact integer totals.
 
+    Uses a fixed-capacity ring buffer per item to avoid heap concatenations on
+    expiry while keeping ``V2Observation`` arrays compacted oldest-first.
+
     Raises:
         ValueError: Invalid tape/initial dimensions, invalid orders (negative,
             non-integer, wrong shape, non-deciding item, or non-pack-multiple
@@ -508,9 +609,11 @@ def run_tape(
     slots = _batch_slots_from_tape(tape.suppliers, shelf)
     qty = np.zeros((n_items, slots), dtype=np.int64)
     expiry = np.full((n_items, slots), _NO_EXPIRY, dtype=np.int64)
+    head = np.zeros(n_items, dtype=np.int64)
     batches = (init > 0).astype(np.int64)
     qty[:, 0] = init
     expiry[:, 0] = np.where(init > 0, shelf, _NO_EXPIRY)
+    item_rows = np.arange(n_items, dtype=np.int64)
 
     arrivals = np.zeros((n_items, horizon), dtype=np.int64)
     open_qty = np.zeros((n_items, OPEN_ORDER_SLOTS), dtype=np.int64)
@@ -532,6 +635,7 @@ def run_tape(
             "received_all",
             "wasted_all",
             "sold_all",
+            "ordered_total",
             "in_stock_selling_hours",
             "selling_hours",
         )
@@ -544,40 +648,41 @@ def run_tape(
     receipts_from = 0
     active = int(batches.max())
     non_fifo = 0.0 if cfg.parity_mode else cfg.non_fifo_share
+    on_hand_cur = init.copy()
 
     for hour in range(horizon):
         measured = hour >= measured_start_hour
-        # 1. Expiry (receipt order == non-decreasing expiry order per item).
+        # 1. Expiry (ring-buffer head pop; O(1) per expired batch, zero concatenation).
         while active > 0:
-            front = expiry[:, 0] <= hour
-            if not front.any():
+            front_exp = expiry[item_rows, head]
+            front = (batches > 0) & (front_exp <= hour)
+            if not bool(front.any()):
                 break
-            waste = np.where(front, qty[:, 0], 0)
-            totals["wasted_all"] += waste
+            exp_items = np.nonzero(front)[0]
+            exp_heads = head[exp_items]
+            waste = qty[exp_items, exp_heads]
+            totals["wasted_all"][exp_items] += waste
             if measured:
-                totals["wasted"] += waste
-            expiring = front[:, None]
-            live_q = qty[:, :active]
-            live_x = expiry[:, :active]
-            shifted_q = np.concatenate([live_q[:, 1:], np.zeros_like(live_q[:, :1])], axis=-1)
-            shifted_x = np.concatenate(
-                [live_x[:, 1:], np.full_like(live_x[:, :1], _NO_EXPIRY)], axis=-1
-            )
-            qty[:, :active] = np.where(expiring, shifted_q, live_q)
-            expiry[:, :active] = np.where(expiring, shifted_x, live_x)
-            batches = batches - front
+                totals["wasted"][exp_items] += waste
+            on_hand_cur[exp_items] -= waste
+            qty[exp_items, exp_heads] = 0
+            expiry[exp_items, exp_heads] = _NO_EXPIRY
+            head[exp_items] = (exp_heads + 1) % slots
+            batches[exp_items] -= 1
             active = int(batches.max())
 
         # 2. Receipts: one new batch per item receiving units this hour.
         landing = arrivals[:, hour]
         if landing.any():
             items_in = np.nonzero(landing)[0]
-            pos = batches[items_in]
-            if int(pos.max()) >= slots:
+            if bool((batches[items_in] >= slots).any()):
                 raise ValueError("an item holds more batches than its slots allow")
-            qty[items_in, pos] = landing[items_in]
+            pos = (head[items_in] + batches[items_in]) % slots
+            arr_vals = landing[items_in]
+            qty[items_in, pos] = arr_vals
             expiry[items_in, pos] = hour + shelf[items_in]
             batches[items_in] += 1
+            on_hand_cur[items_in] += arr_vals
             active = int(batches.max())
             receipts_log[hour, :] = landing
             totals["received_all"] += landing
@@ -594,8 +699,7 @@ def run_tape(
         if deciding_suppliers:
             deciding = np.isin(item_supplier, deciding_suppliers)
             width = max(active, 1)
-            qty_live = qty[:, :width]
-            expiry_live = expiry[:, :width]
+            qty_live, expiry_live = _gather_ring_live(qty, expiry, head, batches, slots, width)
             cov = None if cfg.parity_mode else _build_relative_covariates(tape, hour, n_items)
             obs = V2Observation(
                 hour_of_day=hour % HOURS_PER_DAY,
@@ -633,7 +737,8 @@ def run_tape(
                     open_qty=open_qty,
                     n_items=n_items,
                 )
-            landed_lead = np.full_like(landed_lead, -1)
+            # Clear landed_lead ONLY for deciding suppliers so other suppliers keep theirs.
+            landed_lead[deciding, :] = -1
             sales_from, receipts_from = hour, hour + 1
             for j in deciding_suppliers:
                 cols = np.nonzero(item_supplier == j)[0]
@@ -650,17 +755,18 @@ def run_tape(
                 open_qty[c, f] = placed[put]
                 open_placed[c, f] = hour
                 open_due[c, f] = due
+                totals["ordered_total"][c] += placed[put]
                 if due < horizon:
                     arrivals[cols, due] += placed
 
-        # 4. Sales (FIFO or deterministic LIFO/FIFO split).
+        # 4. Sales (FIFO or deterministic unbiased LIFO/FIFO split).
         wanted = demand[hour, :]
-        live = qty[:, :active]
-        on_hand_start = live.sum(axis=-1)
+        on_hand_start = on_hand_cur.copy()
         sold = np.minimum(wanted, on_hand_start)
         if active > 0:
-            qty[:, :active] = _apply_sales(live, sold, non_fifo)
-        on_hand_end = on_hand_start - sold
+            _apply_sales_ring(qty, head, batches, sold, slots, active, non_fifo, hour=hour)
+        on_hand_cur = on_hand_start - sold
+        on_hand_end = on_hand_cur
         sales_log[hour, :] = sold
         totals["sold_all"] += sold
 
@@ -674,12 +780,27 @@ def run_tape(
             totals["selling_hours"] += sell_mask.astype(np.int64)
             totals["in_stock_selling_hours"] += (sell_mask & (on_hand_start > 0)).astype(np.int64)
 
-    end_on_hand: I64 = qty.sum(axis=-1)
+    end_width = max(active, 1)
+    end_qty_live, end_exp_live = _gather_ring_live(qty, expiry, head, batches, slots, end_width)
+    end_on_hand: I64 = end_qty_live.sum(axis=-1)
     end_on_order: I64 = open_qty.sum(axis=-1)
+    end_age_vectors = _build_end_age_vectors(end_qty_live, end_exp_live, shelf, horizon)
     mass_ok = bool(
         np.array_equal(
             init + totals["received_all"],
             totals["sold_all"] + totals["wasted_all"] + end_on_hand,
+        )
+    )
+    order_ok = bool(
+        np.array_equal(
+            totals["ordered_total"],
+            totals["received_all"] + end_on_order,
+        )
+    )
+    full_balance_ok = bool(
+        np.array_equal(
+            init + totals["ordered_total"],
+            totals["sold_all"] + totals["wasted_all"] + end_on_hand + end_on_order,
         )
     )
     demand_ok = bool(np.array_equal(totals["sold"] + totals["lost"], totals["demanded"]))
@@ -699,5 +820,85 @@ def run_tape(
         in_stock_selling_hours=totals["in_stock_selling_hours"],
         selling_hours=totals["selling_hours"],
         decisions=tuple(records),
-        conserved=mass_ok and demand_ok,
+        conserved=mass_ok and order_ok and full_balance_ok and demand_ok,
+        ordered_total=totals["ordered_total"],
+        end_age_vectors=end_age_vectors,
+    )
+
+
+class _SwitchingTailPolicy:
+    """Runs ``policy`` before ``decision_end_hour``, then freezes onto ``tail_policy``."""
+
+    def __init__(self, policy: V2Policy, tail_policy: V2Policy, decision_end_hour: int) -> None:
+        self._policy = policy
+        self._tail_policy = tail_policy
+        self._decision_end_hour = int(decision_end_hour)
+        self._elapsed = 0
+        self.last_decision_meta: Any = None
+
+    def start(self, n_items: int) -> None:
+        self._elapsed = 0
+        self._policy.start(n_items)
+        self._tail_policy.start(n_items)
+        self.last_decision_meta = None
+
+    def decide(self, obs: V2Observation) -> I64:
+        self._elapsed += int(obs.sales.shape[0])
+        if self._elapsed < self._decision_end_hour:
+            orders = self._policy.decide(obs)
+            self.last_decision_meta = getattr(self._policy, "last_decision_meta", None)
+            # Keep tail_policy's internal elapsed-hours / EMA synced without altering orders.
+            if self._tail_policy is not self._policy:
+                _ = self._tail_policy.decide(obs)
+            return orders
+        orders = self._tail_policy.decide(obs)
+        self.last_decision_meta = getattr(self._tail_policy, "last_decision_meta", None)
+        return orders
+
+
+def run_common_tail_drain(
+    tape: ScenarioTape,
+    policy: V2Policy,
+    tail_policy: V2Policy,
+    *,
+    measured_start_hour: int,
+    initial_on_hand: I64,
+    decision_end_hour: int | None = None,
+    drain_hours: int | None = None,
+    config: V2Config | None = None,
+) -> V2Outcome:
+    """Run ``policy`` up to ``decision_end_hour`` then switch to ``tail_policy`` for CRN drain-out.
+
+    ``drain_hours`` must satisfy ``drain_hours >= max_lead_time + max_shelf_life`` so
+    all pre-cutoff on-hand and in-transit units sell or expire inside the common tail
+    rather than receiving artificial salvage credits. The caller must supply a tape
+    spanning at least ``decision_end_hour + drain_hours`` hours (no synthetic demand
+    is fabricated).
+    """
+    horizon = int(tape.demand.shape[0])
+    max_lead = max(spec.lead_time_hours for spec in tape.suppliers)
+    max_shelf = int(tape.shelf_life_hours.max())
+    min_drain = max_lead + max_shelf
+    d_hours = min_drain if drain_hours is None else int(drain_hours)
+    if d_hours < min_drain:
+        raise ValueError(
+            f"drain_hours={d_hours} < max_lead_time + max_shelf_life ({min_drain})"
+        )
+    cutoff = horizon - d_hours if decision_end_hour is None else int(decision_end_hour)
+    if cutoff <= measured_start_hour:
+        raise ValueError(
+            f"decision_end_hour={cutoff} must exceed measured_start_hour={measured_start_hour}"
+        )
+    if cutoff + d_hours > horizon:
+        raise ValueError(
+            f"tape horizon={horizon} shorter than decision_end_hour + drain_hours "
+            f"({cutoff + d_hours}); provide an extended CRN tape"
+        )
+    switcher = _SwitchingTailPolicy(policy, tail_policy, cutoff)
+    return run_tape(
+        tape,
+        switcher,
+        measured_start_hour=measured_start_hour,
+        initial_on_hand=initial_on_hand,
+        config=config,
     )

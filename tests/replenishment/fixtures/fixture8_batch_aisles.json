@@ -1,0 +1,97 @@
+{
+  "items": [
+    {
+      "snapshot": {
+        "sku_id": "SKU-AISLE-A1",
+        "store_id": "STORE-01",
+        "as_of": "2026-12-24T06:00:00Z",
+        "on_hand": 4,
+        "incumbent_qty": 10,
+        "case_pack": 1,
+        "max_qty": 32,
+        "shelf_life_days": 1,
+        "cost_overage": 1.0,
+        "cost_underage": 4.0,
+        "expected_daily_demand": 12.0,
+        "zero_sales_demand_accum": 12.0,
+        "cap_staleness_days": 6,
+        "censoring_cap": 10,
+        "declared_x_max": 32,
+        "x_max_source": "fixture_batch_cap",
+        "aisle_group": "dairy"
+      },
+      "worlds": [
+        {"world_id": "low", "factor_tag": "id", "prob": 0.5, "demand_pmf": [[4, 0.5], [10, 0.5]]},
+        {"world_id": "high", "factor_tag": "id", "prob": 0.5, "demand_pmf": [[4, 0.5], [30, 0.5]]}
+      ]
+    },
+    {
+      "snapshot": {
+        "sku_id": "SKU-AISLE-A2",
+        "store_id": "STORE-01",
+        "as_of": "2026-12-24T06:00:00Z",
+        "on_hand": 4,
+        "incumbent_qty": 8,
+        "case_pack": 1,
+        "max_qty": 32,
+        "shelf_life_days": 1,
+        "cost_overage": 1.0,
+        "cost_underage": 4.0,
+        "expected_daily_demand": 10.0,
+        "zero_sales_demand_accum": 10.0,
+        "declared_x_max": 32,
+        "x_max_source": "fixture_batch_cap",
+        "aisle_group": "dairy"
+      },
+      "worlds": [
+        {"world_id": "low", "factor_tag": "ira", "prob": 0.5, "demand_pmf": [[3, 0.5], [8, 0.5]]},
+        {"world_id": "high", "factor_tag": "ira", "prob": 0.5, "demand_pmf": [[3, 0.5], [26, 0.5]]}
+      ]
+    },
+    {
+      "snapshot": {
+        "sku_id": "SKU-SKIP-ZERO",
+        "store_id": "STORE-01",
+        "as_of": "2026-12-24T06:00:00Z",
+        "on_hand": 4,
+        "incumbent_qty": 0,
+        "intentional_zero_incumbent": true,
+        "case_pack": 1,
+        "max_qty": 32,
+        "shelf_life_days": 1,
+        "cost_overage": 1.0,
+        "cost_underage": 4.0,
+        "expected_daily_demand": 10.0,
+        "zero_sales_demand_accum": 15.0,
+        "declared_x_max": 32,
+        "x_max_source": "fixture_batch_cap",
+        "aisle_group": "produce"
+      },
+      "worlds": [
+        {"world_id": "low", "factor_tag": "id", "prob": 0.5, "demand_pmf": [[4, 0.5], [10, 0.5]]},
+        {"world_id": "high", "factor_tag": "id", "prob": 0.5, "demand_pmf": [[4, 0.5], [28, 0.5]]}
+      ]
+    },
+    {
+      "snapshot": {
+        "sku_id": "SKU-INFEAS-ESCALATE",
+        "store_id": "STORE-01",
+        "as_of": "2026-12-24T06:00:00Z",
+        "on_hand": 0,
+        "incumbent_qty": 5,
+        "case_pack": 6,
+        "max_qty": 24,
+        "shelf_life_days": 1,
+        "cost_overage": 1.0,
+        "cost_underage": 4.0,
+        "expected_daily_demand": 8.0,
+        "declared_x_max": 24,
+        "x_max_source": "fixture_batch_cap",
+        "aisle_group": "bakery"
+      },
+      "worlds": [
+        {"world_id": "nominal", "factor_tag": "stat", "prob": 1.0, "demand_pmf": [[6, 0.5], [12, 0.5]]}
+      ]
+    }
+  ]
+}

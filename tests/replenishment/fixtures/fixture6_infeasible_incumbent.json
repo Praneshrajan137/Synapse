@@ -1,0 +1,34 @@
+{
+  "snapshot": {
+    "sku_id": "SKU-FIX6-INFEAS",
+    "store_id": "STORE-01",
+    "as_of": "2026-12-24T06:00:00Z",
+    "on_hand": 0,
+    "incumbent_qty": 5,
+    "case_pack": 6,
+    "moq": 0,
+    "max_qty": 24,
+    "shelf_life_days": 1,
+    "lead_time_days": 0,
+    "cost_overage": 1.0,
+    "cost_underage": 4.0,
+    "expected_daily_demand": 10.0,
+    "declared_x_max": 24,
+    "x_max_source": "fixture_cap_infeas",
+    "aisle_group": "chilled"
+  },
+  "worlds": [
+    {
+      "world_id": "w_high",
+      "factor_tag": "stat",
+      "prob": 0.5,
+      "demand_pmf": [[10, 0.5], [14, 0.5]]
+    },
+    {
+      "world_id": "w_low",
+      "factor_tag": "stat",
+      "prob": 0.5,
+      "demand_pmf": [[6, 0.5], [10, 0.5]]
+    }
+  ]
+}
