@@ -1,0 +1,161 @@
+name: Replenishment v2 Scale Benchmark
+
+# Offloads multi-store FreshRetailNet-50K Session 2/3 benchmarking (64 stores, 1,000 SKUs,
+# 5 C-Residual seeds, corrected B-Opt M=64, rollout_hours=156, drain-out, BAND sensitivity)
+# to public 4-vCPU / 16 GB GitHub Actions runners. Manual workflow_dispatch only — no paths
+# filter, so tests/verify/test_workflow_triggers.py remains unaffected.
+
+on:
+  workflow_dispatch:
+    inputs:
+      config:
+        description: "YAML config path"
+        required: false
+        default: "synapse_replenishment/configs/session2_scale.yaml"
+        type: string
+      bopt_samples:
+        description: "Override B-Opt CRN samples (M)"
+        required: false
+        default: "64"
+        type: string
+      weights_grid:
+        description: "Economic weights grid (band sweeps 27-point BAND incl. tau > 0.50)"
+        required: false
+        default: "band"
+        type: choice
+        options:
+          - band
+          - primary
+      allow_holdout_eval:
+        description: "Authorize holdout eval.parquet (requires verified pre-registration manifest)"
+        required: false
+        default: false
+        type: boolean
+      prereg_manifest:
+        description: "Repo-relative pre-registration manifest path (only if allow_holdout_eval=true)"
+        required: false
+        default: ""
+        type: string
+      prereg_sha256:
+        description: "Expected canonical SHA-256 of pre-registration manifest"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: replenishment-scale-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  scale:
+    name: Scale benchmark (${{ matrix.mode }}-p${{ matrix.case_pack }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [exposure_profile, synthetic_planted]
+        case_pack: ["1", "6"]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install exact pinned CPU dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install --constraint constraints.txt \
+            "numpy==2.4.4" \
+            "pandas==2.3.3" \
+            "pyarrow==23.0.1" \
+            "lightgbm==4.6.0" \
+            "scikit-learn==1.6.1" \
+            "scipy==1.17.1" \
+            "pyyaml==6.0.3" \
+            "pytest==8.4.2" \
+            "numba==0.65.1"
+          pip install --constraint constraints.txt "torch==2.12.0" \
+            --index-url https://download.pytorch.org/whl/cpu
+          python -m pip freeze > /tmp/pip-freeze.txt
+
+      - name: Run targeted replenishment unit tests
+        run: |
+          python -m pytest tests/replenishment -q -o addopts="--strict-markers" -p no:cacheprovider
+
+      - name: Run multi-store Session 2 benchmark
+        env:
+          INPUT_CONFIG: ${{ inputs.config }}
+          INPUT_BOPT_SAMPLES: ${{ inputs.bopt_samples }}
+          INPUT_WEIGHTS_GRID: ${{ inputs.weights_grid }}
+          INPUT_ALLOW_HOLDOUT: ${{ inputs.allow_holdout_eval }}
+          INPUT_PREREG_MANIFEST: ${{ inputs.prereg_manifest }}
+          INPUT_PREREG_SHA256: ${{ inputs.prereg_sha256 }}
+          LEG_MODE: ${{ matrix.mode }}
+          LEG_PACK: ${{ matrix.case_pack }}
+        run: |
+          EXTRA_FLAGS=""
+          if [ "${LEG_MODE}" != "exposure_profile" ] || [ "${LEG_PACK}" != "1" ]; then
+            EXTRA_FLAGS="--skip-dp --skip-stress --skip-card"
+          fi
+          HOLDOUT_FLAGS=""
+          if [ "${INPUT_ALLOW_HOLDOUT}" = "true" ]; then
+            if [ -z "${INPUT_PREREG_MANIFEST}" ] || [ -z "${INPUT_PREREG_SHA256}" ]; then
+              echo "ERROR: allow_holdout_eval=true requires prereg_manifest and prereg_sha256" >&2
+              exit 2
+            fi
+            HOLDOUT_FLAGS="--allow-holdout-eval --prereg-manifest ${INPUT_PREREG_MANIFEST} --prereg-sha256 ${INPUT_PREREG_SHA256}"
+          fi
+          mkdir -p artifacts/replenishment_v2
+          RUN_ID_FILE="artifacts/replenishment_v2/run_dir_${LEG_MODE}_p${LEG_PACK}.txt"
+          python -m synapse_replenishment.run_session2 \
+            --config "${INPUT_CONFIG}" \
+            --download \
+            --modes "${LEG_MODE}" \
+            --case-packs "${LEG_PACK}" \
+            --bopt-samples "${INPUT_BOPT_SAMPLES}" \
+            --weights-grid "${INPUT_WEIGHTS_GRID}" \
+            --eval-drain-out \
+            --run-id-file "${RUN_ID_FILE}" \
+            --output-dir artifacts/replenishment_v2 \
+            ${EXTRA_FLAGS} \
+            ${HOLDOUT_FLAGS}
+          RUN_DIR="$(cat "${RUN_ID_FILE}")"
+          cp /tmp/pip-freeze.txt "${RUN_DIR}/pip_freeze.txt"
+          if [ -f "${RUN_DIR}/store_metrics.csv" ]; then
+            python -m synapse_replenishment.disambiguate \
+              --store-metrics "${RUN_DIR}/store_metrics.csv" \
+              --output-dir "${RUN_DIR}/kg0"
+          fi
+
+      - name: Append summary to job summary
+        if: always()
+        env:
+          LEG_MODE: ${{ matrix.mode }}
+          LEG_PACK: ${{ matrix.case_pack }}
+        run: |
+          RUN_ID_FILE="artifacts/replenishment_v2/run_dir_${LEG_MODE}_p${LEG_PACK}.txt"
+          if [ -f "${RUN_ID_FILE}" ]; then
+            RUN_DIR="$(cat "${RUN_ID_FILE}")"
+            if [ -f "${RUN_DIR}/summary.md" ]; then
+              cat "${RUN_DIR}/summary.md" >> "${GITHUB_STEP_SUMMARY}"
+            else
+              echo "No summary.md inside ${RUN_DIR}." >> "${GITHUB_STEP_SUMMARY}"
+            fi
+          else
+            echo "No run_dir marker file produced at ${RUN_ID_FILE}." >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
+      - name: Upload benchmark artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: replenishment-v2-scale-${{ matrix.mode }}-p${{ matrix.case_pack }}
+          path: artifacts/replenishment_v2/
+          retention-days: 90
