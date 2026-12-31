@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SYNAPSE — 90-Day Shadow Audit</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>90-Day Shadow Audit</h1>
+      <p class="subtitle">Native Shopify, Square &amp; generic CSVs — no expiry lots or hidden fields required.</p>
+    </div>
+    <div id="status-pill" class="pill pill-muted">Ready</div>
+  </header>
+
+  <main class="container">
+    <section class="panel controls">
+      <div class="control-row">
+        <label class="field">
+          <span>Sample Export</span>
+          <select id="sample-select"></select>
+        </label>
+        <label class="field">
+          <span>Or Upload CSV (&le;10 MB)</span>
+          <input id="csv-file" type="file" accept=".csv,text/csv">
+        </label>
+        <label class="field field-sm">
+          <span>Lead Time (d)</span>
+          <input id="lead-time" type="number" min="1" max="14" value="1">
+        </label>
+        <button id="run-btn" class="btn btn-primary" type="button">Run Audit</button>
+      </div>
+      <details class="map-details">
+        <summary>Optional custom column mapping JSON</summary>
+        <textarea id="column-map" rows="2" placeholder='{"date":"Sale Date","sku":"Item Code","sales":"Qty"}'></textarea>
+      </details>
+    </section>
+
+    <section id="meta-banner" class="panel meta hidden">
+      <div class="meta-badges">
+        <span id="schema-badge" class="pill pill-info"></span>
+        <span id="synthetic-badge" class="pill pill-warn hidden">Synthetic Sample</span>
+        <span id="summary-text" class="meta-text"></span>
+      </div>
+      <ul id="warning-list" class="warnings"></ul>
+    </section>
+
+    <div id="error-banner" class="alert-error hidden" role="alert"></div>
+    <div id="toast" class="toast hidden" role="status"></div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="phantom" role="tab" type="button">Phantom-Stock Audit Today</button>
+      <button class="tab" data-tab="shadow" role="tab" type="button">90-Day $ Shadow Diff</button>
+      <button class="tab" data-tab="order" role="tab" type="button">Tomorrow's 1-Click Order Card</button>
+    </nav>
+
+    <section id="tab-phantom" class="panel tab-panel active">
+      <div class="kpi-strip">
+        <div class="kpi"><span class="kpi-label">Flagged SKUs</span><strong id="kpi-phantom-count">0</strong></div>
+        <div class="kpi"><span class="kpi-label">Est. $ at Risk / Day</span><strong id="kpi-phantom-risk">$0.00</strong></div>
+        <div class="kpi"><span class="kpi-label">Overrides Logged</span><strong id="kpi-override-count">0</strong></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>SKU</th><th>Store</th><th>On Hand</th><th>Zero Streak</th>
+              <th>Survival Prob</th><th>$ / Day Risk</th><th>Why Flagged</th><th>Counted Correction</th>
+            </tr>
+          </thead>
+          <tbody id="phantom-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-shadow" class="panel tab-panel">
+      <div class="slider-box">
+        <label for="tau-slider">
+          <strong>Service vs. Waste Tradeoff (&tau; critical fractile):</strong>
+          <span id="tau-readout" class="mono">0.50</span>
+        </label>
+        <input id="tau-slider" type="range" min="0.05" max="0.95" step="0.05" value="0.50">
+        <div class="slider-hints"><span>0.05 (minimize waste)</span><span>0.50 (balanced)</span><span>0.95 (protect sales)</span></div>
+      </div>
+      <div id="low-sample-note" class="alert-warn hidden">
+        Fewer than 7 days evaluated — treat this dollar diff as directional snapshot evidence only.
+      </div>
+      <div class="diff-grid">
+        <div class="card">
+          <h3>Current Rule (Static 1.2&times;)</h3>
+          <div class="metric-lg" id="base-total">$0.00</div>
+          <div class="metric-row"><span>Waste</span><span id="base-waste">$0.00</span></div>
+          <div class="metric-row"><span>Lost Sales</span><span id="base-lost">$0.00</span></div>
+        </div>
+        <div class="card card-accent">
+          <h3>Cost-Aware Engine (&tau;=<span id="card-tau">0.50</span>)</h3>
+          <div class="metric-lg" id="ca-total">$0.00</div>
+          <div class="metric-row"><span>Waste</span><span id="ca-waste">$0.00</span></div>
+          <div class="metric-row"><span>Lost Sales</span><span id="ca-lost">$0.00</span></div>
+        </div>
+        <div class="card">
+          <h3>Net Difference (Rule &minus; Engine)</h3>
+          <div class="metric-lg" id="savings-total">$0.00</div>
+          <div class="metric-row"><span>95% Bootstrap CI</span><span id="savings-ci" class="mono">$0.00 .. $0.00</span></div>
+          <div class="metric-row"><span>Days Evaluated</span><span id="days-eval">0</span></div>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <svg id="diff-chart" viewBox="0 0 640 160" width="100%" height="160" aria-label="Cost comparison chart"></svg>
+      </div>
+    </section>
+
+    <section id="tab-order" class="panel tab-panel">
+      <div class="order-actions">
+        <div>
+          <strong>Tomorrow's Order Total:</strong> <span id="order-total" class="mono">$0.00</span>
+          <span class="muted"> &mdash; Advisory only; human edits are logged locally.</span>
+        </div>
+        <div class="btn-group">
+          <button id="save-orders-btn" class="btn btn-secondary" type="button">Save Overrides</button>
+          <button id="download-csv-btn" class="btn btn-primary" type="button">Download PO CSV</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>SKU</th><th>Store</th><th>On Hand</th><th>Avg/d</th><th>Rule</th>
+              <th>Order Qty</th><th>Pack</th><th>Est. $</th><th>Why It Differs</th>
+            </tr>
+          </thead>
+          <tbody id="order-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

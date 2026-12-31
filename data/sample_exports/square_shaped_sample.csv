@@ -1,0 +1,541 @@
+Date,Time,Time Zone,Category,Item,Qty,Price Point Name,SKU,Modifiers Applied,Gross Sales,Discounts,Net Sales,Tax,Transaction ID,Payment ID,Device Name,Notes,Location,Employee
+2026-10-03,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,16,Regular,SQ-LATTE-01,,92.00,0.00,92.00,6.44,TX1001,PM1001,POS-Front,,Main Street Shop,Alex
+2026-10-03,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,16,Regular,SQ-MUFF-02,,68.00,0.00,68.00,4.76,TX1002,PM1002,POS-Front,,Main Street Shop,Alex
+2026-10-03,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,11,Regular,SQ-SAND-03,,104.50,0.00,104.50,7.32,TX1003,PM1003,POS-Front,,Main Street Shop,Alex
+2026-10-03,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,12,Regular,SQ-BOWL-04,,135.00,0.00,135.00,9.45,TX1004,PM1004,POS-Front,,Main Street Shop,Alex
+2026-10-03,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,15,Regular,SQ-TEA-05,,60.00,0.00,60.00,4.20,TX1005,PM1005,POS-Front,,Main Street Shop,Alex
+2026-10-03,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,6,Regular,SQ-TART-06,,33.00,0.00,33.00,2.31,TX1006,PM1006,POS-Front,,Main Street Shop,Alex
+2026-10-04,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,18,Regular,SQ-LATTE-01,,103.50,0.00,103.50,7.25,TX1007,PM1007,POS-Front,,Main Street Shop,Alex
+2026-10-04,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,17,Regular,SQ-MUFF-02,,72.25,0.00,72.25,5.06,TX1008,PM1008,POS-Front,,Main Street Shop,Alex
+2026-10-04,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,13,Regular,SQ-SAND-03,,123.50,0.00,123.50,8.65,TX1009,PM1009,POS-Front,,Main Street Shop,Alex
+2026-10-04,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,10,Regular,SQ-BOWL-04,,112.50,0.00,112.50,7.88,TX1010,PM1010,POS-Front,,Main Street Shop,Alex
+2026-10-04,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,6,Regular,SQ-TEA-05,,24.00,0.00,24.00,1.68,TX1011,PM1011,POS-Front,,Main Street Shop,Alex
+2026-10-04,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,2,Regular,SQ-TART-06,,11.00,0.00,11.00,0.77,TX1012,PM1012,POS-Front,,Main Street Shop,Alex
+2026-10-05,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,15,Regular,SQ-LATTE-01,,86.25,0.00,86.25,6.04,TX1013,PM1013,POS-Front,,Main Street Shop,Alex
+2026-10-05,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,13,Regular,SQ-MUFF-02,,55.25,0.00,55.25,3.87,TX1014,PM1014,POS-Front,,Main Street Shop,Alex
+2026-10-05,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,5,Regular,SQ-SAND-03,,47.50,0.00,47.50,3.33,TX1015,PM1015,POS-Front,,Main Street Shop,Alex
+2026-10-05,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,8,Regular,SQ-BOWL-04,,90.00,0.00,90.00,6.30,TX1016,PM1016,POS-Front,,Main Street Shop,Alex
+2026-10-05,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,9,Regular,SQ-TEA-05,,36.00,0.00,36.00,2.52,TX1017,PM1017,POS-Front,,Main Street Shop,Alex
+2026-10-05,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,9,Regular,SQ-TART-06,,49.50,0.00,49.50,3.47,TX1018,PM1018,POS-Front,,Main Street Shop,Alex
+2026-10-06,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,20,Regular,SQ-LATTE-01,,115.00,0.00,115.00,8.05,TX1019,PM1019,POS-Front,,Main Street Shop,Alex
+2026-10-06,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,10,Regular,SQ-MUFF-02,,42.50,0.00,42.50,2.98,TX1020,PM1020,POS-Front,,Main Street Shop,Alex
+2026-10-06,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,8,Regular,SQ-SAND-03,,76.00,0.00,76.00,5.32,TX1021,PM1021,POS-Front,,Main Street Shop,Alex
+2026-10-06,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,9,Regular,SQ-BOWL-04,,101.25,0.00,101.25,7.09,TX1022,PM1022,POS-Front,,Main Street Shop,Alex
+2026-10-06,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,10,Regular,SQ-TEA-05,,40.00,0.00,40.00,2.80,TX1023,PM1023,POS-Front,,Main Street Shop,Alex
+2026-10-06,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,3,Regular,SQ-TART-06,,16.50,0.00,16.50,1.16,TX1024,PM1024,POS-Front,,Main Street Shop,Alex
+2026-10-07,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,13,Regular,SQ-LATTE-01,,74.75,0.00,74.75,5.23,TX1025,PM1025,POS-Front,,Main Street Shop,Alex
+2026-10-07,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,11,Regular,SQ-MUFF-02,,46.75,0.00,46.75,3.27,TX1026,PM1026,POS-Front,,Main Street Shop,Alex
+2026-10-07,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,8,Regular,SQ-SAND-03,,76.00,0.00,76.00,5.32,TX1027,PM1027,POS-Front,,Main Street Shop,Alex
+2026-10-07,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,2,Regular,SQ-BOWL-04,,22.50,0.00,22.50,1.58,TX1028,PM1028,POS-Front,,Main Street Shop,Alex
+2026-10-07,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,6,Regular,SQ-TEA-05,,24.00,0.00,24.00,1.68,TX1029,PM1029,POS-Front,,Main Street Shop,Alex
+2026-10-07,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,1,Regular,SQ-TART-06,,5.50,0.00,5.50,0.39,TX1030,PM1030,POS-Front,,Main Street Shop,Alex
+2026-10-08,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,15,Regular,SQ-LATTE-01,,86.25,0.00,86.25,6.04,TX1031,PM1031,POS-Front,,Main Street Shop,Alex
+2026-10-08,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,10,Regular,SQ-MUFF-02,,42.50,0.00,42.50,2.98,TX1032,PM1032,POS-Front,,Main Street Shop,Alex
+2026-10-08,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,6,Regular,SQ-SAND-03,,57.00,0.00,57.00,3.99,TX1033,PM1033,POS-Front,,Main Street Shop,Alex
+2026-10-08,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,4,Regular,SQ-BOWL-04,,45.00,0.00,45.00,3.15,TX1034,PM1034,POS-Front,,Main Street Shop,Alex
+2026-10-08,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,12,Regular,SQ-TEA-05,,48.00,0.00,48.00,3.36,TX1035,PM1035,POS-Front,,Main Street Shop,Alex
+2026-10-08,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,4,Regular,SQ-TART-06,,22.00,0.00,22.00,1.54,TX1036,PM1036,POS-Front,,Main Street Shop,Alex
+2026-10-09,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,13,Regular,SQ-LATTE-01,,74.75,0.00,74.75,5.23,TX1037,PM1037,POS-Front,,Main Street Shop,Alex
+2026-10-09,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,9,Regular,SQ-MUFF-02,,38.25,0.00,38.25,2.68,TX1038,PM1038,POS-Front,,Main Street Shop,Alex
+2026-10-09,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,4,Regular,SQ-SAND-03,,38.00,0.00,38.00,2.66,TX1039,PM1039,POS-Front,,Main Street Shop,Alex
+2026-10-09,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,8,Regular,SQ-BOWL-04,,90.00,0.00,90.00,6.30,TX1040,PM1040,POS-Front,,Main Street Shop,Alex
+2026-10-09,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,11,Regular,SQ-TEA-05,,44.00,0.00,44.00,3.08,TX1041,PM1041,POS-Front,,Main Street Shop,Alex
+2026-10-09,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,6,Regular,SQ-TART-06,,33.00,0.00,33.00,2.31,TX1042,PM1042,POS-Front,,Main Street Shop,Alex
+2026-10-10,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,23,Regular,SQ-LATTE-01,,132.25,0.00,132.25,9.26,TX1043,PM1043,POS-Front,,Main Street Shop,Alex
+2026-10-10,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,12,Regular,SQ-MUFF-02,,51.00,0.00,51.00,3.57,TX1044,PM1044,POS-Front,,Main Street Shop,Alex
+2026-10-10,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,12,Regular,SQ-SAND-03,,114.00,0.00,114.00,7.98,TX1045,PM1045,POS-Front,,Main Street Shop,Alex
+2026-10-10,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,5,Regular,SQ-BOWL-04,,56.25,0.00,56.25,3.94,TX1046,PM1046,POS-Front,,Main Street Shop,Alex
+2026-10-10,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,8,Regular,SQ-TEA-05,,32.00,0.00,32.00,2.24,TX1047,PM1047,POS-Front,,Main Street Shop,Alex
+2026-10-10,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,6,Regular,SQ-TART-06,,33.00,0.00,33.00,2.31,TX1048,PM1048,POS-Front,,Main Street Shop,Alex
+2026-10-11,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,17,Regular,SQ-LATTE-01,,97.75,0.00,97.75,6.84,TX1049,PM1049,POS-Front,,Main Street Shop,Alex
+2026-10-11,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,11,Regular,SQ-MUFF-02,,46.75,0.00,46.75,3.27,TX1050,PM1050,POS-Front,,Main Street Shop,Alex
+2026-10-11,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,10,Regular,SQ-SAND-03,,95.00,0.00,95.00,6.65,TX1051,PM1051,POS-Front,,Main Street Shop,Alex
+2026-10-11,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,10,Regular,SQ-BOWL-04,,112.50,0.00,112.50,7.88,TX1052,PM1052,POS-Front,,Main Street Shop,Alex
+2026-10-11,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,15,Regular,SQ-TEA-05,,60.00,0.00,60.00,4.20,TX1053,PM1053,POS-Front,,Main Street Shop,Alex
+2026-10-11,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,6,Regular,SQ-TART-06,,33.00,0.00,33.00,2.31,TX1054,PM1054,POS-Front,,Main Street Shop,Alex
+2026-10-12,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,13,Regular,SQ-LATTE-01,,74.75,0.00,74.75,5.23,TX1055,PM1055,POS-Front,,Main Street Shop,Alex
+2026-10-12,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,6,Regular,SQ-MUFF-02,,25.50,0.00,25.50,1.79,TX1056,PM1056,POS-Front,,Main Street Shop,Alex
+2026-10-12,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,10,Regular,SQ-SAND-03,,95.00,0.00,95.00,6.65,TX1057,PM1057,POS-Front,,Main Street Shop,Alex
+2026-10-12,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,3,Regular,SQ-BOWL-04,,33.75,0.00,33.75,2.36,TX1058,PM1058,POS-Front,,Main Street Shop,Alex
+2026-10-12,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,11,Regular,SQ-TEA-05,,44.00,0.00,44.00,3.08,TX1059,PM1059,POS-Front,,Main Street Shop,Alex
+2026-10-12,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,3,Regular,SQ-TART-06,,16.50,0.00,16.50,1.16,TX1060,PM1060,POS-Front,,Main Street Shop,Alex
+2026-10-13,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,18,Regular,SQ-LATTE-01,,103.50,0.00,103.50,7.25,TX1061,PM1061,POS-Front,,Main Street Shop,Alex
+2026-10-13,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,11,Regular,SQ-MUFF-02,,46.75,0.00,46.75,3.27,TX1062,PM1062,POS-Front,,Main Street Shop,Alex
+2026-10-13,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,8,Regular,SQ-SAND-03,,76.00,0.00,76.00,5.32,TX1063,PM1063,POS-Front,,Main Street Shop,Alex
+2026-10-13,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,7,Regular,SQ-BOWL-04,,78.75,0.00,78.75,5.51,TX1064,PM1064,POS-Front,,Main Street Shop,Alex
+2026-10-13,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,10,Regular,SQ-TEA-05,,40.00,0.00,40.00,2.80,TX1065,PM1065,POS-Front,,Main Street Shop,Alex
+2026-10-13,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,5,Regular,SQ-TART-06,,27.50,0.00,27.50,1.93,TX1066,PM1066,POS-Front,,Main Street Shop,Alex
+2026-10-14,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,12,Regular,SQ-LATTE-01,,69.00,0.00,69.00,4.83,TX1067,PM1067,POS-Front,,Main Street Shop,Alex
+2026-10-14,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,11,Regular,SQ-MUFF-02,,46.75,0.00,46.75,3.27,TX1068,PM1068,POS-Front,,Main Street Shop,Alex
+2026-10-14,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,7,Regular,SQ-SAND-03,,66.50,0.00,66.50,4.66,TX1069,PM1069,POS-Front,,Main Street Shop,Alex
+2026-10-14,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,6,Regular,SQ-BOWL-04,,67.50,0.00,67.50,4.73,TX1070,PM1070,POS-Front,,Main Street Shop,Alex
+2026-10-14,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,7,Regular,SQ-TEA-05,,28.00,0.00,28.00,1.96,TX1071,PM1071,POS-Front,,Main Street Shop,Alex
+2026-10-14,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,3,Regular,SQ-TART-06,,16.50,0.00,16.50,1.16,TX1072,PM1072,POS-Front,,Main Street Shop,Alex
+2026-10-15,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,15,Regular,SQ-LATTE-01,,86.25,0.00,86.25,6.04,TX1073,PM1073,POS-Front,,Main Street Shop,Alex
+2026-10-15,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,6,Regular,SQ-MUFF-02,,25.50,0.00,25.50,1.79,TX1074,PM1074,POS-Front,,Main Street Shop,Alex
+2026-10-15,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,8,Regular,SQ-SAND-03,,76.00,0.00,76.00,5.32,TX1075,PM1075,POS-Front,,Main Street Shop,Alex
+2026-10-15,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,8,Regular,SQ-BOWL-04,,90.00,0.00,90.00,6.30,TX1076,PM1076,POS-Front,,Main Street Shop,Alex
+2026-10-15,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,11,Regular,SQ-TEA-05,,44.00,0.00,44.00,3.08,TX1077,PM1077,POS-Front,,Main Street Shop,Alex
+2026-10-15,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,4,Regular,SQ-TART-06,,22.00,0.00,22.00,1.54,TX1078,PM1078,POS-Front,,Main Street Shop,Alex
+2026-10-16,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,18,Regular,SQ-LATTE-01,,103.50,0.00,103.50,7.25,TX1079,PM1079,POS-Front,,Main Street Shop,Alex
+2026-10-16,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,12,Regular,SQ-MUFF-02,,51.00,0.00,51.00,3.57,TX1080,PM1080,POS-Front,,Main Street Shop,Alex
+2026-10-16,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,2,Regular,SQ-SAND-03,,19.00,0.00,19.00,1.33,TX1081,PM1081,POS-Front,,Main Street Shop,Alex
+2026-10-16,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,0,Regular,SQ-BOWL-04,,0.00,0.00,0.00,0.00,TX1082,PM1082,POS-Front,,Main Street Shop,Alex
+2026-10-16,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,11,Regular,SQ-TEA-05,,44.00,0.00,44.00,3.08,TX1083,PM1083,POS-Front,,Main Street Shop,Alex
+2026-10-16,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,2,Regular,SQ-TART-06,,11.00,0.00,11.00,0.77,TX1084,PM1084,POS-Front,,Main Street Shop,Alex
+2026-10-17,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,18,Regular,SQ-LATTE-01,,103.50,0.00,103.50,7.25,TX1085,PM1085,POS-Front,,Main Street Shop,Alex
+2026-10-17,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,14,Regular,SQ-MUFF-02,,59.50,0.00,59.50,4.17,TX1086,PM1086,POS-Front,,Main Street Shop,Alex
+2026-10-17,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,13,Regular,SQ-SAND-03,,123.50,0.00,123.50,8.65,TX1087,PM1087,POS-Front,,Main Street Shop,Alex
+2026-10-17,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,5,Regular,SQ-BOWL-04,,56.25,0.00,56.25,3.94,TX1088,PM1088,POS-Front,,Main Street Shop,Alex
+2026-10-17,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,11,Regular,SQ-TEA-05,,44.00,0.00,44.00,3.08,TX1089,PM1089,POS-Front,,Main Street Shop,Alex
+2026-10-17,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,8,Regular,SQ-TART-06,,44.00,0.00,44.00,3.08,TX1090,PM1090,POS-Front,,Main Street Shop,Alex
+2026-10-18,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,24,Regular,SQ-LATTE-01,,138.00,0.00,138.00,9.66,TX1091,PM1091,POS-Front,,Main Street Shop,Alex
+2026-10-18,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,14,Regular,SQ-MUFF-02,,59.50,0.00,59.50,4.17,TX1092,PM1092,POS-Front,,Main Street Shop,Alex
+2026-10-18,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,8,Regular,SQ-SAND-03,,76.00,0.00,76.00,5.32,TX1093,PM1093,POS-Front,,Main Street Shop,Alex
+2026-10-18,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,9,Regular,SQ-BOWL-04,,101.25,0.00,101.25,7.09,TX1094,PM1094,POS-Front,,Main Street Shop,Alex
+2026-10-18,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,7,Regular,SQ-TEA-05,,28.00,0.00,28.00,1.96,TX1095,PM1095,POS-Front,,Main Street Shop,Alex
+2026-10-18,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,5,Regular,SQ-TART-06,,27.50,0.00,27.50,1.93,TX1096,PM1096,POS-Front,,Main Street Shop,Alex
+2026-10-19,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,17,Regular,SQ-LATTE-01,,97.75,0.00,97.75,6.84,TX1097,PM1097,POS-Front,,Main Street Shop,Alex
+2026-10-19,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,11,Regular,SQ-MUFF-02,,46.75,0.00,46.75,3.27,TX1098,PM1098,POS-Front,,Main Street Shop,Alex
+2026-10-19,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,6,Regular,SQ-SAND-03,,57.00,0.00,57.00,3.99,TX1099,PM1099,POS-Front,,Main Street Shop,Alex
+2026-10-19,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,5,Regular,SQ-BOWL-04,,56.25,0.00,56.25,3.94,TX1100,PM1100,POS-Front,,Main Street Shop,Alex
+2026-10-19,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,9,Regular,SQ-TEA-05,,36.00,0.00,36.00,2.52,TX1101,PM1101,POS-Front,,Main Street Shop,Alex
+2026-10-19,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,2,Regular,SQ-TART-06,,11.00,0.00,11.00,0.77,TX1102,PM1102,POS-Front,,Main Street Shop,Alex
+2026-10-20,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,15,Regular,SQ-LATTE-01,,86.25,0.00,86.25,6.04,TX1103,PM1103,POS-Front,,Main Street Shop,Alex
+2026-10-20,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,10,Regular,SQ-MUFF-02,,42.50,0.00,42.50,2.98,TX1104,PM1104,POS-Front,,Main Street Shop,Alex
+2026-10-20,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,6,Regular,SQ-SAND-03,,57.00,0.00,57.00,3.99,TX1105,PM1105,POS-Front,,Main Street Shop,Alex
+2026-10-20,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,6,Regular,SQ-BOWL-04,,67.50,0.00,67.50,4.73,TX1106,PM1106,POS-Front,,Main Street Shop,Alex
+2026-10-20,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,12,Regular,SQ-TEA-05,,48.00,0.00,48.00,3.36,TX1107,PM1107,POS-Front,,Main Street Shop,Alex
+2026-10-20,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,3,Regular,SQ-TART-06,,16.50,0.00,16.50,1.16,TX1108,PM1108,POS-Front,,Main Street Shop,Alex
+2026-10-21,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,14,Regular,SQ-LATTE-01,,80.50,0.00,80.50,5.64,TX1109,PM1109,POS-Front,,Main Street Shop,Alex
+2026-10-21,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,9,Regular,SQ-MUFF-02,,38.25,0.00,38.25,2.68,TX1110,PM1110,POS-Front,,Main Street Shop,Alex
+2026-10-21,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,7,Regular,SQ-SAND-03,,66.50,0.00,66.50,4.66,TX1111,PM1111,POS-Front,,Main Street Shop,Alex
+2026-10-21,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,9,Regular,SQ-BOWL-04,,101.25,0.00,101.25,7.09,TX1112,PM1112,POS-Front,,Main Street Shop,Alex
+2026-10-21,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,10,Regular,SQ-TEA-05,,40.00,0.00,40.00,2.80,TX1113,PM1113,POS-Front,,Main Street Shop,Alex
+2026-10-21,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,2,Regular,SQ-TART-06,,11.00,0.00,11.00,0.77,TX1114,PM1114,POS-Front,,Main Street Shop,Alex
+2026-10-22,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,15,Regular,SQ-LATTE-01,,86.25,0.00,86.25,6.04,TX1115,PM1115,POS-Front,,Main Street Shop,Alex
+2026-10-22,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,7,Regular,SQ-MUFF-02,,29.75,0.00,29.75,2.08,TX1116,PM1116,POS-Front,,Main Street Shop,Alex
+2026-10-22,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,9,Regular,SQ-SAND-03,,85.50,0.00,85.50,5.99,TX1117,PM1117,POS-Front,,Main Street Shop,Alex
+2026-10-22,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,8,Regular,SQ-BOWL-04,,90.00,0.00,90.00,6.30,TX1118,PM1118,POS-Front,,Main Street Shop,Alex
+2026-10-22,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,13,Regular,SQ-TEA-05,,52.00,0.00,52.00,3.64,TX1119,PM1119,POS-Front,,Main Street Shop,Alex
+2026-10-22,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,8,Regular,SQ-TART-06,,44.00,0.00,44.00,3.08,TX1120,PM1120,POS-Front,,Main Street Shop,Alex
+2026-10-23,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,10,Regular,SQ-LATTE-01,,57.50,0.00,57.50,4.03,TX1121,PM1121,POS-Front,,Main Street Shop,Alex
+2026-10-23,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,10,Regular,SQ-MUFF-02,,42.50,0.00,42.50,2.98,TX1122,PM1122,POS-Front,,Main Street Shop,Alex
+2026-10-23,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,4,Regular,SQ-SAND-03,,38.00,0.00,38.00,2.66,TX1123,PM1123,POS-Front,,Main Street Shop,Alex
+2026-10-23,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,8,Regular,SQ-BOWL-04,,90.00,0.00,90.00,6.30,TX1124,PM1124,POS-Front,,Main Street Shop,Alex
+2026-10-23,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,7,Regular,SQ-TEA-05,,28.00,0.00,28.00,1.96,TX1125,PM1125,POS-Front,,Main Street Shop,Alex
+2026-10-23,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,1,Regular,SQ-TART-06,,5.50,0.00,5.50,0.39,TX1126,PM1126,POS-Front,,Main Street Shop,Alex
+2026-10-24,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,22,Regular,SQ-LATTE-01,,126.50,0.00,126.50,8.86,TX1127,PM1127,POS-Front,,Main Street Shop,Alex
+2026-10-24,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,8,Regular,SQ-MUFF-02,,34.00,0.00,34.00,2.38,TX1128,PM1128,POS-Front,,Main Street Shop,Alex
+2026-10-24,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,14,Regular,SQ-SAND-03,,133.00,0.00,133.00,9.31,TX1129,PM1129,POS-Front,,Main Street Shop,Alex
+2026-10-24,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,8,Regular,SQ-BOWL-04,,90.00,0.00,90.00,6.30,TX1130,PM1130,POS-Front,,Main Street Shop,Alex
+2026-10-24,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,10,Regular,SQ-TEA-05,,40.00,0.00,40.00,2.80,TX1131,PM1131,POS-Front,,Main Street Shop,Alex
+2026-10-24,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,8,Regular,SQ-TART-06,,44.00,0.00,44.00,3.08,TX1132,PM1132,POS-Front,,Main Street Shop,Alex
+2026-10-25,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,14,Regular,SQ-LATTE-01,,80.50,0.00,80.50,5.64,TX1133,PM1133,POS-Front,,Main Street Shop,Alex
+2026-10-25,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,12,Regular,SQ-MUFF-02,,51.00,0.00,51.00,3.57,TX1134,PM1134,POS-Front,,Main Street Shop,Alex
+2026-10-25,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,10,Regular,SQ-SAND-03,,95.00,0.00,95.00,6.65,TX1135,PM1135,POS-Front,,Main Street Shop,Alex
+2026-10-25,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,9,Regular,SQ-BOWL-04,,101.25,0.00,101.25,7.09,TX1136,PM1136,POS-Front,,Main Street Shop,Alex
+2026-10-25,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,13,Regular,SQ-TEA-05,,52.00,0.00,52.00,3.64,TX1137,PM1137,POS-Front,,Main Street Shop,Alex
+2026-10-25,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,8,Regular,SQ-TART-06,,44.00,0.00,44.00,3.08,TX1138,PM1138,POS-Front,,Main Street Shop,Alex
+2026-10-26,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,12,Regular,SQ-LATTE-01,,69.00,0.00,69.00,4.83,TX1139,PM1139,POS-Front,,Main Street Shop,Alex
+2026-10-26,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,13,Regular,SQ-MUFF-02,,55.25,0.00,55.25,3.87,TX1140,PM1140,POS-Front,,Main Street Shop,Alex
+2026-10-26,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,7,Regular,SQ-SAND-03,,66.50,0.00,66.50,4.66,TX1141,PM1141,POS-Front,,Main Street Shop,Alex
+2026-10-26,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,7,Regular,SQ-BOWL-04,,78.75,0.00,78.75,5.51,TX1142,PM1142,POS-Front,,Main Street Shop,Alex
+2026-10-26,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,4,Regular,SQ-TEA-05,,16.00,0.00,16.00,1.12,TX1143,PM1143,POS-Front,,Main Street Shop,Alex
+2026-10-26,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,3,Regular,SQ-TART-06,,16.50,0.00,16.50,1.16,TX1144,PM1144,POS-Front,,Main Street Shop,Alex
+2026-10-27,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,16,Regular,SQ-LATTE-01,,92.00,0.00,92.00,6.44,TX1145,PM1145,POS-Front,,Main Street Shop,Alex
+2026-10-27,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,11,Regular,SQ-MUFF-02,,46.75,0.00,46.75,3.27,TX1146,PM1146,POS-Front,,Main Street Shop,Alex
+2026-10-27,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,8,Regular,SQ-SAND-03,,76.00,0.00,76.00,5.32,TX1147,PM1147,POS-Front,,Main Street Shop,Alex
+2026-10-27,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,7,Regular,SQ-BOWL-04,,78.75,0.00,78.75,5.51,TX1148,PM1148,POS-Front,,Main Street Shop,Alex
+2026-10-27,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,7,Regular,SQ-TEA-05,,28.00,0.00,28.00,1.96,TX1149,PM1149,POS-Front,,Main Street Shop,Alex
+2026-10-27,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,3,Regular,SQ-TART-06,,16.50,0.00,16.50,1.16,TX1150,PM1150,POS-Front,,Main Street Shop,Alex
+2026-10-28,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,11,Regular,SQ-LATTE-01,,63.25,0.00,63.25,4.43,TX1151,PM1151,POS-Front,,Main Street Shop,Alex
+2026-10-28,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,12,Regular,SQ-MUFF-02,,51.00,0.00,51.00,3.57,TX1152,PM1152,POS-Front,,Main Street Shop,Alex
+2026-10-28,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,6,Regular,SQ-SAND-03,,57.00,0.00,57.00,3.99,TX1153,PM1153,POS-Front,,Main Street Shop,Alex
+2026-10-28,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,5,Regular,SQ-BOWL-04,,56.25,0.00,56.25,3.94,TX1154,PM1154,POS-Front,,Main Street Shop,Alex
+2026-10-28,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,11,Regular,SQ-TEA-05,,44.00,0.00,44.00,3.08,TX1155,PM1155,POS-Front,,Main Street Shop,Alex
+2026-10-28,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,5,Regular,SQ-TART-06,,27.50,0.00,27.50,1.93,TX1156,PM1156,POS-Front,,Main Street Shop,Alex
+2026-10-29,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,14,Regular,SQ-LATTE-01,,80.50,0.00,80.50,5.64,TX1157,PM1157,POS-Front,,Main Street Shop,Alex
+2026-10-29,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,13,Regular,SQ-MUFF-02,,55.25,0.00,55.25,3.87,TX1158,PM1158,POS-Front,,Main Street Shop,Alex
+2026-10-29,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,7,Regular,SQ-SAND-03,,66.50,0.00,66.50,4.66,TX1159,PM1159,POS-Front,,Main Street Shop,Alex
+2026-10-29,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,9,Regular,SQ-BOWL-04,,101.25,0.00,101.25,7.09,TX1160,PM1160,POS-Front,,Main Street Shop,Alex
+2026-10-29,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,4,Regular,SQ-TEA-05,,16.00,0.00,16.00,1.12,TX1161,PM1161,POS-Front,,Main Street Shop,Alex
+2026-10-29,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,4,Regular,SQ-TART-06,,22.00,0.00,22.00,1.54,TX1162,PM1162,POS-Front,,Main Street Shop,Alex
+2026-10-30,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,14,Regular,SQ-LATTE-01,,80.50,0.00,80.50,5.64,TX1163,PM1163,POS-Front,,Main Street Shop,Alex
+2026-10-30,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,4,Regular,SQ-MUFF-02,,17.00,0.00,17.00,1.19,TX1164,PM1164,POS-Front,,Main Street Shop,Alex
+2026-10-30,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,8,Regular,SQ-SAND-03,,76.00,0.00,76.00,5.32,TX1165,PM1165,POS-Front,,Main Street Shop,Alex
+2026-10-30,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,10,Regular,SQ-BOWL-04,,112.50,0.00,112.50,7.88,TX1166,PM1166,POS-Front,,Main Street Shop,Alex
+2026-10-30,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,11,Regular,SQ-TEA-05,,44.00,0.00,44.00,3.08,TX1167,PM1167,POS-Front,,Main Street Shop,Alex
+2026-10-30,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,4,Regular,SQ-TART-06,,22.00,0.00,22.00,1.54,TX1168,PM1168,POS-Front,,Main Street Shop,Alex
+2026-10-31,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,14,Regular,SQ-LATTE-01,,80.50,0.00,80.50,5.64,TX1169,PM1169,POS-Front,,Main Street Shop,Alex
+2026-10-31,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,12,Regular,SQ-MUFF-02,,51.00,0.00,51.00,3.57,TX1170,PM1170,POS-Front,,Main Street Shop,Alex
+2026-10-31,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,8,Regular,SQ-SAND-03,,76.00,0.00,76.00,5.32,TX1171,PM1171,POS-Front,,Main Street Shop,Alex
+2026-10-31,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,8,Regular,SQ-BOWL-04,,90.00,0.00,90.00,6.30,TX1172,PM1172,POS-Front,,Main Street Shop,Alex
+2026-10-31,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,7,Regular,SQ-TEA-05,,28.00,0.00,28.00,1.96,TX1173,PM1173,POS-Front,,Main Street Shop,Alex
+2026-10-31,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,5,Regular,SQ-TART-06,,27.50,0.00,27.50,1.93,TX1174,PM1174,POS-Front,,Main Street Shop,Alex
+2026-11-01,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,27,Regular,SQ-LATTE-01,,155.25,0.00,155.25,10.87,TX1175,PM1175,POS-Front,,Main Street Shop,Alex
+2026-11-01,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,18,Regular,SQ-MUFF-02,,76.50,0.00,76.50,5.36,TX1176,PM1176,POS-Front,,Main Street Shop,Alex
+2026-11-01,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,4,Regular,SQ-SAND-03,,38.00,0.00,38.00,2.66,TX1177,PM1177,POS-Front,,Main Street Shop,Alex
+2026-11-01,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,8,Regular,SQ-BOWL-04,,90.00,0.00,90.00,6.30,TX1178,PM1178,POS-Front,,Main Street Shop,Alex
+2026-11-01,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,7,Regular,SQ-TEA-05,,28.00,0.00,28.00,1.96,TX1179,PM1179,POS-Front,,Main Street Shop,Alex
+2026-11-01,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,6,Regular,SQ-TART-06,,33.00,0.00,33.00,2.31,TX1180,PM1180,POS-Front,,Main Street Shop,Alex
+2026-11-02,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,16,Regular,SQ-LATTE-01,,92.00,0.00,92.00,6.44,TX1181,PM1181,POS-Front,,Main Street Shop,Alex
+2026-11-02,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,7,Regular,SQ-MUFF-02,,29.75,0.00,29.75,2.08,TX1182,PM1182,POS-Front,,Main Street Shop,Alex
+2026-11-02,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,7,Regular,SQ-SAND-03,,66.50,0.00,66.50,4.66,TX1183,PM1183,POS-Front,,Main Street Shop,Alex
+2026-11-02,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,3,Regular,SQ-BOWL-04,,33.75,0.00,33.75,2.36,TX1184,PM1184,POS-Front,,Main Street Shop,Alex
+2026-11-02,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,12,Regular,SQ-TEA-05,,48.00,0.00,48.00,3.36,TX1185,PM1185,POS-Front,,Main Street Shop,Alex
+2026-11-02,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,4,Regular,SQ-TART-06,,22.00,0.00,22.00,1.54,TX1186,PM1186,POS-Front,,Main Street Shop,Alex
+2026-11-03,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,16,Regular,SQ-LATTE-01,,92.00,0.00,92.00,6.44,TX1187,PM1187,POS-Front,,Main Street Shop,Alex
+2026-11-03,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,18,Regular,SQ-MUFF-02,,76.50,0.00,76.50,5.36,TX1188,PM1188,POS-Front,,Main Street Shop,Alex
+2026-11-03,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,6,Regular,SQ-SAND-03,,57.00,0.00,57.00,3.99,TX1189,PM1189,POS-Front,,Main Street Shop,Alex
+2026-11-03,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,7,Regular,SQ-BOWL-04,,78.75,0.00,78.75,5.51,TX1190,PM1190,POS-Front,,Main Street Shop,Alex
+2026-11-03,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,14,Regular,SQ-TEA-05,,56.00,0.00,56.00,3.92,TX1191,PM1191,POS-Front,,Main Street Shop,Alex
+2026-11-03,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,5,Regular,SQ-TART-06,,27.50,0.00,27.50,1.93,TX1192,PM1192,POS-Front,,Main Street Shop,Alex
+2026-11-04,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,10,Regular,SQ-LATTE-01,,57.50,0.00,57.50,4.03,TX1193,PM1193,POS-Front,,Main Street Shop,Alex
+2026-11-04,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,12,Regular,SQ-MUFF-02,,51.00,0.00,51.00,3.57,TX1194,PM1194,POS-Front,,Main Street Shop,Alex
+2026-11-04,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,3,Regular,SQ-SAND-03,,28.50,0.00,28.50,2.00,TX1195,PM1195,POS-Front,,Main Street Shop,Alex
+2026-11-04,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,0,Regular,SQ-BOWL-04,,0.00,0.00,0.00,0.00,TX1196,PM1196,POS-Front,,Main Street Shop,Alex
+2026-11-04,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,8,Regular,SQ-TEA-05,,32.00,0.00,32.00,2.24,TX1197,PM1197,POS-Front,,Main Street Shop,Alex
+2026-11-04,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,5,Regular,SQ-TART-06,,27.50,0.00,27.50,1.93,TX1198,PM1198,POS-Front,,Main Street Shop,Alex
+2026-11-05,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,16,Regular,SQ-LATTE-01,,92.00,0.00,92.00,6.44,TX1199,PM1199,POS-Front,,Main Street Shop,Alex
+2026-11-05,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,14,Regular,SQ-MUFF-02,,59.50,0.00,59.50,4.17,TX1200,PM1200,POS-Front,,Main Street Shop,Alex
+2026-11-05,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,3,Regular,SQ-SAND-03,,28.50,0.00,28.50,2.00,TX1201,PM1201,POS-Front,,Main Street Shop,Alex
+2026-11-05,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,6,Regular,SQ-BOWL-04,,67.50,0.00,67.50,4.73,TX1202,PM1202,POS-Front,,Main Street Shop,Alex
+2026-11-05,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,7,Regular,SQ-TEA-05,,28.00,0.00,28.00,1.96,TX1203,PM1203,POS-Front,,Main Street Shop,Alex
+2026-11-05,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,2,Regular,SQ-TART-06,,11.00,0.00,11.00,0.77,TX1204,PM1204,POS-Front,,Main Street Shop,Alex
+2026-11-06,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,13,Regular,SQ-LATTE-01,,74.75,0.00,74.75,5.23,TX1205,PM1205,POS-Front,,Main Street Shop,Alex
+2026-11-06,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,11,Regular,SQ-MUFF-02,,46.75,0.00,46.75,3.27,TX1206,PM1206,POS-Front,,Main Street Shop,Alex
+2026-11-06,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,5,Regular,SQ-SAND-03,,47.50,0.00,47.50,3.33,TX1207,PM1207,POS-Front,,Main Street Shop,Alex
+2026-11-06,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,6,Regular,SQ-BOWL-04,,67.50,0.00,67.50,4.73,TX1208,PM1208,POS-Front,,Main Street Shop,Alex
+2026-11-06,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,6,Regular,SQ-TEA-05,,24.00,0.00,24.00,1.68,TX1209,PM1209,POS-Front,,Main Street Shop,Alex
+2026-11-06,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,7,Regular,SQ-TART-06,,38.50,0.00,38.50,2.70,TX1210,PM1210,POS-Front,,Main Street Shop,Alex
+2026-11-07,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,19,Regular,SQ-LATTE-01,,109.25,0.00,109.25,7.65,TX1211,PM1211,POS-Front,,Main Street Shop,Alex
+2026-11-07,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,7,Regular,SQ-MUFF-02,,29.75,0.00,29.75,2.08,TX1212,PM1212,POS-Front,,Main Street Shop,Alex
+2026-11-07,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,6,Regular,SQ-SAND-03,,57.00,0.00,57.00,3.99,TX1213,PM1213,POS-Front,,Main Street Shop,Alex
+2026-11-07,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,3,Regular,SQ-BOWL-04,,33.75,0.00,33.75,2.36,TX1214,PM1214,POS-Front,,Main Street Shop,Alex
+2026-11-07,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,6,Regular,SQ-TEA-05,,24.00,0.00,24.00,1.68,TX1215,PM1215,POS-Front,,Main Street Shop,Alex
+2026-11-07,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,4,Regular,SQ-TART-06,,22.00,0.00,22.00,1.54,TX1216,PM1216,POS-Front,,Main Street Shop,Alex
+2026-11-08,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,27,Regular,SQ-LATTE-01,,155.25,0.00,155.25,10.87,TX1217,PM1217,POS-Front,,Main Street Shop,Alex
+2026-11-08,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,14,Regular,SQ-MUFF-02,,59.50,0.00,59.50,4.17,TX1218,PM1218,POS-Front,,Main Street Shop,Alex
+2026-11-08,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,9,Regular,SQ-SAND-03,,85.50,0.00,85.50,5.99,TX1219,PM1219,POS-Front,,Main Street Shop,Alex
+2026-11-08,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,9,Regular,SQ-BOWL-04,,101.25,0.00,101.25,7.09,TX1220,PM1220,POS-Front,,Main Street Shop,Alex
+2026-11-08,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,12,Regular,SQ-TEA-05,,48.00,0.00,48.00,3.36,TX1221,PM1221,POS-Front,,Main Street Shop,Alex
+2026-11-08,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,8,Regular,SQ-TART-06,,44.00,0.00,44.00,3.08,TX1222,PM1222,POS-Front,,Main Street Shop,Alex
+2026-11-09,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,16,Regular,SQ-LATTE-01,,92.00,0.00,92.00,6.44,TX1223,PM1223,POS-Front,,Main Street Shop,Alex
+2026-11-09,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,13,Regular,SQ-MUFF-02,,55.25,0.00,55.25,3.87,TX1224,PM1224,POS-Front,,Main Street Shop,Alex
+2026-11-09,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,7,Regular,SQ-SAND-03,,66.50,0.00,66.50,4.66,TX1225,PM1225,POS-Front,,Main Street Shop,Alex
+2026-11-09,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,7,Regular,SQ-BOWL-04,,78.75,0.00,78.75,5.51,TX1226,PM1226,POS-Front,,Main Street Shop,Alex
+2026-11-09,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,14,Regular,SQ-TEA-05,,56.00,0.00,56.00,3.92,TX1227,PM1227,POS-Front,,Main Street Shop,Alex
+2026-11-09,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,5,Regular,SQ-TART-06,,27.50,0.00,27.50,1.93,TX1228,PM1228,POS-Front,,Main Street Shop,Alex
+2026-11-10,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,12,Regular,SQ-LATTE-01,,69.00,0.00,69.00,4.83,TX1229,PM1229,POS-Front,,Main Street Shop,Alex
+2026-11-10,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,14,Regular,SQ-MUFF-02,,59.50,0.00,59.50,4.17,TX1230,PM1230,POS-Front,,Main Street Shop,Alex
+2026-11-10,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,7,Regular,SQ-SAND-03,,66.50,0.00,66.50,4.66,TX1231,PM1231,POS-Front,,Main Street Shop,Alex
+2026-11-10,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,8,Regular,SQ-BOWL-04,,90.00,0.00,90.00,6.30,TX1232,PM1232,POS-Front,,Main Street Shop,Alex
+2026-11-10,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,14,Regular,SQ-TEA-05,,56.00,0.00,56.00,3.92,TX1233,PM1233,POS-Front,,Main Street Shop,Alex
+2026-11-10,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,5,Regular,SQ-TART-06,,27.50,0.00,27.50,1.93,TX1234,PM1234,POS-Front,,Main Street Shop,Alex
+2026-11-11,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,10,Regular,SQ-LATTE-01,,57.50,0.00,57.50,4.03,TX1235,PM1235,POS-Front,,Main Street Shop,Alex
+2026-11-11,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,14,Regular,SQ-MUFF-02,,59.50,0.00,59.50,4.17,TX1236,PM1236,POS-Front,,Main Street Shop,Alex
+2026-11-11,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,10,Regular,SQ-SAND-03,,95.00,0.00,95.00,6.65,TX1237,PM1237,POS-Front,,Main Street Shop,Alex
+2026-11-11,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,6,Regular,SQ-BOWL-04,,67.50,0.00,67.50,4.73,TX1238,PM1238,POS-Front,,Main Street Shop,Alex
+2026-11-11,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,13,Regular,SQ-TEA-05,,52.00,0.00,52.00,3.64,TX1239,PM1239,POS-Front,,Main Street Shop,Alex
+2026-11-11,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,7,Regular,SQ-TART-06,,38.50,0.00,38.50,2.70,TX1240,PM1240,POS-Front,,Main Street Shop,Alex
+2026-11-12,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,16,Regular,SQ-LATTE-01,,92.00,0.00,92.00,6.44,TX1241,PM1241,POS-Front,,Main Street Shop,Alex
+2026-11-12,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,10,Regular,SQ-MUFF-02,,42.50,0.00,42.50,2.98,TX1242,PM1242,POS-Front,,Main Street Shop,Alex
+2026-11-12,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,1,Regular,SQ-SAND-03,,9.50,0.00,9.50,0.67,TX1243,PM1243,POS-Front,,Main Street Shop,Alex
+2026-11-12,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,5,Regular,SQ-BOWL-04,,56.25,0.00,56.25,3.94,TX1244,PM1244,POS-Front,,Main Street Shop,Alex
+2026-11-12,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,7,Regular,SQ-TEA-05,,28.00,0.00,28.00,1.96,TX1245,PM1245,POS-Front,,Main Street Shop,Alex
+2026-11-12,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,6,Regular,SQ-TART-06,,33.00,0.00,33.00,2.31,TX1246,PM1246,POS-Front,,Main Street Shop,Alex
+2026-11-13,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,15,Regular,SQ-LATTE-01,,86.25,0.00,86.25,6.04,TX1247,PM1247,POS-Front,,Main Street Shop,Alex
+2026-11-13,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,11,Regular,SQ-MUFF-02,,46.75,0.00,46.75,3.27,TX1248,PM1248,POS-Front,,Main Street Shop,Alex
+2026-11-13,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,7,Regular,SQ-SAND-03,,66.50,0.00,66.50,4.66,TX1249,PM1249,POS-Front,,Main Street Shop,Alex
+2026-11-13,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,10,Regular,SQ-BOWL-04,,112.50,0.00,112.50,7.88,TX1250,PM1250,POS-Front,,Main Street Shop,Alex
+2026-11-13,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,9,Regular,SQ-TEA-05,,36.00,0.00,36.00,2.52,TX1251,PM1251,POS-Front,,Main Street Shop,Alex
+2026-11-13,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,4,Regular,SQ-TART-06,,22.00,0.00,22.00,1.54,TX1252,PM1252,POS-Front,,Main Street Shop,Alex
+2026-11-14,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,16,Regular,SQ-LATTE-01,,92.00,0.00,92.00,6.44,TX1253,PM1253,POS-Front,,Main Street Shop,Alex
+2026-11-14,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,16,Regular,SQ-MUFF-02,,68.00,0.00,68.00,4.76,TX1254,PM1254,POS-Front,,Main Street Shop,Alex
+2026-11-14,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,8,Regular,SQ-SAND-03,,76.00,0.00,76.00,5.32,TX1255,PM1255,POS-Front,,Main Street Shop,Alex
+2026-11-14,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,8,Regular,SQ-BOWL-04,,90.00,0.00,90.00,6.30,TX1256,PM1256,POS-Front,,Main Street Shop,Alex
+2026-11-14,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,7,Regular,SQ-TEA-05,,28.00,0.00,28.00,1.96,TX1257,PM1257,POS-Front,,Main Street Shop,Alex
+2026-11-14,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,4,Regular,SQ-TART-06,,22.00,0.00,22.00,1.54,TX1258,PM1258,POS-Front,,Main Street Shop,Alex
+2026-11-15,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,15,Regular,SQ-LATTE-01,,86.25,0.00,86.25,6.04,TX1259,PM1259,POS-Front,,Main Street Shop,Alex
+2026-11-15,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,11,Regular,SQ-MUFF-02,,46.75,0.00,46.75,3.27,TX1260,PM1260,POS-Front,,Main Street Shop,Alex
+2026-11-15,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,9,Regular,SQ-SAND-03,,85.50,0.00,85.50,5.99,TX1261,PM1261,POS-Front,,Main Street Shop,Alex
+2026-11-15,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,8,Regular,SQ-BOWL-04,,90.00,0.00,90.00,6.30,TX1262,PM1262,POS-Front,,Main Street Shop,Alex
+2026-11-15,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,12,Regular,SQ-TEA-05,,48.00,0.00,48.00,3.36,TX1263,PM1263,POS-Front,,Main Street Shop,Alex
+2026-11-15,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,6,Regular,SQ-TART-06,,33.00,0.00,33.00,2.31,TX1264,PM1264,POS-Front,,Main Street Shop,Alex
+2026-11-16,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,14,Regular,SQ-LATTE-01,,80.50,0.00,80.50,5.64,TX1265,PM1265,POS-Front,,Main Street Shop,Alex
+2026-11-16,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,15,Regular,SQ-MUFF-02,,63.75,0.00,63.75,4.46,TX1266,PM1266,POS-Front,,Main Street Shop,Alex
+2026-11-16,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,2,Regular,SQ-SAND-03,,19.00,0.00,19.00,1.33,TX1267,PM1267,POS-Front,,Main Street Shop,Alex
+2026-11-16,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,6,Regular,SQ-BOWL-04,,67.50,0.00,67.50,4.73,TX1268,PM1268,POS-Front,,Main Street Shop,Alex
+2026-11-16,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,13,Regular,SQ-TEA-05,,52.00,0.00,52.00,3.64,TX1269,PM1269,POS-Front,,Main Street Shop,Alex
+2026-11-16,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,3,Regular,SQ-TART-06,,16.50,0.00,16.50,1.16,TX1270,PM1270,POS-Front,,Main Street Shop,Alex
+2026-11-17,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,17,Regular,SQ-LATTE-01,,97.75,0.00,97.75,6.84,TX1271,PM1271,POS-Front,,Main Street Shop,Alex
+2026-11-17,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,10,Regular,SQ-MUFF-02,,42.50,0.00,42.50,2.98,TX1272,PM1272,POS-Front,,Main Street Shop,Alex
+2026-11-17,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,8,Regular,SQ-SAND-03,,76.00,0.00,76.00,5.32,TX1273,PM1273,POS-Front,,Main Street Shop,Alex
+2026-11-17,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,6,Regular,SQ-BOWL-04,,67.50,0.00,67.50,4.73,TX1274,PM1274,POS-Front,,Main Street Shop,Alex
+2026-11-17,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,8,Regular,SQ-TEA-05,,32.00,0.00,32.00,2.24,TX1275,PM1275,POS-Front,,Main Street Shop,Alex
+2026-11-17,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,2,Regular,SQ-TART-06,,11.00,0.00,11.00,0.77,TX1276,PM1276,POS-Front,,Main Street Shop,Alex
+2026-11-18,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,11,Regular,SQ-LATTE-01,,63.25,0.00,63.25,4.43,TX1277,PM1277,POS-Front,,Main Street Shop,Alex
+2026-11-18,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,9,Regular,SQ-MUFF-02,,38.25,0.00,38.25,2.68,TX1278,PM1278,POS-Front,,Main Street Shop,Alex
+2026-11-18,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,11,Regular,SQ-SAND-03,,104.50,0.00,104.50,7.32,TX1279,PM1279,POS-Front,,Main Street Shop,Alex
+2026-11-18,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,7,Regular,SQ-BOWL-04,,78.75,0.00,78.75,5.51,TX1280,PM1280,POS-Front,,Main Street Shop,Alex
+2026-11-18,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,9,Regular,SQ-TEA-05,,36.00,0.00,36.00,2.52,TX1281,PM1281,POS-Front,,Main Street Shop,Alex
+2026-11-18,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,2,Regular,SQ-TART-06,,11.00,0.00,11.00,0.77,TX1282,PM1282,POS-Front,,Main Street Shop,Alex
+2026-11-19,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,10,Regular,SQ-LATTE-01,,57.50,0.00,57.50,4.03,TX1283,PM1283,POS-Front,,Main Street Shop,Alex
+2026-11-19,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,9,Regular,SQ-MUFF-02,,38.25,0.00,38.25,2.68,TX1284,PM1284,POS-Front,,Main Street Shop,Alex
+2026-11-19,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,10,Regular,SQ-SAND-03,,95.00,0.00,95.00,6.65,TX1285,PM1285,POS-Front,,Main Street Shop,Alex
+2026-11-19,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,5,Regular,SQ-BOWL-04,,56.25,0.00,56.25,3.94,TX1286,PM1286,POS-Front,,Main Street Shop,Alex
+2026-11-19,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,9,Regular,SQ-TEA-05,,36.00,0.00,36.00,2.52,TX1287,PM1287,POS-Front,,Main Street Shop,Alex
+2026-11-19,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,2,Regular,SQ-TART-06,,11.00,0.00,11.00,0.77,TX1288,PM1288,POS-Front,,Main Street Shop,Alex
+2026-11-20,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,9,Regular,SQ-LATTE-01,,51.75,0.00,51.75,3.62,TX1289,PM1289,POS-Front,,Main Street Shop,Alex
+2026-11-20,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,10,Regular,SQ-MUFF-02,,42.50,0.00,42.50,2.98,TX1290,PM1290,POS-Front,,Main Street Shop,Alex
+2026-11-20,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,11,Regular,SQ-SAND-03,,104.50,0.00,104.50,7.32,TX1291,PM1291,POS-Front,,Main Street Shop,Alex
+2026-11-20,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,7,Regular,SQ-BOWL-04,,78.75,0.00,78.75,5.51,TX1292,PM1292,POS-Front,,Main Street Shop,Alex
+2026-11-20,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,5,Regular,SQ-TEA-05,,20.00,0.00,20.00,1.40,TX1293,PM1293,POS-Front,,Main Street Shop,Alex
+2026-11-20,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,4,Regular,SQ-TART-06,,22.00,0.00,22.00,1.54,TX1294,PM1294,POS-Front,,Main Street Shop,Alex
+2026-11-21,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,14,Regular,SQ-LATTE-01,,80.50,0.00,80.50,5.64,TX1295,PM1295,POS-Front,,Main Street Shop,Alex
+2026-11-21,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,6,Regular,SQ-MUFF-02,,25.50,0.00,25.50,1.79,TX1296,PM1296,POS-Front,,Main Street Shop,Alex
+2026-11-21,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,8,Regular,SQ-SAND-03,,76.00,0.00,76.00,5.32,TX1297,PM1297,POS-Front,,Main Street Shop,Alex
+2026-11-21,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,5,Regular,SQ-BOWL-04,,56.25,0.00,56.25,3.94,TX1298,PM1298,POS-Front,,Main Street Shop,Alex
+2026-11-21,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,10,Regular,SQ-TEA-05,,40.00,0.00,40.00,2.80,TX1299,PM1299,POS-Front,,Main Street Shop,Alex
+2026-11-21,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,4,Regular,SQ-TART-06,,22.00,0.00,22.00,1.54,TX1300,PM1300,POS-Front,,Main Street Shop,Alex
+2026-11-22,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,18,Regular,SQ-LATTE-01,,103.50,0.00,103.50,7.25,TX1301,PM1301,POS-Front,,Main Street Shop,Alex
+2026-11-22,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,10,Regular,SQ-MUFF-02,,42.50,0.00,42.50,2.98,TX1302,PM1302,POS-Front,,Main Street Shop,Alex
+2026-11-22,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,14,Regular,SQ-SAND-03,,133.00,0.00,133.00,9.31,TX1303,PM1303,POS-Front,,Main Street Shop,Alex
+2026-11-22,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,9,Regular,SQ-BOWL-04,,101.25,0.00,101.25,7.09,TX1304,PM1304,POS-Front,,Main Street Shop,Alex
+2026-11-22,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,9,Regular,SQ-TEA-05,,36.00,0.00,36.00,2.52,TX1305,PM1305,POS-Front,,Main Street Shop,Alex
+2026-11-22,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,3,Regular,SQ-TART-06,,16.50,0.00,16.50,1.16,TX1306,PM1306,POS-Front,,Main Street Shop,Alex
+2026-11-23,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,10,Regular,SQ-LATTE-01,,57.50,0.00,57.50,4.03,TX1307,PM1307,POS-Front,,Main Street Shop,Alex
+2026-11-23,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,7,Regular,SQ-MUFF-02,,29.75,0.00,29.75,2.08,TX1308,PM1308,POS-Front,,Main Street Shop,Alex
+2026-11-23,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,6,Regular,SQ-SAND-03,,57.00,0.00,57.00,3.99,TX1309,PM1309,POS-Front,,Main Street Shop,Alex
+2026-11-23,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,5,Regular,SQ-BOWL-04,,56.25,0.00,56.25,3.94,TX1310,PM1310,POS-Front,,Main Street Shop,Alex
+2026-11-23,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,7,Regular,SQ-TEA-05,,28.00,0.00,28.00,1.96,TX1311,PM1311,POS-Front,,Main Street Shop,Alex
+2026-11-23,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,3,Regular,SQ-TART-06,,16.50,0.00,16.50,1.16,TX1312,PM1312,POS-Front,,Main Street Shop,Alex
+2026-11-24,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,14,Regular,SQ-LATTE-01,,80.50,0.00,80.50,5.64,TX1313,PM1313,POS-Front,,Main Street Shop,Alex
+2026-11-24,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,8,Regular,SQ-MUFF-02,,34.00,0.00,34.00,2.38,TX1314,PM1314,POS-Front,,Main Street Shop,Alex
+2026-11-24,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,3,Regular,SQ-SAND-03,,28.50,0.00,28.50,2.00,TX1315,PM1315,POS-Front,,Main Street Shop,Alex
+2026-11-24,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,5,Regular,SQ-BOWL-04,,56.25,0.00,56.25,3.94,TX1316,PM1316,POS-Front,,Main Street Shop,Alex
+2026-11-24,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,9,Regular,SQ-TEA-05,,36.00,0.00,36.00,2.52,TX1317,PM1317,POS-Front,,Main Street Shop,Alex
+2026-11-24,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,3,Regular,SQ-TART-06,,16.50,0.00,16.50,1.16,TX1318,PM1318,POS-Front,,Main Street Shop,Alex
+2026-11-25,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,17,Regular,SQ-LATTE-01,,97.75,0.00,97.75,6.84,TX1319,PM1319,POS-Front,,Main Street Shop,Alex
+2026-11-25,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,14,Regular,SQ-MUFF-02,,59.50,0.00,59.50,4.17,TX1320,PM1320,POS-Front,,Main Street Shop,Alex
+2026-11-25,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,4,Regular,SQ-SAND-03,,38.00,0.00,38.00,2.66,TX1321,PM1321,POS-Front,,Main Street Shop,Alex
+2026-11-25,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,5,Regular,SQ-BOWL-04,,56.25,0.00,56.25,3.94,TX1322,PM1322,POS-Front,,Main Street Shop,Alex
+2026-11-25,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,6,Regular,SQ-TEA-05,,24.00,0.00,24.00,1.68,TX1323,PM1323,POS-Front,,Main Street Shop,Alex
+2026-11-25,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,7,Regular,SQ-TART-06,,38.50,0.00,38.50,2.70,TX1324,PM1324,POS-Front,,Main Street Shop,Alex
+2026-11-26,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,18,Regular,SQ-LATTE-01,,103.50,0.00,103.50,7.25,TX1325,PM1325,POS-Front,,Main Street Shop,Alex
+2026-11-26,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,10,Regular,SQ-MUFF-02,,42.50,0.00,42.50,2.98,TX1326,PM1326,POS-Front,,Main Street Shop,Alex
+2026-11-26,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,3,Regular,SQ-SAND-03,,28.50,0.00,28.50,2.00,TX1327,PM1327,POS-Front,,Main Street Shop,Alex
+2026-11-26,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,5,Regular,SQ-BOWL-04,,56.25,0.00,56.25,3.94,TX1328,PM1328,POS-Front,,Main Street Shop,Alex
+2026-11-26,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,12,Regular,SQ-TEA-05,,48.00,0.00,48.00,3.36,TX1329,PM1329,POS-Front,,Main Street Shop,Alex
+2026-11-26,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,6,Regular,SQ-TART-06,,33.00,0.00,33.00,2.31,TX1330,PM1330,POS-Front,,Main Street Shop,Alex
+2026-11-27,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,15,Regular,SQ-LATTE-01,,86.25,0.00,86.25,6.04,TX1331,PM1331,POS-Front,,Main Street Shop,Alex
+2026-11-27,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,13,Regular,SQ-MUFF-02,,55.25,0.00,55.25,3.87,TX1332,PM1332,POS-Front,,Main Street Shop,Alex
+2026-11-27,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,7,Regular,SQ-SAND-03,,66.50,0.00,66.50,4.66,TX1333,PM1333,POS-Front,,Main Street Shop,Alex
+2026-11-27,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,3,Regular,SQ-BOWL-04,,33.75,0.00,33.75,2.36,TX1334,PM1334,POS-Front,,Main Street Shop,Alex
+2026-11-27,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,3,Regular,SQ-TEA-05,,12.00,0.00,12.00,0.84,TX1335,PM1335,POS-Front,,Main Street Shop,Alex
+2026-11-27,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,1,Regular,SQ-TART-06,,5.50,0.00,5.50,0.39,TX1336,PM1336,POS-Front,,Main Street Shop,Alex
+2026-11-28,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,11,Regular,SQ-LATTE-01,,63.25,0.00,63.25,4.43,TX1337,PM1337,POS-Front,,Main Street Shop,Alex
+2026-11-28,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,17,Regular,SQ-MUFF-02,,72.25,0.00,72.25,5.06,TX1338,PM1338,POS-Front,,Main Street Shop,Alex
+2026-11-28,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,7,Regular,SQ-SAND-03,,66.50,0.00,66.50,4.66,TX1339,PM1339,POS-Front,,Main Street Shop,Alex
+2026-11-28,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,6,Regular,SQ-BOWL-04,,67.50,0.00,67.50,4.73,TX1340,PM1340,POS-Front,,Main Street Shop,Alex
+2026-11-28,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,18,Regular,SQ-TEA-05,,72.00,0.00,72.00,5.04,TX1341,PM1341,POS-Front,,Main Street Shop,Alex
+2026-11-28,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,1,Regular,SQ-TART-06,,5.50,0.00,5.50,0.39,TX1342,PM1342,POS-Front,,Main Street Shop,Alex
+2026-11-29,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,24,Regular,SQ-LATTE-01,,138.00,0.00,138.00,9.66,TX1343,PM1343,POS-Front,,Main Street Shop,Alex
+2026-11-29,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,13,Regular,SQ-MUFF-02,,55.25,0.00,55.25,3.87,TX1344,PM1344,POS-Front,,Main Street Shop,Alex
+2026-11-29,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,10,Regular,SQ-SAND-03,,95.00,0.00,95.00,6.65,TX1345,PM1345,POS-Front,,Main Street Shop,Alex
+2026-11-29,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,11,Regular,SQ-BOWL-04,,123.75,0.00,123.75,8.66,TX1346,PM1346,POS-Front,,Main Street Shop,Alex
+2026-11-29,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,13,Regular,SQ-TEA-05,,52.00,0.00,52.00,3.64,TX1347,PM1347,POS-Front,,Main Street Shop,Alex
+2026-11-29,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,7,Regular,SQ-TART-06,,38.50,0.00,38.50,2.70,TX1348,PM1348,POS-Front,,Main Street Shop,Alex
+2026-11-30,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,7,Regular,SQ-LATTE-01,,40.25,0.00,40.25,2.82,TX1349,PM1349,POS-Front,,Main Street Shop,Alex
+2026-11-30,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,10,Regular,SQ-MUFF-02,,42.50,0.00,42.50,2.98,TX1350,PM1350,POS-Front,,Main Street Shop,Alex
+2026-11-30,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,3,Regular,SQ-SAND-03,,28.50,0.00,28.50,2.00,TX1351,PM1351,POS-Front,,Main Street Shop,Alex
+2026-11-30,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,10,Regular,SQ-BOWL-04,,112.50,0.00,112.50,7.88,TX1352,PM1352,POS-Front,,Main Street Shop,Alex
+2026-11-30,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,5,Regular,SQ-TEA-05,,20.00,0.00,20.00,1.40,TX1353,PM1353,POS-Front,,Main Street Shop,Alex
+2026-11-30,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,2,Regular,SQ-TART-06,,11.00,0.00,11.00,0.77,TX1354,PM1354,POS-Front,,Main Street Shop,Alex
+2026-12-01,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,18,Regular,SQ-LATTE-01,,103.50,0.00,103.50,7.25,TX1355,PM1355,POS-Front,,Main Street Shop,Alex
+2026-12-01,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,14,Regular,SQ-MUFF-02,,59.50,0.00,59.50,4.17,TX1356,PM1356,POS-Front,,Main Street Shop,Alex
+2026-12-01,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,5,Regular,SQ-SAND-03,,47.50,0.00,47.50,3.33,TX1357,PM1357,POS-Front,,Main Street Shop,Alex
+2026-12-01,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,4,Regular,SQ-BOWL-04,,45.00,0.00,45.00,3.15,TX1358,PM1358,POS-Front,,Main Street Shop,Alex
+2026-12-01,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,11,Regular,SQ-TEA-05,,44.00,0.00,44.00,3.08,TX1359,PM1359,POS-Front,,Main Street Shop,Alex
+2026-12-01,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,7,Regular,SQ-TART-06,,38.50,0.00,38.50,2.70,TX1360,PM1360,POS-Front,,Main Street Shop,Alex
+2026-12-02,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,9,Regular,SQ-LATTE-01,,51.75,0.00,51.75,3.62,TX1361,PM1361,POS-Front,,Main Street Shop,Alex
+2026-12-02,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,13,Regular,SQ-MUFF-02,,55.25,0.00,55.25,3.87,TX1362,PM1362,POS-Front,,Main Street Shop,Alex
+2026-12-02,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,6,Regular,SQ-SAND-03,,57.00,0.00,57.00,3.99,TX1363,PM1363,POS-Front,,Main Street Shop,Alex
+2026-12-02,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,9,Regular,SQ-BOWL-04,,101.25,0.00,101.25,7.09,TX1364,PM1364,POS-Front,,Main Street Shop,Alex
+2026-12-02,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,7,Regular,SQ-TEA-05,,28.00,0.00,28.00,1.96,TX1365,PM1365,POS-Front,,Main Street Shop,Alex
+2026-12-02,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,4,Regular,SQ-TART-06,,22.00,0.00,22.00,1.54,TX1366,PM1366,POS-Front,,Main Street Shop,Alex
+2026-12-03,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,16,Regular,SQ-LATTE-01,,92.00,0.00,92.00,6.44,TX1367,PM1367,POS-Front,,Main Street Shop,Alex
+2026-12-03,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,12,Regular,SQ-MUFF-02,,51.00,0.00,51.00,3.57,TX1368,PM1368,POS-Front,,Main Street Shop,Alex
+2026-12-03,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,7,Regular,SQ-SAND-03,,66.50,0.00,66.50,4.66,TX1369,PM1369,POS-Front,,Main Street Shop,Alex
+2026-12-03,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,6,Regular,SQ-BOWL-04,,67.50,0.00,67.50,4.73,TX1370,PM1370,POS-Front,,Main Street Shop,Alex
+2026-12-03,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,11,Regular,SQ-TEA-05,,44.00,0.00,44.00,3.08,TX1371,PM1371,POS-Front,,Main Street Shop,Alex
+2026-12-03,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,1,Regular,SQ-TART-06,,5.50,0.00,5.50,0.39,TX1372,PM1372,POS-Front,,Main Street Shop,Alex
+2026-12-04,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,13,Regular,SQ-LATTE-01,,74.75,0.00,74.75,5.23,TX1373,PM1373,POS-Front,,Main Street Shop,Alex
+2026-12-04,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,9,Regular,SQ-MUFF-02,,38.25,0.00,38.25,2.68,TX1374,PM1374,POS-Front,,Main Street Shop,Alex
+2026-12-04,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,9,Regular,SQ-SAND-03,,85.50,0.00,85.50,5.99,TX1375,PM1375,POS-Front,,Main Street Shop,Alex
+2026-12-04,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,6,Regular,SQ-BOWL-04,,67.50,0.00,67.50,4.73,TX1376,PM1376,POS-Front,,Main Street Shop,Alex
+2026-12-04,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,8,Regular,SQ-TEA-05,,32.00,0.00,32.00,2.24,TX1377,PM1377,POS-Front,,Main Street Shop,Alex
+2026-12-04,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,5,Regular,SQ-TART-06,,27.50,0.00,27.50,1.93,TX1378,PM1378,POS-Front,,Main Street Shop,Alex
+2026-12-05,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,19,Regular,SQ-LATTE-01,,109.25,0.00,109.25,7.65,TX1379,PM1379,POS-Front,,Main Street Shop,Alex
+2026-12-05,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,17,Regular,SQ-MUFF-02,,72.25,0.00,72.25,5.06,TX1380,PM1380,POS-Front,,Main Street Shop,Alex
+2026-12-05,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,17,Regular,SQ-SAND-03,,161.50,0.00,161.50,11.31,TX1381,PM1381,POS-Front,,Main Street Shop,Alex
+2026-12-05,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,4,Regular,SQ-BOWL-04,,45.00,0.00,45.00,3.15,TX1382,PM1382,POS-Front,,Main Street Shop,Alex
+2026-12-05,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,15,Regular,SQ-TEA-05,,60.00,0.00,60.00,4.20,TX1383,PM1383,POS-Front,,Main Street Shop,Alex
+2026-12-05,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,5,Regular,SQ-TART-06,,27.50,0.00,27.50,1.93,TX1384,PM1384,POS-Front,,Main Street Shop,Alex
+2026-12-06,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,15,Regular,SQ-LATTE-01,,86.25,0.00,86.25,6.04,TX1385,PM1385,POS-Front,,Main Street Shop,Alex
+2026-12-06,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,15,Regular,SQ-MUFF-02,,63.75,0.00,63.75,4.46,TX1386,PM1386,POS-Front,,Main Street Shop,Alex
+2026-12-06,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,12,Regular,SQ-SAND-03,,114.00,0.00,114.00,7.98,TX1387,PM1387,POS-Front,,Main Street Shop,Alex
+2026-12-06,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,7,Regular,SQ-BOWL-04,,78.75,0.00,78.75,5.51,TX1388,PM1388,POS-Front,,Main Street Shop,Alex
+2026-12-06,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,6,Regular,SQ-TEA-05,,24.00,0.00,24.00,1.68,TX1389,PM1389,POS-Front,,Main Street Shop,Alex
+2026-12-06,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,3,Regular,SQ-TART-06,,16.50,0.00,16.50,1.16,TX1390,PM1390,POS-Front,,Main Street Shop,Alex
+2026-12-07,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,10,Regular,SQ-LATTE-01,,57.50,0.00,57.50,4.03,TX1391,PM1391,POS-Front,,Main Street Shop,Alex
+2026-12-07,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,10,Regular,SQ-MUFF-02,,42.50,0.00,42.50,2.98,TX1392,PM1392,POS-Front,,Main Street Shop,Alex
+2026-12-07,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,10,Regular,SQ-SAND-03,,95.00,0.00,95.00,6.65,TX1393,PM1393,POS-Front,,Main Street Shop,Alex
+2026-12-07,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,7,Regular,SQ-BOWL-04,,78.75,0.00,78.75,5.51,TX1394,PM1394,POS-Front,,Main Street Shop,Alex
+2026-12-07,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,8,Regular,SQ-TEA-05,,32.00,0.00,32.00,2.24,TX1395,PM1395,POS-Front,,Main Street Shop,Alex
+2026-12-07,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,2,Regular,SQ-TART-06,,11.00,0.00,11.00,0.77,TX1396,PM1396,POS-Front,,Main Street Shop,Alex
+2026-12-08,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,8,Regular,SQ-LATTE-01,,46.00,0.00,46.00,3.22,TX1397,PM1397,POS-Front,,Main Street Shop,Alex
+2026-12-08,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,6,Regular,SQ-MUFF-02,,25.50,0.00,25.50,1.79,TX1398,PM1398,POS-Front,,Main Street Shop,Alex
+2026-12-08,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,5,Regular,SQ-SAND-03,,47.50,0.00,47.50,3.33,TX1399,PM1399,POS-Front,,Main Street Shop,Alex
+2026-12-08,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,10,Regular,SQ-BOWL-04,,112.50,0.00,112.50,7.88,TX1400,PM1400,POS-Front,,Main Street Shop,Alex
+2026-12-08,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,4,Regular,SQ-TEA-05,,16.00,0.00,16.00,1.12,TX1401,PM1401,POS-Front,,Main Street Shop,Alex
+2026-12-08,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,9,Regular,SQ-TART-06,,49.50,0.00,49.50,3.47,TX1402,PM1402,POS-Front,,Main Street Shop,Alex
+2026-12-09,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,11,Regular,SQ-LATTE-01,,63.25,0.00,63.25,4.43,TX1403,PM1403,POS-Front,,Main Street Shop,Alex
+2026-12-09,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,12,Regular,SQ-MUFF-02,,51.00,0.00,51.00,3.57,TX1404,PM1404,POS-Front,,Main Street Shop,Alex
+2026-12-09,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,5,Regular,SQ-SAND-03,,47.50,0.00,47.50,3.33,TX1405,PM1405,POS-Front,,Main Street Shop,Alex
+2026-12-09,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,5,Regular,SQ-BOWL-04,,56.25,0.00,56.25,3.94,TX1406,PM1406,POS-Front,,Main Street Shop,Alex
+2026-12-09,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,16,Regular,SQ-TEA-05,,64.00,0.00,64.00,4.48,TX1407,PM1407,POS-Front,,Main Street Shop,Alex
+2026-12-09,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,6,Regular,SQ-TART-06,,33.00,0.00,33.00,2.31,TX1408,PM1408,POS-Front,,Main Street Shop,Alex
+2026-12-10,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,11,Regular,SQ-LATTE-01,,63.25,0.00,63.25,4.43,TX1409,PM1409,POS-Front,,Main Street Shop,Alex
+2026-12-10,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,6,Regular,SQ-MUFF-02,,25.50,0.00,25.50,1.79,TX1410,PM1410,POS-Front,,Main Street Shop,Alex
+2026-12-10,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,5,Regular,SQ-SAND-03,,47.50,0.00,47.50,3.33,TX1411,PM1411,POS-Front,,Main Street Shop,Alex
+2026-12-10,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,8,Regular,SQ-BOWL-04,,90.00,0.00,90.00,6.30,TX1412,PM1412,POS-Front,,Main Street Shop,Alex
+2026-12-10,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,11,Regular,SQ-TEA-05,,44.00,0.00,44.00,3.08,TX1413,PM1413,POS-Front,,Main Street Shop,Alex
+2026-12-10,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,6,Regular,SQ-TART-06,,33.00,0.00,33.00,2.31,TX1414,PM1414,POS-Front,,Main Street Shop,Alex
+2026-12-11,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,10,Regular,SQ-LATTE-01,,57.50,0.00,57.50,4.03,TX1415,PM1415,POS-Front,,Main Street Shop,Alex
+2026-12-11,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,9,Regular,SQ-MUFF-02,,38.25,0.00,38.25,2.68,TX1416,PM1416,POS-Front,,Main Street Shop,Alex
+2026-12-11,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,2,Regular,SQ-SAND-03,,19.00,0.00,19.00,1.33,TX1417,PM1417,POS-Front,,Main Street Shop,Alex
+2026-12-11,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,7,Regular,SQ-BOWL-04,,78.75,0.00,78.75,5.51,TX1418,PM1418,POS-Front,,Main Street Shop,Alex
+2026-12-11,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,7,Regular,SQ-TEA-05,,28.00,0.00,28.00,1.96,TX1419,PM1419,POS-Front,,Main Street Shop,Alex
+2026-12-11,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,4,Regular,SQ-TART-06,,22.00,0.00,22.00,1.54,TX1420,PM1420,POS-Front,,Main Street Shop,Alex
+2026-12-12,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,15,Regular,SQ-LATTE-01,,86.25,0.00,86.25,6.04,TX1421,PM1421,POS-Front,,Main Street Shop,Alex
+2026-12-12,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,13,Regular,SQ-MUFF-02,,55.25,0.00,55.25,3.87,TX1422,PM1422,POS-Front,,Main Street Shop,Alex
+2026-12-12,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,6,Regular,SQ-SAND-03,,57.00,0.00,57.00,3.99,TX1423,PM1423,POS-Front,,Main Street Shop,Alex
+2026-12-12,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,11,Regular,SQ-BOWL-04,,123.75,0.00,123.75,8.66,TX1424,PM1424,POS-Front,,Main Street Shop,Alex
+2026-12-12,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,11,Regular,SQ-TEA-05,,44.00,0.00,44.00,3.08,TX1425,PM1425,POS-Front,,Main Street Shop,Alex
+2026-12-12,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,6,Regular,SQ-TART-06,,33.00,0.00,33.00,2.31,TX1426,PM1426,POS-Front,,Main Street Shop,Alex
+2026-12-13,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,21,Regular,SQ-LATTE-01,,120.75,0.00,120.75,8.45,TX1427,PM1427,POS-Front,,Main Street Shop,Alex
+2026-12-13,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,11,Regular,SQ-MUFF-02,,46.75,0.00,46.75,3.27,TX1428,PM1428,POS-Front,,Main Street Shop,Alex
+2026-12-13,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,11,Regular,SQ-SAND-03,,104.50,0.00,104.50,7.32,TX1429,PM1429,POS-Front,,Main Street Shop,Alex
+2026-12-13,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,5,Regular,SQ-BOWL-04,,56.25,0.00,56.25,3.94,TX1430,PM1430,POS-Front,,Main Street Shop,Alex
+2026-12-13,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,8,Regular,SQ-TEA-05,,32.00,0.00,32.00,2.24,TX1431,PM1431,POS-Front,,Main Street Shop,Alex
+2026-12-13,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,8,Regular,SQ-TART-06,,44.00,0.00,44.00,3.08,TX1432,PM1432,POS-Front,,Main Street Shop,Alex
+2026-12-14,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,20,Regular,SQ-LATTE-01,,115.00,0.00,115.00,8.05,TX1433,PM1433,POS-Front,,Main Street Shop,Alex
+2026-12-14,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,9,Regular,SQ-MUFF-02,,38.25,0.00,38.25,2.68,TX1434,PM1434,POS-Front,,Main Street Shop,Alex
+2026-12-14,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,2,Regular,SQ-SAND-03,,19.00,0.00,19.00,1.33,TX1435,PM1435,POS-Front,,Main Street Shop,Alex
+2026-12-14,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,6,Regular,SQ-BOWL-04,,67.50,0.00,67.50,4.73,TX1436,PM1436,POS-Front,,Main Street Shop,Alex
+2026-12-14,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,8,Regular,SQ-TEA-05,,32.00,0.00,32.00,2.24,TX1437,PM1437,POS-Front,,Main Street Shop,Alex
+2026-12-14,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,2,Regular,SQ-TART-06,,11.00,0.00,11.00,0.77,TX1438,PM1438,POS-Front,,Main Street Shop,Alex
+2026-12-15,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,12,Regular,SQ-LATTE-01,,69.00,0.00,69.00,4.83,TX1439,PM1439,POS-Front,,Main Street Shop,Alex
+2026-12-15,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,7,Regular,SQ-MUFF-02,,29.75,0.00,29.75,2.08,TX1440,PM1440,POS-Front,,Main Street Shop,Alex
+2026-12-15,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,10,Regular,SQ-SAND-03,,95.00,0.00,95.00,6.65,TX1441,PM1441,POS-Front,,Main Street Shop,Alex
+2026-12-15,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,7,Regular,SQ-BOWL-04,,78.75,0.00,78.75,5.51,TX1442,PM1442,POS-Front,,Main Street Shop,Alex
+2026-12-15,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,8,Regular,SQ-TEA-05,,32.00,0.00,32.00,2.24,TX1443,PM1443,POS-Front,,Main Street Shop,Alex
+2026-12-15,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,5,Regular,SQ-TART-06,,27.50,0.00,27.50,1.93,TX1444,PM1444,POS-Front,,Main Street Shop,Alex
+2026-12-16,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,11,Regular,SQ-LATTE-01,,63.25,0.00,63.25,4.43,TX1445,PM1445,POS-Front,,Main Street Shop,Alex
+2026-12-16,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,7,Regular,SQ-MUFF-02,,29.75,0.00,29.75,2.08,TX1446,PM1446,POS-Front,,Main Street Shop,Alex
+2026-12-16,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,3,Regular,SQ-SAND-03,,28.50,0.00,28.50,2.00,TX1447,PM1447,POS-Front,,Main Street Shop,Alex
+2026-12-16,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,2,Regular,SQ-BOWL-04,,22.50,0.00,22.50,1.58,TX1448,PM1448,POS-Front,,Main Street Shop,Alex
+2026-12-16,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,6,Regular,SQ-TEA-05,,24.00,0.00,24.00,1.68,TX1449,PM1449,POS-Front,,Main Street Shop,Alex
+2026-12-16,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,6,Regular,SQ-TART-06,,33.00,0.00,33.00,2.31,TX1450,PM1450,POS-Front,,Main Street Shop,Alex
+2026-12-17,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,14,Regular,SQ-LATTE-01,,80.50,0.00,80.50,5.64,TX1451,PM1451,POS-Front,,Main Street Shop,Alex
+2026-12-17,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,13,Regular,SQ-MUFF-02,,55.25,0.00,55.25,3.87,TX1452,PM1452,POS-Front,,Main Street Shop,Alex
+2026-12-17,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,5,Regular,SQ-SAND-03,,47.50,0.00,47.50,3.33,TX1453,PM1453,POS-Front,,Main Street Shop,Alex
+2026-12-17,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,2,Regular,SQ-BOWL-04,,22.50,0.00,22.50,1.58,TX1454,PM1454,POS-Front,,Main Street Shop,Alex
+2026-12-17,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,14,Regular,SQ-TEA-05,,56.00,0.00,56.00,3.92,TX1455,PM1455,POS-Front,,Main Street Shop,Alex
+2026-12-17,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,4,Regular,SQ-TART-06,,22.00,0.00,22.00,1.54,TX1456,PM1456,POS-Front,,Main Street Shop,Alex
+2026-12-18,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,16,Regular,SQ-LATTE-01,,92.00,0.00,92.00,6.44,TX1457,PM1457,POS-Front,,Main Street Shop,Alex
+2026-12-18,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,18,Regular,SQ-MUFF-02,,76.50,0.00,76.50,5.36,TX1458,PM1458,POS-Front,,Main Street Shop,Alex
+2026-12-18,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,11,Regular,SQ-SAND-03,,104.50,0.00,104.50,7.32,TX1459,PM1459,POS-Front,,Main Street Shop,Alex
+2026-12-18,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,4,Regular,SQ-BOWL-04,,45.00,0.00,45.00,3.15,TX1460,PM1460,POS-Front,,Main Street Shop,Alex
+2026-12-18,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,7,Regular,SQ-TEA-05,,28.00,0.00,28.00,1.96,TX1461,PM1461,POS-Front,,Main Street Shop,Alex
+2026-12-18,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,4,Regular,SQ-TART-06,,22.00,0.00,22.00,1.54,TX1462,PM1462,POS-Front,,Main Street Shop,Alex
+2026-12-19,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,19,Regular,SQ-LATTE-01,,109.25,0.00,109.25,7.65,TX1463,PM1463,POS-Front,,Main Street Shop,Alex
+2026-12-19,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,10,Regular,SQ-MUFF-02,,42.50,0.00,42.50,2.98,TX1464,PM1464,POS-Front,,Main Street Shop,Alex
+2026-12-19,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,12,Regular,SQ-SAND-03,,114.00,0.00,114.00,7.98,TX1465,PM1465,POS-Front,,Main Street Shop,Alex
+2026-12-19,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,8,Regular,SQ-BOWL-04,,90.00,0.00,90.00,6.30,TX1466,PM1466,POS-Front,,Main Street Shop,Alex
+2026-12-19,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,7,Regular,SQ-TEA-05,,28.00,0.00,28.00,1.96,TX1467,PM1467,POS-Front,,Main Street Shop,Alex
+2026-12-19,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,9,Regular,SQ-TART-06,,49.50,0.00,49.50,3.47,TX1468,PM1468,POS-Front,,Main Street Shop,Alex
+2026-12-20,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,23,Regular,SQ-LATTE-01,,132.25,0.00,132.25,9.26,TX1469,PM1469,POS-Front,,Main Street Shop,Alex
+2026-12-20,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,12,Regular,SQ-MUFF-02,,51.00,0.00,51.00,3.57,TX1470,PM1470,POS-Front,,Main Street Shop,Alex
+2026-12-20,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,10,Regular,SQ-SAND-03,,95.00,0.00,95.00,6.65,TX1471,PM1471,POS-Front,,Main Street Shop,Alex
+2026-12-20,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,11,Regular,SQ-BOWL-04,,123.75,0.00,123.75,8.66,TX1472,PM1472,POS-Front,,Main Street Shop,Alex
+2026-12-20,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,17,Regular,SQ-TEA-05,,68.00,0.00,68.00,4.76,TX1473,PM1473,POS-Front,,Main Street Shop,Alex
+2026-12-20,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,9,Regular,SQ-TART-06,,49.50,0.00,49.50,3.47,TX1474,PM1474,POS-Front,,Main Street Shop,Alex
+2026-12-21,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,14,Regular,SQ-LATTE-01,,80.50,0.00,80.50,5.64,TX1475,PM1475,POS-Front,,Main Street Shop,Alex
+2026-12-21,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,14,Regular,SQ-MUFF-02,,59.50,0.00,59.50,4.17,TX1476,PM1476,POS-Front,,Main Street Shop,Alex
+2026-12-21,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,5,Regular,SQ-SAND-03,,47.50,0.00,47.50,3.33,TX1477,PM1477,POS-Front,,Main Street Shop,Alex
+2026-12-21,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,9,Regular,SQ-BOWL-04,,101.25,0.00,101.25,7.09,TX1478,PM1478,POS-Front,,Main Street Shop,Alex
+2026-12-21,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,9,Regular,SQ-TEA-05,,36.00,0.00,36.00,2.52,TX1479,PM1479,POS-Front,,Main Street Shop,Alex
+2026-12-21,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,2,Regular,SQ-TART-06,,11.00,0.00,11.00,0.77,TX1480,PM1480,POS-Front,,Main Street Shop,Alex
+2026-12-22,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,10,Regular,SQ-LATTE-01,,57.50,0.00,57.50,4.03,TX1481,PM1481,POS-Front,,Main Street Shop,Alex
+2026-12-22,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,7,Regular,SQ-MUFF-02,,29.75,0.00,29.75,2.08,TX1482,PM1482,POS-Front,,Main Street Shop,Alex
+2026-12-22,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,8,Regular,SQ-SAND-03,,76.00,0.00,76.00,5.32,TX1483,PM1483,POS-Front,,Main Street Shop,Alex
+2026-12-22,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,5,Regular,SQ-BOWL-04,,56.25,0.00,56.25,3.94,TX1484,PM1484,POS-Front,,Main Street Shop,Alex
+2026-12-22,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,11,Regular,SQ-TEA-05,,44.00,0.00,44.00,3.08,TX1485,PM1485,POS-Front,,Main Street Shop,Alex
+2026-12-22,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,2,Regular,SQ-TART-06,,11.00,0.00,11.00,0.77,TX1486,PM1486,POS-Front,,Main Street Shop,Alex
+2026-12-23,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,14,Regular,SQ-LATTE-01,,80.50,0.00,80.50,5.64,TX1487,PM1487,POS-Front,,Main Street Shop,Alex
+2026-12-23,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,10,Regular,SQ-MUFF-02,,42.50,0.00,42.50,2.98,TX1488,PM1488,POS-Front,,Main Street Shop,Alex
+2026-12-23,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,5,Regular,SQ-SAND-03,,47.50,0.00,47.50,3.33,TX1489,PM1489,POS-Front,,Main Street Shop,Alex
+2026-12-23,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,3,Regular,SQ-BOWL-04,,33.75,0.00,33.75,2.36,TX1490,PM1490,POS-Front,,Main Street Shop,Alex
+2026-12-23,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,11,Regular,SQ-TEA-05,,44.00,0.00,44.00,3.08,TX1491,PM1491,POS-Front,,Main Street Shop,Alex
+2026-12-23,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,2,Regular,SQ-TART-06,,11.00,0.00,11.00,0.77,TX1492,PM1492,POS-Front,,Main Street Shop,Alex
+2026-12-24,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,20,Regular,SQ-LATTE-01,,115.00,0.00,115.00,8.05,TX1493,PM1493,POS-Front,,Main Street Shop,Alex
+2026-12-24,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,13,Regular,SQ-MUFF-02,,55.25,0.00,55.25,3.87,TX1494,PM1494,POS-Front,,Main Street Shop,Alex
+2026-12-24,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,5,Regular,SQ-SAND-03,,47.50,0.00,47.50,3.33,TX1495,PM1495,POS-Front,,Main Street Shop,Alex
+2026-12-24,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,7,Regular,SQ-BOWL-04,,78.75,0.00,78.75,5.51,TX1496,PM1496,POS-Front,,Main Street Shop,Alex
+2026-12-24,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,12,Regular,SQ-TEA-05,,48.00,0.00,48.00,3.36,TX1497,PM1497,POS-Front,,Main Street Shop,Alex
+2026-12-24,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,5,Regular,SQ-TART-06,,27.50,0.00,27.50,1.93,TX1498,PM1498,POS-Front,,Main Street Shop,Alex
+2026-12-25,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,14,Regular,SQ-LATTE-01,,80.50,0.00,80.50,5.64,TX1499,PM1499,POS-Front,,Main Street Shop,Alex
+2026-12-25,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,15,Regular,SQ-MUFF-02,,63.75,0.00,63.75,4.46,TX1500,PM1500,POS-Front,,Main Street Shop,Alex
+2026-12-25,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,7,Regular,SQ-SAND-03,,66.50,0.00,66.50,4.66,TX1501,PM1501,POS-Front,,Main Street Shop,Alex
+2026-12-25,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,7,Regular,SQ-BOWL-04,,78.75,0.00,78.75,5.51,TX1502,PM1502,POS-Front,,Main Street Shop,Alex
+2026-12-25,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,11,Regular,SQ-TEA-05,,44.00,0.00,44.00,3.08,TX1503,PM1503,POS-Front,,Main Street Shop,Alex
+2026-12-25,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,6,Regular,SQ-TART-06,,33.00,0.00,33.00,2.31,TX1504,PM1504,POS-Front,,Main Street Shop,Alex
+2026-12-26,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,17,Regular,SQ-LATTE-01,,97.75,0.00,97.75,6.84,TX1505,PM1505,POS-Front,,Main Street Shop,Alex
+2026-12-26,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,14,Regular,SQ-MUFF-02,,59.50,0.00,59.50,4.17,TX1506,PM1506,POS-Front,,Main Street Shop,Alex
+2026-12-26,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,8,Regular,SQ-SAND-03,,76.00,0.00,76.00,5.32,TX1507,PM1507,POS-Front,,Main Street Shop,Alex
+2026-12-26,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,9,Regular,SQ-BOWL-04,,101.25,0.00,101.25,7.09,TX1508,PM1508,POS-Front,,Main Street Shop,Alex
+2026-12-26,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,8,Regular,SQ-TEA-05,,32.00,0.00,32.00,2.24,TX1509,PM1509,POS-Front,,Main Street Shop,Alex
+2026-12-26,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,4,Regular,SQ-TART-06,,22.00,0.00,22.00,1.54,TX1510,PM1510,POS-Front,,Main Street Shop,Alex
+2026-12-27,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,14,Regular,SQ-LATTE-01,,80.50,0.00,80.50,5.64,TX1511,PM1511,POS-Front,,Main Street Shop,Alex
+2026-12-27,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,17,Regular,SQ-MUFF-02,,72.25,0.00,72.25,5.06,TX1512,PM1512,POS-Front,,Main Street Shop,Alex
+2026-12-27,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,8,Regular,SQ-SAND-03,,76.00,0.00,76.00,5.32,TX1513,PM1513,POS-Front,,Main Street Shop,Alex
+2026-12-27,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,4,Regular,SQ-BOWL-04,,45.00,0.00,45.00,3.15,TX1514,PM1514,POS-Front,,Main Street Shop,Alex
+2026-12-27,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,11,Regular,SQ-TEA-05,,44.00,0.00,44.00,3.08,TX1515,PM1515,POS-Front,,Main Street Shop,Alex
+2026-12-27,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,7,Regular,SQ-TART-06,,38.50,0.00,38.50,2.70,TX1516,PM1516,POS-Front,,Main Street Shop,Alex
+2026-12-28,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,11,Regular,SQ-LATTE-01,,63.25,0.00,63.25,4.43,TX1517,PM1517,POS-Front,,Main Street Shop,Alex
+2026-12-28,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,11,Regular,SQ-MUFF-02,,46.75,0.00,46.75,3.27,TX1518,PM1518,POS-Front,,Main Street Shop,Alex
+2026-12-28,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,2,Regular,SQ-SAND-03,,19.00,0.00,19.00,1.33,TX1519,PM1519,POS-Front,,Main Street Shop,Alex
+2026-12-28,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,7,Regular,SQ-BOWL-04,,78.75,0.00,78.75,5.51,TX1520,PM1520,POS-Front,,Main Street Shop,Alex
+2026-12-28,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,11,Regular,SQ-TEA-05,,44.00,0.00,44.00,3.08,TX1521,PM1521,POS-Front,,Main Street Shop,Alex
+2026-12-28,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,3,Regular,SQ-TART-06,,16.50,0.00,16.50,1.16,TX1522,PM1522,POS-Front,,Main Street Shop,Alex
+2026-12-29,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,12,Regular,SQ-LATTE-01,,69.00,0.00,69.00,4.83,TX1523,PM1523,POS-Front,,Main Street Shop,Alex
+2026-12-29,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,6,Regular,SQ-MUFF-02,,25.50,0.00,25.50,1.79,TX1524,PM1524,POS-Front,,Main Street Shop,Alex
+2026-12-29,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,4,Regular,SQ-SAND-03,,38.00,0.00,38.00,2.66,TX1525,PM1525,POS-Front,,Main Street Shop,Alex
+2026-12-29,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,5,Regular,SQ-BOWL-04,,56.25,0.00,56.25,3.94,TX1526,PM1526,POS-Front,,Main Street Shop,Alex
+2026-12-29,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,8,Regular,SQ-TEA-05,,32.00,0.00,32.00,2.24,TX1527,PM1527,POS-Front,,Main Street Shop,Alex
+2026-12-29,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,6,Regular,SQ-TART-06,,33.00,0.00,33.00,2.31,TX1528,PM1528,POS-Front,,Main Street Shop,Alex
+2026-12-30,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,12,Regular,SQ-LATTE-01,,69.00,0.00,69.00,4.83,TX1529,PM1529,POS-Front,,Main Street Shop,Alex
+2026-12-30,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,11,Regular,SQ-MUFF-02,,46.75,0.00,46.75,3.27,TX1530,PM1530,POS-Front,,Main Street Shop,Alex
+2026-12-30,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,6,Regular,SQ-SAND-03,,57.00,0.00,57.00,3.99,TX1531,PM1531,POS-Front,,Main Street Shop,Alex
+2026-12-30,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,3,Regular,SQ-BOWL-04,,33.75,0.00,33.75,2.36,TX1532,PM1532,POS-Front,,Main Street Shop,Alex
+2026-12-30,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,9,Regular,SQ-TEA-05,,36.00,0.00,36.00,2.52,TX1533,PM1533,POS-Front,,Main Street Shop,Alex
+2026-12-30,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,7,Regular,SQ-TART-06,,38.50,0.00,38.50,2.70,TX1534,PM1534,POS-Front,,Main Street Shop,Alex
+2026-12-31,10:15:00,Eastern Time (US & Canada),Drinks,Oat Milk Latte,12,Regular,SQ-LATTE-01,,69.00,0.00,69.00,4.83,TX1535,PM1535,POS-Front,,Main Street Shop,Alex
+2026-12-31,10:15:00,Eastern Time (US & Canada),Bakery,Blueberry Muffin,10,Regular,SQ-MUFF-02,,42.50,0.00,42.50,2.98,TX1536,PM1536,POS-Front,,Main Street Shop,Alex
+2026-12-31,10:15:00,Eastern Time (US & Canada),Lunch,Turkey Pesto,7,Regular,SQ-SAND-03,,66.50,0.00,66.50,4.66,TX1537,PM1537,POS-Front,,Main Street Shop,Alex
+2026-12-31,10:15:00,Eastern Time (US & Canada),Lunch,Avocado Grain,5,Regular,SQ-BOWL-04,,56.25,0.00,56.25,3.94,TX1538,PM1538,POS-Front,,Main Street Shop,Alex
+2026-12-31,10:15:00,Eastern Time (US & Canada),Drinks,Iced Peach Tea,16,Regular,SQ-TEA-05,,64.00,0.00,64.00,4.48,TX1539,PM1539,POS-Front,,Main Street Shop,Alex
+2026-12-31,10:15:00,Eastern Time (US & Canada),Bakery,Lemon Tart,4,Regular,SQ-TART-06,,22.00,0.00,22.00,1.54,TX1540,PM1540,POS-Front,,Main Street Shop,Alex
