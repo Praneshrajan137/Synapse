@@ -312,7 +312,7 @@ def test_cli_synthetic_smoke(tmp_path: Path) -> None:
     run_dirs = [p for p in out_dir.iterdir() if p.is_dir()]
     assert len(run_dirs) == 1
     run_dir = run_dirs[0]
-    for name in ("manifest.json", "episodes.csv", "summary.md"):
+    for name in ("manifest.json", "session2_episodes.csv", "summary.md"):
         assert (run_dir / name).is_file(), f"missing {name}"
     manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
     assert "EXPLORATORY" in str(manifest.get("exploratory_label", ""))
