@@ -560,8 +560,10 @@ def test_p0_p1_p2_skeptic_regressions() -> None:
     assert g_holm["holm_rejected"] == []
 
     # P1 #10: _update_soldout_ema_state does not double-subtract FIFO-sold expiring units.
-    from synapse_replenishment.c_residual import _update_soldout_ema_state
     from synapse_replenishment.env import OPEN_ORDER_SLOTS, V2Observation
+    from synapse_replenishment.session2_eval import _load_c_residual
+
+    _update_soldout_ema_state = _load_c_residual()._update_soldout_ema_state
 
     prev_qty = np.array([[4, 0]], dtype=np.int64)
     prev_hte = np.array([[10, -1]], dtype=np.int64)

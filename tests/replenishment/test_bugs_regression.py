@@ -13,7 +13,6 @@ from synapse_replenishment.b_opt import (
     ForecastStochasticOptPolicy,
     _analytic_single_period_costs,
 )
-from synapse_replenishment.c_residual import DeepStockResidualPolicy
 from synapse_replenishment.env import OPEN_ORDER_SLOTS, V2Observation
 from synapse_replenishment.eval_stats import store_metric_verdict
 from synapse_replenishment.manifest import SupplierSpec
@@ -23,7 +22,10 @@ from synapse_replenishment.run_session2 import (
     _build_parser,
     run_session2,
 )
+from synapse_replenishment.session2_eval import _load_c_residual
 from synapse_replenishment.tape import ScenarioTape
+
+DeepStockResidualPolicy = _load_c_residual().DeepStockResidualPolicy
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -193,12 +195,33 @@ def test_bug5_boolean_optional_action_preserves_yaml_when_omitted(
         "\n".join(
             [
                 "source: synthetic",
-                "dataset: {max_stores: 2, max_series: 4, seed: 7, train_days: 36, fit_start_day: 6, val_days: 6, min_train_mean_units: 0.1, min_train_instock_days: 2}",
+                "dataset:",
+                "  max_stores: 2",
+                "  max_series: 4",
+                "  seed: 7",
+                "  train_days: 36",
+                "  fit_start_day: 6",
+                "  val_days: 6",
+                "  min_train_mean_units: 0.1",
+                "  min_train_instock_days: 2",
                 "synthetic_planted: {n_stores: 2, series_per_store: 2, total_days: 50, seed: 7}",
-                "session2: {modes: [synthetic_planted], case_packs: [1], bopt_use_analytic: true, eval_drain_out: false, run_card: false}",
+                "session2:",
+                "  modes: [synthetic_planted]",
+                "  case_packs: [1]",
+                "  bopt_use_analytic: true",
+                "  eval_drain_out: false",
+                "  run_card: false",
                 "suppliers: [{name: fresh, delivery_hours: [6], lead_time_hours: 8}]",
                 "shelf_life_hours_grid: [24]",
-                "lightgbm: {num_leaves: 7, min_data_in_leaf: 5, learning_rate: 0.2, n_estimators: 5, early_stopping_rounds: 3, num_threads: 1, deterministic: true, verbose: -1}",
+                "lightgbm:",
+                "  num_leaves: 7",
+                "  min_data_in_leaf: 5",
+                "  learning_rate: 0.2",
+                "  n_estimators: 5",
+                "  early_stopping_rounds: 3",
+                "  num_threads: 1",
+                "  deterministic: true",
+                "  verbose: -1",
                 "",
             ]
         ),

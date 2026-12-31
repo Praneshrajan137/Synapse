@@ -23,12 +23,6 @@ from synapse_replenishment.b_opt import (
     fit_overdispersion,
     quantile_ratios_from_bundle,
 )
-from synapse_replenishment.c_residual import (
-    DEFAULT_ALPHA_GRID,
-    DeepStockResidualPolicy,
-    make_residual_policy_from_checkpoint,
-    save_checkpoint,
-)
 from synapse_replenishment.censoring import build_synthetic_planted_cohort, recover_demand
 from synapse_replenishment.decision_card import (
     SAFE_HUMAN_FALLBACK,
@@ -49,7 +43,14 @@ from synapse_replenishment.forecast import LightGBMForecaster, SeasonalMeanBasel
 from synapse_replenishment.manifest import StoreAssumptions, SupplierSpec, load_config
 from synapse_replenishment.metrics import get_peak_rss_mb as _get_peak_rss_mb
 from synapse_replenishment.policies import WasteAwareForecastPolicy, WasteAwareStaticPolicy
+from synapse_replenishment.session2_eval import _load_c_residual
 from synapse_replenishment.tape import ScenarioTape, build_store_tape, corrupt_after
+
+_CR = _load_c_residual()
+DEFAULT_ALPHA_GRID = _CR.DEFAULT_ALPHA_GRID
+DeepStockResidualPolicy = _CR.DeepStockResidualPolicy
+make_residual_policy_from_checkpoint = _CR.make_residual_policy_from_checkpoint
+save_checkpoint = _CR.save_checkpoint
 
 
 def _load_crt() -> object:
@@ -210,7 +211,7 @@ def _build_small_setup(
 
 
 def test_bopt_analytic_matches_mc_and_exact_newsvendor() -> None:
-    """Placeholder removed: covered by test_bugs_regression.py and test_bopt_analytic_matches_exact_newsvendor."""
+    """Covered by test_bugs_regression.py and test_bopt_analytic_matches_exact_newsvendor."""
 
 
 def test_learned_policy_null_parity_checkpoint_leakage_and_bopt_fallback(
