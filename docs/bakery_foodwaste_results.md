@@ -1,6 +1,6 @@
 # MIT Bakery Food-Waste Audit — `Reduce-Foodwaste-Dataset`
 
-**Truth boundary:** **`REAL`** scaled store-day quantities (`is_scaled_units: true`, `currency_claimed: null`; **no fake €/$**) · **`PARAMETERIZED`** Newsvendor critical fractiles `CR ∈ {0.50, 0.65, 0.75, 0.85}` (`c_u=CR, c_o=1-CR`) · **`MISSING`** SKU IDs, prices, costs, promos, shelf counts, and `test.csv` `ordered`/`unsold`. Source: [`Green-AI-Hub-Mittelstand/Reduce-Foodwaste-Dataset`](https://github.com/Green-AI-Hub-Mittelstand/Reduce-Foodwaste-Dataset) (`MIT`, runtime-fetched to gitignored `artifacts/`). Run digest: `1b417b5ce6437339bab72390eeb3ab8b255f19ad254196a7ac96ad5d847772b1`.
+**Truth boundary:** **`REAL`** scaled store-day quantities (`is_scaled_units: true`, `currency_claimed: null`; **no fake €/$**) · **`PARAMETERIZED`** Newsvendor critical fractiles `CR ∈ {0.50, 0.65, 0.75, 0.85}` (`c_u=CR, c_o=1-CR`) · **`MISSING`** SKU IDs, prices, costs, promos, shelf counts, and `test.csv` `ordered`/`unsold`. Source: [`Green-AI-Hub-Mittelstand/Reduce-Foodwaste-Dataset`](https://github.com/Green-AI-Hub-Mittelstand/Reduce-Foodwaste-Dataset) (`MIT`, runtime-fetched to gitignored `artifacts/`). Run digest: `4d8bff4cd0f3179445f96179f7f659b86bdf9eb70601fdc12cfcb5b17323b749`.
 
 **Where this fails first:** (1) `test.csv`+`truth.csv` omit `ordered`/`unsold` (no human incumbent on test); (2) `sales`/`unsold`/`ordered` are independently globally z-scored (`train+test sales` `n=6,717`, `mean=1.35e-16`, `std=1.0000` — minor preprocessing leak & unknown zero origin, so `%` WAPE/waste are not uniquely identifiable); (3) on `train-val`, `incumbent_ordered=sales+unsold>=sales` yields `lost=0.0` by identity on censored observed sales; (4) `ORACLE` uses hindsight day-`d` weather; (5) store-aggregate CSV triggers silent zero-clipping in `csv_ingest._num`.
 
@@ -16,7 +16,7 @@
 
 ## 2. Locked Out-of-Sample `test.csv` + `truth.csv` (`n=1,575`, 27 Weekly Blocks, Buffers Calibrated on `train-val` Only)
 
-Strictly causal 1-step-ahead daily replenishment (`sales`/weather `< d`). `ORACLE` quarantined as non-causal hindsight ceiling. Stats: `synapse_kernel.proof.analysis` 7-day block BCa 95% CI, Holm `α=0.025` one-sided vs `seasonal_dow_mean` (gain `= rival − arm`, `>0` wins).
+Strictly causal 1-step-ahead daily replenishment (`sales`/weather `< d`; `2/1,575` unseen `test.csv` `is_school_holiday` levels `day_before`/`day_after` map to `-1`). `ORACLE` quarantined as non-causal hindsight ceiling. Stats: `synapse_kernel.proof.analysis` 7-day block BCa 95% CI, Holm `α=0.025` one-sided vs `seasonal_dow_mean` (gain `= rival − arm`, `>0` wins).
 
 | Arm (Row-1 Rival First) | MAE | RMSE | Bias | `WAPE\|z\|` / `WPE\|z\|` | `CR=0.50` Cost | `CR=0.65` Cost | `CR=0.75` Cost (`Δ [95% BCa]`, Holm) | `CR=0.85` Cost | `CR=0.75` Worst Store / Worst Week |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- |

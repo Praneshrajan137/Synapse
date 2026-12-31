@@ -290,7 +290,7 @@ def _shadow_csv_wedge(train: pd.DataFrame, data_dir: Path) -> dict[str, Any]:
     res = ingest_csv(out_csv.read_bytes())
     phantoms = rank_phantom_anomalies(res.df, top_k=10)
     return {
-        "export_csv": str(out_csv), "schema_detected": res.schema_detected, "rows_in": len(exp), "rows_out": len(res.df),  # noqa: E501
+        "export_csv": out_csv.name, "schema_detected": res.schema_detected, "rows_in": len(exp), "rows_out": len(res.df),  # noqa: E501
         "negative_sales_in": int((train["sales"] < 0.0).sum()), "zero_sales_after_ingest_clip": int((res.df["sales"] == 0.0).sum()),  # noqa: E501
         "negative_on_hand_in": int((train["ordered"].dropna() < 0.0).sum()), "warnings": res.warnings, "missing_fields": res.missing_fields,  # noqa: E501
         "phantom_candidates_count": len(phantoms), "top_phantom_reasons": [str(p["reason"]) for p in phantoms[:3]],  # noqa: E501
