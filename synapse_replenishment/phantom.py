@@ -276,7 +276,9 @@ def rank_phantom_anomalies(
         negative_oh, positive_oh = latest_oh < -_EPS_STOCK, latest_oh > _EPS_STOCK
         sale_days = sales > 0.0
         flat_sales_oh = (
-            int(sale_days.sum()) >= 2 and float(np.ptp(on_hand[sale_days])) <= _EPS_STOCK
+            positive_oh
+            and int(sale_days.sum()) >= 2
+            and float(np.ptp(on_hand[sale_days])) <= _EPS_STOCK
         )
         flat_zero_oh = (
             positive_oh

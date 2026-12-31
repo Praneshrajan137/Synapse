@@ -165,6 +165,22 @@ def test_negative_on_hand_and_flat_sales_stock_flagged() -> None:
     assert "KNOWN_OOS" not in by_sku
 
 
+def test_defaulted_zero_on_hand_sales_only_not_flagged() -> None:
+    dates = pd.date_range("2026-03-01", periods=6, freq="D")
+    rows = [
+        {
+            "date": dt.strftime("%Y-%m-%d"),
+            "sku": f"SQ_SKU_{k}",
+            "store": "S1",
+            "sales": 3 + k,
+            "on_hand": 0.0,
+        }
+        for k in range(3)
+        for dt in dates
+    ]
+    assert rank_phantom_anomalies(pd.DataFrame(rows), top_k=10) == []
+
+
 def test_zero_variance_and_edge_cases() -> None:
     assert rank_phantom_anomalies([], top_k=5) == []
     dates = pd.date_range("2026-04-01", periods=10, freq="D")
