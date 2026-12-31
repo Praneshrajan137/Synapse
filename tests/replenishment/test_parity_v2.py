@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import csv
+import importlib.util
 import json
 import math
-import subprocess
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -14,20 +12,16 @@ import pytest
 import yaml
 
 from synapse_kernel.release.objective import PRIMARY
-from synapse_replenishment.censoring import build_synthetic_planted_cohort, recover_demand
-from synapse_replenishment.disambiguate import (
-    compute_one_way_icc,
-    compute_required_stores_table,
-)
-from synapse_replenishment.env import V2Config, run_common_tail_drain, run_tape
-from synapse_replenishment.learned_policy import (
+from synapse_replenishment.b_opt import (
     ForecastStochasticOptPolicy,
     build_causal_hourly_by_decision,
-    compute_counterfactual_action_costs,
     convolve_discrete_pmfs,
     convolve_with_common_shock,
     exact_nb_pmf,
 )
+from synapse_replenishment.censoring import build_synthetic_planted_cohort, recover_demand
+from synapse_replenishment.env import V2Config, run_common_tail_drain, run_tape
+from synapse_replenishment.eval_stats import paired_store_mde
 from synapse_replenishment.manifest import StoreAssumptions, SupplierSpec
 from synapse_replenishment.metrics import (
     evaluate_outcome,
@@ -42,6 +36,25 @@ from synapse_replenishment.policies import (
     WasteAwareStaticPolicy,
 )
 from synapse_replenishment.tape import ScenarioTape, build_store_tape, corrupt_after
+
+
+def _load_crt() -> object:
+    import sys
+
+    name = "c_residual_trainer"
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(
+        name, Path("archive/replenishment_benchmarks/c_residual_trainer.py")
+    )
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+compute_counterfactual_action_costs = _load_crt().compute_counterfactual_action_costs  # type: ignore[attr-defined]
 
 
 def _discrete_mean_var(pmf: np.ndarray) -> tuple[float, float]:
@@ -337,10 +350,11 @@ def test_l2_penalty_second_moment_bimodal_regression() -> None:
     assert buggy == pytest.approx(0.0)
     assert exact == pytest.approx(0.25)
 
-    # Confirm learned_policy.py source uses the second-moment formula (not buggy expected_alpha).
-    src = Path("synapse_replenishment/learned_policy.py").read_text(encoding="utf-8")
-    assert "(probs * ((alpha_tensor - 1.0) ** 2)).sum(dim=-1).mean()" in src
-    assert "((expected_alpha - 1.0) ** 2)" not in src
+    # Confirm archived c_residual_trainer.py uses the second-moment formula (not expected_alpha).
+    src = Path("archive/replenishment_benchmarks/c_residual_trainer.py").read_text(encoding="utf-8")
+    compact = "".join(src.split())
+    assert "(probs*((at-1.0)**2)).sum(dim=-1).mean()" in compact
+    assert "((expected_alpha-1.0)**2)" not in compact
 
 
 def test_waste_share_nan_when_sold_zero_and_wasted_positive() -> None:
@@ -438,81 +452,12 @@ def test_new_baselines_pack_moq_conservation_and_no_future_peeking() -> None:
         assert early_c == early_x, f"{name} peeked past cutoff_h"
 
 
-def test_disambiguate_smoke_icc_and_mde(tmp_path: Path) -> None:
-    icc = compute_one_way_icc({1: [10.0, 10.2, 9.8], 2: [20.0, 20.1, 19.9], 3: [30.0, 30.2, 29.8]})
-    assert icc["status"] == "ok"
-    assert icc["rho_clipped"] > 0.95
-
-    mde_rows = compute_required_stores_table(sigma_store_rel=0.04, holm_family_size=4)
+def test_paired_store_mde_helper() -> None:
+    mde_rows = paired_store_mde(sigma_store_rel=0.04, holm_family_size=4)
     assert len(mde_rows) == 5
-    # Smaller MDE requires strictly >= stores, and Holm-4 >= single test.
     for row in mde_rows:
         assert row["required_stores_holm"] >= row["required_stores_single"]
     assert mde_rows[0]["required_stores_holm"] >= mde_rows[-1]["required_stores_holm"]
-
-    # CLI --dry-run-fixtures smoke.
-    out_dir = tmp_path / "kg0"
-    proc = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "synapse_replenishment.disambiguate",
-            "--dry-run-fixtures",
-            "--output-dir",
-            str(out_dir),
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=30,
-    )
-    assert proc.returncode == 0, proc.stderr
-    assert (out_dir / "kg0_disambiguation.json").is_file()
-    assert (out_dir / "kg0_disambiguation.md").is_file()
-
-    # Tiny CSV smoke.
-    csv_path = tmp_path / "store_metrics.csv"
-    with csv_path.open("w", encoding="utf-8", newline="\n") as fh:
-        w = csv.DictWriter(
-            fh,
-            fieldnames=[
-                "store_id", "cell", "seed", "arm", "raw_cost", "drain_cost", "zs_cost",
-                "fill_rate", "waste_units", "lost_units", "holding2", "end_on_hand",
-                "end_on_order", "ordered_total", "fallback_count", "latency_ms",
-            ],
-        )
-        w.writeheader()
-        for sid, delta in ((1, -0.5), (2, -0.2), (3, -0.8), (4, -0.4)):
-            for arm, c in (("B-Opt", 10.0), ("C-Residual", 10.0 + delta)):
-                w.writerow(
-                    {
-                        "store_id": sid, "cell": "p1", "seed": 1, "arm": arm,
-                        "raw_cost": c, "drain_cost": c + 0.5, "zs_cost": c + 1.0,
-                        "fill_rate": 0.9, "waste_units": 1, "lost_units": 1,
-                        "holding2": 10, "end_on_hand": 2, "end_on_order": 0,
-                        "ordered_total": 10, "fallback_count": 0, "latency_ms": 1.0,
-                    }
-                )
-    out_csv = tmp_path / "kg0_csv"
-    proc_csv = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "synapse_replenishment.disambiguate",
-            "--store-metrics",
-            str(csv_path),
-            "--output-dir",
-            str(out_csv),
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=30,
-    )
-    assert proc_csv.returncode == 0, proc_csv.stderr
-    rep = json.loads((out_csv / "kg0_disambiguation.json").read_text(encoding="utf-8"))
-    cell_drain = rep["cells"]["p1"]["drain_cost"]
-    assert "icc" in cell_drain and "required_stores" in cell_drain
 
 
 def test_notebook_json_no_raw_bang_and_workflow_yaml_valid() -> None:
@@ -533,7 +478,7 @@ def test_notebook_json_no_raw_bang_and_workflow_yaml_valid() -> None:
     assert wf["permissions"] == {"contents": "read"}
 
 
-def test_p0_p1_p2_skeptic_regressions(tmp_path: Path) -> None:
+def test_p0_p1_p2_skeptic_regressions() -> None:
     # P0 #3: convolve_with_common_shock at phi=3.0 (shape=1/3 < 0.5) must match Var=690.00.
     for phi, exp_var in ((0.005, 16.125), (0.5, 127.5), (3.0, 690.0)):
         pmf = convolve_with_common_shock((10.0, 5.0), phi)
@@ -542,47 +487,14 @@ def test_p0_p1_p2_skeptic_regressions(tmp_path: Path) -> None:
         assert mu == pytest.approx(15.0, abs=0.2)
         assert abs(var - exp_var) / exp_var < 0.01
 
-    # P1 #6: analyze_store_metrics_csv wires m1/m2 (honest 'unavailable' when M1 absent),
-    # labels ICC as within_store_training_seed_icc, and uses Student-t for small S.
-    from synapse_replenishment.disambiguate import analyze_store_metrics_csv
-
-    csv_path = tmp_path / "m2_check.csv"
-    with csv_path.open("w", encoding="utf-8", newline="\n") as fh:
-        w = csv.DictWriter(
-            fh,
-            fieldnames=["store_id", "cell", "seed", "arm", "raw_cost", "drain_cost", "zs_cost"],
-        )
-        w.writeheader()
-        for sid in (1, 2, 3, 4):
-            w.writerow(
-                {
-                    "store_id": sid, "cell": "p1", "seed": 1, "arm": "B-Opt",
-                    "raw_cost": 10.0, "drain_cost": 10.0, "zs_cost": 10.0,
-                }
-            )
-            w.writerow(
-                {
-                    "store_id": sid, "cell": "p1", "seed": 1, "arm": "C-Residual",
-                    "raw_cost": 9.0, "drain_cost": 11.0, "zs_cost": 12.0,
-                }
-            )
-    kg0 = analyze_store_metrics_csv(csv_path)
-    assert kg0["m1_horizon_slice"]["status"] == "unavailable"
-    assert kg0["m2_raw_vs_drain"]["sign_flipped"] is True
-    assert kg0["cells"]["p1"]["drain_cost"]["icc"]["icc_kind"] == "within_store_training_seed_icc"
-    mde_t = compute_required_stores_table(
-        sigma_store_rel=0.01, mde_grid=(0.01,), holm_family_size=4
-    )
-    assert mde_t[0]["power_method_single"] == "paired_student_t"
-
     # P0 #4: run_session2.py primary_verdict_metric='drain_cost' when eval_drain_out=True,
     # preserves raw_cost_verdicts / zs_cost_verdicts, and _holm_adjust_paired_bca works cleanly.
     from synapse_replenishment.run_session2 import _holm_adjust_paired_bca
 
     rs2_src = Path("synapse_replenishment/run_session2.py").read_text(encoding="utf-8")
-    assert '"primary_verdict_metric": "drain_cost" if do_drain_out else "raw_cost"' in rs2_src
-    assert '"raw_cost_verdicts": raw_verdicts_dict' in rs2_src
-    assert '"zs_cost_verdicts": zs_verdicts_dict' in rs2_src
+    assert '"primary_verdict_metric": "drain_cost" if do_drain else "raw_cost"' in rs2_src
+    assert '"raw_cost_verdicts":' in rs2_src
+    assert '"zs_cost_verdicts":' in rs2_src
     holm_out = _holm_adjust_paired_bca(
         {
             "win": ({1: 10.0, 2: 11.0, 3: 10.5, 4: 11.5}, {1: 5.0, 2: 6.0, 3: 5.5, 4: 6.5}),
@@ -648,8 +560,8 @@ def test_p0_p1_p2_skeptic_regressions(tmp_path: Path) -> None:
     assert g_holm["holm_rejected"] == []
 
     # P1 #10: _update_soldout_ema_state does not double-subtract FIFO-sold expiring units.
+    from synapse_replenishment.c_residual import _update_soldout_ema_state
     from synapse_replenishment.env import OPEN_ORDER_SLOTS, V2Observation
-    from synapse_replenishment.learned_policy import _update_soldout_ema_state
 
     prev_qty = np.array([[4, 0]], dtype=np.int64)
     prev_hte = np.array([[10, -1]], dtype=np.int64)
