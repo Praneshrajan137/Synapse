@@ -4,10 +4,11 @@ name: Replenishment v2 Scale Benchmark
 # tests/verify/test_workflow_triggers.py).
 #
 # Budget (see docs/replenishment_v2_licenses.md):
-#   - vn2 job:      timeout-minutes: 30 (0.50 runner-hr cap; no PyTorch)
-#   - frn-eval job: timeout-minutes: 45 (0.75 runner-hr cap; 1 pre-registered shot)
-#   - Total cap:    1.25 runner-hr (<= 2.0 runner-hr); max single-job wall time 45 min
-#   - Worst-case vCPU-hr disclosed honestly: 2.50 (2-vCPU private) / 5.00 (4-vCPU public)
+#   - vn2 job:      timeout-minutes: 10 (0.17 runner-hr cap; no PyTorch)
+#   - frn-eval job: timeout-minutes: 20 (0.33 runner-hr cap; 1 pre-reg shot w/ --use-analytic)
+#   - Total cap:    30 min = 0.50 runner-hr = 1.00 vCPU-hr (2-vCPU) / 2.00 vCPU-hr (4-vCPU max)
+#   - Note: if a full 64-store FRN shot exceeds 20 min, run it on Colab via
+#     notebooks/replenishment_v2_scale.ipynb.
 #
 # VN2 license verdict: AMBER (no redistribution; operator supplies URL+SHA256 or skips).
 
@@ -80,7 +81,7 @@ jobs:
   vn2:
     name: VN2 unseen benchmark (no PyTorch)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -159,7 +160,7 @@ jobs:
   frn-eval:
     name: FRN eval single shot (${{ inputs.mode }}-p${{ inputs.case_pack }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -214,6 +215,7 @@ jobs:
             --case-packs "${INPUT_PACK}" \
             --bopt-samples "${INPUT_BOPT_SAMPLES}" \
             --weights-grid "${INPUT_WEIGHTS_GRID}" \
+            --use-analytic \
             --eval-drain-out \
             --run-id-file "${RUN_ID_FILE}" \
             --output-dir artifacts/replenishment_v2 \

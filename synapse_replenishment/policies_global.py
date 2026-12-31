@@ -12,6 +12,7 @@ from synapse_kernel.proof.analysis import bootstrap as _bca_bootstrap
 from synapse_kernel.proof.analysis import endpoint as _bca_endpoint
 from synapse_kernel.proof.analysis import holm as _holm_step_down
 from synapse_kernel.release.objective import Weights
+from synapse_replenishment.b_opt import ForecastStochasticOptPolicy
 from synapse_replenishment.env import OPEN_ORDER_SLOTS, V2Observation
 from synapse_replenishment.manifest import SupplierSpec
 from synapse_replenishment.policies import (
@@ -37,16 +38,6 @@ BoolArr = npt.NDArray[np.bool_]
 DEFAULT_TAUS: Final[tuple[float, ...]] = (0.38, 0.50, 0.65)
 _DAY_H: Final[int] = 24
 _FACTOR_GRID: Final[tuple[float, ...]] = (0.75, 1.0, 1.25, 1.5, 1.75)
-
-
-def _load_bopt_cls() -> type[Any]:
-    try:
-        from synapse_replenishment.b_opt import (  # type: ignore[import-not-found]
-            ForecastStochasticOptPolicy as Cls,
-        )
-    except ImportError:
-        from synapse_replenishment.learned_policy import ForecastStochasticOptPolicy as Cls
-    return Cls  # type: ignore[no-any-return]
 
 
 def _causal_imputed_sales(sales: F64, oos: BoolArr) -> F64:
@@ -235,7 +226,7 @@ def _build_or_arms(
         "CBS": CappedBaseStockPolicy(sup, s_idx, hourly_forecast=hf, base_stock_factor=f_s),
         "Emp-NV": EmpiricalNewsvendorPolicy(sup, s_idx, hourly_forecast=hf, residual_multipliers=resid, x_max=x_max, weights=w),  # noqa: E501
         "DualBal": DualBalancingPolicy(sup, s_idx, hourly_forecast=hf, weights=w),
-        "B-Opt(analytic)": _load_bopt_cls()(sup, s_idx, shelf, hourly_forecast=hf, weights=w, waste_aware=False, use_analytic=True, max_rollout_hours=(lead_w + 5) * _DAY_H, n_samples=16, seed=seed),  # noqa: E501
+        "B-Opt(analytic)": ForecastStochasticOptPolicy(sup, s_idx, shelf, hourly_forecast=hf, weights=w, waste_aware=False, use_analytic=True, max_rollout_hours=(lead_w + 5) * _DAY_H, n_samples=16, seed=seed),  # noqa: E501
     }
 def evaluate_vn2_arms(
     dataset: VN2Dataset, *, taus: Sequence[float] = DEFAULT_TAUS, eval_weeks: int = 12,

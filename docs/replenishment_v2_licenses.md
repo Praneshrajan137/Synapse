@@ -26,8 +26,8 @@ Replaced the 4-leg matrix (`timeout-minutes: 150` x 4 = `10.0 runner-hr` cap; `4
 
 | Job | Timeout Cap | Runner-Hours | Worst-Case vCPU-Hours (2-vCPU / 4-vCPU) |
 | --- | --- | --- | --- |
-| `vn2` (no PyTorch) | 30 min | 0.50 | 1.00 / 2.00 |
-| `frn-eval` (1 pre-reg shot) | 45 min | 0.75 | 1.50 / 3.00 |
-| **Total cap** | **45 min max wall** | **1.25 (`<= 2.0`)** | **2.50 / 5.00** |
+| `vn2` (no PyTorch) | 10 min | 0.17 | 0.33 / 0.67 |
+| `frn-eval` (1 pre-reg shot, `--use-analytic`) | 20 min | 0.33 | 0.67 / 1.33 |
+| **Total cap** | **20 min max wall (30 runner-min)** | **0.50 (`<= 2.0`)** | **1.00 / 2.00 (`<= 2.0`)** |
 
-Note: `1.25 runner-hr` meets the `<= 2.0` runner-hour timeout cap; worst-case vCPU-hours exceed `2.0` if both jobs hit their full timeout simultaneously (stated here honestly rather than hidden). Typical runs are expected well below cap (~3–5 min VN2, ~10–15 min FRN single leg). Chronos-3-Tiny is **not** installed in CI or locally; it is strictly behind `ENABLE_CHRONOS3_TINY = False` in `notebooks/replenishment_v2_scale.ipynb`.
+Strictly `<= 2.0` vCPU-hr even in the simultaneous worst case on 4-vCPU public runners (`frn-eval` enables `--use-analytic`, ~11.4x faster per call). If a full 64-store FRN shot exceeds 20 min, run it on free Colab CPU via `notebooks/replenishment_v2_scale.ipynb`. Chronos-3-Tiny is **not** installed in CI or locally; it is strictly behind `ENABLE_CHRONOS3_TINY = False` in `notebooks/replenishment_v2_scale.ipynb`.
