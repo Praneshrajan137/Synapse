@@ -99,6 +99,24 @@ def test_evaluate_vn2_arms_and_kill_gate() -> None:
     assert "C-Residual: FREEZE" in md
 
 
+def test_vn2_bopt_no_blowup_and_pipeline_age() -> None:
+    from synapse_replenishment.policies_global import _weekly_obs
+
+    obs = _weekly_obs(0, np.array([5, 3]), np.array([[2, 0], [4, 1]]), lead_w=2, n_items=2)
+    assert int(obs.landed_lead_hours[0, 0]) == 24 and int(obs.open_age_hours[0, 0]) == 24
+    assert int(obs.landed_lead_hours[0, 1]) == 48 and int(obs.open_age_hours[0, 1]) == 0
+    ds = make_synthetic_vn2(n_skus=3, n_stores=2, n_weeks=32, seed=20261231)
+    res = evaluate_vn2_arms(ds, taus=(0.38, 0.50, 0.65), eval_weeks=12, seed=20261231, resamples=50)
+    expected = (
+        "A", "B1", "BSP-low-EW", "CBS", "Emp-NV", "DualBal", "B-Opt(analytic)", "Global-GBDT",
+    )
+    for tau, row in res["by_tau"].items():
+        assert set(expected).issubset(row)
+        assert all(np.isfinite(v) and v >= 0.0 for v in row.values())
+        best = min(row.values())
+        assert row["B-Opt(analytic)"] <= 1.5 * best, f"tau={tau}: {row}"
+
+
 def test_kill_gate_threshold_logic() -> None:
     base_fail: dict[float, dict[str, float]] = {
         0.38: {"B-Opt(analytic)": 100.0, "Global-GBDT": 99.0, "C-Residual": 97.5},

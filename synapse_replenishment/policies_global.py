@@ -137,18 +137,17 @@ class GlobalStockoutGBDTPolicy:
 
 
 def _weekly_obs(t: int, on_hand: I64, pipe: I64, lead_w: int, n_items: int) -> V2Observation:
-    oq = np.zeros((n_items, OPEN_ORDER_SLOTS), dtype=np.int64)
-    ld = np.zeros((n_items, OPEN_ORDER_SLOTS), dtype=np.int64)
+    oq, ld, ag = (np.zeros((n_items, OPEN_ORDER_SLOTS), dtype=np.int64) for _ in range(3))
     for lag in range(min(lead_w, OPEN_ORDER_SLOTS)):
         oq[:, lag], ld[:, lag] = pipe[:, lag], (lag + 1) * _DAY_H
+        ag[:, lag] = max(0, (lead_w - (lag + 1)) * _DAY_H)
     return V2Observation(
         hour_of_day=0, day_of_week=t % 7, deciding=np.ones(n_items, dtype=bool),
         sales=np.zeros((_DAY_H, n_items), dtype=np.int64),
         receipts=np.zeros((_DAY_H, n_items), dtype=np.int64), on_hand=on_hand[:, None],
         hours_to_expiry=np.full((n_items, 1), 1_000_000, dtype=np.int64),
-        open_qty=oq, open_age_hours=np.zeros((n_items, OPEN_ORDER_SLOTS), dtype=np.int64),
-        landed_lead_hours=ld, case_pack=np.ones(n_items, dtype=np.int64),
-        data_quality_ok=np.ones(n_items, dtype=bool),
+        open_qty=oq, open_age_hours=ag, landed_lead_hours=ld,
+        case_pack=np.ones(n_items, dtype=np.int64), data_quality_ok=np.ones(n_items, dtype=bool),
     )
 
 
@@ -219,6 +218,7 @@ def _build_or_arms(
 ) -> dict[str, Any]:
     w, f_s = Weights(margin=tau, beyond=0.0, carrying=0.25), min(_FACTOR_GRID, key=lambda f: abs(f - (0.7 + tau)))  # noqa: E501
     n_s, shelf = int(s_idx.shape[0]), np.full(int(s_idx.shape[0]), (lead_w + 2) * _DAY_H, np.int64)
+    # Weekly replay: 48*holding_per_h2 = 1-tau = c_o*tau => carrying=365.0 for B-Opt.
     return {
         "A": WasteAwareStaticPolicy(sup, s_idx, m168, np.full(n_s, f_s), waste_aware=False),
         "B1": WasteAwareForecastPolicy(sup, s_idx, hourly_forecast=hf, factors=f_s, waste_aware=False),  # noqa: E501
@@ -226,7 +226,7 @@ def _build_or_arms(
         "CBS": CappedBaseStockPolicy(sup, s_idx, hourly_forecast=hf, base_stock_factor=f_s),
         "Emp-NV": EmpiricalNewsvendorPolicy(sup, s_idx, hourly_forecast=hf, residual_multipliers=resid, x_max=x_max, weights=w),  # noqa: E501
         "DualBal": DualBalancingPolicy(sup, s_idx, hourly_forecast=hf, weights=w),
-        "B-Opt(analytic)": ForecastStochasticOptPolicy(sup, s_idx, shelf, hourly_forecast=hf, weights=w, waste_aware=False, use_analytic=True, max_rollout_hours=(lead_w + 5) * _DAY_H, n_samples=16, seed=seed),  # noqa: E501
+        "B-Opt(analytic)": ForecastStochasticOptPolicy(sup, s_idx, shelf, hourly_forecast=hf, weights=Weights(tau, 0.0, 365.0), waste_aware=False, use_analytic=True, max_rollout_hours=(lead_w + 5) * _DAY_H, n_samples=16, seed=seed),  # noqa: E501
     }
 def evaluate_vn2_arms(
     dataset: VN2Dataset, *, taus: Sequence[float] = DEFAULT_TAUS, eval_weeks: int = 12,
