@@ -310,3 +310,124 @@ def test_bopt_analytic_matches_mc64_and_reports_latency() -> None:
     print(f"B-Opt latency: analytic={t_an_ms:.3f}ms q={q_an}, mc64={t_mc_ms:.3f}ms q={q_mc}")
     assert abs(q_an - q_mc) <= 2
     assert math.isfinite(float(costs[q_an])) and math.isfinite(t_an_ms) and math.isfinite(t_mc_ms)
+
+
+def test_or_baseline_fairness_and_oracle_drain(monkeypatch: pytest.MonkeyPatch) -> None:
+    """All 4 OR baselines get val-tuned knobs + B1-aligned ev_d; O-Oracle gets real drain_cost."""
+    from synapse_replenishment import session2_eval as s2e
+    from synapse_replenishment.b_opt import (
+        _cum_hourly,
+        build_causal_hourly_by_decision,
+        quantile_ratios_from_bundle,
+    )
+    from synapse_replenishment.censoring import build_synthetic_planted_cohort, recover_demand
+    from synapse_replenishment.eval_stats import build_oracle_hourly
+    from synapse_replenishment.forecast import LightGBMForecaster, SeasonalMeanBaseline
+    from synapse_replenishment.policies import DEFAULT_FACTOR_GRID
+
+    sups = (SupplierSpec("morning", (6,), 8),)
+    coh, th = build_synthetic_planted_cohort(
+        n_stores=1,
+        series_per_store=4,
+        total_days=48,
+        seed=17,
+        train_days=24,
+        fit_start_day=8,
+        val_days=12,
+    )
+    rec = recover_demand(coh, "exposure_profile", seed=17, planted_true_hourly=th)
+    sp = coh.splits
+    base = SeasonalMeanBaseline.fit(coh)
+    lgb = {
+        "num_leaves": 7,
+        "min_data_in_leaf": 5,
+        "learning_rate": 0.2,
+        "n_estimators": 5,
+        "early_stopping_rounds": 3,
+        "num_threads": 1,
+        "deterministic": True,
+        "verbose": -1,
+    }
+    b1 = LightGBMForecaster.fit(
+        coh, base, "history_only", horizon_days=1, seed=17, lgb_params=lgb
+    ).predict_daily_matrix(coh)
+    b2 = LightGBMForecaster.fit(
+        coh, base, "history_only", horizon_days=2, seed=17, lgb_params=lgb
+    ).predict_daily_matrix(coh)
+    bkw = {
+        "bundle_gap1": b1,
+        "bundle_gap2": b2,
+        "tail_mean_168": base.mean_table_168,
+        "suppliers": sups,
+        "max_horizon_hours": 144,
+    }
+    va_d = build_causal_hourly_by_decision(
+        start_day=sp.val_start,
+        end_day=sp.eval_start,
+        day_of_week_start=int(coh.dow[sp.val_start]),
+        **bkw,
+    )
+    ev_d = build_causal_hourly_by_decision(
+        start_day=sp.eval_start,
+        end_day=sp.total_days,
+        day_of_week_start=int(coh.dow[sp.eval_start]),
+        **bkw,
+    )
+    or_v = build_oracle_hourly(coh, rec, base, sp.val_start, sp.eval_start)
+    or_e = build_oracle_hourly(coh, rec, base, sp.eval_start, sp.total_days)
+    v_obs = np.rint(np.maximum(coh.hours_sale_units[:, sp.val_start : sp.eval_start, :], 0.0)).sum(
+        -1
+    )
+    v_pred = b1.mean[:, sp.val_start : sp.eval_start]
+    v_msk = np.asarray(~coh.oos[:, sp.val_start : sp.eval_start, :].any(-1), bool)
+    emp_r = np.array([0.4, 0.9, 1.3, 1.8], dtype=np.float64)
+    q_rat = quantile_ratios_from_bundle(b2)
+    b2_h = b2.hourly_table[sp.eval_start : sp.total_days].reshape(-1, coh.n_series)
+    cc = {
+        "sups": sups,
+        "shelf_grid": (24, 72),
+        "price": 1.0,
+        "w": PRIMARY,
+        "wu_v": 4,
+        "wu_e": 4,
+        "max_lt": 8,
+        "max_sl": 72,
+        "bopt_m": 8,
+        "bopt_corr": "independent_daily",
+        "use_an": True,
+        "do_drain": True,
+        "seed": 17,
+        "ckpt": None,
+    }
+    captured: dict[str, object] = {}
+    orig_build = s2e._build_base_arm_factories
+
+    def _spy(**kwargs: object) -> object:
+        captured.update(kwargs)
+        built = orig_build(**kwargs)  # type: ignore[arg-type]
+        captured["built"] = {name: fn() for name, fn in built}
+        return built
+
+    monkeypatch.setattr(s2e, "_build_base_arm_factories", _spy)
+    args = ("exp_p1", "exposure_profile", 1, coh, rec, base)
+    tail = (va_d, ev_d, or_v, or_e, q_rat, v_obs, v_pred, v_msk, emp_r, cc)
+    ma1, _, _, cd1, sr1, *_ = s2e._run_cell(*args, b2_h, *tail)
+    ma2, *_ = s2e._run_cell(*args, np.full_like(b2_h, 999.0), *tail)
+
+    assert captured["k_bsp"] is not None
+    assert captured["emp_weights"] is not None and captured["dual_weights"] is not None
+    assert float(captured["cbs_factor"]) in DEFAULT_FACTOR_GRID  # type: ignore[arg-type]
+    assert float(captured["emp_weights"].margin) in s2e._TAU_GRID  # type: ignore[attr-defined]
+    assert float(captured["dual_weights"].margin) in s2e._TAU_GRID  # type: ignore[attr-defined]
+    built = captured["built"]
+    ev_h0 = next(iter(ev_d))
+    for arm in ("BSP-low-EW", "CBS", "Emp-NV", "DualBal"):
+        pol = built[arm]  # type: ignore[index]
+        assert isinstance(pol, s2e._ByDecisionAdapter)
+        np.testing.assert_allclose(pol._cbd[ev_h0], _cum_hourly(ev_d[ev_h0]))
+        assert ma1[arm].total_cost_per_day == pytest.approx(ma2[arm].total_cost_per_day)
+    assert ma1["O-Oracle"].total_cost_per_day > 0.0
+    assert "O-Oracle" in cd1
+    or_rows = [r for r in sr1 if r["arm"] == "O-Oracle"]
+    assert or_rows and all(math.isfinite(float(r["drain_cost"])) for r in or_rows)
+    assert all(float(r["drain_cost"]) > 0.0 for r in or_rows)

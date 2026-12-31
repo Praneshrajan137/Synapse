@@ -13,11 +13,12 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import numpy.typing as npt
 
+from synapse_kernel.release.objective import Weights
 from synapse_replenishment.b_opt import (
     CorrelationMode,
     ForecastStochasticOptPolicy,
     OverdispersionModel,
-    _pad_hourly,
+    _cum_hourly,
     fit_overdispersion,
 )
 from synapse_replenishment.env import (
@@ -45,15 +46,47 @@ from synapse_replenishment.policies import (
 from synapse_replenishment.tape import ScenarioTape, build_store_tape
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
-    from synapse_kernel.release.objective import Weights
     from synapse_replenishment.censoring import RecoveredDemand
+    from synapse_replenishment.env import V2Observation
     from synapse_replenishment.forecast import SeasonalMeanBaseline
     from synapse_replenishment.manifest import CohortData
 
 F64 = npt.NDArray[np.float64]
 I64 = npt.NDArray[np.int64]
+_TAU_GRID: tuple[float, ...] = (
+    0.10, 0.15, 0.20, 0.25, 0.30, 0.38, 0.45, 0.50, 0.55,
+    0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95,
+)
+
+
+class _ByDecisionAdapter:
+    """Adapts hourly_forecast-only OR policies to causal hourly_by_decision windows."""
+
+    def __init__(self, inner: Any, cbd: dict[int, F64]) -> None:
+        self.inner = inner
+        self._cbd = cbd
+        self._elapsed = 0
+        self.last_decision_meta: dict[str, npt.NDArray[Any]] | None = None
+
+    def start(self, n_items: int) -> None:
+        self._elapsed = 0
+        self.inner.start(n_items)
+        self.last_decision_meta = None
+
+    def decide(self, obs: V2Observation) -> I64:
+        dt = int(obs.sales.shape[0])
+        self._elapsed += dt
+        self.inner._cum = self._cbd[self._elapsed]
+        self.inner._elapsed_hours = -dt
+        out: I64 = self.inner.decide(obs)
+        self.last_decision_meta = self.inner.last_decision_meta
+        return out
+
+
+def _precomp_cbd(hbd: Mapping[int, F64]) -> dict[int, F64]:
+    return {int(k): _cum_hourly(np.asarray(v, float)) for k, v in hbd.items()}
 
 
 def _load_c_residual() -> Any:
@@ -136,7 +169,7 @@ def _build_base_arm_factories(
     k_b1: F64,
     k_oracle: F64,
     eval_by_dec: dict[int, F64],
-    or_eval_hourly: F64,
+    or_eval_hourly: F64 | None = None,
     oracle_eval_h: F64,
     q_ratios: dict[str, F64],
     overdisp: OverdispersionModel,
@@ -147,90 +180,57 @@ def _build_base_arm_factories(
     bopt_corr_mode: CorrelationMode,
     bopt_use_analytic: bool,
     seed: int,
+    k_bsp: F64 | None = None,
+    cbs_factor: float = 1.15,
+    cbs_cap: float = 1.25,
+    emp_weights: Weights | None = None,
+    dual_weights: Weights | None = None,
 ) -> list[tuple[str, Callable[[], V2Policy]]]:
-    """Build all base arms including all 4 OR baselines (Bug 1 fix)."""
+    """Build all base arms with B1-aligned causal forecasts for all 4 OR baselines."""
+    _ = or_eval_hourly
     phi_g, sups, isup = float(overdisp.global_phi), eval_tape.suppliers, eval_tape.item_supplier
-    sl = eval_tape.shelf_life_hours
-    m168, dow0, pr = baseline.mean_table_168, eval_tape.day_of_week_start, eval_tape.prices
+    sl, m168 = eval_tape.shelf_life_hours, baseline.mean_table_168
+    dow0, pr = eval_tape.day_of_week_start, eval_tape.prices
+    ev_cbd = _precomp_cbd(eval_by_dec)
+    dum = np.zeros((1, int(eval_tape.demand.shape[1])), dtype=np.float64)
+    bsp_f = 1.0 if k_bsp is None else k_bsp
+    ew = weights if emp_weights is None else emp_weights
+    dw = weights if dual_weights is None else dual_weights
 
     def _c_null() -> V2Policy:
         cr = _load_c_residual()
         pol: V2Policy = cr.DeepStockResidualPolicy(
-            sups,
-            isup,
-            sl,
-            alpha_grid=cr.DEFAULT_ALPHA_GRID,
-            factors=k_b1,
-            hourly_by_decision=eval_by_dec,
-            quantile_ratios=q_ratios,
-            covariate_mode="history_only",
-            force_null=True,
+            sups, isup, sl, alpha_grid=cr.DEFAULT_ALPHA_GRID, factors=k_b1,
+            hourly_by_decision=eval_by_dec, quantile_ratios=q_ratios,
+            covariate_mode="history_only", force_null=True,
         )
         return pol
 
+    def _w(p: Any) -> V2Policy:
+        return _ByDecisionAdapter(p, ev_cbd)
+
     return [
         ("A", lambda: WasteAwareStaticPolicy(sups, isup, m168, k_a, waste_aware=True)),
-        (
-            "B1",
-            lambda: WasteAwareForecastPolicy(
-                sups, isup, hourly_by_decision=eval_by_dec, factors=k_b1
-            ),
-        ),
-        (
-            "BSP-low-EW",
-            lambda: BSPLowEWPolicy(
-                sups, isup, hourly_forecast=or_eval_hourly, overdispersion=phi_g
-            ),
-        ),
-        ("CBS", lambda: CappedBaseStockPolicy(sups, isup, hourly_forecast=or_eval_hourly)),
-        (
-            "Emp-NV",
-            lambda: EmpiricalNewsvendorPolicy(
-                sups,
-                isup,
-                hourly_forecast=or_eval_hourly,
-                residual_multipliers=emp_resids,
-                x_max=emp_x_max,
-                weights=weights,
-                overdispersion=phi_g,
-            ),
-        ),
-        (
-            "DualBal",
-            lambda: DualBalancingPolicy(
-                sups, isup, hourly_forecast=or_eval_hourly, weights=weights, overdispersion=phi_g
-            ),
-        ),
+        ("B1", lambda: WasteAwareForecastPolicy(
+            sups, isup, hourly_by_decision=eval_by_dec, factors=k_b1)),
+        ("BSP-low-EW", lambda: _w(BSPLowEWPolicy(
+            sups, isup, hourly_forecast=dum, factors=bsp_f, overdispersion=phi_g))),
+        ("CBS", lambda: _w(CappedBaseStockPolicy(
+            sups, isup, hourly_forecast=dum, base_stock_factor=cbs_factor, cap_factor=cbs_cap))),
+        ("Emp-NV", lambda: _w(EmpiricalNewsvendorPolicy(
+            sups, isup, hourly_forecast=dum, residual_multipliers=emp_resids,
+            x_max=emp_x_max, weights=ew, overdispersion=phi_g))),
+        ("DualBal", lambda: _w(DualBalancingPolicy(
+            sups, isup, hourly_forecast=dum, weights=dw, overdispersion=phi_g))),
         ("C-Null", _c_null),
-        (
-            "B-Opt",
-            lambda: ForecastStochasticOptPolicy(
-                sups,
-                isup,
-                sl,
-                overdispersion=overdisp,
-                hourly_by_decision=eval_by_dec,
-                prices=pr,
-                weights=weights,
-                continuation_factors=k_b1,
-                n_samples=bopt_samples,
-                max_candidates=0,
-                seed=seed,
-                correlation_mode=bopt_corr_mode,
-                use_analytic_when_exact=bopt_use_analytic,
-            ),
-        ),
-        (
-            "O-Oracle",
-            lambda: WasteAwareForecastPolicy(
-                sups,
-                isup,
-                hourly_forecast=oracle_eval_h,
-                factors=k_oracle,
-                tail_mean_168=m168,
-                day_of_week_start=dow0,
-            ),
-        ),
+        ("B-Opt", lambda: ForecastStochasticOptPolicy(
+            sups, isup, sl, overdispersion=overdisp, hourly_by_decision=eval_by_dec,
+            prices=pr, weights=weights, continuation_factors=k_b1, n_samples=bopt_samples,
+            max_candidates=0, seed=seed, correlation_mode=bopt_corr_mode,
+            use_analytic_when_exact=bopt_use_analytic)),
+        ("O-Oracle", lambda: WasteAwareForecastPolicy(
+            sups, isup, hourly_forecast=oracle_eval_h, factors=k_oracle,
+            tail_mean_168=m168, day_of_week_start=dow0)),
     ]
 
 
@@ -324,36 +324,69 @@ def _run_cell(
         ),
         **vkw,
     )
+    _ = b2_h
     od = fit_overdispersion(
-        v_obs,
-        v_pred,
+        v_obs, v_pred,
         val_mask=(v_msk if int(v_msk.sum()) >= 30 else None),
         shelf_life_hours=ev_t.shelf_life_hours,
     )
-    or_h = _pad_hourly(b2_h, m168, ev_t.day_of_week_start, ev_t.demand.shape[1])
+    phi_g, va_cbd = float(od.global_phi), _precomp_cbd(va_d)
+    dum = np.zeros((1, int(va_t.demand.shape[1])), dtype=np.float64)
     emp_x = np.maximum(
         np.ceil(base.daily_rate * (ev_t.shelf_life_hours / 24.0 + max_lt / 24.0) * 4.0),
         ev_t.case_pack.astype(float),
     )
+    vkw_s: dict[str, Any] = {**vkw, "tier_by": None}
+    vkw_t: dict[str, Any] = {**vkw_s, "grid": _TAU_GRID}
+
+    def _wt(t: float) -> Weights:
+        return Weights(margin=float(t), beyond=0.0, carrying=w.carrying)
+
+    def _tv(fn: Callable[[F64], Any], kw: dict[str, Any]) -> F64:
+        return tune_factors_on_validation(va_t, lambda f: _ByDecisionAdapter(fn(f), va_cbd), **kw)
+
+    iv = va_t.item_supplier
+    k_bsp = _tv(
+        lambda f: BSPLowEWPolicy(sups, iv, hourly_forecast=dum, factors=f, overdispersion=phi_g),
+        vkw,
+    )
+    cbs_f = float(
+        _tv(
+            lambda f: CappedBaseStockPolicy(
+                sups, iv, hourly_forecast=dum, base_stock_factor=float(f[0]), cap_factor=1.25
+            ),
+            vkw_s,
+        )[0]
+    )
+    ew_t = _wt(
+        float(
+            _tv(
+                lambda f: EmpiricalNewsvendorPolicy(
+                    sups, iv, hourly_forecast=dum, residual_multipliers=emp_r, x_max=emp_x,
+                    weights=_wt(float(f[0])), overdispersion=phi_g,
+                ),
+                vkw_t,
+            )[0]
+        )
+    )
+    dw_t = _wt(
+        float(
+            _tv(
+                lambda f: DualBalancingPolicy(
+                    sups, iv, hourly_forecast=dum, weights=_wt(float(f[0])), overdispersion=phi_g
+                ),
+                vkw_t,
+            )[0]
+        )
+    )
     dr_t = _drain_tape(ev_t, m168, max_lt + max_sl) if do_drain else None
     arms = _build_base_arm_factories(
-        eval_tape=ev_t,
-        baseline=base,
-        k_a=k_a,
-        k_b1=k_b1,
-        k_oracle=k_or,
-        eval_by_dec=ev_d,
-        or_eval_hourly=or_h,
-        oracle_eval_h=or_e,
-        q_ratios=q_rat,
-        overdisp=od,
-        emp_resids=emp_r,
-        emp_x_max=emp_x,
-        weights=w,
-        bopt_samples=int(cc["bopt_m"]),
-        bopt_corr_mode=cc["bopt_corr"],
-        bopt_use_analytic=bool(cc["use_an"]),
-        seed=seed,
+        eval_tape=ev_t, baseline=base, k_a=k_a, k_b1=k_b1, k_oracle=k_or,
+        eval_by_dec=ev_d, or_eval_hourly=None, oracle_eval_h=or_e, q_ratios=q_rat,
+        overdisp=od, emp_resids=emp_r, emp_x_max=emp_x, weights=w,
+        bopt_samples=int(cc["bopt_m"]), bopt_corr_mode=cc["bopt_corr"],
+        bopt_use_analytic=bool(cc["use_an"]), seed=seed,
+        k_bsp=k_bsp, cbs_factor=cbs_f, cbs_cap=1.25, emp_weights=ew_t, dual_weights=dw_t,
     )
     s_arms: list[str] = []
     if ckpt is not None:
@@ -390,7 +423,7 @@ def _run_cell(
         ams = (time.perf_counter() - ta) * 1000.0
         dr = (
             _eval_drain(ev_t, dr_t, pfn, _dtail, wu_e * 24, float(ev_md), init, ev_cfg, w)
-            if (dr_t is not None and a_id != "O-Oracle")
+            if dr_t is not None
             else None
         )
         if dr is not None:
