@@ -106,12 +106,20 @@ def test_bug2_emp_nv_critical_fractile_reflects_holding_cost() -> None:
     hf = np.full((72, 1), 1.0)
     resids = np.array([0.2, 0.5, 1.0, 1.5, 2.0])
     p_low = EmpiricalNewsvendorPolicy(
-        _SUP, np.array([0]), hourly_forecast=hf, residual_multipliers=resids,
-        x_max=50.0, weights=Weights(margin=0.38, beyond=0.0, carrying=0.0),
+        _SUP,
+        np.array([0]),
+        hourly_forecast=hf,
+        residual_multipliers=resids,
+        x_max=50.0,
+        weights=Weights(margin=0.38, beyond=0.0, carrying=0.0),
     )
     p_high = EmpiricalNewsvendorPolicy(
-        _SUP, np.array([0]), hourly_forecast=hf, residual_multipliers=resids,
-        x_max=50.0, weights=Weights(margin=0.38, beyond=0.0, carrying=50.0),
+        _SUP,
+        np.array([0]),
+        hourly_forecast=hf,
+        residual_multipliers=resids,
+        x_max=50.0,
+        weights=Weights(margin=0.38, beyond=0.0, carrying=50.0),
     )
     assert p_high.critical_fractile < p_low.critical_fractile
     p_low.start(1)
@@ -139,7 +147,12 @@ def test_bug3_store_metric_verdict_fails_closed_on_missing_holm() -> None:
     assert v_none["seed_checks"][0]["beats_BOpt"] is False
 
     v_true = store_metric_verdict(
-        sc, agg, fill, ["C-s1"], seed=1, metric_name="raw_cost",
+        sc,
+        agg,
+        fill,
+        ["C-s1"],
+        seed=1,
+        metric_name="raw_cost",
         holm_rejected_bopt={"C-s1": True},
     )
     assert v_true["seed_checks"][0]["holm_rejected_bopt"] is True
@@ -149,8 +162,11 @@ def test_bug3_store_metric_verdict_fails_closed_on_missing_holm() -> None:
 def test_bug4_c_null_splits_pack_rounding_from_alpha_bound_clip() -> None:
     """Bug 4: C-Null must report alpha_bound_rate == 0.0 even when pack rounding fires."""
     cn = DeepStockResidualPolicy(
-        _SUP, np.array([0]), np.array([48]),
-        hourly_forecast=np.full((96, 1), 0.25), force_null=True,
+        _SUP,
+        np.array([0]),
+        np.array([48]),
+        hourly_forecast=np.full((96, 1), 0.25),
+        force_null=True,
     )
     cn.start(1)
     q = cn.decide(_make_obs(pack=6, hod=22))
@@ -179,7 +195,7 @@ def test_bug5_boolean_optional_action_preserves_yaml_when_omitted(
                 "source: synthetic",
                 "dataset: {max_stores: 2, max_series: 4, seed: 7, train_days: 36, fit_start_day: 6, val_days: 6, min_train_mean_units: 0.1, min_train_instock_days: 2}",
                 "synthetic_planted: {n_stores: 2, series_per_store: 2, total_days: 50, seed: 7}",
-                "session2: {modes: [synthetic_planted], case_packs: [1], train_seeds: [101], train_epochs: 1, eval_every: 1, bopt_use_analytic: true, eval_drain_out: false, run_card: false}",
+                "session2: {modes: [synthetic_planted], case_packs: [1], bopt_use_analytic: true, eval_drain_out: false, run_card: false}",
                 "suppliers: [{name: fresh, delivery_hours: [6], lead_time_hours: 8}]",
                 "shelf_life_hours_grid: [24]",
                 "lightgbm: {num_leaves: 7, min_data_in_leaf: 5, learning_rate: 0.2, n_estimators: 5, early_stopping_rounds: 3, num_threads: 1, deterministic: true, verbose: -1}",
@@ -194,7 +210,10 @@ def test_bug5_boolean_optional_action_preserves_yaml_when_omitted(
     monkeypatch.setenv("PYTHONHASHSEED", "0")
     out_dir = tmp_path / "out"
     run_dir = run_session2(
-        cfg, data_dir=tmp_path, download=False, output_dir=out_dir,
+        cfg,
+        data_dir=tmp_path,
+        download=False,
+        output_dir=out_dir,
         use_analytic_override=args_omitted.use_analytic,
         eval_drain_out=args_omitted.eval_drain_out,
         skip_card=True,
@@ -210,24 +229,42 @@ def test_bopt_analytic_matches_mc64_and_reports_latency() -> None:
 
     spec = SupplierSpec("chilled_morning", (5,), 12)
     obs = V2Observation(
-        hour_of_day=17, day_of_week=0, deciding=np.array([True]),
-        sales=np.zeros((0, 1), dtype=np.int64), receipts=np.zeros((0, 1), dtype=np.int64),
-        on_hand=np.array([[3, 0]], dtype=np.int64), hours_to_expiry=np.array([[10, -1]], dtype=np.int64),
+        hour_of_day=17,
+        day_of_week=0,
+        deciding=np.array([True]),
+        sales=np.zeros((0, 1), dtype=np.int64),
+        receipts=np.zeros((0, 1), dtype=np.int64),
+        on_hand=np.array([[3, 0]], dtype=np.int64),
+        hours_to_expiry=np.array([[10, -1]], dtype=np.int64),
         open_qty=np.zeros((1, OPEN_ORDER_SLOTS), dtype=np.int64),
         open_age_hours=np.full((1, OPEN_ORDER_SLOTS), -1, dtype=np.int64),
         landed_lead_hours=np.full((1, OPEN_ORDER_SLOTS), -1, dtype=np.int64),
-        case_pack=np.array([1], dtype=np.int64), data_quality_ok=np.array([True]),
+        case_pack=np.array([1], dtype=np.int64),
+        data_quality_ok=np.array([True]),
     )
     hf = np.full((144, 1), 6.0 / 17.0)
     p_an = ForecastStochasticOptPolicy(
-        (spec,), np.array([0]), np.array([17]), overdispersion=0.25,
-        hourly_forecast=hf, weights=PRIMARY, n_samples=64, correlation_mode="shared_rollout",
+        (spec,),
+        np.array([0]),
+        np.array([17]),
+        overdispersion=0.25,
+        hourly_forecast=hf,
+        weights=PRIMARY,
+        n_samples=64,
+        correlation_mode="shared_rollout",
         use_analytic=True,
     )
     p_mc = ForecastStochasticOptPolicy(
-        (spec,), np.array([0]), np.array([17]), overdispersion=0.25,
-        hourly_forecast=hf, weights=PRIMARY, n_samples=64, correlation_mode="shared_rollout",
-        use_analytic=False, seed=42,
+        (spec,),
+        np.array([0]),
+        np.array([17]),
+        overdispersion=0.25,
+        hourly_forecast=hf,
+        weights=PRIMARY,
+        n_samples=64,
+        correlation_mode="shared_rollout",
+        use_analytic=False,
+        seed=42,
     )
     p_an.start(1)
     p_mc.start(1)
@@ -238,8 +275,13 @@ def test_bopt_analytic_matches_mc64_and_reports_latency() -> None:
     q_mc = int(p_mc.decide(obs)[0])
     t_mc_ms = (time.perf_counter() - t1) * 1000.0
     costs = _analytic_single_period_costs(
-        candidates=np.arange(0, 20, dtype=np.int64), mu_life=6.0, phi=0.25,
-        shelf_life=17, init_stock_at_arrival=0, price=1.0, weights=PRIMARY,
+        candidates=np.arange(0, 20, dtype=np.int64),
+        mu_life=6.0,
+        phi=0.25,
+        shelf_life=17,
+        init_stock_at_arrival=0,
+        price=1.0,
+        weights=PRIMARY,
     )
     assert p_an.analytic_evals == 1 and p_mc.crn_evals == 1
     print(f"B-Opt latency: analytic={t_an_ms:.3f}ms q={q_an}, mc64={t_mc_ms:.3f}ms q={q_mc}")

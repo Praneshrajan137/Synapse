@@ -240,13 +240,17 @@ def build_decision_card(
         else [f"{rec_arm} orders {rec.projected_order} (raw={rec.raw_order})."]
         if (base_a is None or rec_arm == "A")
         else [
-            f"{rec_arm} orders {rec.projected_order} vs A={base_a.projected_order} ({rec.projected_order - base_a.projected_order:+d})."
+            f"{rec_arm} orders {rec.projected_order} vs A={base_a.projected_order} "
+            f"({rec.projected_order - base_a.projected_order:+d})."
         ]
     )
     missing = [
         f"Shelf life ({shelf_h}h) is from StoreAssumptions, not lot-level batch timestamps.",
-        f"Economics (price={assumptions.price:.2f}, margin={assumptions.margin:.2f}, carrying={assumptions.carrying:.2f}) are store-level assumptions.",
-        f"Book on-hand ({ref.on_hand} in {ref_arm}) is unverified physically (phantom stock unobserved).",
+        (
+            f"Economics (price={assumptions.price:.2f}, margin={assumptions.margin:.2f}, "
+            f"carrying={assumptions.carrying:.2f}) are store-level assumptions."
+        ),
+        f"Book on-hand ({ref.on_hand} in {ref_arm}) is unverified (phantom stock unobserved).",
     ]
     if fcc_warn:
         missing.append(fcc_warn)
@@ -296,20 +300,31 @@ def render_decision_card_markdown(card: Mapping[str, Any]) -> str:
     """Render a Decision Card dict as compact human-review Markdown."""
     h, st, ex = card["header"], card["current_state"], card["explanation"]
     old = st["oldest_batch_remaining_hours"]
+    old_str = "empty (-1)" if old < 0 else f"{old}h"
     lines = [
         f"# Decision Card — `{h['item_name']}` (store {h['store_id']}, hour {h['cutoff_hour']})",
         "",
         "> **Review only** — no live purchase order issued.",
         "",
-        f"- **Supplier / Lead / Shelf / Pack**: `{h['supplier_name']}` / `{h['lead_time_hours']}h` / `{h['shelf_life_hours']}h` / `{h['case_pack']}`",
-        f"- **FCC**: `{_fmt(h['fresh_case_cover'], '.3f')}` | **On-Hand (reference arm: `{st['reference_arm']}`)**: `{st['on_hand_units']}` | **Oldest**: `{'empty (-1)' if old < 0 else f'{old}h'}` | **On-Order**: `{st['on_order_units']}`",
+        (
+            f"- **Supplier / Lead / Shelf / Pack**: `{h['supplier_name']}` / "
+            f"`{h['lead_time_hours']}h` / `{h['shelf_life_hours']}h` / `{h['case_pack']}`"
+        ),
+        (
+            f"- **FCC**: `{_fmt(h['fresh_case_cover'], '.3f')}` | "
+            f"**On-Hand (reference arm: `{st['reference_arm']}`)**: `{st['on_hand_units']}` | "
+            f"**Oldest**: `{old_str}` | **On-Order**: `{st['on_order_units']}`"
+        ),
     ]
     if st.get("states_differ_across_arms"):
         lines.extend(["", "> Simulated inventory trajectories differ across arms at this cutoff."])
     lines.extend(
         [
             "",
-            "| Arm | on_hand | on_order | oldest_hte | forecast_mu | outdating | raw | proj | delta_A | fb |",
+            (
+                "| Arm | on_hand | on_order | oldest_hte | forecast_mu | outdating | "
+                "raw | proj | delta_A | fb |"
+            ),
             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :---: |",
         ]
     )
@@ -322,8 +337,8 @@ def render_decision_card_markdown(card: Mapping[str, Any]) -> str:
         lines.append(
             f"| {r['label']} | {_fmt(r['on_hand'])} | {_fmt(r['on_order'])} | {hs} | "
             f"{_fmt(r['forecast_mu'], '.2f')} | {_fmt(r['expected_outdating'], '.2f')} | "
-            f"{_fmt(r['raw_order'])} | {_fmt(r['projected_order'])} | {_fmt(r['delta_vs_A'], '+d')} | "
-            f"{'yes' if r['used_fallback'] else 'no'} |"
+            f"{_fmt(r['raw_order'])} | {_fmt(r['projected_order'])} | "
+            f"{_fmt(r['delta_vs_A'], '+d')} | {'yes' if r['used_fallback'] else 'no'} |"
         )
     lines.extend(
         [

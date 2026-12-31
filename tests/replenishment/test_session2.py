@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -25,10 +26,8 @@ from synapse_replenishment.b_opt import (
 from synapse_replenishment.c_residual import (
     DEFAULT_ALPHA_GRID,
     DeepStockResidualPolicy,
-    compute_counterfactual_action_costs,
     make_residual_policy_from_checkpoint,
     save_checkpoint,
-    train_residual_policy,
 )
 from synapse_replenishment.censoring import build_synthetic_planted_cohort, recover_demand
 from synapse_replenishment.decision_card import (
@@ -51,6 +50,27 @@ from synapse_replenishment.manifest import StoreAssumptions, SupplierSpec, load_
 from synapse_replenishment.metrics import get_peak_rss_mb as _get_peak_rss_mb
 from synapse_replenishment.policies import WasteAwareForecastPolicy, WasteAwareStaticPolicy
 from synapse_replenishment.tape import ScenarioTape, build_store_tape, corrupt_after
+
+
+def _load_crt() -> object:
+    import sys
+
+    name = "c_residual_trainer"
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(
+        name, Path("archive/replenishment_benchmarks/c_residual_trainer.py")
+    )
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_CRT = _load_crt()
+compute_counterfactual_action_costs = _CRT.compute_counterfactual_action_costs  # type: ignore[attr-defined]
+train_residual_policy = _CRT.train_residual_policy  # type: ignore[attr-defined]
 
 if TYPE_CHECKING:
     from collections.abc import Callable

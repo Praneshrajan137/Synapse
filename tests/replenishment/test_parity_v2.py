@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import math
 from pathlib import Path
@@ -17,9 +18,6 @@ from synapse_replenishment.b_opt import (
     convolve_discrete_pmfs,
     convolve_with_common_shock,
     exact_nb_pmf,
-)
-from synapse_replenishment.c_residual import (
-    compute_counterfactual_action_costs,
 )
 from synapse_replenishment.censoring import build_synthetic_planted_cohort, recover_demand
 from synapse_replenishment.env import V2Config, run_common_tail_drain, run_tape
@@ -38,6 +36,25 @@ from synapse_replenishment.policies import (
     WasteAwareStaticPolicy,
 )
 from synapse_replenishment.tape import ScenarioTape, build_store_tape, corrupt_after
+
+
+def _load_crt() -> object:
+    import sys
+
+    name = "c_residual_trainer"
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(
+        name, Path("archive/replenishment_benchmarks/c_residual_trainer.py")
+    )
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+compute_counterfactual_action_costs = _load_crt().compute_counterfactual_action_costs  # type: ignore[attr-defined]
 
 
 def _discrete_mean_var(pmf: np.ndarray) -> tuple[float, float]:
@@ -333,8 +350,8 @@ def test_l2_penalty_second_moment_bimodal_regression() -> None:
     assert buggy == pytest.approx(0.0)
     assert exact == pytest.approx(0.25)
 
-    # Confirm c_residual.py source uses the second-moment formula (not buggy expected_alpha).
-    src = Path("synapse_replenishment/c_residual.py").read_text(encoding="utf-8")
+    # Confirm archived c_residual_trainer.py uses the second-moment formula (not expected_alpha).
+    src = Path("archive/replenishment_benchmarks/c_residual_trainer.py").read_text(encoding="utf-8")
     compact = "".join(src.split())
     assert "(probs*((at-1.0)**2)).sum(dim=-1).mean()" in compact
     assert "((expected_alpha-1.0)**2)" not in compact
@@ -475,7 +492,7 @@ def test_p0_p1_p2_skeptic_regressions() -> None:
     from synapse_replenishment.run_session2 import _holm_adjust_paired_bca
 
     rs2_src = Path("synapse_replenishment/run_session2.py").read_text(encoding="utf-8")
-    assert '"primary_verdict_metric": "drain_cost" if do_drain_out else "raw_cost"' in rs2_src
+    assert '"primary_verdict_metric": "drain_cost" if do_drain else "raw_cost"' in rs2_src
     assert '"raw_cost_verdicts":' in rs2_src
     assert '"zs_cost_verdicts":' in rs2_src
     holm_out = _holm_adjust_paired_bca(

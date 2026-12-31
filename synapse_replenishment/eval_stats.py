@@ -197,7 +197,8 @@ def assert_same_orders(
             raise AssertionError(f"{label}: decision key mismatch {ra} vs {rb}")
         if ra.projected_order != rb.projected_order:
             raise AssertionError(
-                f"{label}: order mismatch h={ra.hour} i={ra.item_index}: {ra.projected_order} != {rb.projected_order}"
+                f"{label}: order mismatch h={ra.hour} i={ra.item_index}: "
+                f"{ra.projected_order} != {rb.projected_order}"
             )
 
 
@@ -490,8 +491,11 @@ def render_summary_md(
         f"> **Label**: {EXPLORATORY_LABEL}",
         "",
         f"- **Git SHA**: `{manifest['git_sha']}` | **Seed**: `{manifest['seed']}` | "
-        f"**Runtime**: `{manifest['runtime_seconds']:.2f}s` | **Peak RSS**: `{manifest['peak_rss_mb']:.1f} MiB`",
-        f"- **B-Opt**: `M={manifest['bopt_samples']}`, `mode={manifest['bopt_correlation_mode']}`, `analytic={manifest['bopt_use_analytic']}`",
+        f"**Runtime**: `{manifest['runtime_seconds']:.2f}s` | "
+        f"**Peak RSS**: `{manifest['peak_rss_mb']:.1f} MiB`",
+        f"- **B-Opt**: `M={manifest['bopt_samples']}`, "
+        f"`mode={manifest['bopt_correlation_mode']}`, "
+        f"`analytic={manifest['bopt_use_analytic']}`",
         "",
     ]
     ordered_base = ["A", "B1", "BSP-low-EW", "CBS", "Emp-NV", "DualBal", "C-Null", "B-Opt"]
@@ -500,7 +504,10 @@ def render_summary_md(
             [
                 f"## Mode: `{mode}` | Case Pack: `{pack}`",
                 "",
-                "| Arm | Cost/day (raw) | Zero-Salv | Fill | OSA | Waste% | Override | PackRnd | AlphaBnd | Alpha | Violations |",
+                (
+                    "| Arm | Cost/day (raw) | Zero-Salv | Fill | OSA | Waste% | "
+                    "Override | PackRnd | AlphaBnd | Alpha | Violations |"
+                ),
                 "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
             ]
         )
