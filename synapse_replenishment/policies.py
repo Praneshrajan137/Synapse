@@ -1035,7 +1035,9 @@ class EmpiricalNewsvendorPolicy:
         self.protection = protection_hours_table(suppliers, sup_idx)
         self._cum = _build_cum_from_hourly(hourly_forecast, n_items)
         self.weights = weights
-        self.critical_fractile = weights.lost_sale / (weights.lost_sale + weights.waste)
+        valid_prot = self.protection[self.protection >= 0]
+        self._default_prot_h = float(np.mean(valid_prot)) if valid_prot.size > 0 else 24.0
+        self.critical_fractile = self._fractile_for_hours(self._default_prot_h)
         self.overdispersion = max(float(overdispersion), 0.0)
         self._x_max = x_max_arr
         self._resid = np.maximum(resid.reshape(-1), 0.0)
@@ -1047,6 +1049,11 @@ class EmpiricalNewsvendorPolicy:
         self._sim_start_offset = int(sim_start_offset)
         self._elapsed_hours = int(sim_start_offset)
         self.last_decision_meta: dict[str, npt.NDArray[Any]] | None = None
+
+    def _fractile_for_hours(self, prot_h: float) -> float:
+        c_u = self.weights.lost_sale
+        c_o = self.weights.waste + self.weights.holding_per_h2 * 2.0 * max(float(prot_h), 0.0)
+        return float(c_u / max(c_u + c_o, 1e-12))
 
     def start(self, n_items: int) -> None:
         if n_items != self._n_items:
@@ -1072,7 +1079,7 @@ class EmpiricalNewsvendorPolicy:
             if not bool(deciding[i]):
                 continue
             samples = np.minimum(self._resid * float(mu[i]), float(self._x_max[i]))
-            target_f[i] = float(np.quantile(samples, self.critical_fractile))
+            target_f[i] = float(np.quantile(samples, self._fractile_for_hours(float(hours[i]))))
 
         outdating = expected_outdating_from_cum(
             self._cum,

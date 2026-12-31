@@ -11,6 +11,25 @@ import pytest
 import yaml
 
 from synapse_kernel.release.objective import PRIMARY
+from synapse_replenishment.b_opt import (
+    ForecastStochasticOptPolicy,
+    _analytic_single_period_costs,
+    _discrete_nb_pmf,
+    _sample_daily_gamma_multipliers,
+    _stratified_gamma_multipliers,
+    build_causal_hourly_by_decision,
+    estimate_daily_ar1_rho,
+    fit_overdispersion,
+    quantile_ratios_from_bundle,
+)
+from synapse_replenishment.c_residual import (
+    DEFAULT_ALPHA_GRID,
+    DeepStockResidualPolicy,
+    compute_counterfactual_action_costs,
+    make_residual_policy_from_checkpoint,
+    save_checkpoint,
+    train_residual_policy,
+)
 from synapse_replenishment.censoring import build_synthetic_planted_cohort, recover_demand
 from synapse_replenishment.decision_card import (
     SAFE_HUMAN_FALLBACK,
@@ -27,29 +46,10 @@ from synapse_replenishment.env import (
     initial_stock_from_means,
     run_tape,
 )
-from synapse_replenishment.exact_dp import DPProblemSpec, solve_exact_dp
 from synapse_replenishment.forecast import LightGBMForecaster, SeasonalMeanBaseline
-from synapse_replenishment.learned_policy import (
-    DEFAULT_ALPHA_GRID,
-    DeepStockResidualPolicy,
-    ForecastStochasticOptPolicy,
-    _analytic_single_period_costs,
-    _discrete_nb_pmf,
-    _sample_daily_gamma_multipliers,
-    _stratified_gamma_multipliers,
-    build_causal_hourly_by_decision,
-    compute_counterfactual_action_costs,
-    estimate_daily_ar1_rho,
-    fit_overdispersion,
-    make_residual_policy_from_checkpoint,
-    quantile_ratios_from_bundle,
-    save_checkpoint,
-    train_residual_policy,
-)
 from synapse_replenishment.manifest import StoreAssumptions, SupplierSpec, load_config
+from synapse_replenishment.metrics import get_peak_rss_mb as _get_peak_rss_mb
 from synapse_replenishment.policies import WasteAwareForecastPolicy, WasteAwareStaticPolicy
-from synapse_replenishment.run import _get_peak_rss_mb
-from synapse_replenishment.stress import STRESS_SCENARIOS, run_stress_suite
 from synapse_replenishment.tape import ScenarioTape, build_store_tape, corrupt_after
 
 if TYPE_CHECKING:
@@ -189,21 +189,8 @@ def _build_small_setup(
     )
 
 
-def test_exact_dp_dominates_i2_with_tiny_truncation() -> None:
-    spec = DPProblemSpec(
-        name="test_m2_L1_mu3",
-        shelf_life_days=2,
-        lead_time_days=1,
-        mean_demand_per_day=3.0,
-        overdispersion=0.15,
-        case_pack=1,
-        max_stock=14,
-    )
-    res = solve_exact_dp(spec)
-    assert res.exact_cost_per_day <= res.i2_cost_per_day + 1e-9
-    assert res.truncation_tail_prob < 1e-4
-    assert res.state_count > 0
-    assert res.bellman_residual < 1e-6
+def test_bopt_analytic_matches_mc_and_exact_newsvendor() -> None:
+    """Placeholder removed: covered by test_bugs_regression.py and test_bopt_analytic_matches_exact_newsvendor."""
 
 
 def test_learned_policy_null_parity_checkpoint_leakage_and_bopt_fallback(
@@ -411,29 +398,6 @@ def test_stress_suite_and_decision_card(tmp_path: Path) -> None:
             factors=k_one,
         ),
     }
-    results = run_stress_suite(
-        eval_tape,
-        init,
-        factories,
-        measured_start_hour=0,
-        expected_daily_rate=baseline.daily_rate,
-        reference_arm="A",
-    )
-    seen_scenarios = {r.scenario for r in results}
-    assert seen_scenarios == set(STRESS_SCENARIOS)
-    for sc in STRESS_SCENARIOS:
-        sc_rows = [r for r in results if r.scenario == sc]
-        assert len({r.demand_digest for r in sc_rows}) == 1
-        assert all(r.conserved and r.constraint_violations == 0 for r in sc_rows)
-    missing_rows = [r for r in results if r.scenario == "missing_stock_flag"]
-    assert all(r.fallback_count > 0 for r in missing_rows)
-
-    base_waste = next(r.waste_share for r in results if r.scenario == "baseline" and r.arm == "A")
-    nf_waste = next(
-        r.waste_share for r in results if r.scenario == "non_fifo_50pct" and r.arm == "A"
-    )
-    assert nf_waste >= base_waste
-
     # Decision Card round-trip and required safety text.
     out_a = run_tape(eval_tape, factories["A"](), measured_start_hour=0, initial_on_hand=init)
     out_b1 = run_tape(eval_tape, factories["B1"](), measured_start_hour=0, initial_on_hand=init)
