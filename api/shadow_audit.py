@@ -29,8 +29,9 @@ SAMPLES_DIR: Final[Path] = REPO_ROOT / "data" / "sample_exports"
 MAX_UPLOAD_BYTES: Final[int] = 10 * 1024 * 1024
 _FORMULA_PREFIXES: Final[tuple[str, ...]] = ("=", "+", "-", "@", "\t", "\r")
 _ORDER_CARD_FIELDS: Final[tuple[str, ...]] = (
-    "sku", "store", "on_hand", "avg_daily_sales", "baseline_qty", "recommended_qty",
-    "diff_qty", "case_pack", "shelf_life_days", "est_unit_cost", "est_order_dollars", "why_differs",
+    "sku", "store", "on_hand", "avg_daily_sales", "expected_rate_per_day", "sku_tau",
+    "baseline_qty", "recommended_qty", "diff_qty", "case_pack", "shelf_life_days",
+    "est_unit_cost", "est_order_dollars", "phantom_flagged", "phantom_note", "why_differs",
 )
 _OVERRIDE_FIELDS: Final[tuple[str, ...]] = (
     "timestamp_utc", "kind", "sku", "store", "previous_value", "new_value", "note",
@@ -98,17 +99,33 @@ def _parse_column_map(column_map_raw: str | None) -> dict[str, str] | None:
     return parsed
 
 
+def _parse_tau(tau_raw: str | float | None) -> float | None:
+    if tau_raw is None:
+        return None
+    if isinstance(tau_raw, str):
+        s = tau_raw.strip().lower()
+        if not s or s == "auto":
+            return None
+        try:
+            val = float(s)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="tau must be 'auto' or 0.05..0.95.") from exc  # noqa: E501
+    else:
+        val = float(tau_raw)
+    if not math.isfinite(val) or not (0.05 <= val <= 0.95):
+        raise HTTPException(status_code=400, detail="tau must be between 0.05 and 0.95.")
+    return val
+
+
 def _run_audit_bytes(
     raw_bytes: bytes,
     *,
-    tau: float,
+    tau: float | None,
     lead_time_days: int,
     column_map: dict[str, str] | None,
     source_label: str,
     is_synthetic: bool,
 ) -> dict[str, Any]:
-    if not math.isfinite(tau) or not (0.05 <= tau <= 0.95):
-        raise HTTPException(status_code=400, detail="tau must be between 0.05 and 0.95.")
     if not (1 <= lead_time_days <= 14):
         raise HTTPException(status_code=400, detail="lead_time_days must be between 1 and 14.")
     result = ingest_csv(raw_bytes, column_map=column_map)
@@ -120,8 +137,11 @@ def _run_audit_bytes(
         1.0 if df.empty else float((df["price"] - df["cost"]).clip(lower=0.01).median())
     )
     phantom_top10 = rank_phantom_anomalies(df, top_k=10, default_unit_margin=default_margin)
+    phantom_map = {(str(p["sku"]), str(p["store"])): p for p in phantom_top10}
     shadow_diff = run_shadow_diff(df, tau=tau, lead_time_days=lead_time_days)
-    order_card = build_order_card(df, tau=tau, lead_time_days=lead_time_days)
+    order_card = build_order_card(
+        df, tau=tau, lead_time_days=lead_time_days, phantom_map=phantom_map
+    )
     app.state.last_order_card = order_card
     summary = {
         "source": source_label,
@@ -132,6 +152,8 @@ def _run_audit_bytes(
         "date_min": str(df["date"].min()) if not df.empty else "",
         "date_max": str(df["date"].max()) if not df.empty else "",
         "missing_fields": result.missing_fields,
+        "missing_on_hand": "on_hand" in result.missing_fields,
+        "phantom_flagged_count": int(len(phantom_top10)),
         "phantom_dollars_at_risk_per_day": round(
             sum(float(item.get("dollars_at_risk_per_day", 0.0)) for item in phantom_top10), 2
         ),
@@ -173,25 +195,26 @@ def list_samples() -> JSONResponse:
 async def audit_csv(
     file: Annotated[UploadFile | None, File()] = None,
     sample_name: Annotated[str | None, Form()] = None,
-    tau: Annotated[float, Form()] = 0.50,
+    tau: Annotated[str, Form()] = "auto",
     lead_time_days: Annotated[int, Form()] = 1,
     column_map: Annotated[str | None, Form()] = None,
 ) -> JSONResponse:
     """Run phantom audit, 90-day shadow diff, and next-day order card on CSV input."""
     parsed_map = _parse_column_map(column_map)
+    parsed_tau = _parse_tau(tau)
     if file is not None and file.filename:
         raw = await file.read(MAX_UPLOAD_BYTES + 1)
         if len(raw) > MAX_UPLOAD_BYTES:
             raise HTTPException(status_code=413, detail="CSV upload exceeds 10 MB limit.")
         return JSONResponse(_run_audit_bytes(
-            raw, tau=tau, lead_time_days=lead_time_days, column_map=parsed_map,
+            raw, tau=parsed_tau, lead_time_days=lead_time_days, column_map=parsed_map,
             source_label=Path(file.filename).name, is_synthetic=False,
         ))
     if sample_name:
         target = _resolve_sample_path(sample_name)
         return JSONResponse(_run_audit_bytes(
-            target.read_bytes(), tau=tau, lead_time_days=lead_time_days, column_map=parsed_map,
-            source_label=target.name, is_synthetic=True,
+            target.read_bytes(), tau=parsed_tau, lead_time_days=lead_time_days,
+            column_map=parsed_map, source_label=target.name, is_synthetic=True,
         ))
     raise HTTPException(status_code=400, detail="Provide either a CSV file upload or sample_name.")
 
@@ -225,14 +248,15 @@ def log_override(body: OverridePayload) -> JSONResponse:
 @app.get("/api/order-card.csv")
 def download_order_card_csv(
     sample_name: Annotated[str | None, Query()] = None,
-    tau: Annotated[float, Query(ge=0.05, le=0.95)] = 0.50,
+    tau: Annotated[str, Query()] = "auto",
     lead_time_days: Annotated[int, Query(ge=1, le=14)] = 1,
 ) -> Response:
     """Download the active or sample-computed order card as a spreadsheet-safe CSV."""
+    parsed_tau = _parse_tau(tau)
     if sample_name:
         target = _resolve_sample_path(sample_name)
         df = ingest_csv(target.read_bytes()).df
-        rows = build_order_card(df, tau=tau, lead_time_days=lead_time_days)
+        rows = build_order_card(df, tau=parsed_tau, lead_time_days=lead_time_days)
     else:
         rows = list(app.state.last_order_card)
     if not rows:

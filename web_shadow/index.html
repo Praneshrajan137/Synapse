@@ -9,7 +9,7 @@
 <body>
   <header class="topbar">
     <div>
-      <h1>90-Day Shadow Audit</h1>
+      <h1><span class="brand-mark">SYNAPSE</span> 90-Day Shadow Audit</h1>
       <p class="subtitle">Native Shopify, Square &amp; generic CSVs — no expiry lots or hidden fields required.</p>
     </div>
     <div id="status-pill" class="pill pill-muted">Ready</div>
@@ -77,42 +77,51 @@
 
     <section id="tab-shadow" class="panel tab-panel">
       <div class="slider-box">
-        <label for="tau-slider">
-          <strong>Service vs. Waste Tradeoff (&tau; critical fractile):</strong>
-          <span id="tau-readout" class="mono">0.50</span>
-        </label>
+        <div class="slider-head">
+          <label for="tau-slider">
+            <strong>Service vs. Waste Tradeoff (&tau;):</strong>
+            <span id="tau-readout" class="mono">Auto (SKU margin/cost)</span>
+          </label>
+          <button id="tau-auto-btn" class="btn btn-secondary btn-xs" type="button">Use SKU Margin/Cost</button>
+        </div>
         <input id="tau-slider" type="range" min="0.05" max="0.95" step="0.05" value="0.50">
-        <div class="slider-hints"><span>0.05 (minimize waste)</span><span>0.50 (balanced)</span><span>0.95 (protect sales)</span></div>
+        <div class="slider-hints"><span>0.05 (minimize waste)</span><span>Auto uses each SKU's margin/(margin+cost)</span><span>0.95 (protect sales)</span></div>
       </div>
       <div id="low-sample-note" class="alert-warn hidden">
         Fewer than 7 days evaluated — treat this dollar diff as directional snapshot evidence only.
       </div>
-      <div class="diff-grid">
-        <div class="card">
-          <h3>Current Rule (Static 1.2&times;)</h3>
-          <div class="metric-lg" id="base-total">$0.00</div>
-          <div class="metric-row"><span>Waste</span><span id="base-waste">$0.00</span></div>
-          <div class="metric-row"><span>Lost Sales</span><span id="base-lost">$0.00</span></div>
+      <div id="shadow-content">
+        <div class="diff-grid">
+          <div class="card">
+            <h3>Current Rule (Static 1.2&times;)</h3>
+            <div class="metric-lg" id="base-total">$0.00</div>
+            <div class="metric-row"><span>Waste</span><span id="base-waste">$0.00</span></div>
+            <div class="metric-row"><span>Lost Sales</span><span id="base-lost">$0.00</span></div>
+          </div>
+          <div class="card card-accent">
+            <h3 id="ca-heading">FIFO Cost-Aware Engine (Auto)</h3>
+            <div class="metric-lg" id="ca-total">$0.00</div>
+            <div class="metric-row"><span>Waste</span><span id="ca-waste">$0.00</span></div>
+            <div class="metric-row"><span>Lost Sales</span><span id="ca-lost">$0.00</span></div>
+          </div>
+          <div class="card">
+            <h3>Net Savings (Rule &minus; Engine)</h3>
+            <div class="metric-lg" id="savings-total">$0.00</div>
+            <div class="metric-row"><span>95% Bootstrap CI</span><span id="savings-ci" class="mono">$0.00 .. $0.00</span></div>
+            <div class="metric-row"><span>Days Evaluated</span><span id="days-eval">0</span></div>
+          </div>
         </div>
-        <div class="card card-accent">
-          <h3>Cost-Aware Engine (&tau;=<span id="card-tau">0.50</span>)</h3>
-          <div class="metric-lg" id="ca-total">$0.00</div>
-          <div class="metric-row"><span>Waste</span><span id="ca-waste">$0.00</span></div>
-          <div class="metric-row"><span>Lost Sales</span><span id="ca-lost">$0.00</span></div>
+        <div class="chart-wrap">
+          <svg id="diff-chart" viewBox="0 0 640 190" width="100%" height="190" aria-label="Rule vs engine cost breakdown chart"></svg>
         </div>
-        <div class="card">
-          <h3>Net Difference (Rule &minus; Engine)</h3>
-          <div class="metric-lg" id="savings-total">$0.00</div>
-          <div class="metric-row"><span>95% Bootstrap CI</span><span id="savings-ci" class="mono">$0.00 .. $0.00</span></div>
-          <div class="metric-row"><span>Days Evaluated</span><span id="days-eval">0</span></div>
-        </div>
-      </div>
-      <div class="chart-wrap">
-        <svg id="diff-chart" viewBox="0 0 640 160" width="100%" height="160" aria-label="Cost comparison chart"></svg>
       </div>
     </section>
 
     <section id="tab-order" class="panel tab-panel">
+      <div id="order-missing-oh-banner" class="alert-warn hidden">
+        <strong>Order card assumes 0 on_hand:</strong> this export omits on-hand inventory. Verify physical shelf counts before placing this PO or you will over-order.
+      </div>
+      <div id="order-phantom-banner" class="alert-warn hidden"></div>
       <div class="order-actions">
         <div>
           <strong>Tomorrow's Order Total:</strong> <span id="order-total" class="mono">$0.00</span>
@@ -127,8 +136,8 @@
         <table>
           <thead>
             <tr>
-              <th>SKU</th><th>Store</th><th>On Hand</th><th>Avg/d</th><th>Rule</th>
-              <th>Order Qty</th><th>Pack</th><th>Est. $</th><th>Why It Differs</th>
+              <th>SKU</th><th>Store</th><th>On Hand</th><th>28d Avg/d</th><th>Rule</th>
+              <th>Order Qty</th><th>Pack</th><th>Est. $</th><th>Notes / Why It Differs</th>
             </tr>
           </thead>
           <tbody id="order-tbody"></tbody>

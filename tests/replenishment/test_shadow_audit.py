@@ -219,6 +219,38 @@ def test_audit_xss_safe_text_and_upload(stub_phantom: None) -> None:
     assert "innerHTML" not in app_js
 
 
+def test_auto_sku_fifo_and_phantom_cross_flags(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Default auto mode beats 1.2x on all 3 samples and cross-flags phantom SKUs on Tab 3."""
+    from synapse_replenishment.csv_ingest import run_shadow_diff
+
+    for name in (
+        "generic_fresh_sample.csv",
+        "shopify_shaped_sample.csv",
+        "square_shaped_sample.csv",
+    ):
+        df = ingest_csv((SAMPLES_DIR / name).read_bytes()).df
+        sd = run_shadow_diff(df)
+        assert sd["tau_mode"] == "auto_sku"
+        assert sd["savings"]["total_dollars"] > 0.0, f"auto_sku lost on {name}: {sd['savings']}"
+
+    # Cross-flag check through live API with real phantom.py
+    client = TestClient(app)
+    resp = client.post("/api/audit", data={"sample_name": "generic_fresh_sample.csv"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["shadow_diff"]["tau_mode"] == "auto_sku"
+    assert body["summary"]["missing_on_hand"] is False
+    cards = {r["sku"]: r for r in body["order_card"]}
+    assert cards["FRESH-BERRY-01"]["phantom_flagged"] is True
+    assert "Count shelf before ordering" in cards["FRESH-BERRY-01"]["phantom_note"]
+    assert cards["FRESH-BERRY-01"]["expected_rate_per_day"] is not None
+    assert not cards["FRESH-BERRY-01"]["why_differs"].startswith("+")
+
+    sq = client.post("/api/audit", data={"sample_name": "square_shaped_sample.csv"}).json()
+    assert sq["summary"]["missing_on_hand"] is True
+    assert sq["summary"]["phantom_flagged_count"] == 0
+
+
 def test_missing_phantom_module_raises_import_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "synapse_replenishment.phantom", None)
     client = TestClient(app, raise_server_exceptions=True)

@@ -329,7 +329,13 @@ def store_metric_verdict(
             }
         )
     n_s = len(seed_arms)
-    if all_b1 and all_bopt:
+    if n_s == 0:
+        verdict, rationale = (
+            ("b_opt_captures_gain", f"No C-Residual seeds ran; B-Opt beats B1 ({metric_name}).")
+            if bopt_beats_b1
+            else ("b1_sufficient_or_inconclusive", f"No C-Residual seeds ran ({metric_name}).")
+        )
+    elif all_b1 and all_bopt:
         verdict, rationale = (
             "learned_policy_wins",
             f"All {n_s} C-Residual seeds beat B1 and B-Opt ({metric_name}, BCa+Holm).",

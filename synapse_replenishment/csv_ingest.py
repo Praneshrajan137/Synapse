@@ -10,7 +10,6 @@ import io
 import math
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from statistics import NormalDist
 from typing import TYPE_CHECKING, Any, Final
 
 import numpy as np
@@ -27,7 +26,6 @@ DEFAULT_PRICE: Final[float] = 5.0
 DEFAULT_COST_RATIO: Final[float] = 0.60
 DEFAULT_SHELF_LIFE_DAYS: Final[int] = 3
 DEFAULT_CASE_PACK: Final[int] = 1
-_Z: Final[NormalDist] = NormalDist()
 _SH_QTY: Final[tuple[str, ...]] = ("On hand (current)", "On hand (new)", "Available")
 _ALIASES: Final[dict[str, tuple[str, ...]]] = {
     "date": ("date", "day", "order_date", "sale_date"), "sku": ("sku", "item_sku", "product_id", "item_id"),  # noqa: E501
@@ -212,8 +210,68 @@ def _order(target: float, on_hand: float, pack: int) -> int:
     return 0 if target <= on_hand else math.ceil((target - on_hand) / pack) * pack
 
 
-def _ca_target(mu: float, sig: float, z: float, cov: float, shelf: float, pack: int) -> float:
-    return min(mu * max(shelf, cov + 1.0) + pack, max(0.0, mu * cov + z * sig * math.sqrt(cov)))
+def _nb_pmf(mu: float, var: float) -> np.ndarray[Any, np.dtype[np.float64]]:
+    """Exact discrete Poisson (near-unit variance) or Negative Binomial PMF."""
+    if mu <= 1e-9:
+        return np.array([1.0], dtype=np.float64)
+    v = max(var, mu)
+    if v <= mu * 1.05:
+        sd = math.sqrt(mu)
+        k_max = max(20, int(mu + 6.0 * sd + 5))
+        if mu > 700.0:
+            ks = np.arange(k_max + 1, dtype=np.float64)
+            p = np.exp(-0.5 * ((ks - mu) / sd) ** 2)
+            return np.asarray(p / p.sum(), dtype=np.float64)
+        pmf = np.zeros(k_max + 1, dtype=np.float64)
+        pmf[0] = math.exp(-mu)
+        for k in range(1, k_max + 1):
+            pmf[k] = pmf[k - 1] * mu / k
+        s = float(pmf.sum())
+        return np.asarray(pmf / s, dtype=np.float64) if s > 0.0 else np.array([1.0])
+    r = (mu * mu) / (v - mu)
+    prob = r / (r + mu)
+    k_max = max(20, int(mu + 6.0 * math.sqrt(v) + 5))
+    pmf = np.zeros(k_max + 1, dtype=np.float64)
+    pmf[0] = math.exp(max(r * math.log(prob), -700.0))
+    for k in range(1, k_max + 1):
+        pmf[k] = pmf[k - 1] * ((k - 1.0 + r) / k) * (1.0 - prob)
+    s = float(pmf.sum())
+    return np.asarray(pmf / s, dtype=np.float64) if s > 0.0 else np.array([1.0])
+
+
+def _fifo_nb_order(
+    mu: float, var: float, on_hand: float, cov: int, shelf: int, cu: float, co: float, pack: int
+) -> int:
+    """Pack-aware discrete NB/Poisson FIFO order minimizing c_u*E[short_L] + c_o*E[waste_S]."""
+    ell = max(1, cov)
+    s_life = max(ell, shelf)
+    pmf_l = _nb_pmf(mu * ell, var * ell)
+    pmf_s = _nb_pmf(mu * s_life, var * s_life)
+    kl = np.arange(len(pmf_l), dtype=np.float64)
+    ks = np.arange(len(pmf_s), dtype=np.float64)
+    max_s = max(len(pmf_s), int(on_hand + pack + 1))
+    q_cap = max(0, math.ceil(max(0.0, len(pmf_l) - on_hand) / pack) * pack)
+    best_q, best_cost = 0, math.inf
+    for q in range(0, q_cap + pack, pack):
+        inv = on_hand + q
+        if inv > max_s and q > 0:
+            break
+        short = float(np.sum(np.maximum(kl - inv, 0.0) * pmf_l))
+        waste = float(np.sum(np.maximum(inv - ks, 0.0) * pmf_s))
+        c = cu * short + co * waste
+        if c < best_cost:
+            best_cost, best_q = c, q
+    return best_q
+
+
+def _econ_pair(price: float, cost: float, tau: float | None) -> tuple[float, float, float]:
+    """Return (c_u, c_o, eff_tau) from SKU economics (auto) or explicit slider tau."""
+    if tau is None:
+        cu = max(0.01, price - cost)
+        co = max(0.01, cost)
+        return cu, co, cu / (cu + co)
+    tc = float(min(0.95, max(0.05, tau)))
+    return tc, 1.0 - tc, tc
 
 
 def _fifo(lots: list[float], pipe: list[float], qty: int, demand: float) -> tuple[float, float]:
@@ -230,44 +288,63 @@ def _fifo(lots: list[float], pipe: list[float], qty: int, demand: float) -> tupl
     return waste, rem
 
 
-def run_shadow_diff(df: pd.DataFrame, *, tau: float = 0.50, lead_time_days: int = 1) -> dict[str, Any]:  # noqa: E501
-    """Compare static 1.2x rule vs cost-aware fractile policy over <=90 days."""
-    tc, cov, z = float(min(0.95, max(0.05, tau))), float(max(1, lead_time_days)), _Z.inv_cdf(min(0.95, max(0.05, tau)))  # noqa: E501
+def run_shadow_diff(
+    df: pd.DataFrame, *, tau: float | None = None, lead_time_days: int = 1
+) -> dict[str, Any]:
+    """Compare static 1.2x rule vs exact pack-aware discrete NB/Poisson FIFO policy (<=90d)."""
+    mode = "auto_sku" if tau is None else "manual"
+    tc = None if tau is None else float(min(0.95, max(0.05, tau)))
+    cov = max(1, lead_time_days)
     if df.empty:
-        return {"days_evaluated": 0, "tau": tc, "baseline": {}, "cost_aware": {},
-                "savings": {}, "daily_deltas": [], "low_sample_warning": True}
+        return {"days_evaluated": 0, "tau": tc, "tau_mode": mode, "avg_sku_tau": None,
+                "baseline": {}, "cost_aware": {}, "savings": {}, "daily_deltas": [],
+                "low_sample_warning": True}
     db: dict[str, list[float]] = {}
     dc: dict[str, list[float]] = {}
+    sku_taus: list[float] = []
     for _, grp in df.sort_values(["sku", "store", "date"]).groupby(["sku", "store"], sort=False):
         g = grp.tail(90).reset_index(drop=True)
-        sl, pk = max(1, int(round(float(g["shelf_life_days"].iloc[-1])))), max(1, int(g["case_pack"].iloc[-1]))  # noqa: E501
+        sl = max(1, int(round(float(g["shelf_life_days"].iloc[-1]))))
+        pk = max(1, int(g["case_pack"].iloc[-1]))
         lb, lc = [0.0] * sl, [0.0] * sl
         lb[-1] = lc[-1] = float(g["on_hand"].iloc[0])
         pb, pc = [0.0] * max(0, lead_time_days - 1), [0.0] * max(0, lead_time_days - 1)
         hist: list[float] = []
+        p_m, c_m = float(g["price"].mean()), float(g["cost"].mean())
+        sku_taus.append(_econ_pair(p_m, c_m, tc)[2])
         for idx, row in g.iterrows():
-            d, cost, mgn = float(row["sales"]), float(row["cost"]), max(0.0, float(row["price"]) - float(row["cost"]))  # noqa: E501
+            d, cost = float(row["sales"]), float(row["cost"])
+            price = float(row["price"])
+            mgn = max(0.01, price - cost)
+            cu, co, _ = _econ_pair(price, cost, tc)
             mu = float(np.mean(hist[-28:])) if hist else max(d, 0.0)
-            sig = float(np.std(hist[-28:])) if len(hist) >= 2 else max(0.5 * math.sqrt(mu), 0.5)
+            var = float(np.var(hist[-28:], ddof=1)) if len(hist) >= 2 else max(mu, 0.5)
             wb, xb = _fifo(lb, pb, _order(max(1.0, 1.2 * mu * cov), sum(lb) + sum(pb), pk), d)
-            wc, xc = _fifo(lc, pc, _order(_ca_target(mu, sig, z, cov, float(sl), pk), sum(lc) + sum(pc), pk), d)  # noqa: E501
+            qc = _fifo_nb_order(mu, var, sum(lc) + sum(pc), cov, sl, cu, co, pk)
+            wc, xc = _fifo(lc, pc, qc, d)
             if idx > 0 or len(g) == 1:
                 day = str(row["date"])
                 sb, sc = db.setdefault(day, [0.0, 0.0]), dc.setdefault(day, [0.0, 0.0])
-                sb[0], sb[1], sc[0], sc[1] = sb[0] + wb * cost, sb[1] + xb * mgn, sc[0] + wc * cost, sc[1] + xc * mgn  # noqa: E501
+                sb[0], sb[1] = sb[0] + wb * cost, sb[1] + xb * mgn
+                sc[0], sc[1] = sc[0] + wc * cost, sc[1] + xc * mgn
             if not bool(row["stockout_flag"]) or len(hist) < 3:
                 hist.append(d)
     days = sorted(db)
     da = np.array([sum(db[k]) - sum(dc[k]) for k in days], dtype=float)
     if len(da) >= 2:
-        boot = da[np.random.default_rng(20261231).integers(0, len(da), size=(1000, len(da)))].sum(axis=1)  # noqa: E501
-        lo, hi, se = float(np.percentile(boot, 2.5)), float(np.percentile(boot, 97.5)), float(np.std(boot, ddof=1))  # noqa: E501
+        rng = np.random.default_rng(20261231)
+        boot = da[rng.integers(0, len(da), size=(1000, len(da)))].sum(axis=1)
+        lo, hi = float(np.percentile(boot, 2.5)), float(np.percentile(boot, 97.5))
+        se = float(np.std(boot, ddof=1))
     else:
-        lo, hi, se = float(da.sum()) if len(da) else 0.0, float(da.sum()) if len(da) else 0.0, 0.0
+        lo = hi = float(da.sum()) if len(da) else 0.0
+        se = 0.0
     bw, bl = sum(v[0] for v in db.values()), sum(v[1] for v in db.values())
     cw, cl = sum(v[0] for v in dc.values()), sum(v[1] for v in dc.values())
+    avg_tau = round(float(np.mean(sku_taus)), 2) if sku_taus else 0.5
     return {
-        "days_evaluated": len(days), "tau": round(tc, 3), "low_sample_warning": len(days) < 7,
+        "days_evaluated": len(days), "tau": round(tc, 3) if tc is not None else avg_tau,
+        "tau_mode": mode, "avg_sku_tau": avg_tau, "low_sample_warning": len(days) < 7,
         "baseline": {"waste_dollars": round(bw, 2), "lost_sales_dollars": round(bl, 2), "total_cost": round(bw + bl, 2)},  # noqa: E501
         "cost_aware": {"waste_dollars": round(cw, 2), "lost_sales_dollars": round(cl, 2), "total_cost": round(cw + cl, 2)},  # noqa: E501
         "savings": {"total_dollars": round(float(da.sum()), 2), "ci95_low": round(lo, 2), "ci95_high": round(hi, 2), "se": round(se, 2)},  # noqa: E501
@@ -275,26 +352,49 @@ def run_shadow_diff(df: pd.DataFrame, *, tau: float = 0.50, lead_time_days: int 
     }
 
 
-def build_order_card(df: pd.DataFrame, *, tau: float = 0.50, lead_time_days: int = 1) -> list[dict[str, Any]]:  # noqa: E501
-    """Build editable next-day order quantities with plain-English diff notes."""
+def build_order_card(
+    df: pd.DataFrame, *, tau: float | None = None, lead_time_days: int = 1,
+    phantom_map: Mapping[tuple[str, str], Mapping[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Build editable next-day order quantities with phantom cross-flags & plain-English notes."""
     if df.empty:
         return []
-    tc, cov, z, cards = float(min(0.95, max(0.05, tau))), float(max(1, lead_time_days)), _Z.inv_cdf(min(0.95, max(0.05, tau))), []  # noqa: E501
+    tc = None if tau is None else float(min(0.95, max(0.05, tau)))
+    cov, cards = max(1, lead_time_days), []
     for (sku, store), grp in df.sort_values(["sku", "store", "date"]).groupby(["sku", "store"]):
         t = grp.tail(28)
         use = t[~t["stockout_flag"]] if int((~t["stockout_flag"]).sum()) >= 3 else t
         mu = float(use["sales"].mean())
-        sig = float(use["sales"].std(ddof=0)) if len(use) >= 2 else max(0.5 * math.sqrt(mu), 0.5)
+        var = float(use["sales"].var(ddof=1)) if len(use) >= 2 else max(mu, 0.5)
         last = t.iloc[-1]
-        oh, cost, sl, pk = float(last["on_hand"]), float(last["cost"]), max(1.0, float(last["shelf_life_days"])), max(1, int(last["case_pack"]))  # noqa: E501
-        qb, qc = _order(max(1.0, 1.2 * mu * cov), oh, pk), _order(_ca_target(mu, sig, z, cov, sl, pk), oh, pk)  # noqa: E501
+        oh, price, cost = float(last["on_hand"]), float(last["price"]), float(last["cost"])
+        sl, pk = max(1, int(round(float(last["shelf_life_days"])))), max(1, int(last["case_pack"]))
+        cu, co, eff_tau = _econ_pair(price, cost, tc)
+        qb = _order(max(1.0, 1.2 * mu * cov), oh, pk)
+        qc = _fifo_nb_order(mu, var, oh, cov, sl, cu, co, pk)
         diff = qc - qb
-        why = (f"+{diff} vs 1.2x: tau={tc:.2f} raises buffer ({lead_time_days}d LT, pk {pk})." if diff > 0  # noqa: E501
-               else f"{diff} vs 1.2x: tau={tc:.2f} trims waste ({sl:.0f}d life, pk {pk})." if diff < 0  # noqa: E501
-               else f"Matches 1.2x at tau={tc:.2f} (avg {mu:.1f}/d, oh {oh:.0f}, pk {pk}).")
+        ph = phantom_map.get((str(sku), str(store))) if phantom_map else None
+        p_flag = ph is not None
+        p_rate = float(ph["expected_rate_per_day"]) if ph and "expected_rate_per_day" in ph else None  # noqa: E501
+        t_lbl = f"SKU margin tau={eff_tau:.2f}" if tc is None else f"tau={eff_tau:.2f}"
+        if p_flag:
+            z_d = int(ph.get("zero_streak_days", 0)) if ph else 0
+            p_note = f"Count shelf before ordering — book qty may be phantom ({z_d}d zero sales)."
+            why = f"{p_note} ({t_lbl}; {sl}d shelf life, pack {pk})."
+        elif diff > 0:
+            p_note = ""
+            why = f"Up {diff} vs 1.2x rule: {t_lbl}, {sl}d shelf life, pack {pk}, {cov}d lead time."
+        elif diff < 0:
+            p_note = ""
+            why = f"Down {abs(diff)} vs 1.2x: {t_lbl} trims waste ({sl}d shelf life, pack {pk})."
+        else:
+            p_note = ""
+            why = f"Same as 1.2x rule at {t_lbl} (on hand {oh:.0f}, {sl}d shelf life, pack {pk})."
         cards.append({"sku": str(sku), "store": str(store), "on_hand": round(oh, 1),
-                      "avg_daily_sales": round(mu, 2), "baseline_qty": qb, "recommended_qty": qc,
-                      "diff_qty": diff, "case_pack": pk, "shelf_life_days": round(sl, 1),
+                      "avg_daily_sales": round(mu, 2), "sku_tau": round(eff_tau, 2),
+                      "baseline_qty": qb, "recommended_qty": qc, "diff_qty": diff,
+                      "case_pack": pk, "shelf_life_days": float(sl),
                       "est_unit_cost": round(cost, 2), "est_order_dollars": round(qc * cost, 2),
-                      "why_differs": why})
-    return sorted(cards, key=lambda r: (-abs(int(r["diff_qty"])), -float(r["est_order_dollars"]), str(r["sku"])))  # noqa: E501
+                      "phantom_flagged": p_flag, "phantom_note": p_note,
+                      "expected_rate_per_day": p_rate, "why_differs": why})
+    return sorted(cards, key=lambda r: (not bool(r["phantom_flagged"]), -abs(int(r["diff_qty"])), -float(r["est_order_dollars"]), str(r["sku"])))  # noqa: E501

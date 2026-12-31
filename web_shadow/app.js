@@ -2,11 +2,28 @@
 
 (() => {
   const $ = (id) => document.getElementById(id);
-  const fmtMoney = (v) => `$${Number(v || 0).toFixed(2)}`;
+  const moneyFmt = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const fmtMoney = (v) => {
+    const n = Number(v || 0);
+    return n < 0 ? `-${moneyFmt.format(Math.abs(n))}` : moneyFmt.format(n);
+  };
+  const fmtProb = (p) => {
+    const n = Number(p || 0);
+    if (n <= 0) return "<0.0001";
+    if (n < 0.0001) return n.toExponential(1);
+    return n.toFixed(4);
+  };
   let currentOrderCard = [];
   let editedOrders = new Map();
   let overrideCount = 0;
   let sliderTimer = null;
+  let tauMode = "auto";
+  let auditAbort = null;
 
   const setStatus = (text, cls) => {
     const el = $("status-pill");
@@ -66,11 +83,11 @@
     }
     rows.forEach((row) => {
       const tr = el("tr");
-      tr.appendChild(el("td", row.sku, "mono"));
+      tr.appendChild(el("td", row.sku, "mono sku-cell"));
       tr.appendChild(el("td", row.store));
       tr.appendChild(el("td", Number(row.on_hand).toFixed(0)));
       tr.appendChild(el("td", `${row.zero_streak_days}d`));
-      tr.appendChild(el("td", Number(row.survival_prob).toFixed(4), "mono"));
+      tr.appendChild(el("td", fmtProb(row.survival_prob), "mono"));
       tr.appendChild(el("td", fmtMoney(row.dollars_at_risk_per_day), "mono"));
       tr.appendChild(el("td", row.reason));
       const tdEdit = el("td");
@@ -121,22 +138,31 @@
       return n;
     };
     const vals = [base.waste_dollars || 0, base.lost_sales_dollars || 0, ca.waste_dollars || 0, ca.lost_sales_dollars || 0];
-    const maxV = Math.max(1, ...vals);
+    const maxV = Math.max(10, ...vals);
+    const title = mk("text", { x: 64, y: 18, "font-size": 12, "font-weight": 600, fill: "#14202b" });
+    title.textContent = "Rule vs. FIFO Engine Cost Breakdown ($)";
+    svg.appendChild(title);
+    [0, 0.5, 1].forEach((frac) => {
+      const y = Math.round(154 - frac * 112);
+      svg.appendChild(mk("line", { x1: 64, y1: y, x2: 616, y2: y, stroke: frac === 0 ? "#cbd5e1" : "#e2e8f0", "stroke-dasharray": frac === 0 ? "" : "4 4" }));
+      const yt = mk("text", { x: 56, y: y + 4, "text-anchor": "end", "font-size": 10, fill: "#5a6b7b" });
+      yt.textContent = fmtMoney(maxV * frac).replace(".00", "");
+      svg.appendChild(yt);
+    });
     const bars = [
-      { label: "Rule Waste", val: vals[0], color: "#d97706", x: 55 },
-      { label: "Rule Lost", val: vals[1], color: "#dc2626", x: 165 },
-      { label: "Engine Waste", val: vals[2], color: "#0d9488", x: 355 },
-      { label: "Engine Lost", val: vals[3], color: "#0369a1", x: 465 },
+      { label: "Rule Waste", val: vals[0], color: "#d97706", x: 96 },
+      { label: "Rule Lost", val: vals[1], color: "#dc2626", x: 210 },
+      { label: "Engine Waste", val: vals[2], color: "#0d9488", x: 368 },
+      { label: "Engine Lost", val: vals[3], color: "#0369a1", x: 482 },
     ];
-    svg.appendChild(mk("line", { x1: 30, y1: 126, x2: 610, y2: 126, stroke: "#cbd5e1" }));
     bars.forEach((b) => {
-      const h = Math.round((b.val / maxV) * 96);
-      const y = 126 - h;
-      svg.appendChild(mk("rect", { x: b.x, y, width: 76, height: h, rx: 4, fill: b.color }));
-      const vt = mk("text", { x: b.x + 38, y: y - 5, "text-anchor": "middle", "font-size": 11, fill: "#14202b" });
+      const h = Math.round((b.val / maxV) * 112);
+      const y = 154 - h;
+      svg.appendChild(mk("rect", { x: b.x, y, width: 84, height: h, rx: 4, fill: b.color }));
+      const vt = mk("text", { x: b.x + 42, y: y - 5, "text-anchor": "middle", "font-size": 11, fill: "#14202b" });
       vt.textContent = fmtMoney(b.val);
       svg.appendChild(vt);
-      const lt = mk("text", { x: b.x + 38, y: 145, "text-anchor": "middle", "font-size": 11, fill: "#5a6b7b" });
+      const lt = mk("text", { x: b.x + 42, y: 174, "text-anchor": "middle", "font-size": 11, fill: "#5a6b7b" });
       lt.textContent = b.label;
       svg.appendChild(lt);
     });
@@ -146,7 +172,15 @@
     const base = diff.baseline || {};
     const ca = diff.cost_aware || {};
     const sav = diff.savings || {};
-    $("card-tau").textContent = Number(diff.tau || 0.5).toFixed(2);
+    const isAuto = diff.tau_mode === "auto_sku";
+    const avgTau = Number(diff.avg_sku_tau ?? diff.tau ?? 0.5).toFixed(2);
+    $("ca-heading").textContent = isAuto
+      ? `FIFO Cost-Aware Engine (Auto SKU avg τ=${avgTau})`
+      : `FIFO Cost-Aware Engine (τ=${Number(diff.tau || 0.5).toFixed(2)})`;
+    $("tau-readout").textContent = isAuto
+      ? `Auto (SKU margin/cost; avg ${avgTau})`
+      : Number(diff.tau || 0.5).toFixed(2);
+    if (isAuto) $("tau-slider").value = avgTau;
     $("base-total").textContent = fmtMoney(base.total_cost);
     $("base-waste").textContent = fmtMoney(base.waste_dollars);
     $("base-lost").textContent = fmtMoney(base.lost_sales_dollars);
@@ -155,7 +189,8 @@
     $("ca-lost").textContent = fmtMoney(ca.lost_sales_dollars);
     $("savings-total").textContent = fmtMoney(sav.total_dollars);
     $("savings-ci").textContent = `${fmtMoney(sav.ci95_low)} .. ${fmtMoney(sav.ci95_high)}`;
-    $("days-eval").textContent = String(diff.days_evaluated || 0);
+    const dEval = Number(diff.days_evaluated || 0);
+    $("days-eval").textContent = dEval === 89 ? "89 (day 1 warms up)" : String(dEval);
     $("low-sample-note").classList.toggle("hidden", !diff.low_sample_warning);
     renderChart(base, ca);
   };
@@ -170,17 +205,33 @@
     $("order-total").textContent = fmtMoney(total);
   };
 
-  const renderOrderCard = (rows) => {
+  const renderOrderCard = (rows, summary) => {
     currentOrderCard = rows;
     editedOrders = new Map();
+    const missingOh = Boolean(summary && summary.missing_on_hand);
+    $("order-missing-oh-banner").classList.toggle("hidden", !missingOh);
+    const flagged = rows.filter((r) => r.phantom_flagged);
+    const phBanner = $("order-phantom-banner");
+    if (flagged.length) {
+      phBanner.textContent = `${flagged.length} SKU(s) flagged as possible phantom stock — count the shelf before ordering (book on_hand may be wrong).`;
+      phBanner.classList.remove("hidden");
+    } else {
+      phBanner.classList.add("hidden");
+    }
     const tbody = $("order-tbody");
     tbody.replaceChildren();
     rows.forEach((row) => {
-      const tr = el("tr");
-      tr.appendChild(el("td", row.sku, "mono"));
+      const tr = el("tr", null, row.phantom_flagged ? "row-phantom" : "");
+      const skuTd = el("td", null, "mono sku-cell");
+      skuTd.appendChild(el("span", row.sku));
+      if (row.phantom_flagged) skuTd.appendChild(el("span", "PHANTOM", "pill pill-warn badge-inline"));
+      tr.appendChild(skuTd);
       tr.appendChild(el("td", row.store));
       tr.appendChild(el("td", Number(row.on_hand).toFixed(0)));
-      tr.appendChild(el("td", Number(row.avg_daily_sales).toFixed(1)));
+      const avgTxt = row.expected_rate_per_day != null
+        ? `${Number(row.avg_daily_sales).toFixed(1)} (pre-streak ${Number(row.expected_rate_per_day).toFixed(1)})`
+        : Number(row.avg_daily_sales).toFixed(1);
+      tr.appendChild(el("td", avgTxt));
       tr.appendChild(el("td", String(row.baseline_qty)));
       const tdQty = el("td");
       const inp = document.createElement("input");
@@ -209,18 +260,23 @@
   };
 
   const runAudit = async () => {
+    if (auditAbort) auditAbort.abort();
+    const ctrl = new AbortController();
+    auditAbort = ctrl;
     showError("");
     setStatus("Auditing...", "pill-info");
+    $("shadow-content").classList.add("is-loading");
+    $("ca-heading").textContent = "Updating cost-aware audit...";
     const fd = new FormData();
     const fileInput = $("csv-file");
     if (fileInput.files && fileInput.files.length > 0) fd.append("file", fileInput.files[0]);
     else fd.append("sample_name", $("sample-select").value);
-    fd.append("tau", $("tau-slider").value);
+    fd.append("tau", tauMode === "auto" ? "auto" : $("tau-slider").value);
     fd.append("lead_time_days", $("lead-time").value || "1");
     const mapRaw = $("column-map").value.trim();
     if (mapRaw) fd.append("column_map", mapRaw);
     try {
-      const resp = await fetch("/api/audit", { method: "POST", body: fd });
+      const resp = await fetch("/api/audit", { method: "POST", body: fd, signal: ctrl.signal });
       const data = await resp.json();
       if (!resp.ok) throw new Error(data.detail || resp.statusText);
       $("meta-banner").classList.remove("hidden");
@@ -232,11 +288,14 @@
       (data.warnings || []).forEach((w) => wlist.appendChild(el("li", w)));
       renderPhantom(data.phantom_top10 || [], data.summary.phantom_dollars_at_risk_per_day);
       renderShadow(data.shadow_diff || {});
-      renderOrderCard(data.order_card || []);
+      renderOrderCard(data.order_card || [], data.summary || {});
       setStatus("Ready", "pill-info");
     } catch (err) {
+      if (err && err.name === "AbortError") return;
       setStatus("Error", "pill-warn");
       showError(err.message || "Audit failed.");
+    } finally {
+      if (auditAbort === ctrl) $("shadow-content").classList.remove("is-loading");
     }
   };
 
@@ -256,9 +315,17 @@
   });
   $("csv-file").addEventListener("change", runAudit);
   $("tau-slider").addEventListener("input", () => {
-    $("tau-readout").textContent = Number($("tau-slider").value).toFixed(2);
+    tauMode = "manual";
+    $("tau-readout").textContent = `${Number($("tau-slider").value).toFixed(2)} (manual)`;
+    $("ca-heading").textContent = "Updating cost-aware audit...";
+    $("shadow-content").classList.add("is-loading");
     window.clearTimeout(sliderTimer);
     sliderTimer = window.setTimeout(runAudit, 150);
+  });
+  $("tau-auto-btn").addEventListener("click", () => {
+    tauMode = "auto";
+    $("tau-readout").textContent = "Auto (SKU margin/cost)";
+    runAudit();
   });
   $("download-csv-btn").addEventListener("click", () => {
     window.location.href = "/api/order-card.csv";

@@ -61,4 +61,10 @@ th { font-size:.75rem; text-transform:uppercase; letter-spacing:.03em; color:var
 .order-actions { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; }
 .mono { font-family:ui-monospace,SFMono-Regular,monospace; }
 .muted { color:var(--muted); font-size:.8rem; }
+.brand-mark { display:inline-block; background:var(--accent); color:#fff; border-radius:6px; padding:1px 7px; font-size:.78rem; letter-spacing:.06em; vertical-align:middle; margin-right:6px; }
+.sku-cell { white-space:nowrap; }
+.badge-inline { margin-left:6px; font-size:.66rem; padding:1px 6px; vertical-align:middle; }
+.row-phantom { background:#fffbeb; }
+.slider-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
+.is-loading { opacity:.48; transition:opacity .12s ease; }
 .hidden { display:none !important; }
