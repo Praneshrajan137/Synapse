@@ -163,6 +163,12 @@ def test_api_endpoints_and_override_log(
     assert rows[0]["note"].startswith("'")
     assert rows[0]["new_value"] == "0.0"
 
+    # GET /api/overrides preserves exact stored CSV strings (no unescaping).
+    listed = client.get("/api/overrides").json()
+    assert listed["total_overrides"] == 1
+    assert listed["overrides"][0]["sku"].startswith("'")
+    assert listed["overrides"][0]["note"].startswith("'")
+
     # Order-card CSV download works cleanly.
     dl = client.get("/api/order-card.csv")
     assert dl.status_code == 200
@@ -256,3 +262,96 @@ def test_missing_phantom_module_raises_import_error(monkeypatch: pytest.MonkeyPa
     client = TestClient(app, raise_server_exceptions=True)
     with pytest.raises(ImportError):
         client.post("/api/audit", data={"sample_name": "generic_fresh_sample.csv"})
+
+
+def test_override_feedback_loop_updates_order_card_and_respects_opt_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Saved phantom_count closes the loop into Tab 3 Order Qty; apply_overrides=false opts out."""
+    log_path = tmp_path / "overrides.csv"
+    monkeypatch.setenv("SHADOW_AUDIT_LOG_PATH", str(log_path))
+    client = TestClient(app)
+
+    empty = client.get("/api/overrides")
+    assert empty.status_code == 200
+    assert empty.json() == {"overrides": [], "total_overrides": 0, "latest_phantom_counts": {}}
+
+    before = client.post("/api/audit", data={"sample_name": "generic_fresh_sample.csv"}).json()
+    before_card = {r["sku"]: r for r in before["order_card"]}["FRESH-BERRY-01"]
+    assert before_card["on_hand"] == 14.0
+    assert before_card["recommended_qty"] == 0
+    assert "applied_override" not in before_card
+    assert before["summary"]["applied_override_count"] == 0
+    assert before["summary"]["total_overrides"] == 0
+
+    saved = client.post(
+        "/api/override",
+        json={
+            "kind": "phantom_count",
+            "sku": "FRESH-BERRY-01",
+            "store": "store_01",
+            "previous_value": 14,
+            "value": 0,
+            "note": "Shelf empty",
+        },
+    )
+    assert saved.status_code == 200
+    assert saved.json()["total_overrides"] == 1
+
+    ov = client.get("/api/overrides").json()
+    assert ov["total_overrides"] == 1
+    assert ov["overrides"][0]["sku"] == "FRESH-BERRY-01"
+    assert ov["latest_phantom_counts"]["FRESH-BERRY-01::store_01"]["value"] == 0.0
+    assert ov["latest_phantom_counts"]["FRESH-BERRY-01::store_01"]["timestamp_utc"]
+
+    after = client.post("/api/audit", data={"sample_name": "generic_fresh_sample.csv"}).json()
+    after_card = {r["sku"]: r for r in after["order_card"]}["FRESH-BERRY-01"]
+    assert after_card["on_hand"] == 0.0
+    assert after_card["recommended_qty"] > 0
+    assert after_card["applied_override"]["book_on_hand"] == 14.0
+    assert after_card["applied_override"]["counted_on_hand"] == 0.0
+    assert after_card["applied_override"]["timestamp_utc"]
+    assert after["summary"]["applied_override_count"] == 1
+    assert after["summary"]["total_overrides"] == 1
+    # Original book anomaly in Tab 1 stays truthful.
+    ph = {p["sku"]: p for p in after["phantom_top10"]}["FRESH-BERRY-01"]
+    assert ph["on_hand"] == 14.0
+    # Downloaded CSV reflects the updated order card.
+    dl = client.get("/api/order-card.csv").text
+    assert "FRESH-BERRY-01,store_01,0.0," in dl
+
+    bypass = client.post(
+        "/api/audit",
+        data={"sample_name": "generic_fresh_sample.csv", "apply_overrides": "false"},
+    ).json()
+    bypass_card = {r["sku"]: r for r in bypass["order_card"]}["FRESH-BERRY-01"]
+    assert bypass_card["on_hand"] == 14.0
+    assert bypass_card["recommended_qty"] == 0
+    assert "applied_override" not in bypass_card
+    assert bypass["summary"]["applied_override_count"] == 0
+    assert bypass["summary"]["total_overrides"] == 1
+
+
+def test_overrides_history_capped_newest_first_and_keeps_older_latest_count(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log_path = tmp_path / "overrides.csv"
+    monkeypatch.setenv("SHADOW_AUDIT_LOG_PATH", str(log_path))
+    client = TestClient(app)
+
+    assert client.post(
+        "/api/override",
+        json={"kind": "phantom_count", "sku": "OLD-SKU", "store": "s1", "value": 2},
+    ).status_code == 200
+    for i in range(55):
+        assert client.post(
+            "/api/override",
+            json={"kind": "order_qty", "sku": f"SKU-{i}", "store": "s1", "value": float(i)},
+        ).status_code == 200
+
+    ov = client.get("/api/overrides").json()
+    assert ov["total_overrides"] == 56
+    assert len(ov["overrides"]) == 50
+    assert ov["overrides"][0]["sku"] == "SKU-54"
+    assert ov["overrides"][-1]["sku"] == "SKU-5"
+    assert ov["latest_phantom_counts"]["OLD-SKU::s1"]["value"] == 2.0

@@ -12,6 +12,16 @@
     const n = Number(v || 0);
     return n < 0 ? `-${moneyFmt.format(Math.abs(n))}` : moneyFmt.format(n);
   };
+  const fmtSignedMoney = (v) => {
+    const r = Math.round(Number(v || 0) * 100) / 100;
+    if (r > 0) return `+${moneyFmt.format(r)}`;
+    if (r < 0) return `-${moneyFmt.format(Math.abs(r))}`;
+    return moneyFmt.format(0);
+  };
+  const fmtQty = (v) => {
+    const n = Number(v || 0);
+    return Number.isInteger(n) ? String(n) : n.toFixed(1);
+  };
   const fmtProb = (p) => {
     const n = Number(p || 0);
     if (n <= 0) return "<0.0001";
@@ -21,6 +31,7 @@
   let currentOrderCard = [];
   let editedOrders = new Map();
   let overrideCount = 0;
+  let latestPhantomCounts = {};
   let sliderTimer = null;
   let tauMode = "auto";
   let auditAbort = null;
@@ -51,6 +62,46 @@
     return node;
   };
 
+  const renderOverrides = (data) => {
+    overrideCount = Number(data.total_overrides || 0);
+    latestPhantomCounts = data.latest_phantom_counts || {};
+    $("kpi-override-count").textContent = String(overrideCount);
+    $("overrides-drawer-count").textContent = String(overrideCount);
+    const tbody = $("overrides-tbody");
+    tbody.replaceChildren();
+    const rows = data.overrides || [];
+    if (!rows.length) {
+      const tr = el("tr");
+      const td = el("td", "No overrides logged yet.", "muted");
+      td.colSpan = 6;
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+    rows.forEach((r) => {
+      const tr = el("tr");
+      const ts = String(r.timestamp_utc || "").slice(0, 19).replace("T", " ");
+      const prev = r.previous_value === "" ? "—" : r.previous_value;
+      tr.appendChild(el("td", ts, "mono"));
+      tr.appendChild(el("td", r.kind, "mono"));
+      tr.appendChild(el("td", r.sku, "mono sku-cell"));
+      tr.appendChild(el("td", r.store));
+      tr.appendChild(el("td", `${prev} → ${r.new_value}`, "mono"));
+      tr.appendChild(el("td", r.note));
+      tbody.appendChild(tr);
+    });
+  };
+
+  const loadOverrides = async () => {
+    try {
+      const resp = await fetch("/api/overrides");
+      if (!resp.ok) return;
+      renderOverrides(await resp.json());
+    } catch (_err) {
+      // Non-fatal: audit summary also syncs total_overrides.
+    }
+  };
+
   const postOverride = async (payload) => {
     const resp = await fetch("/api/override", {
       method: "POST",
@@ -64,6 +115,7 @@
     const data = await resp.json();
     overrideCount = data.total_overrides;
     $("kpi-override-count").textContent = String(overrideCount);
+    $("overrides-drawer-count").textContent = String(overrideCount);
     return data;
   };
 
@@ -83,7 +135,11 @@
     }
     rows.forEach((row) => {
       const tr = el("tr");
-      tr.appendChild(el("td", row.sku, "mono sku-cell"));
+      const skuTd = el("td", null, "mono sku-cell");
+      skuTd.appendChild(el("span", row.sku));
+      const saved = latestPhantomCounts[`${row.sku}::${row.store}`];
+      if (saved) skuTd.appendChild(el("span", `COUNTED: ${fmtQty(saved.value)}`, "pill pill-ok badge-inline"));
+      tr.appendChild(skuTd);
       tr.appendChild(el("td", row.store));
       tr.appendChild(el("td", Number(row.on_hand).toFixed(0)));
       tr.appendChild(el("td", `${row.zero_streak_days}d`));
@@ -116,7 +172,9 @@
             value: val,
             note: "Inline shelf count correction",
           });
-          showToast(`Logged physical count for ${row.sku}: ${val} units.`);
+          showToast(`Logged physical count for ${row.sku}: ${fmtQty(val)} units — order card updated.`);
+          await loadOverrides();
+          await runAudit();
         } catch (err) {
           showError(err.message);
         }
@@ -187,8 +245,8 @@
     $("ca-total").textContent = fmtMoney(ca.total_cost);
     $("ca-waste").textContent = fmtMoney(ca.waste_dollars);
     $("ca-lost").textContent = fmtMoney(ca.lost_sales_dollars);
-    $("savings-total").textContent = fmtMoney(sav.total_dollars);
-    $("savings-ci").textContent = `${fmtMoney(sav.ci95_low)} .. ${fmtMoney(sav.ci95_high)}`;
+    $("savings-total").textContent = fmtSignedMoney(sav.total_dollars);
+    $("savings-ci").textContent = `${fmtSignedMoney(sav.ci95_low)} .. ${fmtSignedMoney(sav.ci95_high)}`;
     const dEval = Number(diff.days_evaluated || 0);
     $("days-eval").textContent = dEval === 89 ? "89 (day 1 warms up)" : String(dEval);
     $("low-sample-note").classList.toggle("hidden", !diff.low_sample_warning);
@@ -210,7 +268,7 @@
     editedOrders = new Map();
     const missingOh = Boolean(summary && summary.missing_on_hand);
     $("order-missing-oh-banner").classList.toggle("hidden", !missingOh);
-    const flagged = rows.filter((r) => r.phantom_flagged);
+    const flagged = rows.filter((r) => r.phantom_flagged && !r.applied_override);
     const phBanner = $("order-phantom-banner");
     if (flagged.length) {
       phBanner.textContent = `${flagged.length} SKU(s) flagged as possible phantom stock — count the shelf before ordering (book on_hand may be wrong).`;
@@ -221,10 +279,15 @@
     const tbody = $("order-tbody");
     tbody.replaceChildren();
     rows.forEach((row) => {
-      const tr = el("tr", null, row.phantom_flagged ? "row-phantom" : "");
+      const tr = el("tr", null, row.phantom_flagged && !row.applied_override ? "row-phantom" : "");
       const skuTd = el("td", null, "mono sku-cell");
       skuTd.appendChild(el("span", row.sku));
-      if (row.phantom_flagged) skuTd.appendChild(el("span", "PHANTOM", "pill pill-warn badge-inline"));
+      if (row.applied_override) {
+        const ov = row.applied_override;
+        skuTd.appendChild(el("span", `COUNTED: ${fmtQty(ov.counted_on_hand)} (was ${fmtQty(ov.book_on_hand)})`, "pill pill-ok badge-inline"));
+      } else if (row.phantom_flagged) {
+        skuTd.appendChild(el("span", "PHANTOM", "pill pill-warn badge-inline"));
+      }
       tr.appendChild(skuTd);
       tr.appendChild(el("td", row.store));
       tr.appendChild(el("td", Number(row.on_hand).toFixed(0)));
@@ -286,6 +349,11 @@
       const wlist = $("warning-list");
       wlist.replaceChildren();
       (data.warnings || []).forEach((w) => wlist.appendChild(el("li", w)));
+      if (data.summary && data.summary.total_overrides !== undefined) {
+        overrideCount = Number(data.summary.total_overrides);
+        $("kpi-override-count").textContent = String(overrideCount);
+        $("overrides-drawer-count").textContent = String(overrideCount);
+      }
       renderPhantom(data.phantom_top10 || [], data.summary.phantom_dollars_at_risk_per_day);
       renderShadow(data.shadow_diff || {});
       renderOrderCard(data.order_card || [], data.summary || {});
@@ -342,11 +410,13 @@
       }
       showToast(`Saved ${editedOrders.size} order override(s).`);
       editedOrders.clear();
+      await loadOverrides();
     } catch (err) {
       showError(err.message);
     }
   });
 
+  loadOverrides();
   fetch("/api/samples")
     .then((r) => r.json())
     .then((data) => {
