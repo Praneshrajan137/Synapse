@@ -77,11 +77,13 @@ __all__ = [
     "main",
     "run_session2",
 ]
-F64 = npt.NDArray[np.float64]
-I64 = npt.NDArray[np.int64]
+F64, I64 = npt.NDArray[np.float64], npt.NDArray[np.int64]
 SESSION2_MODES: Final = ("exposure_profile", "synthetic_planted")
 SESSION2_CASE_PACKS: Final = (1, 6)
 WEIGHTS_GRIDS: Final = ("primary", "band")
+COVARIATE_MODE_CHOICES: Final = (
+    "history_only", "calendar_only", "promo_known_hypothetical", "weather_lag1_ablation",
+)
 _store_metric_verdict = store_metric_verdict
 _holm_adjust_paired_bca = holm_adjust_paired_bca
 
@@ -165,6 +167,7 @@ def run_session2(
     bopt_samples_override: int | None = None,
     use_analytic_override: bool | None = None,
     weights_grid_override: str | None = None,
+    covariate_mode_override: str | None = None,
     eval_drain_out: bool | None = None,
     allow_holdout_eval: bool = False,
     prereg_manifest_path: Path | None = None,
@@ -202,6 +205,9 @@ def run_session2(
     w_grid = str(weights_grid_override or s2.get("weights_grid", "primary")).lower()
     if w_grid not in WEIGHTS_GRIDS:
         raise ValueError(f"invalid weights_grid {w_grid!r}")
+    cov_mode: Any = str(covariate_mode_override or s2.get("covariate_mode", "history_only"))
+    if cov_mode not in COVARIATE_MODE_CHOICES:
+        raise ValueError(f"invalid covariate_mode {cov_mode!r}")
     cfg_sha = hashlib.sha256(canonical_json(cfg).encode()).hexdigest()
     run_id = f"session2_{datetime.now(tz=UTC).strftime('%Y%m%dT%H%M%SZ')}_{cfg_sha[:7]}"
     run_dir = output_dir / run_id
@@ -251,10 +257,10 @@ def run_session2(
         )
         base = SeasonalMeanBaseline.fit(c_fit)
         b1 = LightGBMForecaster.fit(
-            c_fit, base, "history_only", horizon_days=1, seed=seed, lgb_params=lgb_p
+            c_fit, base, cov_mode, horizon_days=1, seed=seed, lgb_params=lgb_p
         ).predict_daily_matrix(c_pred)
         b2 = LightGBMForecaster.fit(
-            c_fit, base, "history_only", horizon_days=2, seed=seed, lgb_params=lgb_p
+            c_fit, base, cov_mode, horizon_days=2, seed=seed, lgb_params=lgb_p
         ).predict_daily_matrix(c_pred)
         q_rat = quantile_ratios_from_bundle(slice_bundle(b2, sp.val_start, sp.eval_start))
         bkw: dict[str, Any] = {
@@ -289,41 +295,17 @@ def run_session2(
         )
         b2_h = b2.hourly_table[sp.eval_start : sp.total_days].reshape(-1, c_raw.n_series)
         cc: dict[str, Any] = {
-            "sups": sups,
-            "shelf_grid": shelf_grid,
-            "price": price,
-            "w": w,
-            "wu_v": wu_v,
-            "wu_e": wu_e,
-            "max_lt": max_lt,
-            "max_sl": max_sl,
-            "bopt_m": bopt_m,
-            "bopt_corr": bopt_corr,
-            "use_an": use_an,
-            "do_drain": do_drain,
-            "seed": seed,
-            "ckpt": c_residual_checkpoint,
+            "sups": sups, "shelf_grid": shelf_grid, "price": price, "w": w,
+            "wu_v": wu_v, "wu_e": wu_e, "max_lt": max_lt, "max_sl": max_sl,
+            "bopt_m": bopt_m, "bopt_corr": bopt_corr, "use_an": use_an,
+            "do_drain": do_drain, "seed": seed, "ckpt": c_residual_checkpoint,
+            "covariate_mode": cov_mode,
         }
         for pack in packs:
             key = f"{mode}_p{pack}"
             ma, da, co, cd, sr, er, info, odm, asmp, ev_t = _run_cell(
-                key,
-                mode,
-                pack,
-                c_raw,
-                rec,
-                base,
-                b2_h,
-                va_d,
-                ev_d,
-                or_v,
-                or_e,
-                q_rat,
-                v_obs,
-                v_pred,
-                v_msk,
-                emp_r,
-                cc,
+                key, mode, pack, c_raw, rec, base, b2_h, va_d, ev_d,
+                or_v, or_e, q_rat, v_obs, v_pred, v_msk, emp_r, cc,
             )
             sa = info["s_arms"]
             all_m[(mode, pack)], out_cell[key], dr_cell[(mode, pack)] = ma, co, cd
@@ -427,6 +409,7 @@ def run_session2(
         "modes": list(modes),
         "case_packs": list(packs),
         "weights_grid": w_grid,
+        "covariate_mode": cov_mode,
         "eval_drain_out": do_drain,
         "primary_verdict_metric": "drain_cost" if do_drain else "raw_cost",
         "bopt_samples": bopt_m,
@@ -475,6 +458,7 @@ def _build_parser() -> argparse.ArgumentParser:
         (("--case-packs",), {"type": str, "default": None}),
         (("--bopt-samples",), {"type": int, "default": None}),
         (("--weights-grid",), {"type": str, "choices": WEIGHTS_GRIDS, "default": None}),
+        (("--covariate-mode",), {"type": str, "choices": COVARIATE_MODE_CHOICES, "default": None}),
         (("--use-analytic",), {"action": argparse.BooleanOptionalAction, "default": None}),
         (("--eval-drain-out",), {"action": argparse.BooleanOptionalAction, "default": None}),
         (("--allow-holdout-eval",), {"action": "store_true"}),
@@ -505,6 +489,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         bopt_samples_override=a.bopt_samples,
         use_analytic_override=a.use_analytic,
         weights_grid_override=a.weights_grid,
+        covariate_mode_override=a.covariate_mode,
         eval_drain_out=a.eval_drain_out,
         allow_holdout_eval=bool(a.allow_holdout_eval),
         prereg_manifest_path=a.prereg_manifest,
