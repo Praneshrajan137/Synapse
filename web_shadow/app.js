@@ -75,7 +75,7 @@
     preset: $("ds-preset").options.length ? $("ds-preset").options[0].value : "calm",
     horizon_days: 30,
     seed: 20261231,
-    ablations: Object.fromEntries(DS_ABL_IDS.map(([, key]) => [key, true])),
+    ablations: Object.fromEntries(DS_ABL_IDS.map(([, key]) => [key, key !== "use_lateral_rebalance"])),
   });
   const dsApplyState = (st) => {
     if (st.preset) $("ds-preset").value = st.preset;

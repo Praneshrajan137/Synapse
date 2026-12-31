@@ -133,6 +133,66 @@ def test_all_four_or_arms_tuned_with_shelf_life_tiers_and_cbs_cap(
     assert tau_2[0] == tau_2[1] and tau_2[2] == tau_2[3] and tau_2[0] != tau_2[2]
 
 
+def test_c_null_runs_without_torch_and_matches_b1(monkeypatch: pytest.MonkeyPatch) -> None:
+    """C-Null must run with torch blocked, match B1 bit-for-bit, and report zero alpha clipping."""
+    import sys
+
+    from synapse_replenishment.b_opt_math import OverdispersionModel
+    from synapse_replenishment.env import run_tape
+
+    monkeypatch.setitem(sys.modules, "torch", None)
+    monkeypatch.delitem(sys.modules, "synapse_replenishment_archived_c_residual", raising=False)
+    coh, th = build_synthetic_planted_cohort(
+        n_stores=1, series_per_store=4, total_days=40, seed=23,
+        train_days=20, fit_start_day=6, val_days=10,
+    )
+    rec = recover_demand(coh, "exposure_profile", seed=23, planted_true_hourly=th)
+    sp = coh.splits
+    base = SeasonalMeanBaseline.fit(coh)
+    b1 = LightGBMForecaster.fit(
+        coh, base, "history_only", horizon_days=1, seed=23, lgb_params=_LGB
+    ).predict_daily_matrix(coh)
+    b2 = LightGBMForecaster.fit(
+        coh, base, "history_only", horizon_days=2, seed=23, lgb_params=_LGB
+    ).predict_daily_matrix(coh)
+    ev_d = build_causal_hourly_by_decision(
+        start_day=sp.eval_start, end_day=sp.total_days,
+        day_of_week_start=int(coh.dow[sp.eval_start]), bundle_gap1=b1, bundle_gap2=b2,
+        tail_mean_168=base.mean_table_168, suppliers=_SUP, max_horizon_hours=192,
+    )
+    or_e = build_oracle_hourly(coh, rec, base, sp.eval_start, sp.total_days)
+    asmp = StoreAssumptions(suppliers=_SUP, shelf_life_hours_grid=(17, 119), price=1.0)
+    ev_t = build_store_tape(
+        coh, rec, asmp, start_day=sp.eval_start, end_day=sp.total_days,
+        covariate_mode="history_only", seed=23, name="ev_notorch",
+    )
+    ones = np.ones(coh.n_series, dtype=np.float64)
+    arms = dict(s2e._build_base_arm_factories(
+        eval_tape=ev_t, baseline=base, k_a=ones, k_b1=ones, k_oracle=ones,
+        eval_by_dec=ev_d, oracle_eval_h=or_e, q_ratios=quantile_ratios_from_bundle(b2),
+        overdisp=OverdispersionModel(
+            global_phi=0.1, stratum_phi={}, stratum_counts={}, stratify_by="global",
+            item_phi=np.full(coh.n_series, 0.1), daily_ar1_rho=0.0,
+        ),
+        emp_resids=np.array([0.8, 1.0, 1.2]), emp_x_max=np.full(coh.n_series, 10.0),
+        weights=PRIMARY, bopt_samples=4, bopt_corr_mode="independent_daily",
+        bopt_use_analytic=True, seed=23,
+    ))
+    from synapse_replenishment.env import V2Config
+
+    cfg = V2Config()
+    init = np.zeros(coh.n_series, dtype=np.int64)
+    p_b1, p_cn = arms["B1"](), arms["C-Null"]()
+    out_b1 = run_tape(ev_t, p_b1, measured_start_hour=24, initial_on_hand=init, config=cfg)
+    out_cn = run_tape(ev_t, p_cn, measured_start_hour=24, initial_on_hand=init, config=cfg)
+    assert np.array_equal(out_b1.decisions, out_cn.decisions)
+    diag = p_cn.diagnostics()  # type: ignore[attr-defined]
+    assert diag == {
+        "override_rate": 0.0, "pack_rounded_rate": 0.0,
+        "alpha_bound_rate": 0.0, "alpha_mean": 1.0,
+    }
+
+
 def test_promo_known_changes_predictions_while_history_only_ignores() -> None:
     """Flipping discount/activity_flag shifts promo_known_hypothetical only, never history_only."""
     coh, _ = build_synthetic_planted_cohort(

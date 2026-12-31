@@ -23,7 +23,7 @@ FAMILY_ALPHA: Final[float] = 0.025
 _ABLATIONS: Final[dict[str, dict[str, bool]]] = {
     "no_signal": {"use_signal_forecast": False}, "no_evsi": {"use_evsi_audit": False},
     "no_network_alloc": {"use_network_alloc": False},
-    "no_rebalance": {"use_lateral_rebalance": False}, "no_markdown": {"use_markdown_opt": False},
+    "with_rebalance": {"use_lateral_rebalance": True}, "no_markdown": {"use_markdown_opt": False},
 }
 
 

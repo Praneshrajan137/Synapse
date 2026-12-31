@@ -144,6 +144,29 @@ def _precomp_cbd(hbd: Mapping[int, F64]) -> dict[int, F64]:
     return {int(k): _cum_hourly(np.asarray(v, float)) for k, v in hbd.items()}
 
 
+class _NullResidualAdapter:
+    """Zero-torch C-Null wrapper mirroring B1 bit-for-bit with zero override diagnostics."""
+
+    def __init__(self, base: V2Policy) -> None:
+        self._base = base
+
+    def start(self, n_items: int) -> None:
+        self._base.start(n_items)
+
+    def decide(self, obs: Any) -> I64:
+        return self._base.decide(obs)
+
+    @property
+    def last_decision_meta(self) -> Any:
+        return getattr(self._base, "last_decision_meta", None)
+
+    def diagnostics(self) -> dict[str, float]:
+        return {
+            "override_rate": 0.0, "pack_rounded_rate": 0.0,
+            "alpha_bound_rate": 0.0, "alpha_mean": 1.0,
+        }
+
+
 def _load_c_residual() -> Any:
     name = "synapse_replenishment_archived_c_residual"
     if name in sys.modules:
@@ -239,13 +262,9 @@ def _build_base_arm_factories(
     dw = weights if dual_weights is None else dual_weights
 
     def _c_null() -> V2Policy:
-        cr = _load_c_residual()
-        pol: V2Policy = cr.DeepStockResidualPolicy(
-            sups, isup, sl, alpha_grid=cr.DEFAULT_ALPHA_GRID, factors=k_b1,
-            hourly_by_decision=eval_by_dec, quantile_ratios=q_ratios,
-            covariate_mode="history_only", force_null=True,
-        )
-        return pol
+        return _NullResidualAdapter(WasteAwareForecastPolicy(
+            sups, isup, hourly_by_decision=eval_by_dec, factors=k_b1,
+        ))
 
     def _wt(
         keys: Sequence[tuple[float, ...]], mk: Callable[[I64, tuple[float, ...]], Any]
@@ -454,7 +473,7 @@ def _run_cell(
                 "analytic_evals": pol.analytic_evals, "crn_evals": pol.crn_evals,
             }
         pa: Any = pol
-        is_res = type(pol).__name__ == "DeepStockResidualPolicy"
+        is_res = type(pol).__name__ in {"DeepStockResidualPolicy", "_NullResidualAdapter"}
         di: dict[str, Any] = pa.diagnostics() if is_res else {}
         if di:
             diags[a_id] = di

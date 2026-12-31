@@ -194,6 +194,59 @@ def test_caps_zero_violations_cold_start_and_baselines() -> None:
             assert res.constraint_violations == 0
 
 
+def test_simplified_policy_defaults_and_gates(monkeypatch: pytest.MonkeyPatch) -> None:
+    from synapse_darkstore import policies as pol_mod
+
+    pol = SynapseDarkStorePolicy()
+    assert pol.use_lateral_rebalance is False
+    calls = 0
+    orig = pol_mod._greedy_mw_alloc
+
+    def _spy(*args: object, **kwargs: object) -> np.ndarray:
+        nonlocal calls
+        calls += 1
+        return orig(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(pol_mod, "_greedy_mw_alloc", _spy)
+    w_free = make_darkstore_world(DarkStoreConfig(
+        n_stores=2, n_skus=4, horizon_days=6, drain_days=2, seed=13,
+    ))
+    assert simulate(w_free, pol).conserved and calls == 0
+    w_cap = make_darkstore_world(DarkStoreConfig(
+        n_stores=2, n_skus=4, horizon_days=6, drain_days=2, chiller_cap_m3=0.08, seed=13,
+    ))
+    assert simulate(w_cap, pol).conserved and calls > 0
+    # Markdown gate: suppressed when rider cap loaded (>=85%) or MW supply tight (<1.25x),
+    # active on unconstrained excess stock with high elasticity.
+    def _obs(mw_q: int) -> DarkStoreObs:
+        return DarkStoreObs(
+            day=2, horizon_days=8, drain_days=2,
+            book_on_hand=np.array([[20]], dtype=np.int64),
+            mw_book=np.array([mw_q], dtype=np.int64),
+            sales_history=np.full((1, 1, 2), 4, dtype=np.int64),
+            promo_known=np.zeros((1, 1, 4), dtype=np.bool_),
+            holiday_known=np.zeros((1, 1, 4), dtype=np.bool_),
+            stockout_flags=np.zeros((1, 1, 2), dtype=np.bool_),
+            aisles=("produce",), shelf_life_days=np.array([2], dtype=np.int64),
+            unit_price=np.array([5.0]), unit_cost=np.array([2.0]), unit_m3=np.array([0.005]),
+            is_chilled=np.array([False]), is_anchor=np.array([False]),
+            case_pack=np.array([1], dtype=np.int64), sub_partner_idx=np.array([-1], dtype=np.int64),
+            intentional_zero_mask=np.zeros((1, 1), dtype=np.bool_),
+            expired_to_zero_mask=np.zeros((1, 1), dtype=np.bool_),
+            book_expiring_qty=np.array([[[15, 0]]], dtype=np.int64),
+        )
+    free_cfg = DarkStoreConfig(
+        n_stores=1, n_skus=1, horizon_days=8, drain_days=2, markdown_elasticity=2.4,
+    )
+    act_open = pol.decide(_obs(50), free_cfg)
+    assert act_open.markdown_tiers is not None and float(act_open.markdown_tiers[0, 0]) > 0.0
+    act_mw = pol.decide(_obs(4), free_cfg)
+    assert act_mw.markdown_tiers is not None and float(act_mw.markdown_tiers[0, 0]) == 0.0
+    rider_cfg = dataclasses.replace(free_cfg, rider_cap_units=4.0)
+    act_rider = pol.decide(_obs(50), rider_cfg)
+    assert act_rider.markdown_tiers is not None and float(act_rider.markdown_tiers[0, 0]) == 0.0
+
+
 def test_preset_comparison_and_eval_suite_noise_floor_fail_closed() -> None:
     comp = run_preset_comparison("calm", seed=20261231, horizon_days=10)
     encoded = json.dumps(comp)

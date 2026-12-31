@@ -19,8 +19,6 @@ if TYPE_CHECKING:
 I64 = npt.NDArray[np.int64]
 F64 = npt.NDArray[np.float64]
 _EPS = 1e-6
-
-
 _STD_NORM = NormalDist()
 
 
@@ -194,7 +192,7 @@ class SynapseDarkStorePolicy:
 
     def __init__(
         self, *, use_signal_forecast: bool = True, use_evsi_audit: bool = True,
-        use_network_alloc: bool = True, use_lateral_rebalance: bool = True,
+        use_network_alloc: bool = True, use_lateral_rebalance: bool = False,
         use_markdown_opt: bool = True,
     ) -> None:
         self.use_signal_forecast, self.use_evsi_audit = use_signal_forecast, use_evsi_audit
@@ -223,29 +221,33 @@ class SynapseDarkStorePolicy:
             _plan_transfers(obs, cfg, eff, proj, targets)
             if (self.use_lateral_rebalance and sn > 1 and obs.day < obs.horizon_days) else []
         )
+        raw_req = np.maximum(np.rint(targets - proj).astype(np.int64), 0)
+        cap_s = [
+            float(((eff[s] + raw_req[s]) * obs.unit_m3 * obs.is_chilled).sum()) > cfg.chiller_cap_m3
+            or float((raw_req[s] * obs.unit_m3).sum()) > cfg.truck_cap_m3 for s in range(sn)
+        ]
         alloc = (
-            _greedy_mw_alloc(obs, cfg, eff, proj, targets, mu_1) if self.use_network_alloc
-            else _enforce_caps(np.maximum(np.rint(targets - proj).astype(np.int64), 0), obs, cfg)
+            _greedy_mw_alloc(obs, cfg, eff, proj, targets, mu_1)
+            if (self.use_network_alloc and any(cap_s)) else _enforce_caps(raw_req, obs, cfg)
         )
         md = np.zeros((sn, kn), dtype=np.float64)
         if self.use_markdown_opt:
-            tight = obs.mw_book < np.maximum(1, np.rint(mu_1.sum(axis=0)).astype(np.int64))
+            tight = obs.mw_book < np.maximum(1, np.rint(mu_1.sum(axis=0) * 1.25).astype(np.int64))
             for s in range(sn):
+                if cap_s[s] or float(mu_t[s].sum()) >= 0.85 * float(cfg.rider_cap_units):
+                    continue
                 for k in range(kn):
-                    e1, e2 = int(obs.book_expiring_qty[s, k, 0]), int(
-                        obs.book_expiring_qty[s, k, 1]
-                    )
+                    e1, e2 = (int(x) for x in obs.book_expiring_qty[s, k, :2])
                     rem_d = 1 if e1 > 0 else (2 if (e2 > 0 and not bool(tight[k])) else 0)
                     exp_q = e1 + e2 if rem_d == 1 else e2
                     if rem_d > 0 and exp_q > 0 and not (
-                        bool(tight[k]) and float(exp_q) <= float(mu_t[s, k]) * 1.15
+                        bool(tight[k]) or float(exp_q) <= float(mu_t[s, k]) * rem_d * 1.15
                     ):
                         md[s, k] = choose_markdown_tier(
                             remaining_days=rem_d, expiring_qty=exp_q,
                             fresh_qty=max(0, int(eff[s, k]) - exp_q),
                             expected_demand=float(mu_t[s, k]), unit_price=float(obs.unit_price[k]),
-                            elasticity=cfg.markdown_elasticity, non_fifo_share=cfg.non_fifo_share,
-                        )
+                            elasticity=cfg.markdown_elasticity, non_fifo_share=cfg.non_fifo_share)
         return PolicyAction(alloc, tuple(transfers), audits, md)
 
 
@@ -292,23 +294,19 @@ def _greedy_mw_alloc(
     alloc, mw_rem = np.zeros((sn, kn), np.int64), np.maximum(obs.mw_book.copy(), 0)
     ch_rem = np.array([
         max(0.0, cfg.chiller_cap_m3 - float((eff[s] * obs.unit_m3 * obs.is_chilled).sum()))
-        for s in range(sn)
-    ])
-    tr_rem, mbm = np.full(sn, max(0.0, float(cfg.truck_cap_m3))), max(
-        2.0, float(np.mean(obs.unit_price - obs.unit_cost)) * 2.0
-    )
+        for s in range(sn)])
+    tr_rem = np.full(sn, max(0.0, float(cfg.truck_cap_m3)))
+    mbm = max(2.0, float(np.mean(obs.unit_price - obs.unit_cost)) * 2.0)
     scored: list[tuple[float, int, int]] = []
     for s in range(sn):
         for k in range(kn):
             if bool(obs.intentional_zero_mask[s, k]) or int(mw_rem[k]) == 0:
                 continue
             uv = float(obs.unit_price[k] - obs.unit_cost[k]) + (
-                cfg.lost_basket_mult * mbm if bool(obs.is_anchor[k]) else 0.0
-            )
+                cfg.lost_basket_mult * mbm if bool(obs.is_anchor[k]) else 0.0)
             ov = float(obs.unit_cost[k]) * (0.45 + 0.55 / max(1.0, float(obs.shelf_life_days[k])))
-            vol, lam = max(float(obs.unit_m3[k]), 1e-4), float(mu_1[s, k]) * min(
-                float(obs.shelf_life_days[k]), 1.65
-            )
+            vol = max(float(obs.unit_m3[k]), 1e-4)
+            lam = float(mu_1[s, k]) * min(float(obs.shelf_life_days[k]), 1.65)
             for step in range(max(0, int(round(float(targets[s, k]) - float(proj[s, k]))))):
                 p_so = _poisson_sf(int(math.floor(float(proj[s, k]))) + step, lam)
                 mv = (p_so * uv - (1.0 - p_so) * ov * 0.35) / vol
