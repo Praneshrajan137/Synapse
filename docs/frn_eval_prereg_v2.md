@@ -15,7 +15,7 @@
 | Case Pack | Primary: `case_pack=1`. Optional secondary: `case_pack=6` (**counts as a separate holdout read — do not tune between packs**) |
 | Weights | `PRIMARY`: `margin=0.38`, `beyond=0.0`, `carrying=0.25` (critical fractile `tau=0.38`) |
 | B-Opt Config | `M=64`, `correlation_mode=independent_daily`, `max_candidates=0` (full pack grid), `use_analytic=true` |
-| Config File | `synapse_replenishment/configs/session2_scale.yaml` (`eval_drain_out=true`) |
+| Config File | `synapse_replenishment/configs/session2_scale.yaml` (`eval_drain_out=true`; workflow CLI overrides YAML defaults `bopt_use_analytic=false`/`weights_grid=band` via `--use-analytic` and `-f weights_grid=primary`) |
 
 ## 2. Exploratory Reference (`train.parquet`, NOT Holdout)
 
@@ -24,8 +24,8 @@ CI run **`52948404237`** (`git d7fb31d`, `64` stores, `exposure_profile`, `case_
 - **`B-Opt`**: `1,265.54` drain (`1,110.98` raw, `1,305.00` zero-salvage, fill `0.814` store-mean)
 - **`B1`** (and `C-Null`): `1,272.63` drain (`1,105.56` raw, `1,316.08` zero-salvage, fill `0.816` store-mean)
 - **`A` (static I2)**: `1,319.72` drain (`1,161.61` raw, `1,393.61` zero-salvage, fill `0.837` store-mean)
-- **`O-Oracle`**: `293.45` raw (`501.93` zero-salvage; `drain_cost=0.00` bug in `52948404237`, fixed separately)
-- **Caveat on OR baselines:** `CBS` (`1,701.35`), `BSP-low-EW` (`1,800.39`), `DualBal` (`2,097.47`), and `Emp-NV` (`2,309.90`) were **untuned** on `or_eval_hourly` in `52948404237`; all four are being fair-tuned on `val` in parallel before `eval.parquet` runs.
+- **`O-Oracle`**: `293.45` raw (`501.93` zero-salvage; `drain_cost=0.00` bug in `52948404237`, fixed in `92f78b9`)
+- **Caveat on OR baselines:** `CBS` (`1,701.35`), `BSP-low-EW` (`1,800.39`), `DualBal` (`2,097.47`), and `Emp-NV` (`2,309.90`) were **untuned** on `or_eval_hourly` in `52948404237`; all four were fair-tuned on `val` with `B1`-aligned causal forecasts in `92f78b9` prior to any `eval.parquet` shot.
 - **`C-Residual`:** **FROZEN** (archived; not re-enabled unless `>=2%` improvement over the best non-residual arm across required regimes).
 
 ## 3. Pre-Registered Hypotheses & Kill/Pass Criteria
