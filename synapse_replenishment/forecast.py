@@ -33,10 +33,13 @@ import numpy.typing as npt
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+    from typing import Literal
 
     from synapse_replenishment.censoring import RecoveredDemand
     from synapse_replenishment.manifest import CohortData
     from synapse_replenishment.tape import CovariateMode
+
+    ForecastCovariateMode = CovariateMode | Literal["weather_lag1_ablation"]
 
 __all__ = [
     "CALENDAR_COLS",
@@ -70,54 +73,40 @@ DAYS_PER_WEEK: Final[int] = 7
 FORBIDDEN_WEATHER: Final[frozenset[str]] = frozenset(
     {"precpt", "avg_temperature", "avg_humidity", "avg_wind_level"}
 )
-#: Promotional columns permitted only under ``covariate_mode == "promo_known_hypothetical"``.
+#: Strictly lagged weather columns allowed only under ``weather_lag1_ablation``.
+LAGGED_WEATHER_COLS: Final[frozenset[str]] = frozenset({"precpt_lag1", "temp_lag1"})
+#: Promotional columns permitted in ``promo_known_hypothetical`` and ``weather_lag1_ablation``.
 PROMO_COLS: Final[frozenset[str]] = frozenset(
     {"discount", "discount_change", "discount_step", "activity_flag"}
 )
 #: Calendar columns forbidden under ``covariate_mode == "history_only"``.
 CALENDAR_COLS: Final[frozenset[str]] = frozenset({"holiday_flag"})
 VALID_COVARIATE_MODES: Final[frozenset[str]] = frozenset(
-    {"history_only", "calendar_only", "promo_known_hypothetical"}
+    {"history_only", "calendar_only", "promo_known_hypothetical", "weather_lag1_ablation"}
 )
-
-QUANTILE_KEYS: Final[tuple[str, ...]] = (
-    "q30",
-    "q40",
-    "q50",
-    "q70",
-    "q80",
-    "q90",
-    "q95",
+_PROMO_MODES: Final[frozenset[str]] = frozenset(
+    {"promo_known_hypothetical", "weather_lag1_ablation"}
 )
+_CAL_MODES: Final[frozenset[str]] = frozenset(
+    {"calendar_only", "promo_known_hypothetical", "weather_lag1_ablation"}
+)
+QUANTILE_KEYS: Final[tuple[str, ...]] = ("q30", "q40", "q50", "q70", "q80", "q90", "q95")
 QUANTILE_LEVELS: Final[dict[str, float]] = {
-    "q30": 0.30,
-    "q40": 0.40,
-    "q50": 0.50,
-    "q70": 0.70,
-    "q80": 0.80,
-    "q90": 0.90,
-    "q95": 0.95,
+    "q30": 0.30, "q40": 0.40, "q50": 0.50, "q70": 0.70, "q80": 0.80, "q90": 0.90, "q95": 0.95,
 }
-
 #: Minimum series in a category before falling back to pooled weekday/hourly profiles.
 MIN_CATEGORY_SERIES: Final[int] = 20
 #: Minimum validation observations per rate tercile before falling back to global residuals.
 MIN_BUCKET_RESIDUALS: Final[int] = 30
 #: Default LightGBM settings honoring the 14 GB laptop hardware cap (num_threads=2).
 DEFAULT_LGB_PARAMS: Final[dict[str, Any]] = {
-    "objective": "poisson",
-    "learning_rate": 0.05,
-    "num_leaves": 31,
-    "min_data_in_leaf": 50,
-    "num_threads": 2,
-    "deterministic": True,
-    "force_col_wise": True,
-    "verbosity": -1,
+    "objective": "poisson", "learning_rate": 0.05, "num_leaves": 31, "min_data_in_leaf": 50,
+    "num_threads": 2, "deterministic": True, "force_col_wise": True, "verbosity": -1,
 }
 DEFAULT_N_ESTIMATORS: Final[int] = 400
 DEFAULT_EARLY_STOPPING_ROUNDS: Final[int] = 30
-
 _LAG_NAME_RE: Final[re.Pattern[str]] = re.compile(r"^r(\d+)$|_lag(\d+)$")
+_LAGGED_WEATHER_RE: Final[re.Pattern[str]] = re.compile(r"^(?:precpt|temp)_lag(\d+)$")
 
 
 class CausalLeakageError(ValueError):
@@ -176,9 +165,9 @@ def mask_future_stock_status(data: Any, origin_day: int) -> Any:
             return out
         raise ValueError(f"expected 1D/2D/3D stock-status array, got shape {out.shape}")
 
-    if hasattr(data, "oos") and dataclasses.is_dataclass(data):
-        masked_oos = _mask_arr(np.asarray(data.oos))
-        return dataclasses.replace(data, oos=masked_oos)
+    if hasattr(data, "oos") and dataclasses.is_dataclass(data) and not isinstance(data, type):
+        d_any: Any = data
+        return dataclasses.replace(d_any, oos=_mask_arr(np.asarray(d_any.oos)))
 
     if isinstance(data, np.ndarray):
         return _mask_arr(data)
@@ -232,28 +221,28 @@ def mask_future_stock_status(data: Any, origin_day: int) -> Any:
 
 def validate_feature_columns(
     cols: Sequence[str],
-    covariate_mode: CovariateMode,
+    covariate_mode: ForecastCovariateMode,
     lag_map: Mapping[str, int] | None = None,
     horizon_days: int = 1,
 ) -> None:
-    """Validate that ``cols`` obey causal rules for ``covariate_mode`` and ``horizon_days``.
-
-    Raises:
-        ValueError: If ``covariate_mode`` is unknown or ``horizon_days < 1``.
-        CausalLeakageError: If any weather column, disallowed promo/calendar column, or
-            sales/stockout feature with ``lag < horizon_days`` is present.
-    """
+    """Validate ``cols`` obey causal rules for ``covariate_mode`` and ``horizon_days``."""
     if covariate_mode not in VALID_COVARIATE_MODES:
         raise ValueError(
             f"unknown covariate_mode {covariate_mode!r}; expected {sorted(VALID_COVARIATE_MODES)}"
         )
     if isinstance(horizon_days, bool) or horizon_days < 1:
         raise ValueError(f"horizon_days must be an int >= 1, got {horizon_days!r}")
-
     for col in cols:
-        if col in FORBIDDEN_WEATHER or col.lower() in FORBIDDEN_WEATHER:
+        low = col.lower()
+        if col in FORBIDDEN_WEATHER or low in FORBIDDEN_WEATHER:
             raise CausalLeakageError(f"forbidden weather covariate {col!r}")
-        if col in PROMO_COLS and covariate_mode != "promo_known_hypothetical":
+        if (col in LAGGED_WEATHER_COLS or _LAGGED_WEATHER_RE.fullmatch(low)) and (
+            covariate_mode != "weather_lag1_ablation"
+        ):
+            raise CausalLeakageError(
+                f"lagged weather covariate {col!r} is forbidden in mode {covariate_mode!r}"
+            )
+        if col in PROMO_COLS and covariate_mode not in _PROMO_MODES:
             raise CausalLeakageError(
                 f"promo covariate {col!r} is forbidden in mode {covariate_mode!r}"
             )
@@ -268,7 +257,6 @@ def validate_feature_columns(
                 raise CausalLeakageError(
                     f"feature {col!r} has lag {int(raw_lag)} < horizon_days {horizon_days}"
                 )
-
     if lag_map is not None:
         for name, lag in lag_map.items():
             if isinstance(lag, bool) or lag < horizon_days:
@@ -289,7 +277,7 @@ class ForecastBundle:
     hourly_table: F64
     """Hourly disaggregated mean demand, shape ``(D, 24, S)`` (sums to ``mean`` over axis 1)."""
     horizon_days: int
-    covariate_mode: CovariateMode
+    covariate_mode: ForecastCovariateMode
     feature_names: tuple[str, ...]
     diagnostics: dict[str, Any] = dataclasses.field(default_factory=dict)
 
@@ -548,7 +536,7 @@ class SeasonalMeanBaseline:
         cohort: CohortData,
         *,
         end_day: int | None = None,
-        covariate_mode: CovariateMode = "history_only",
+        covariate_mode: ForecastCovariateMode = "history_only",
     ) -> ForecastBundle:
         """Predict static train-only seasonal mean for days ``[0, end_day)``."""
         total_days = int(cohort.dow.shape[0])
@@ -577,13 +565,14 @@ def _build_feature_dict(
     store_ids: I64,
     category_ids: I64,
     weekday_factor: F64,
-    covariate_mode: CovariateMode,
+    covariate_mode: ForecastCovariateMode,
     horizon_days: int,
     holiday_flag: F64 | None,
     discount: F64 | None,
     activity_flag: F64 | None,
     category_code_map: Mapping[int, int] | None = None,
     clearance_mask: BoolArr | None = None,
+    weather_lag: Mapping[str, F64] | None = None,
 ) -> tuple[dict[str, F64], dict[str, int], F64, F64]:
     """Construct strictly causal feature matrices for days ``[0, D)``."""
     n_series, n_days = daily_x.shape
@@ -641,26 +630,27 @@ def _build_feature_dict(
         cat_codes = category_ids.astype(np.float64)
     feats["category_id"] = np.broadcast_to(cat_codes[:, None], (n_series, n_days)).copy()
 
-    if covariate_mode in ("calendar_only", "promo_known_hypothetical"):
+    if covariate_mode in _CAL_MODES:
         if holiday_flag is None:
             raise ValueError(f"holiday_flag is required for mode {covariate_mode!r}")
         feats["holiday_flag"] = np.asarray(holiday_flag, dtype=np.float64)
-
-    if covariate_mode == "promo_known_hypothetical":
+    if covariate_mode in _PROMO_MODES:
         if discount is None or activity_flag is None:
-            raise ValueError("discount and activity_flag are required for promo_known_hypothetical")
+            raise ValueError(f"discount and activity_flag are required for {covariate_mode!r}")
         disc = np.asarray(discount, dtype=np.float64)
         disc_mean = _trailing_mean(disc, all_true, 28, gap)
-        disc_change = np.where(
-            np.isfinite(disc_mean),
-            disc / np.maximum(disc_mean, 1e-6),
-            np.nan,
-        )
-        disc_step = disc - _lagged(disc, 1)
         feats["discount"] = disc
-        feats["discount_change"] = disc_change
-        feats["discount_step"] = disc_step
+        feats["discount_change"] = np.where(
+            np.isfinite(disc_mean), disc / np.maximum(disc_mean, 1e-6), np.nan
+        )
+        feats["discount_step"] = disc - _lagged(disc, 1)
         feats["activity_flag"] = np.asarray(activity_flag, dtype=np.float64)
+    if covariate_mode == "weather_lag1_ablation" and weather_lag is not None:
+        for w_name, w_arr in sorted(weather_lag.items()):
+            feats[w_name] = np.asarray(w_arr, dtype=np.float64)
+            m = _LAG_NAME_RE.search(w_name)
+            if m is not None:
+                lag_map[w_name] = int(m.group(1) if m.group(1) is not None else m.group(2))
 
     validate_feature_columns(
         list(feats.keys()),
@@ -683,7 +673,7 @@ class LightGBMForecaster:
         *,
         booster: lgb.Booster,
         baseline: SeasonalMeanBaseline,
-        covariate_mode: CovariateMode,
+        covariate_mode: ForecastCovariateMode,
         horizon_days: int,
         feature_names: tuple[str, ...],
         lag_map: dict[str, int],
@@ -718,13 +708,14 @@ class LightGBMForecaster:
         cls,
         cohort: CohortData,
         baseline: SeasonalMeanBaseline,
-        covariate_mode: CovariateMode,
+        covariate_mode: ForecastCovariateMode,
         *,
         horizon_days: int = 1,
         seed: int = 20261223,
         lgb_params: Mapping[str, Any] | None = None,
         clearance_mask: BoolArr | None = None,
         overdispersion: float | None = None,
+        weather_lag: Mapping[str, F64] | None = None,
     ) -> LightGBMForecaster:
         """Fit on ``[fit_start, val_start)``, early-stop & calibrate on ``[val_start, eval_start)``.
 
@@ -766,37 +757,30 @@ class LightGBMForecaster:
             clearance_pre = cm_full[:, :eval_start]
         holiday_pre = (
             np.asarray(cohort.holiday_flag[:, :eval_start], dtype=np.float64)
-            if covariate_mode in ("calendar_only", "promo_known_hypothetical")
-            else None
+            if covariate_mode in _CAL_MODES else None
         )
         discount_pre = (
             np.asarray(cohort.discount[:, :eval_start], dtype=np.float64)
-            if covariate_mode == "promo_known_hypothetical"
-            else None
+            if covariate_mode in _PROMO_MODES else None
         )
         activity_pre = (
             np.asarray(cohort.activity_flag[:, :eval_start], dtype=np.float64)
-            if covariate_mode == "promo_known_hypothetical"
-            else None
+            if covariate_mode in _PROMO_MODES else None
         )
-
+        wlag_pre = (
+            {k: np.asarray(v[:, :eval_start], dtype=np.float64) for k, v in weather_lag.items()}
+            if (covariate_mode == "weather_lag1_ablation" and weather_lag is not None) else None
+        )
         daily_x = hourly_pre.sum(axis=-1)
         ok = in_stock_day_mask(oos_pre)
         ok_regular = ok & (~clearance_pre) if clearance_pre is not None else ok
         feats, lag_map, l28, w_mat = _build_feature_dict(
-            daily_x=daily_x,
-            ok=ok,
-            dow=dow_pre,
+            daily_x=daily_x, ok=ok, dow=dow_pre,
             store_ids=np.asarray(cohort.store_ids, dtype=np.int64),
-            category_ids=cat_ids,
-            weekday_factor=baseline.weekday_factor,
-            covariate_mode=covariate_mode,
-            horizon_days=horizon_days,
-            holiday_flag=holiday_pre,
-            discount=discount_pre,
-            activity_flag=activity_pre,
-            category_code_map=cat_code_map,
-            clearance_mask=clearance_pre,
+            category_ids=cat_ids, weekday_factor=baseline.weekday_factor,
+            covariate_mode=covariate_mode, horizon_days=horizon_days,
+            holiday_flag=holiday_pre, discount=discount_pre, activity_flag=activity_pre,
+            category_code_map=cat_code_map, clearance_mask=clearance_pre, weather_lag=wlag_pre,
         )
         feature_names = tuple(feats.keys())
         stack = _stack_features(feats, feature_names)
@@ -840,12 +824,16 @@ class LightGBMForecaster:
         fit_total = max(int(fit_all_can.sum()), 1)
         val_dropped = int((val_all_can & (~ok_regular)).sum())
         val_total = max(int(val_all_can.sum()), 1)
+        mnar_active = bool(fit_dropped > 0 or val_dropped > 0)
+        wlag_cols = [c for c in feature_names if _LAGGED_WEATHER_RE.fullmatch(c.lower())]
         diagnostics: dict[str, Any] = {
             "overdispersion": fitted_phi,
             "overdispersion_source": phi_source,
             "categorical_features": ["category_id"],
             "clearance_mask_applied": clearance_mask is not None,
-            "mnar_complete_case_conditioning": True,
+            "weather_lag1_cols": wlag_cols,
+            "weather_lag1_present": bool(wlag_cols),
+            "mnar_complete_case_conditioning": mnar_active,
             "mnar_fit_dropped_rows": fit_dropped,
             "mnar_fit_dropped_share": fit_dropped / fit_total,
             "mnar_val_dropped_rows": val_dropped,
@@ -853,6 +841,7 @@ class LightGBMForecaster:
             "mnar_complete_case_warning": (
                 "Training and validation condition on complete-case in-stock days (fit_mask=ok); "
                 "results may suffer MNAR selection bias under heavy stockouts."
+                if mnar_active else ""
             ),
         }
 
@@ -970,6 +959,7 @@ class LightGBMForecaster:
         *,
         end_day: int | None = None,
         clearance_mask: BoolArr | None = None,
+        weather_lag: Mapping[str, F64] | None = None,
     ) -> ForecastBundle:
         """Predict daily means, calibrated quantiles, and hourly table for days ``[0, end_day)``.
 
@@ -992,36 +982,32 @@ class LightGBMForecaster:
             clearance_in = cm_full[:, :stop]
         holiday_in = (
             np.asarray(cohort.holiday_flag[:, :stop], dtype=np.float64)
-            if self.covariate_mode in ("calendar_only", "promo_known_hypothetical")
-            else None
+            if self.covariate_mode in _CAL_MODES else None
         )
         discount_in = (
             np.asarray(cohort.discount[:, :stop], dtype=np.float64)
-            if self.covariate_mode == "promo_known_hypothetical"
-            else None
+            if self.covariate_mode in _PROMO_MODES else None
         )
         activity_in = (
             np.asarray(cohort.activity_flag[:, :stop], dtype=np.float64)
-            if self.covariate_mode == "promo_known_hypothetical"
+            if self.covariate_mode in _PROMO_MODES else None
+        )
+        wlag_in = (
+            {k: np.asarray(v[:, :stop], dtype=np.float64) for k, v in weather_lag.items()}
+            if (self.covariate_mode == "weather_lag1_ablation" and weather_lag is not None)
             else None
         )
-
         daily_x = hourly_in.sum(axis=-1)
         ok = in_stock_day_mask(oos_in)
         feats, _, l28, w_mat = _build_feature_dict(
-            daily_x=daily_x,
-            ok=ok,
-            dow=dow_in,
+            daily_x=daily_x, ok=ok, dow=dow_in,
             store_ids=np.asarray(cohort.store_ids, dtype=np.int64),
             category_ids=np.asarray(cohort.category_ids, dtype=np.int64),
             weekday_factor=self.baseline.weekday_factor,
-            covariate_mode=self.covariate_mode,
-            horizon_days=self.horizon_days,
-            holiday_flag=holiday_in,
-            discount=discount_in,
-            activity_flag=activity_in,
+            covariate_mode=self.covariate_mode, horizon_days=self.horizon_days,
+            holiday_flag=holiday_in, discount=discount_in, activity_flag=activity_in,
             category_code_map=self.category_code_map or None,
-            clearance_mask=clearance_in,
+            clearance_mask=clearance_in, weather_lag=wlag_in,
         )
         stack = _stack_features(feats, self.feature_names)
         static = self.baseline.daily_rate[:, None] * w_mat

@@ -3,14 +3,11 @@ name: Replenishment v2 Scale Benchmark
 # Lean manual workflow_dispatch only — NO paths filter (preserves
 # tests/verify/test_workflow_triggers.py).
 #
-# Budget (see docs/replenishment_v2_licenses.md):
-#   - vn2 job:      timeout-minutes: 10 (0.17 runner-hr cap; no PyTorch)
-#   - frn-eval job: timeout-minutes: 20 (0.33 runner-hr cap; 1 pre-reg shot w/ --use-analytic)
-#   - Total cap:    30 min = 0.50 runner-hr = 1.00 vCPU-hr (2-vCPU) / 2.00 vCPU-hr (4-vCPU max)
-#   - Note: if a full 64-store FRN shot exceeds 20 min, run it on Colab via
-#     notebooks/replenishment_v2_scale.ipynb.
-#
-# VN2 license verdict: AMBER (no redistribution; operator supplies URL+SHA256 or skips).
+# Budget (<= 2.0 vCPU-hr max on 4-vCPU runners):
+#   - frn-signal job:        timeout-minutes: 18 (1 shot w/ --covariate-mode & --use-analytic)
+#   - darkstore-hardsuite:   timeout-minutes: 12 (30-rep dark-store suite + optional M5/Favorita)
+#   - Total cap:             30 runner-min = 0.50 runner-hr = <= 2.00 vCPU-hr (4-vCPU max)
+#   - VN2 & overflow runs live in notebooks/replenishment_v2_scale.ipynb (free Colab CPU).
 
 on:
   workflow_dispatch:
@@ -20,6 +17,16 @@ on:
         required: false
         default: "synapse_replenishment/configs/session2_scale.yaml"
         type: string
+      covariate_mode:
+        description: "Causal covariate mode (realized day-d weather hard-blocked)"
+        required: false
+        default: "promo_known_hypothetical"
+        type: choice
+        options:
+          - promo_known_hypothetical
+          - history_only
+          - calendar_only
+          - weather_lag1_ablation
       mode:
         description: "Single FRN censoring mode for the 1 pre-registered shot"
         required: false
@@ -44,11 +51,11 @@ on:
       weights_grid:
         description: "Economic weights grid"
         required: false
-        default: "band"
+        default: "primary"
         type: choice
         options:
-          - band
           - primary
+          - band
       allow_holdout_eval:
         description: "Authorize holdout eval.parquet (requires verified pre-registration manifest)"
         required: false
@@ -64,11 +71,6 @@ on:
         required: false
         default: ""
         type: string
-      vn2_allow_synthetic_smoke:
-        description: "If VN2 secrets are absent, run labeled SYNTHETIC smoke test instead of skipping"
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: read
@@ -78,89 +80,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  vn2:
-    name: VN2 unseen benchmark (no PyTorch)
+  frn-signal:
+    name: FRN signal (${{ inputs.covariate_mode }}-${{ inputs.mode }}-p${{ inputs.case_pack }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Python 3.11
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.11"
-
-      - name: Install pinned CPU dependencies (no torch)
-        run: |
-          python -m pip install --upgrade pip
-          pip install --constraint constraints.txt \
-            "numpy==2.4.4" \
-            "pandas==2.3.3" \
-            "pyarrow==23.0.1" \
-            "lightgbm==4.6.0" \
-            "scikit-learn==1.6.1" \
-            "scipy==1.17.1" \
-            "pyyaml==6.0.3" \
-            "pytest==8.4.2" \
-            "numba==0.65.1"
-          python -m pip freeze > /tmp/pip-freeze-vn2.txt
-
-      - name: Run VN2 & Global-GBDT unit tests
-        run: |
-          python -m pytest tests/replenishment/test_vn2_and_global.py \
-            -q -o addopts="--strict-markers" -p no:cacheprovider
-
-      - name: Run VN2 unseen benchmark
-        env:
-          VN2_DATA_URL: ${{ secrets.VN2_DATA_URL }}
-          VN2_SHA256: ${{ secrets.VN2_SHA256 }}
-          ALLOW_SYNTH: ${{ inputs.vn2_allow_synthetic_smoke }}
-        run: |
-          mkdir -p artifacts/vn2_benchmark
-          if [ -n "${VN2_DATA_URL}" ] && [ -n "${VN2_SHA256}" ]; then
-            python -m synapse_replenishment.datasets.vn2 \
-              --url "${VN2_DATA_URL}" \
-              --expected-sha256 "${VN2_SHA256}" \
-              --data-dir data/vn2 \
-              --output-dir artifacts/vn2_benchmark \
-              --taus 0.38,0.50,0.65
-          elif [ "${ALLOW_SYNTH}" = "true" ]; then
-            python -m synapse_replenishment.datasets.vn2 \
-              --synthetic-smoke \
-              --output-dir artifacts/vn2_benchmark \
-              --taus 0.38,0.50,0.65
-          else
-            cat <<'EOF' > artifacts/vn2_benchmark/summary.md
-          # VN2 Benchmark — SKIPPED (AMBER license / credentials absent)
-
-          Configure repository secrets `VN2_DATA_URL` and `VN2_SHA256` pointing to an
-          authorized mirror of the DataSource.ai VN2 CSV bundle, or re-run with
-          `vn2_allow_synthetic_smoke=true` (strictly synthetic, never real VN2).
-          See `docs/replenishment_v2_licenses.md`.
-          EOF
-            touch artifacts/vn2_benchmark/store_metrics.csv
-          fi
-          cp /tmp/pip-freeze-vn2.txt artifacts/vn2_benchmark/pip_freeze.txt
-          cat artifacts/vn2_benchmark/summary.md >> "${GITHUB_STEP_SUMMARY}"
-
-      - name: Upload VN2 artifacts
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: replenishment-v2-vn2
-          path: |
-            artifacts/vn2_benchmark/summary.md
-            artifacts/vn2_benchmark/store_metrics.csv
-            artifacts/vn2_benchmark/results.json
-            artifacts/vn2_benchmark/pip_freeze.txt
-          if-no-files-found: warn
-          retention-days: 90
-
-  frn-eval:
-    name: FRN eval single shot (${{ inputs.mode }}-p${{ inputs.case_pack }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 18
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -183,13 +106,12 @@ jobs:
             "pyyaml==6.0.3" \
             "pytest==8.4.2" \
             "numba==0.65.1"
-          pip install --constraint constraints.txt "torch==2.12.0" \
-            --index-url https://download.pytorch.org/whl/cpu
           python -m pip freeze > /tmp/pip-freeze-frn.txt
 
-      - name: Run single pre-registered FRN shot
+      - name: Run single FRN signal shot
         env:
           INPUT_CONFIG: ${{ inputs.config }}
+          INPUT_COVARIATE_MODE: ${{ inputs.covariate_mode }}
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_PACK: ${{ inputs.case_pack }}
           INPUT_BOPT_SAMPLES: ${{ inputs.bopt_samples }}
@@ -207,10 +129,11 @@ jobs:
             HOLDOUT_FLAGS="--allow-holdout-eval --prereg-manifest ${INPUT_PREREG_MANIFEST} --prereg-sha256 ${INPUT_PREREG_SHA256}"
           fi
           mkdir -p artifacts/replenishment_v2
-          RUN_ID_FILE="artifacts/replenishment_v2/run_dir_${INPUT_MODE}_p${INPUT_PACK}.txt"
+          RUN_ID_FILE="artifacts/replenishment_v2/run_dir_${INPUT_COVARIATE_MODE}_${INPUT_MODE}_p${INPUT_PACK}.txt"
           python -m synapse_replenishment.run_session2 \
             --config "${INPUT_CONFIG}" \
             --download \
+            --covariate-mode "${INPUT_COVARIATE_MODE}" \
             --modes "${INPUT_MODE}" \
             --case-packs "${INPUT_PACK}" \
             --bopt-samples "${INPUT_BOPT_SAMPLES}" \
@@ -226,10 +149,11 @@ jobs:
       - name: Append FRN summary to job summary
         if: always()
         env:
+          INPUT_COVARIATE_MODE: ${{ inputs.covariate_mode }}
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_PACK: ${{ inputs.case_pack }}
         run: |
-          RUN_ID_FILE="artifacts/replenishment_v2/run_dir_${INPUT_MODE}_p${INPUT_PACK}.txt"
+          RUN_ID_FILE="artifacts/replenishment_v2/run_dir_${INPUT_COVARIATE_MODE}_${INPUT_MODE}_p${INPUT_PACK}.txt"
           if [ -f "${RUN_ID_FILE}" ]; then
             RUN_DIR="$(cat "${RUN_ID_FILE}")"
             if [ -f "${RUN_DIR}/summary.md" ]; then
@@ -241,14 +165,77 @@ jobs:
             echo "No run_dir marker file produced at ${RUN_ID_FILE}." >> "${GITHUB_STEP_SUMMARY}"
           fi
 
-      - name: Upload FRN benchmark artifacts
+      - name: Upload FRN signal artifacts
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: replenishment-v2-frn-${{ inputs.mode }}-p${{ inputs.case_pack }}
+          name: replenishment-v2-frn-${{ inputs.covariate_mode }}-${{ inputs.mode }}-p${{ inputs.case_pack }}
           path: |
             artifacts/replenishment_v2/**/summary.md
             artifacts/replenishment_v2/**/store_metrics.csv
+            artifacts/replenishment_v2/**/manifest.json
             artifacts/replenishment_v2/**/pip_freeze.txt
+          if-no-files-found: warn
+          retention-days: 90
+
+  darkstore-hardsuite:
+    name: Dark-store 30-rep hardsuite & optional M5/Favorita
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install pinned CPU dependencies (no PyTorch)
+        run: |
+          python -m pip install --upgrade pip
+          pip install --constraint constraints.txt \
+            "numpy==2.4.4" \
+            "pandas==2.3.3" \
+            "pyarrow==23.0.1" \
+            "lightgbm==4.6.0" \
+            "scipy==1.17.1" \
+            "pyyaml==6.0.3" \
+            "pytest==8.4.2"
+          python -m pip freeze > /tmp/pip-freeze-darkstore.txt
+
+      - name: Run 30-rep dark-store eval suite
+        run: |
+          mkdir -p artifacts/darkstore
+          python -m synapse_darkstore.eval_suite --reps 30 --output-dir artifacts/darkstore
+          cp /tmp/pip-freeze-darkstore.txt artifacts/darkstore/pip_freeze.txt
+
+      - name: Run optional Favorita & M5 benchmarks (secret-gated)
+        env:
+          FAVORITA_DATA_DIR: ${{ secrets.FAVORITA_DATA_DIR }}
+          M5_DATA_DIR: ${{ secrets.M5_DATA_DIR }}
+        run: |
+          mkdir -p artifacts/darkstore
+          {
+            if [ -n "${FAVORITA_DATA_DIR}" ] && [ -d "${FAVORITA_DATA_DIR}" ]; then
+              python -c "from pathlib import Path; from synapse_darkstore.datasets import load_favorita; p=load_favorita(Path('${FAVORITA_DATA_DIR}')); print('favorita loaded:', len(p.store_ids), len(p.item_ids), len(p.dates))"
+            else
+              echo "SKIPPED_NO_CREDENTIALS: favorita (configure FAVORITA_DATA_DIR secret)"
+            fi
+            if [ -n "${M5_DATA_DIR}" ] && [ -d "${M5_DATA_DIR}" ]; then
+              python -c "from pathlib import Path; from synapse_darkstore.datasets import load_m5; p=load_m5(Path('${M5_DATA_DIR}')); print('m5 loaded:', len(p.store_ids), len(p.item_ids), len(p.dates))"
+            else
+              echo "SKIPPED_NO_CREDENTIALS: m5 (configure M5_DATA_DIR secret)"
+            fi
+          } | tee artifacts/darkstore/external_datasets.log
+          cat artifacts/darkstore/external_datasets.log >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload dark-store artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: darkstore-hardsuite
+          path: |
+            artifacts/darkstore/**
           if-no-files-found: warn
           retention-days: 90
