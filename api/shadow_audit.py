@@ -27,6 +27,7 @@ REPO_ROOT: Final[Path] = Path(__file__).resolve().parent.parent
 WEB_DIR: Final[Path] = REPO_ROOT / "web_shadow"
 SAMPLES_DIR: Final[Path] = REPO_ROOT / "data" / "sample_exports"
 MAX_UPLOAD_BYTES: Final[int] = 10 * 1024 * 1024
+_MAX_OVERRIDE_HISTORY: Final[int] = 50
 _FORMULA_PREFIXES: Final[tuple[str, ...]] = ("=", "+", "-", "@", "\t", "\r")
 _ORDER_CARD_FIELDS: Final[tuple[str, ...]] = (
     "sku", "store", "on_hand", "avg_daily_sales", "expected_rate_per_day", "sku_tau",
@@ -71,6 +72,56 @@ def _safe_csv_text(value: Any) -> Any:
 
 def _override_log_path() -> Path:
     return Path(os.environ.get("SHADOW_AUDIT_LOG_PATH", "artifacts/shadow_audit/overrides.csv"))
+
+
+def _read_overrides() -> tuple[dict[str, Any], dict[tuple[str, str], dict[str, Any]]]:
+    """Read persisted override log newest-first while resolving latest phantom counts."""
+    log_path = _override_log_path()
+    if not log_path.is_file() or log_path.stat().st_size == 0:
+        return {"overrides": [], "total_overrides": 0, "latest_phantom_counts": {}}, {}
+    rows: list[dict[str, str]] = []
+    latest_counts: dict[str, dict[str, Any]] = {}
+    latest_pairs: dict[tuple[str, str], dict[str, Any]] = {}
+    with log_path.open("r", encoding="utf-8", newline="") as fh:
+        for raw in csv.DictReader(fh):
+            row = {k: str(raw.get(k) or "") for k in _OVERRIDE_FIELDS}
+            rows.append(row)
+            if row["kind"] != "phantom_count" or not row["sku"] or not row["store"]:
+                continue
+            try:
+                val = float(row["new_value"])
+            except ValueError:
+                continue
+            if math.isfinite(val) and val >= 0.0:
+                entry = {"value": val, "timestamp_utc": row["timestamp_utc"]}
+                latest_counts[f"{row['sku']}::{row['store']}"] = entry
+                latest_pairs[(row["sku"], row["store"])] = entry
+    return {
+        "overrides": list(reversed(rows[-_MAX_OVERRIDE_HISTORY:])),
+        "total_overrides": len(rows),
+        "latest_phantom_counts": latest_counts,
+    }, latest_pairs
+
+
+def _apply_phantom_overrides(
+    df: Any, latest_pairs: dict[tuple[str, str], dict[str, Any]]
+) -> tuple[Any, dict[tuple[str, str], dict[str, Any]]]:
+    """Apply saved shelf counts to each SKU/store's latest row in a copy of df."""
+    if df.empty or not latest_pairs:
+        return df, {}
+    eff, applied = df.copy(), {}
+    for (sku, store), info in latest_pairs.items():
+        mask = (eff["sku"] == sku) & (eff["store"] == store)
+        if not bool(mask.any()):
+            continue
+        idx = eff.loc[mask, "date"].idxmax()
+        book_oh, counted_oh = float(eff.at[idx, "on_hand"]), float(info["value"])
+        eff.at[idx, "on_hand"] = counted_oh
+        applied[(sku, store)] = {
+            "book_on_hand": round(book_oh, 1), "counted_on_hand": round(counted_oh, 1),
+            "timestamp_utc": str(info["timestamp_utc"]),
+        }
+    return eff, applied
 
 
 def _resolve_sample_path(sample_name: str) -> Path:
@@ -118,13 +169,9 @@ def _parse_tau(tau_raw: str | float | None) -> float | None:
 
 
 def _run_audit_bytes(
-    raw_bytes: bytes,
-    *,
-    tau: float | None,
-    lead_time_days: int,
-    column_map: dict[str, str] | None,
-    source_label: str,
-    is_synthetic: bool,
+    raw_bytes: bytes, *, tau: float | None, lead_time_days: int,
+    column_map: dict[str, str] | None, source_label: str,
+    is_synthetic: bool, apply_overrides: bool = True,
 ) -> dict[str, Any]:
     if not (1 <= lead_time_days <= 14):
         raise HTTPException(status_code=400, detail="lead_time_days must be between 1 and 14.")
@@ -139,9 +186,19 @@ def _run_audit_bytes(
     phantom_top10 = rank_phantom_anomalies(df, top_k=10, default_unit_margin=default_margin)
     phantom_map = {(str(p["sku"]), str(p["store"])): p for p in phantom_top10}
     shadow_diff = run_shadow_diff(df, tau=tau, lead_time_days=lead_time_days)
-    order_card = build_order_card(
-        df, tau=tau, lead_time_days=lead_time_days, phantom_map=phantom_map
+    ov_data, latest_pairs = _read_overrides()
+    df_card, applied = (
+        _apply_phantom_overrides(df, latest_pairs) if apply_overrides else (df, {})
     )
+    order_card = build_order_card(
+        df_card, tau=tau, lead_time_days=lead_time_days, phantom_map=phantom_map
+    )
+    for item in order_card:
+        ov = applied.get((str(item["sku"]), str(item["store"])))
+        if ov is not None:
+            item["applied_override"] = ov
+            note = f"Verified count {ov['counted_on_hand']:g} (book {ov['book_on_hand']:g})."
+            item["why_differs"] = f"{note} {item['why_differs']}"
     app.state.last_order_card = order_card
     summary = {
         "source": source_label,
@@ -158,6 +215,8 @@ def _run_audit_bytes(
             sum(float(item.get("dollars_at_risk_per_day", 0.0)) for item in phantom_top10), 2
         ),
         "order_total_dollars": round(sum(float(r["est_order_dollars"]) for r in order_card), 2),
+        "applied_override_count": len(applied),
+        "total_overrides": int(ov_data["total_overrides"]),
     }
     return {
         "schema_detected": result.schema_detected,
@@ -198,6 +257,7 @@ async def audit_csv(
     tau: Annotated[str, Form()] = "auto",
     lead_time_days: Annotated[int, Form()] = 1,
     column_map: Annotated[str | None, Form()] = None,
+    apply_overrides: Annotated[bool, Form()] = True,
 ) -> JSONResponse:
     """Run phantom audit, 90-day shadow diff, and next-day order card on CSV input."""
     parsed_map = _parse_column_map(column_map)
@@ -209,14 +269,23 @@ async def audit_csv(
         return JSONResponse(_run_audit_bytes(
             raw, tau=parsed_tau, lead_time_days=lead_time_days, column_map=parsed_map,
             source_label=Path(file.filename).name, is_synthetic=False,
+            apply_overrides=apply_overrides,
         ))
     if sample_name:
         target = _resolve_sample_path(sample_name)
         return JSONResponse(_run_audit_bytes(
             target.read_bytes(), tau=parsed_tau, lead_time_days=lead_time_days,
             column_map=parsed_map, source_label=target.name, is_synthetic=True,
+            apply_overrides=apply_overrides,
         ))
     raise HTTPException(status_code=400, detail="Provide either a CSV file upload or sample_name.")
+
+
+@app.get("/api/overrides")
+def list_overrides() -> JSONResponse:
+    """Return latest 50 persisted overrides, total count, and latest phantom counts."""
+    ov_data, _ = _read_overrides()
+    return JSONResponse(ov_data)
 
 
 @app.post("/api/override")

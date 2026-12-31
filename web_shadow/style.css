@@ -26,6 +26,9 @@ textarea { width:100%; margin-top:6px; font-family:ui-monospace,SFMono-Regular,m
 .pill-muted { background:#edf1f5; color:var(--muted); }
 .pill-info { background:#e0f2fe; color:#075985; }
 .pill-warn { background:var(--warn-bg); color:var(--warn-ink); border:1px solid #f2d08a; }
+.pill-ok { background:var(--accent-soft); color:#0c554f; border:1px solid #99d5cc; }
+.overrides-drawer { margin-top:14px; border-top:1px solid var(--line); padding-top:10px; font-size:.82rem; }
+.overrides-drawer summary { cursor:pointer; font-weight:600; color:var(--muted); margin-bottom:8px; }
 .meta-badges { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .meta-text { font-size:.83rem; color:var(--muted); }
 .warnings { margin:8px 0 0; padding-left:18px; color:var(--warn-ink); font-size:.82rem; }
