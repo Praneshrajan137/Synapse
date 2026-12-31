@@ -43,9 +43,10 @@ class IngestResult:
     df: pd.DataFrame; schema_detected: str; warnings: list[str]; missing_fields: list[str]  # noqa: E702
 
 
-def _num(s: pd.Series[Any], default: float = 0.0) -> pd.Series[float]:
+def _num(s: pd.Series[Any], default: float = 0.0, clip_neg: bool = True) -> pd.Series[float]:
     t = s.astype(str).str.replace(r"[$,\s]", "", regex=True)
-    return pd.to_numeric(t, errors="coerce").fillna(default).clip(lower=0.0)
+    out = pd.to_numeric(t, errors="coerce").fillna(default)
+    return out.clip(lower=0.0) if clip_neg else out
 
 
 def _today() -> str:
@@ -91,7 +92,7 @@ def _normalize(
         co = _num(raw["Default Unit Cost"], math.nan) if "Default Unit Cost" in raw else math.nan
         tgts = [(c, c.removeprefix("Current Quantity").strip() or "default_store") for c in qcols]
         parts = [pd.DataFrame({"date": _today(), "sku": _col_str(raw, "SKU", ""), "store": loc,
-                               "sales": 0.0, "on_hand": _num(raw[qc], 0.0) if qc else 0.0,
+                               "sales": 0.0, "on_hand": _num(raw[qc], 0.0, False) if qc else 0.0,
                                "price": pr, "cost": co})
                  for qc, loc in (tgts or [("", "default_store")])]
         miss = ["date", "sales", "shelf_life_days", "case_pack", "stockout_flag", "promo"]
@@ -105,7 +106,7 @@ def _normalize(
         warn.append(f"Shopify Inventory snapshot uses '{qc}' with no daily sales history.")
         return pd.DataFrame({"date": _today(), "sku": _col_str(raw, "SKU", ""),
                              "store": _col_str(raw, "Location", "default_store"), "sales": 0.0,
-                             "on_hand": _num(raw[qc], 0.0)}), [
+                             "on_hand": _num(raw[qc], 0.0, False)}), [
             "date", "sales", "price", "cost", "shelf_life_days", "case_pack"]
     if sch.startswith("shopify_"):
         df = raw.copy()
@@ -117,16 +118,16 @@ def _normalize(
         dv: Any = _dates(df["Created at"], warn) if "Created at" in df else _today()
         out = pd.DataFrame({"date": dv, "sku": _col_str(df, sku_c, ""),
                             "store": _col_str(df, "Location", "shopify_main"),
-                            "sales": _num(df["Lineitem quantity"], 0.0), "price": pr})
+                            "sales": _num(df["Lineitem quantity"], 0.0, False), "price": pr})
         inv_c = next((c for c in _SH_QTY if c in df.columns), None)
-        out["on_hand"] = _num(df[inv_c], 0.0) if inv_c is not None else 0.0
+        out["on_hand"] = _num(df[inv_c], 0.0, False) if inv_c is not None else 0.0
         miss = ["cost", "shelf_life_days", "case_pack", "stockout_flag", "promo"]
         if inv_c is None:
             miss.append("on_hand")
             warn.append("No on-hand column in Shopify Orders CSV; phantom audit assumes 0 on_hand.")
         return out, miss
     if sch.startswith("square_item_"):
-        sales = _num(raw["Qty" if sch == "square_item_detail" else "Items Sold"], 0.0)
+        sales = _num(raw["Qty" if sch == "square_item_detail" else "Items Sold"], 0.0, False)
         gross = _num(raw["Gross Sales"], DEFAULT_PRICE) if "Gross Sales" in raw else sales * 5.0
         dv = _dates(raw["Date"], warn) if "Date" in raw else _today()
         if "Date" not in raw:
@@ -152,7 +153,7 @@ def _normalize(
         elif c in {"stockout_flag", "promo"}:
             out[c] = raw[src].astype(str).str.strip().str.lower().isin({"1", "true", "yes", "y", "t"})  # noqa: E501
         else:
-            out[c] = _num(raw[src], math.nan if c in {"price", "cost", "shelf_life_days", "case_pack"} else 0.0)  # noqa: E501
+            out[c] = _num(raw[src], math.nan if c in {"price", "cost", "shelf_life_days", "case_pack"} else 0.0, clip_neg=c not in {"sales", "on_hand"})  # noqa: E501
     return out, miss
 
 
@@ -162,7 +163,14 @@ def _finalize(df: pd.DataFrame, warn: list[str]) -> pd.DataFrame:
         out[k] = out.get(k, v)
     out = out[~out["sku"].astype(str).str.strip().isin({"", "nan", "None"})].copy()
     for c in ("sales", "on_hand"):
-        out[c] = _num(out[c], 0.0) if c in out else 0.0
+        rc = _num(out[c], 0.0, False) if c in out else pd.Series(0.0, index=out.index, dtype=float)
+        neg_n = int((rc < 0.0).sum())
+        if neg_n > 0:
+            kind = "returns" if c == "sales" else "backorders"
+            warn.append(f"{neg_n} negative {c} value(s) clamped to 0 ({kind}/adjustments or pre-scaled data).")  # noqa: E501
+            if c == "sales" and len(rc) >= 10 and neg_n / len(rc) > 0.15:
+                warn.append("High negative sales share (>15%) — input may be z-scored/pre-scaled; dollar & phantom outputs are not meaningful (export raw POS units).")  # noqa: E501
+        out[c] = rc.clip(lower=0.0)
     out["price"] = _num(out["price"], DEFAULT_PRICE).replace(0.0, DEFAULT_PRICE) if "price" in out else DEFAULT_PRICE  # noqa: E501
     if "price" not in df:
         warn.append(f"No price column — defaulted unit price to ${DEFAULT_PRICE:.2f}.")
@@ -186,6 +194,8 @@ def _finalize(df: pd.DataFrame, warn: list[str]) -> pd.DataFrame:
         sales=("sales", "sum"), on_hand=("on_hand", "last"), price=("price", "mean"), cost=("cost", "mean"),  # noqa: E501
         shelf_life_days=("shelf_life_days", "mean"), case_pack=("case_pack", "max"), stockout_flag=("stockout_flag", "max"), promo=("promo", "max"),  # noqa: E501
     )
+    if len(agg) >= 30 and int(agg["sku"].nunique()) == 1:
+        warn.append(f"Only 1 SKU across {len(agg)} rows — looks store-aggregated; SKU-level phantom/order alerts may not apply.")  # noqa: E501
     return agg.sort_values(["sku", "store", "date"]).reset_index(drop=True)[list(CANONICAL_COLUMNS)]
 
 

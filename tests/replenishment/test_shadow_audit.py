@@ -539,3 +539,58 @@ def test_darkstore_real_contract_calm_and_mw_rationing() -> None:
                 assert len(pack["where_it_fails"]) >= 1
     finally:
         app.state.last_darkstore_pack = None
+
+
+def test_csv_ingest_returns_clamped_and_warned() -> None:
+    lines = ["date,sku,store,sales,on_hand,price,cost"]
+    for i in range(12):
+        sales = -2 if i == 0 else 4
+        oh = -1 if i == 1 else 5
+        sku = "A1" if i % 2 == 0 else "B2"
+        lines.append(f"2026-12-{i + 1:02d},{sku},s1,{sales},{oh},6.0,3.0")
+    res = ingest_csv("\n".join(lines))
+    joined = " | ".join(res.warnings)
+    assert "1 negative sales value(s) clamped to 0" in joined
+    assert "1 negative on_hand value(s) clamped to 0" in joined
+    assert "z-scored/pre-scaled" not in joined
+    assert "Only 1 SKU" not in joined
+    assert bool((res.df["sales"] >= 0.0).all())
+    assert bool((res.df["on_hand"] >= 0.0).all())
+    # Verify Shopify & Square paths also preserve negatives for warning detection.
+    sh = ingest_csv(
+        "Created at,Location,Lineitem sku,Lineitem quantity,Lineitem price,On hand (current)\n"
+        "2026-12-01,Main,S1,-2,6.0,-1\n"
+    )
+    sh_w = " | ".join(sh.warnings)
+    assert "1 negative sales value(s) clamped to 0" in sh_w
+    assert "1 negative on_hand value(s) clamped to 0" in sh_w
+    sq = ingest_csv("Date,SKU,Qty,Gross Sales,Location\n2026-12-01,S1,-3,15.0,Main\n")
+    assert "1 negative sales value(s) clamped to 0" in " | ".join(sq.warnings)
+
+
+def test_csv_ingest_zscored_single_sku_warnings() -> None:
+    lines = ["date,sku,store,sales,on_hand"]
+    for i in range(35):
+        day = (pd.Timestamp("2026-10-01") + pd.Timedelta(days=i)).strftime("%Y-%m-%d")
+        sales = -1.2 if i < 15 else 0.8
+        oh = -0.5 if i < 10 else 1.1
+        lines.append(f"{day},PASTRY_TOTAL,s1,{sales},{oh}")
+    res = ingest_csv("\n".join(lines))
+    joined = " | ".join(res.warnings)
+    assert "15 negative sales value(s) clamped to 0" in joined
+    assert "10 negative on_hand value(s) clamped to 0" in joined
+    assert "z-scored/pre-scaled" in joined
+    assert "Only 1 SKU across 35 rows" in joined
+    assert bool((res.df["sales"] >= 0.0).all())
+    assert bool((res.df["on_hand"] >= 0.0).all())
+
+
+def test_csv_ingest_clean_positive_multi_sku_no_false_alarms() -> None:
+    lines = ["date,sku,store,sales,on_hand,price,cost"]
+    for i in range(34):
+        sku = "SKU-A" if i % 2 == 0 else "SKU-B"
+        lines.append(f"2026-11-{(i % 28) + 1:02d},{sku},s1,{i % 5},{i % 7},5.0,3.0")
+    res = ingest_csv("\n".join(lines))
+    joined = " | ".join(res.warnings)
+    for bad in ("negative sales", "negative on_hand", "z-scored/pre-scaled", "Only 1 SKU"):
+        assert bad not in joined

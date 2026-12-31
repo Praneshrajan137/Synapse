@@ -47,3 +47,5 @@ Strictly causal 1-step-ahead daily replenishment (`sales`/weather `< d`; `2/1,57
 | **Overall (`min` across rows)** | **`1`** | Blocked from commercial savings claims by z-scored store aggregates & missing `test` orders |
 
 - **Notion 1-line lesson:** Notion was right that a simple baseline + censoring audit catches illusions (`ewma_causal` beat all LGBM arms **and** `ORACLE` on drifting `test.csv`, while `incumbent_ordered`'s `lost=0.0` exposed right-censoring bias), and missed that z-scored store aggregates hide zero origin (`WAPE%`/`waste%`), `train+test` scaling leaks, and silent `csv_ingest` clipping.
+- **External cross-check ([`green-ai-hub.de`](https://www.green-ai-hub.de/pilotprojekte/pilotprojekt-brammibals-donuts-foodtracks)):** *Brammibal's Donuts* reported **`17%` baseline waste (`438,508 / 2.58M` donuts)** — independently validating our affine-recovered upper bound **`<= 19.28%`** (`+2.3 pp` margin) without ever seeing raw counts.
+- **Market lesson (*Shelf Engine → Crisp*, Mar 27, 2025):** Capital-heavy perishable buybacks were rolled into shared real-data infrastructure rather than standalone black-box ordering.

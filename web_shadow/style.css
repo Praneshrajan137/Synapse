@@ -69,7 +69,7 @@ th { font-size:.75rem; text-transform:uppercase; letter-spacing:.03em; color:var
 .badge-inline { margin-left:6px; font-size:.66rem; padding:1px 6px; vertical-align:middle; }
 .row-phantom { background:#fffbeb; }
 .slider-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
-.honesty-strip { background:var(--warn-bg); border-bottom:1px solid #f2d08a; padding:6px 24px; font-size:.8rem; color:var(--warn-ink); display:flex; align-items:center; gap:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.honesty-strip { background:var(--warn-bg); border-bottom:1px solid #f2d08a; padding:6px 24px; font-size:.8rem; color:var(--warn-ink); display:flex; align-items:center; gap:8px; white-space:normal; flex-wrap:wrap; }
 .ds-controls { margin-bottom:10px; }
 .ds-toggles { display:flex; flex-wrap:wrap; gap:10px 16px; padding:8px 10px; background:#f8fafc; border:1px solid var(--line); border-radius:8px; margin-bottom:10px; font-size:.82rem; }
 .ds-check { display:flex; align-items:center; gap:6px; cursor:pointer; }
