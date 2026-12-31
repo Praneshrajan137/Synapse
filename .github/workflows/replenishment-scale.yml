@@ -218,12 +218,12 @@ jobs:
           mkdir -p artifacts/darkstore
           {
             if [ -n "${FAVORITA_DATA_DIR}" ] && [ -d "${FAVORITA_DATA_DIR}" ]; then
-              python -c "from pathlib import Path; from synapse_darkstore.datasets import load_favorita; p=load_favorita(Path('${FAVORITA_DATA_DIR}')); print('favorita loaded:', len(p.store_ids), len(p.item_ids), len(p.dates))"
+              python -c 'import os; from pathlib import Path; from synapse_darkstore.datasets import load_favorita; p=load_favorita(Path(os.environ["FAVORITA_DATA_DIR"])); print("favorita loaded:", len(p.store_ids), len(p.item_ids), len(p.dates))'
             else
               echo "SKIPPED_NO_CREDENTIALS: favorita (configure FAVORITA_DATA_DIR secret)"
             fi
             if [ -n "${M5_DATA_DIR}" ] && [ -d "${M5_DATA_DIR}" ]; then
-              python -c "from pathlib import Path; from synapse_darkstore.datasets import load_m5; p=load_m5(Path('${M5_DATA_DIR}')); print('m5 loaded:', len(p.store_ids), len(p.item_ids), len(p.dates))"
+              python -c 'import os; from pathlib import Path; from synapse_darkstore.datasets import load_m5; p=load_m5(Path(os.environ["M5_DATA_DIR"])); print("m5 loaded:", len(p.store_ids), len(p.item_ids), len(p.dates))'
             else
               echo "SKIPPED_NO_CREDENTIALS: m5 (configure M5_DATA_DIR secret)"
             fi

@@ -16,8 +16,6 @@ from typing import Any
 import numpy as np
 import pytest
 from fastapi import HTTPException
-from synapse_darkstore.policies import SynapseDarkStorePolicy
-from synapse_darkstore.world import PRESETS, make_darkstore_world
 
 from api import shadow_audit
 from synapse_darkstore import engine, markdowns
@@ -36,6 +34,8 @@ from synapse_darkstore.hard_cases import (
     apply_hard_case_world,
     build_hard_case,
 )
+from synapse_darkstore.policies import SynapseDarkStorePolicy
+from synapse_darkstore.world import PRESETS, make_darkstore_world
 from synapse_replenishment.csv_ingest import ingest_csv
 from synapse_replenishment.eval_stats import store_metric_verdict
 from synapse_replenishment.forecast import (
@@ -54,12 +54,12 @@ _FORBIDDEN_DOM_RE = re.compile(
 def _run_world_checked(
     world: Any, policy: Any, **extra_kwargs: Any
 ) -> Any:
-    run_fn = engine.run_world
+    run_fn = engine.simulate
     params = inspect.signature(run_fn).parameters
     kwargs = {k: v for k, v in extra_kwargs.items() if k in params}
     if len(kwargs) != len(extra_kwargs):
         missing = sorted(set(extra_kwargs) - set(kwargs))
-        raise AssertionError(f"engine.run_world missing expected kwargs: {missing}")
+        raise AssertionError(f"engine.simulate missing expected kwargs: {missing}")
     return run_fn(world, policy, **kwargs)
 
 
@@ -93,7 +93,26 @@ def test_hard_case_spec_valid_and_deterministic(case_name: str) -> None:
 @pytest.mark.parametrize("case_name", HARD_CASE_NAMES)
 def test_hard_case_runs_conserved_without_violations(case_name: str) -> None:
     spec = build_hard_case(case_name, seed=20261231)
-    world = apply_hard_case_world(make_darkstore_world(spec.config), spec)
+    raw_world = make_darkstore_world(spec.config)
+    world = apply_hard_case_world(raw_world, spec)
+    assert world.true_demand.dtype == np.int64
+    assert not world.true_demand.flags.writeable
+    for field_name in (
+        "intentional_zero_mask", "supplier_fill_frac", "short_receipt_life_mask", "is_anchor"
+    ):
+        assert not getattr(world, field_name).flags.writeable
+    changed = any(
+        not np.array_equal(getattr(world, field_name), getattr(raw_world, field_name))
+        for field_name in (
+            "true_demand",
+            "intentional_zero_mask",
+            "supplier_fill_frac",
+            "short_receipt_life_mask",
+            "is_anchor",
+        )
+    )
+    if changed:
+        assert world.world_digest != raw_world.world_digest
     assert np.all(np.isfinite(world.true_demand))
     assert float(np.min(world.true_demand)) >= 0.0
     res = _run_world_checked(world, SynapseDarkStorePolicy())
@@ -256,7 +275,7 @@ def test_mid_run_crash_resume_bit_identical(tmp_path: Path) -> None:
     part_res = _run_world_checked(world, SynapseDarkStorePolicy(), checkpoint_at=ckpt_day)
     assert part_res.checkpoint_state is not None
     ckpt_file = tmp_path / "mid_run.json"
-    engine.save_checkpoint(ckpt_file, part_res.checkpoint_state)
+    engine.save_checkpoint(part_res.checkpoint_state, ckpt_file)
     loaded = engine.load_checkpoint(ckpt_file)
     resumed = _run_world_checked(world, SynapseDarkStorePolicy(), resume_from=loaded)
     assert resumed.conserved is True

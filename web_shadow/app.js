@@ -52,15 +52,18 @@
     ["abl-md", "use_markdown_opt"],
   ];
   const inrFmt = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
-  const fmtInr = (v) => {
-    if (v === undefined || v === null || !Number.isFinite(Number(v))) return "—";
-    const n = Number(v);
-    return n < 0 ? `-${inrFmt.format(Math.abs(n))}` : inrFmt.format(n);
+  const isFin = (v) => v !== undefined && v !== null && Number.isFinite(Number(v));
+  const fmtInr = (v) => (!isFin(v) ? "—" : (Number(v) < 0 ? `-${inrFmt.format(Math.abs(Number(v)))}` : inrFmt.format(Number(v))));
+  const fmtSignedInr = (v) => {
+    if (!isFin(v)) return "—";
+    const r = Math.round(Number(v) * 100) / 100;
+    return r > 0 ? `+${inrFmt.format(r)}` : (r < 0 ? `-${inrFmt.format(Math.abs(r))}` : inrFmt.format(0));
   };
-  const fmtPctVal = (v, isRatio) => {
-    if (v === undefined || v === null || !Number.isFinite(Number(v))) return "—";
-    const n = Number(v);
-    return `${(isRatio && Math.abs(n) <= 1.0 ? n * 100 : n).toFixed(1)}%`;
+  const fmtPctVal = (v, isRatio) => (!isFin(v) ? "—" : `${(isRatio && Math.abs(Number(v)) <= 1.0 ? Number(v) * 100 : Number(v)).toFixed(1)}%`);
+  const fmtSignedDelta = (v, unit, scale) => {
+    if (!isFin(v)) return "—";
+    const r = Math.round(Number(v) * (scale ? 1000 : 10)) / 10;
+    return `${r > 0 ? "+" : ""}${(r === 0 ? 0 : r).toFixed(1)}${unit}`;
   };
   const dsReadState = () => ({
     preset: $("ds-preset").value || "calm",
@@ -89,7 +92,10 @@
   const renderSandbox = (pack) => {
     const r = pack.rival_row1 || {};
     const s = pack.synapse || {};
-    const d = pack.delta || {};
+    const dObj = pack.delta && typeof pack.delta === "object" ? pack.delta : null;
+    const dNum = typeof pack.delta === "number" && Number.isFinite(pack.delta) ? pack.delta : undefined;
+    const dVal = (k) => (dObj && dObj[k] !== undefined ? Number(dObj[k]) : (isFin(r[k]) && isFin(s[k]) ? Number(s[k]) - Number(r[k]) : undefined));
+    const isRat = (k) => Math.abs(Number(r[k] || 0)) <= 1.0 && Math.abs(Number(s[k] || 0)) <= 1.0;
     const hDays = Math.max(1, Number((pack.replay_config && pack.replay_config.horizon_days) || 30));
     const perDay = (obj) => (obj.net_profit_per_day !== undefined ? Number(obj.net_profit_per_day) : Number(obj.net_profit || 0) / hDays);
     $("ds-meta").classList.remove("hidden");
@@ -106,19 +112,22 @@
     $("ds-where-fails").classList.toggle("hidden", failCount === 0);
     const warnCount = renderList($("ds-warnings"), pack.warnings);
     $("ds-warnings").classList.toggle("hidden", warnCount === 0);
-    const ws = pack.worst_store || {};
+    const ws = pack.worst_store && typeof pack.worst_store === "object" ? pack.worst_store : {};
+    const wsNum = typeof pack.worst_store === "number" && Number.isFinite(pack.worst_store) ? pack.worst_store : undefined;
     const rWorst = r.worst_store_profit !== undefined ? r.worst_store_profit : ws.rival_row1;
-    const sWorst = s.worst_store_profit !== undefined ? s.worst_store_profit : ws.synapse;
-    const rPd = perDay(r);
-    const sPd = perDay(s);
-    const dPd = d.net_profit_per_day !== undefined ? Number(d.net_profit_per_day) : sPd - rPd;
+    const sWorst = s.worst_store_profit !== undefined ? s.worst_store_profit : (ws.synapse !== undefined ? ws.synapse : wsNum);
+    const minIdx = (a) => (Array.isArray(a) && a.length ? a.indexOf(Math.min(...a.map(Number))) : -1);
+    const wsStore = ws.store || (minIdx(s.store_profits) >= 0 ? `S${minIdx(s.store_profits)}` : (minIdx(r.store_profits) >= 0 ? `S${minIdx(r.store_profits)}` : ""));
+    const rPd = perDay(r), sPd = perDay(s);
+    const dPd = dObj && dObj.net_profit_per_day !== undefined ? Number(dObj.net_profit_per_day) : (dNum !== undefined ? dNum / hDays : sPd - rPd);
+    const dTot = dNum !== undefined ? dNum : Number(s.net_profit || 0) - Number(r.net_profit || 0);
     const rows = [
-      ["Net Profit (₹/day)", fmtInr(rPd), fmtInr(sPd), fmtInr(dPd), false, `Total R1=${fmtInr(r.net_profit)} vs SYNAPSE=${fmtInr(s.net_profit)}`],
-      ["Fill %", fmtPctVal(r.fill_rate, true), fmtPctVal(s.fill_rate, true), d.fill_rate !== undefined ? fmtPctVal(d.fill_rate, true) : "—", false, ""],
-      ["Lost-Basket %", fmtPctVal(r.lost_basket_rate, true), fmtPctVal(s.lost_basket_rate, true), d.lost_basket_rate !== undefined ? fmtPctVal(d.lost_basket_rate, true) : "—", false, ""],
-      ["Spoilage %", fmtPctVal(r.spoilage_pct, false), fmtPctVal(s.spoilage_pct, false), d.spoilage_pct !== undefined ? fmtPctVal(d.spoilage_pct, false) : "—", false, ""],
-      ["Picker Walk-Min", r.picker_walk_minutes !== undefined ? Number(r.picker_walk_minutes).toFixed(1) : "—", s.picker_walk_minutes !== undefined ? Number(s.picker_walk_minutes).toFixed(1) : "—", d.picker_walk_minutes !== undefined ? Number(d.picker_walk_minutes).toFixed(1) : "—", false, ""],
-      ["Worst Store Profit", fmtInr(rWorst), fmtInr(sWorst), (rWorst !== undefined && sWorst !== undefined) ? fmtInr(Number(sWorst) - Number(rWorst)) : "—", true, ws.store ? `Store: ${ws.store}` : ""],
+      ["Net Profit (₹/day)", fmtInr(rPd), fmtInr(sPd), fmtSignedInr(dPd), false, `Total R1=${fmtInr(r.net_profit)} vs SYNAPSE=${fmtInr(s.net_profit)} (Δ ${fmtSignedInr(dTot)})`],
+      ["Fill %", fmtPctVal(r.fill_rate, true), fmtPctVal(s.fill_rate, true), fmtSignedDelta(dVal("fill_rate"), "pp", isRat("fill_rate")), false, ""],
+      ["Lost-Basket %", fmtPctVal(r.lost_basket_rate, true), fmtPctVal(s.lost_basket_rate, true), fmtSignedDelta(dVal("lost_basket_rate"), "pp", isRat("lost_basket_rate")), false, ""],
+      ["Spoilage %", fmtPctVal(r.spoilage_pct, true), fmtPctVal(s.spoilage_pct, true), fmtSignedDelta(dVal("spoilage_pct"), "pp", isRat("spoilage_pct")), false, ""],
+      ["Picker Walk-Min", isFin(r.picker_walk_minutes) ? Number(r.picker_walk_minutes).toFixed(1) : "—", isFin(s.picker_walk_minutes) ? Number(s.picker_walk_minutes).toFixed(1) : "—", fmtSignedDelta(dVal("picker_walk_minutes"), "", false), false, ""],
+      ["Worst Store Profit", fmtInr(rWorst), fmtInr(sWorst), isFin(rWorst) && isFin(sWorst) ? fmtSignedInr(Number(sWorst) - Number(rWorst)) : "—", true, wsStore ? `Store: ${wsStore}` : ""],
     ];
     const tbody = $("ds-tbody");
     tbody.replaceChildren();

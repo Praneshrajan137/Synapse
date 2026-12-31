@@ -512,3 +512,30 @@ def test_web_shadow_zero_unsafe_dom_sinks_and_tab4_present() -> None:
     assert "Where this fails" in html
     assert "CARDBOARD SIMULATION" in html
     assert "Download 10-Min Proof Pack" in html
+
+
+def test_darkstore_real_contract_calm_and_mw_rationing() -> None:
+    """Real (non-stubbed) contract check across calm and negative-delta mw_rationing."""
+    app.state.last_darkstore_pack = None
+    client = TestClient(app)
+    try:
+        for preset in ("calm", "mw_rationing"):
+            resp = client.post(
+                "/api/darkstore/run",
+                json={"preset": preset, "seed": 20261231, "horizon_days": 7},
+            )
+            assert resp.status_code == 200
+            pack = json.loads(resp.text)
+            assert next(iter(pack.keys())) == "where_it_fails"
+            assert pack["is_cardboard"] is True
+            assert pack["conserved"] is True
+            assert isinstance(pack["delta"], (int, float))
+            assert isinstance(pack["worst_store"], (int, float))
+            for arm in ("rival_row1", "synapse"):
+                sp = pack[arm]["spoilage_pct"]
+                assert isinstance(sp, (int, float)) and 0.0 <= sp <= 1.0
+            if preset == "mw_rationing":
+                assert pack["delta"] < 0.0
+                assert len(pack["where_it_fails"]) >= 1
+    finally:
+        app.state.last_darkstore_pack = None

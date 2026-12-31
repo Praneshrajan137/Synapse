@@ -12,10 +12,18 @@ from typing import TYPE_CHECKING, Any, Final
 
 import numpy as np
 import numpy.typing as npt
-from synapse_darkstore.world import DarkStoreConfig
+
+from synapse_darkstore.world import DarkStoreConfig, _digest_world
 
 if TYPE_CHECKING:
     from synapse_darkstore.world import DarkStoreWorld
+
+_DIGEST_ARRAY_FIELDS: Final[tuple[str, ...]] = (
+    "shelf_life_days", "receipt_life_days", "unit_price", "unit_cost", "unit_m3",
+    "is_chilled", "is_anchor", "case_pack", "sub_partner_idx", "intentional_zero_mask",
+    "true_demand", "promo", "holiday", "rain_mult", "supplier_fill_frac",
+    "short_receipt_life_mask",
+)
 
 F64 = npt.NDArray[np.float64]
 _Meta = tuple[tuple[str, Any], ...]
@@ -257,9 +265,9 @@ def apply_hard_case_world(world: DarkStoreWorld, spec: HardCaseSpec) -> DarkStor
     """Return a copy of ``world`` with ``spec.demand_override`` and targeted patches applied."""
     patches: dict[str, Any] = {}
     if spec.demand_override is not None:
-        td = np.array(world.true_demand, dtype=np.float64, copy=True)
+        td = np.array(world.true_demand, dtype=np.int64, copy=True)
         span = min(td.shape[2], spec.demand_override.shape[2])
-        td[:, :, :span] = spec.demand_override[:, :, :span]
+        td[:, :, :span] = np.rint(spec.demand_override[:, :, :span]).astype(np.int64)
         patches["true_demand"] = td
     meta = spec.metadata_dict()
     if "delisted_sku_idx" in meta:
@@ -283,7 +291,15 @@ def apply_hard_case_world(world: DarkStoreWorld, spec: HardCaseSpec) -> DarkStor
         anch = np.array(world.is_anchor, dtype=np.bool_, copy=True)
         anch[list(meta["anchor_sku_indices"])] = True
         patches["is_anchor"] = anch
-    return dataclasses.replace(world, **patches) if patches else world
+    if not patches:
+        return world
+    for arr in patches.values():
+        arr.setflags(write=False)
+    updated = dataclasses.replace(world, **patches)
+    digest = _digest_world(
+        updated.config, {k: getattr(updated, k) for k in _DIGEST_ARRAY_FIELDS}
+    )
+    return dataclasses.replace(updated, world_digest=digest)
 
 
 __all__ = [
