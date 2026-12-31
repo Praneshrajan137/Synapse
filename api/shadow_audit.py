@@ -1,0 +1,249 @@
+"""Standalone FastAPI app for the 90-Day Shadow Audit product wedge.
+
+Run locally with: ``uvicorn api.shadow_audit:app --reload``.
+Does NOT modify or import ``api/main.py`` or ``api/routers/``.
+"""
+
+from __future__ import annotations
+
+import csv
+import importlib
+import io
+import json
+import math
+import os
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Annotated, Any, Final, Literal
+
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from synapse_replenishment.csv_ingest import build_order_card, ingest_csv, run_shadow_diff
+
+REPO_ROOT: Final[Path] = Path(__file__).resolve().parent.parent
+WEB_DIR: Final[Path] = REPO_ROOT / "web_shadow"
+SAMPLES_DIR: Final[Path] = REPO_ROOT / "data" / "sample_exports"
+MAX_UPLOAD_BYTES: Final[int] = 10 * 1024 * 1024
+_FORMULA_PREFIXES: Final[tuple[str, ...]] = ("=", "+", "-", "@", "\t", "\r")
+_ORDER_CARD_FIELDS: Final[tuple[str, ...]] = (
+    "sku", "store", "on_hand", "avg_daily_sales", "baseline_qty", "recommended_qty",
+    "diff_qty", "case_pack", "shelf_life_days", "est_unit_cost", "est_order_dollars", "why_differs",
+)
+_OVERRIDE_FIELDS: Final[tuple[str, ...]] = (
+    "timestamp_utc", "kind", "sku", "store", "previous_value", "new_value", "note",
+)
+
+app = FastAPI(title="SYNAPSE 90-Day Shadow Audit", version="0.1.0")
+if WEB_DIR.is_dir():
+    app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
+app.state.last_order_card = []
+
+
+@app.middleware("http")
+async def _security_headers(request: Any, call_next: Any) -> Any:
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    return response
+
+
+class OverridePayload(BaseModel):
+    """Human edit logged for phantom-stock counts or PO quantity changes."""
+
+    kind: Literal["phantom_count", "order_qty"]
+    sku: str = Field(min_length=1, max_length=120)
+    store: str = Field(min_length=1, max_length=120)
+    value: float = Field(ge=0.0)
+    previous_value: float | None = Field(default=None, ge=0.0)
+    note: str = Field(default="", max_length=300)
+
+
+def _safe_csv_text(value: Any) -> Any:
+    """Neutralize spreadsheet formula injection on text cells while keeping numbers raw."""
+    if isinstance(value, str) and value.startswith(_FORMULA_PREFIXES):
+        return f"'{value}"
+    return value
+
+
+def _override_log_path() -> Path:
+    return Path(os.environ.get("SHADOW_AUDIT_LOG_PATH", "artifacts/shadow_audit/overrides.csv"))
+
+
+def _resolve_sample_path(sample_name: str) -> Path:
+    if not sample_name or "/" in sample_name or "\\" in sample_name or ".." in sample_name:
+        raise HTTPException(status_code=400, detail="Invalid sample_name.")
+    if Path(sample_name).name != sample_name:
+        raise HTTPException(status_code=400, detail="Invalid sample_name.")
+    allowed = {p.name: p.resolve() for p in SAMPLES_DIR.glob("*.csv") if p.is_file()}
+    target = allowed.get(sample_name)
+    if target is None or SAMPLES_DIR.resolve() not in target.parents:
+        raise HTTPException(status_code=400, detail=f"Unknown sample_name: {sample_name!r}.")
+    return target
+
+
+def _parse_column_map(column_map_raw: str | None) -> dict[str, str] | None:
+    if not column_map_raw or not column_map_raw.strip():
+        return None
+    try:
+        parsed = json.loads(column_map_raw)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=400, detail="column_map must be valid JSON.") from exc
+    if not isinstance(parsed, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) for k, v in parsed.items()
+    ):
+        raise HTTPException(status_code=400, detail="column_map must map strings to strings.")
+    return parsed
+
+
+def _run_audit_bytes(
+    raw_bytes: bytes,
+    *,
+    tau: float,
+    lead_time_days: int,
+    column_map: dict[str, str] | None,
+    source_label: str,
+    is_synthetic: bool,
+) -> dict[str, Any]:
+    if not math.isfinite(tau) or not (0.05 <= tau <= 0.95):
+        raise HTTPException(status_code=400, detail="tau must be between 0.05 and 0.95.")
+    if not (1 <= lead_time_days <= 14):
+        raise HTTPException(status_code=400, detail="lead_time_days must be between 1 and 14.")
+    result = ingest_csv(raw_bytes, column_map=column_map)
+    # Lazy import by contract; fail loudly if phantom.py is absent (no fake fallback).
+    phantom_mod = importlib.import_module("synapse_replenishment.phantom")
+    rank_phantom_anomalies = phantom_mod.rank_phantom_anomalies
+    df = result.df
+    default_margin = (
+        1.0 if df.empty else float((df["price"] - df["cost"]).clip(lower=0.01).median())
+    )
+    phantom_top10 = rank_phantom_anomalies(df, top_k=10, default_unit_margin=default_margin)
+    shadow_diff = run_shadow_diff(df, tau=tau, lead_time_days=lead_time_days)
+    order_card = build_order_card(df, tau=tau, lead_time_days=lead_time_days)
+    app.state.last_order_card = order_card
+    summary = {
+        "source": source_label,
+        "is_synthetic_sample": is_synthetic,
+        "rows": int(len(df)),
+        "skus": int(df["sku"].nunique()) if not df.empty else 0,
+        "stores": int(df["store"].nunique()) if not df.empty else 0,
+        "date_min": str(df["date"].min()) if not df.empty else "",
+        "date_max": str(df["date"].max()) if not df.empty else "",
+        "missing_fields": result.missing_fields,
+        "phantom_dollars_at_risk_per_day": round(
+            sum(float(item.get("dollars_at_risk_per_day", 0.0)) for item in phantom_top10), 2
+        ),
+        "order_total_dollars": round(sum(float(r["est_order_dollars"]) for r in order_card), 2),
+    }
+    return {
+        "schema_detected": result.schema_detected,
+        "warnings": result.warnings,
+        "phantom_top10": phantom_top10,
+        "shadow_diff": shadow_diff,
+        "order_card": order_card,
+        "summary": summary,
+    }
+
+
+@app.get("/")
+def serve_index() -> FileResponse:
+    """Serve the 3-tab Shadow Audit single-page interface."""
+    index_path = WEB_DIR / "index.html"
+    if not index_path.is_file():
+        raise HTTPException(status_code=404, detail="web_shadow/index.html not found.")
+    return FileResponse(index_path)
+
+
+@app.get("/api/samples")
+def list_samples() -> JSONResponse:
+    """List synthetic sample CSV exports available for instant audit."""
+    if not SAMPLES_DIR.is_dir():
+        return JSONResponse({"samples": []})
+    items = [
+        {"name": p.name, "size_bytes": p.stat().st_size, "synthetic": True}
+        for p in sorted(SAMPLES_DIR.glob("*.csv"))
+        if p.is_file()
+    ]
+    return JSONResponse({"samples": items})
+
+
+@app.post("/api/audit")
+async def audit_csv(
+    file: Annotated[UploadFile | None, File()] = None,
+    sample_name: Annotated[str | None, Form()] = None,
+    tau: Annotated[float, Form()] = 0.50,
+    lead_time_days: Annotated[int, Form()] = 1,
+    column_map: Annotated[str | None, Form()] = None,
+) -> JSONResponse:
+    """Run phantom audit, 90-day shadow diff, and next-day order card on CSV input."""
+    parsed_map = _parse_column_map(column_map)
+    if file is not None and file.filename:
+        raw = await file.read(MAX_UPLOAD_BYTES + 1)
+        if len(raw) > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="CSV upload exceeds 10 MB limit.")
+        return JSONResponse(_run_audit_bytes(
+            raw, tau=tau, lead_time_days=lead_time_days, column_map=parsed_map,
+            source_label=Path(file.filename).name, is_synthetic=False,
+        ))
+    if sample_name:
+        target = _resolve_sample_path(sample_name)
+        return JSONResponse(_run_audit_bytes(
+            target.read_bytes(), tau=tau, lead_time_days=lead_time_days, column_map=parsed_map,
+            source_label=target.name, is_synthetic=True,
+        ))
+    raise HTTPException(status_code=400, detail="Provide either a CSV file upload or sample_name.")
+
+
+@app.post("/api/override")
+def log_override(body: OverridePayload) -> JSONResponse:
+    """Append a human phantom-count correction or PO quantity edit to the local log."""
+    if not math.isfinite(body.value) or (
+        body.previous_value is not None and not math.isfinite(body.previous_value)
+    ):
+        raise HTTPException(status_code=400, detail="Override values must be finite numbers.")
+    log_path = _override_log_path()
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    row: dict[str, Any] = {
+        "timestamp_utc": datetime.now(UTC).isoformat(), "kind": body.kind,
+        "sku": body.sku.strip(), "store": body.store.strip(),
+        "previous_value": "" if body.previous_value is None else body.previous_value,
+        "new_value": body.value, "note": body.note.strip(),
+    }
+    write_header = not log_path.exists() or log_path.stat().st_size == 0
+    with log_path.open("a", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=list(_OVERRIDE_FIELDS))
+        if write_header:
+            writer.writeheader()
+        writer.writerow({k: _safe_csv_text(v) for k, v in row.items()})
+    with log_path.open("r", encoding="utf-8", newline="") as fh:
+        total = max(0, sum(1 for _ in csv.reader(fh)) - 1)
+    return JSONResponse({"row": row, "total_overrides": total, "log_path": str(log_path)})
+
+
+@app.get("/api/order-card.csv")
+def download_order_card_csv(
+    sample_name: Annotated[str | None, Query()] = None,
+    tau: Annotated[float, Query(ge=0.05, le=0.95)] = 0.50,
+    lead_time_days: Annotated[int, Query(ge=1, le=14)] = 1,
+) -> Response:
+    """Download the active or sample-computed order card as a spreadsheet-safe CSV."""
+    if sample_name:
+        target = _resolve_sample_path(sample_name)
+        df = ingest_csv(target.read_bytes()).df
+        rows = build_order_card(df, tau=tau, lead_time_days=lead_time_days)
+    else:
+        rows = list(app.state.last_order_card)
+    if not rows:
+        raise HTTPException(status_code=404, detail="No order card yet; run an audit first.")
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=list(_ORDER_CARD_FIELDS))
+    writer.writeheader()
+    for item in rows:
+        writer.writerow({k: _safe_csv_text(item.get(k, "")) for k in _ORDER_CARD_FIELDS})
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="order_card.csv"'},
+    )

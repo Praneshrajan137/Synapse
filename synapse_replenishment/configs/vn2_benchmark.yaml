@@ -1,0 +1,32 @@
+# Synapse Replenishment v2 — Unseen VN2 Benchmark Config
+# License verdict: AMBER (no redistribution; runtime user-supplied CSV/URL + SHA-256 only).
+# See docs/replenishment_v2_licenses.md. Do NOT commit raw VN2 CSVs.
+
+dataset:
+  name: vn2-inventory-planning-challenge
+  lead_time_weeks: 2
+  unit_hold_cost: 0.2
+  unit_lost_sale_cost: 1.0
+  native_tau: 0.8333333333
+  expected_series: 599
+  expected_weeks: 157
+  data_dir: data/vn2
+  require_sha256: true
+
+evaluation:
+  taus: [0.38, 0.50, 0.65]
+  eval_weeks: 12
+  seed: 20261231
+  resamples: 1000
+  gbdt_backend: lightgbm
+  kill_gate_min_gain: 0.02
+
+arms:
+  - A
+  - B1
+  - BSP-low-EW
+  - CBS
+  - Emp-NV
+  - DualBal
+  - B-Opt(analytic)
+  - Global-GBDT

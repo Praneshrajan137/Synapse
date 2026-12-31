@@ -1,25 +1,47 @@
 name: Replenishment v2 Scale Benchmark
 
-# Offloads multi-store FreshRetailNet-50K Session 2/3 benchmarking (64 stores, 1,000 SKUs,
-# 5 C-Residual seeds, corrected B-Opt M=64, rollout_hours=156, drain-out, BAND sensitivity)
-# to public 4-vCPU / 16 GB GitHub Actions runners. Manual workflow_dispatch only — no paths
-# filter, so tests/verify/test_workflow_triggers.py remains unaffected.
+# Lean manual workflow_dispatch only — NO paths filter (preserves
+# tests/verify/test_workflow_triggers.py).
+#
+# Budget (see docs/replenishment_v2_licenses.md):
+#   - vn2 job:      timeout-minutes: 30 (0.50 runner-hr cap; no PyTorch)
+#   - frn-eval job: timeout-minutes: 45 (0.75 runner-hr cap; 1 pre-registered shot)
+#   - Total cap:    1.25 runner-hr (<= 2.0 runner-hr); max single-job wall time 45 min
+#   - Worst-case vCPU-hr disclosed honestly: 2.50 (2-vCPU private) / 5.00 (4-vCPU public)
+#
+# VN2 license verdict: AMBER (no redistribution; operator supplies URL+SHA256 or skips).
 
 on:
   workflow_dispatch:
     inputs:
       config:
-        description: "YAML config path"
+        description: "FRN YAML config path"
         required: false
         default: "synapse_replenishment/configs/session2_scale.yaml"
         type: string
+      mode:
+        description: "Single FRN censoring mode for the 1 pre-registered shot"
+        required: false
+        default: "exposure_profile"
+        type: choice
+        options:
+          - exposure_profile
+          - synthetic_planted
+      case_pack:
+        description: "Single FRN case_pack for the 1 pre-registered shot"
+        required: false
+        default: "1"
+        type: choice
+        options:
+          - "1"
+          - "6"
       bopt_samples:
         description: "Override B-Opt CRN samples (M)"
         required: false
         default: "64"
         type: string
       weights_grid:
-        description: "Economic weights grid (band sweeps 27-point BAND incl. tau > 0.50)"
+        description: "Economic weights grid"
         required: false
         default: "band"
         type: choice
@@ -32,7 +54,7 @@ on:
         default: false
         type: boolean
       prereg_manifest:
-        description: "Repo-relative pre-registration manifest path (only if allow_holdout_eval=true)"
+        description: "Repo-relative pre-registration manifest path (if allow_holdout_eval=true)"
         required: false
         default: ""
         type: string
@@ -41,6 +63,11 @@ on:
         required: false
         default: ""
         type: string
+      vn2_allow_synthetic_smoke:
+        description: "If VN2 secrets are absent, run labeled SYNTHETIC smoke test instead of skipping"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -50,15 +77,89 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  scale:
-    name: Scale benchmark (${{ matrix.mode }}-p${{ matrix.case_pack }})
+  vn2:
+    name: VN2 unseen benchmark (no PyTorch)
     runs-on: ubuntu-latest
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        mode: [exposure_profile, synthetic_planted]
-        case_pack: ["1", "6"]
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+
+      - name: Install pinned CPU dependencies (no torch)
+        run: |
+          python -m pip install --upgrade pip
+          pip install --constraint constraints.txt \
+            "numpy==2.4.4" \
+            "pandas==2.3.3" \
+            "pyarrow==23.0.1" \
+            "lightgbm==4.6.0" \
+            "scikit-learn==1.6.1" \
+            "scipy==1.17.1" \
+            "pyyaml==6.0.3" \
+            "pytest==8.4.2" \
+            "numba==0.65.1"
+          python -m pip freeze > /tmp/pip-freeze-vn2.txt
+
+      - name: Run VN2 & Global-GBDT unit tests
+        run: |
+          python -m pytest tests/replenishment/test_vn2_and_global.py \
+            -q -o addopts="--strict-markers" -p no:cacheprovider
+
+      - name: Run VN2 unseen benchmark
+        env:
+          VN2_DATA_URL: ${{ secrets.VN2_DATA_URL }}
+          VN2_SHA256: ${{ secrets.VN2_SHA256 }}
+          ALLOW_SYNTH: ${{ inputs.vn2_allow_synthetic_smoke }}
+        run: |
+          mkdir -p artifacts/vn2_benchmark
+          if [ -n "${VN2_DATA_URL}" ] && [ -n "${VN2_SHA256}" ]; then
+            python -m synapse_replenishment.datasets.vn2 \
+              --url "${VN2_DATA_URL}" \
+              --expected-sha256 "${VN2_SHA256}" \
+              --data-dir data/vn2 \
+              --output-dir artifacts/vn2_benchmark \
+              --taus 0.38,0.50,0.65
+          elif [ "${ALLOW_SYNTH}" = "true" ]; then
+            python -m synapse_replenishment.datasets.vn2 \
+              --synthetic-smoke \
+              --output-dir artifacts/vn2_benchmark \
+              --taus 0.38,0.50,0.65
+          else
+            cat <<'EOF' > artifacts/vn2_benchmark/summary.md
+          # VN2 Benchmark — SKIPPED (AMBER license / credentials absent)
+
+          Configure repository secrets `VN2_DATA_URL` and `VN2_SHA256` pointing to an
+          authorized mirror of the DataSource.ai VN2 CSV bundle, or re-run with
+          `vn2_allow_synthetic_smoke=true` (strictly synthetic, never real VN2).
+          See `docs/replenishment_v2_licenses.md`.
+          EOF
+            touch artifacts/vn2_benchmark/store_metrics.csv
+          fi
+          cp /tmp/pip-freeze-vn2.txt artifacts/vn2_benchmark/pip_freeze.txt
+          cat artifacts/vn2_benchmark/summary.md >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload VN2 artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: replenishment-v2-vn2
+          path: |
+            artifacts/vn2_benchmark/summary.md
+            artifacts/vn2_benchmark/store_metrics.csv
+            artifacts/vn2_benchmark/results.json
+            artifacts/vn2_benchmark/pip_freeze.txt
+          if-no-files-found: warn
+          retention-days: 90
+
+  frn-eval:
+    name: FRN eval single shot (${{ inputs.mode }}-p${{ inputs.case_pack }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -83,27 +184,19 @@ jobs:
             "numba==0.65.1"
           pip install --constraint constraints.txt "torch==2.12.0" \
             --index-url https://download.pytorch.org/whl/cpu
-          python -m pip freeze > /tmp/pip-freeze.txt
+          python -m pip freeze > /tmp/pip-freeze-frn.txt
 
-      - name: Run targeted replenishment unit tests
-        run: |
-          python -m pytest tests/replenishment -q -o addopts="--strict-markers" -p no:cacheprovider
-
-      - name: Run multi-store Session 2 benchmark
+      - name: Run single pre-registered FRN shot
         env:
           INPUT_CONFIG: ${{ inputs.config }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_PACK: ${{ inputs.case_pack }}
           INPUT_BOPT_SAMPLES: ${{ inputs.bopt_samples }}
           INPUT_WEIGHTS_GRID: ${{ inputs.weights_grid }}
           INPUT_ALLOW_HOLDOUT: ${{ inputs.allow_holdout_eval }}
           INPUT_PREREG_MANIFEST: ${{ inputs.prereg_manifest }}
           INPUT_PREREG_SHA256: ${{ inputs.prereg_sha256 }}
-          LEG_MODE: ${{ matrix.mode }}
-          LEG_PACK: ${{ matrix.case_pack }}
         run: |
-          EXTRA_FLAGS=""
-          if [ "${LEG_MODE}" != "exposure_profile" ] || [ "${LEG_PACK}" != "1" ]; then
-            EXTRA_FLAGS="--skip-dp --skip-stress --skip-card"
-          fi
           HOLDOUT_FLAGS=""
           if [ "${INPUT_ALLOW_HOLDOUT}" = "true" ]; then
             if [ -z "${INPUT_PREREG_MANIFEST}" ] || [ -z "${INPUT_PREREG_SHA256}" ]; then
@@ -113,34 +206,28 @@ jobs:
             HOLDOUT_FLAGS="--allow-holdout-eval --prereg-manifest ${INPUT_PREREG_MANIFEST} --prereg-sha256 ${INPUT_PREREG_SHA256}"
           fi
           mkdir -p artifacts/replenishment_v2
-          RUN_ID_FILE="artifacts/replenishment_v2/run_dir_${LEG_MODE}_p${LEG_PACK}.txt"
+          RUN_ID_FILE="artifacts/replenishment_v2/run_dir_${INPUT_MODE}_p${INPUT_PACK}.txt"
           python -m synapse_replenishment.run_session2 \
             --config "${INPUT_CONFIG}" \
             --download \
-            --modes "${LEG_MODE}" \
-            --case-packs "${LEG_PACK}" \
+            --modes "${INPUT_MODE}" \
+            --case-packs "${INPUT_PACK}" \
             --bopt-samples "${INPUT_BOPT_SAMPLES}" \
             --weights-grid "${INPUT_WEIGHTS_GRID}" \
             --eval-drain-out \
             --run-id-file "${RUN_ID_FILE}" \
             --output-dir artifacts/replenishment_v2 \
-            ${EXTRA_FLAGS} \
             ${HOLDOUT_FLAGS}
           RUN_DIR="$(cat "${RUN_ID_FILE}")"
-          cp /tmp/pip-freeze.txt "${RUN_DIR}/pip_freeze.txt"
-          if [ -f "${RUN_DIR}/store_metrics.csv" ]; then
-            python -m synapse_replenishment.disambiguate \
-              --store-metrics "${RUN_DIR}/store_metrics.csv" \
-              --output-dir "${RUN_DIR}/kg0"
-          fi
+          cp /tmp/pip-freeze-frn.txt "${RUN_DIR}/pip_freeze.txt"
 
-      - name: Append summary to job summary
+      - name: Append FRN summary to job summary
         if: always()
         env:
-          LEG_MODE: ${{ matrix.mode }}
-          LEG_PACK: ${{ matrix.case_pack }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_PACK: ${{ inputs.case_pack }}
         run: |
-          RUN_ID_FILE="artifacts/replenishment_v2/run_dir_${LEG_MODE}_p${LEG_PACK}.txt"
+          RUN_ID_FILE="artifacts/replenishment_v2/run_dir_${INPUT_MODE}_p${INPUT_PACK}.txt"
           if [ -f "${RUN_ID_FILE}" ]; then
             RUN_DIR="$(cat "${RUN_ID_FILE}")"
             if [ -f "${RUN_DIR}/summary.md" ]; then
@@ -152,10 +239,14 @@ jobs:
             echo "No run_dir marker file produced at ${RUN_ID_FILE}." >> "${GITHUB_STEP_SUMMARY}"
           fi
 
-      - name: Upload benchmark artifacts
+      - name: Upload FRN benchmark artifacts
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: replenishment-v2-scale-${{ matrix.mode }}-p${{ matrix.case_pack }}
-          path: artifacts/replenishment_v2/
+          name: replenishment-v2-frn-${{ inputs.mode }}-p${{ inputs.case_pack }}
+          path: |
+            artifacts/replenishment_v2/**/summary.md
+            artifacts/replenishment_v2/**/store_metrics.csv
+            artifacts/replenishment_v2/**/pip_freeze.txt
+          if-no-files-found: warn
           retention-days: 90
