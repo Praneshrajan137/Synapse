@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import dataclasses
+import importlib.util
 import math
+import sys
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -15,14 +18,6 @@ from synapse_kernel.release.objective import PRIMARY, Weights
 from synapse_replenishment.b_opt import _cum_hourly as _cum_from_hourly
 from synapse_replenishment.b_opt import _norm_factors as _normalize_factor_input
 from synapse_replenishment.b_opt import _pad_hourly as _pad_hourly_with_tail
-from synapse_replenishment.c_residual import (
-    DEFAULT_ALPHA_GRID,
-    DeepStockResidualPolicy,
-    ResidualPolicyNet,
-    _feature_names_for_mode,
-    _update_soldout_ema_state,
-    extract_decision_features,
-)
 from synapse_replenishment.env import OPEN_ORDER_SLOTS, V2Config, V2Observation, run_tape
 from synapse_replenishment.policies import (
     HOURS_PER_DAY,
@@ -37,6 +32,28 @@ if TYPE_CHECKING:
 
     from synapse_replenishment.manifest import SupplierSpec
     from synapse_replenishment.tape import CovariateMode, ScenarioTape
+
+
+def _load_cr() -> Any:
+    name = "synapse_replenishment_archived_c_residual"
+    if name in sys.modules:
+        return sys.modules[name]
+    p = Path(__file__).resolve().with_name("c_residual.py")
+    spec = importlib.util.spec_from_file_location(name, p)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_CR = _load_cr()
+DEFAULT_ALPHA_GRID = _CR.DEFAULT_ALPHA_GRID
+DeepStockResidualPolicy = _CR.DeepStockResidualPolicy
+ResidualPolicyNet = _CR.ResidualPolicyNet
+_feature_names_for_mode = _CR._feature_names_for_mode
+_update_soldout_ema_state = _CR._update_soldout_ema_state
+extract_decision_features = _CR.extract_decision_features
 
 I64 = npt.NDArray[np.int64]
 F64 = npt.NDArray[np.float64]

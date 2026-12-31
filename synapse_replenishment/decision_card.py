@@ -108,9 +108,10 @@ def _select_sku_day(
             ps = [r.projected_order for r in arms.values()]
             dis = max(ps) - min(ps)
         outd = int(any((r.expected_outdating or 0.0) > 0.0 for r in arms.values()))
+        m_i = meta.get(idx) if meta else None
         sh = (
-            int(meta[idx].shelf_life_hours)
-            if (meta and idx in meta)
+            int(m_i.shelf_life_hours)
+            if m_i
             else (
                 int(tape.shelf_life_hours[idx])
                 if tape
@@ -118,16 +119,13 @@ def _select_sku_day(
             )
         )
         pk = (
-            int(meta[idx].case_pack)
-            if (meta and idx in meta)
+            int(m_i.case_pack)
+            if m_i
             else (int(tape.case_pack[idx]) if tape else int(assumptions.case_pack))
         )
         f = _fcc(pk, sh, _rate(idx, tape, meta, rates, start_h))
-        ef = int(
-            outd == 1
-            or (0 <= next(iter(arms.values())).oldest_hours_to_expiry <= sh)
-            or (f is not None and f > 0.5)
-        )
+        oldest = next(iter(arms.values())).oldest_hours_to_expiry
+        ef = int(outd == 1 or (0 <= oldest <= sh) or (f is not None and f > 0.5))
         return (int(dis > 0), ef, dis, outd, -idx, -hr)
 
     return max(pool, key=_score)
@@ -169,20 +167,14 @@ def build_decision_card(
     )
     m = item_metadata.get(i_sel) if item_metadata else None
     if m is not None:
-        name, sid, sup, lead_h, shelf_h, pack = (
-            m.item_name,
-            m.store_id,
-            m.supplier_name,
-            m.lead_time_hours,
-            m.shelf_life_hours,
-            m.case_pack,
-        )
+        name, sid, sup, lead_h = m.item_name, m.store_id, m.supplier_name, m.lead_time_hours
+        shelf_h, pack = m.shelf_life_hours, m.case_pack
         dq = (
             m.data_quality_ok
             if m.data_quality_ok is not None
             else (
                 bool(tape.data_quality_ok[h_sel, i_sel])
-                if tape is not None and 0 <= h_sel < tape.data_quality_ok.shape[0]
+                if (tape is not None and 0 <= h_sel < tape.data_quality_ok.shape[0])
                 else not any(r.used_fallback for r in arms.values())
             )
         )
@@ -194,11 +186,8 @@ def build_decision_card(
             sp.name,
             sp.lead_time_hours,
         )
-        shelf_h, pack, dq = (
-            int(tape.shelf_life_hours[i_sel]),
-            int(tape.case_pack[i_sel]),
-            bool(tape.data_quality_ok[h_sel, i_sel]),
-        )
+        shelf_h, pack = int(tape.shelf_life_hours[i_sel]), int(tape.case_pack[i_sel])
+        dq = bool(tape.data_quality_ok[h_sel, i_sel])
     else:
         sp = assumptions.suppliers[0]
         name, sid, sup, lead_h = f"item-{i_sel}", 0, sp.name, sp.lead_time_hours

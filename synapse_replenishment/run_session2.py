@@ -18,17 +18,8 @@ import numpy.typing as npt
 
 from synapse_replenishment.b_opt import (
     CorrelationMode,
-    ForecastStochasticOptPolicy,
-    OverdispersionModel,
-    _pad_hourly,
     build_causal_hourly_by_decision,
-    fit_overdispersion,
     quantile_ratios_from_bundle,
-)
-from synapse_replenishment.c_residual import (
-    DEFAULT_ALPHA_GRID,
-    DeepStockResidualPolicy,
-    make_residual_policy_from_checkpoint,
 )
 from synapse_replenishment.censoring import (
     RecoveredDemand,
@@ -36,17 +27,8 @@ from synapse_replenishment.censoring import (
     recover_demand,
 )
 from synapse_replenishment.decision_card import build_decision_card, write_decision_card
-from synapse_replenishment.env import (
-    DecisionRecord,
-    V2Config,
-    V2Policy,
-    initial_stock_from_means,
-    run_common_tail_drain,
-    run_tape,
-)
 from synapse_replenishment.eval_stats import (
     EXPLORATORY_LABEL,
-    assert_same_orders,
     build_oracle_hourly,
     canonical_json,
     cohort_from_recovered,
@@ -56,7 +38,6 @@ from synapse_replenishment.eval_stats import (
     holm_adjust_paired_bca,
     parse_suppliers,
     parse_weights,
-    per_store_rows_for_arm,
     render_summary_md,
     slice_bundle,
     store_metric_verdict,
@@ -68,31 +49,34 @@ from synapse_replenishment.manifest import (
     ATTRIBUTION,
     PINNED_REVISION,
     CohortData,
-    StoreAssumptions,
     assert_holdout_access_allowed,
     download_freshretailnet,
     load_cohort,
     load_config,
 )
-from synapse_replenishment.metrics import StoreMetrics, evaluate_outcome, get_peak_rss_mb
-from synapse_replenishment.policies import (
-    DEFAULT_FACTOR_GRID,
-    HOURS_PER_DAY,
-    BSPLowEWPolicy,
-    CappedBaseStockPolicy,
-    DualBalancingPolicy,
-    EmpiricalNewsvendorPolicy,
-    WasteAwareForecastPolicy,
-    WasteAwareStaticPolicy,
-    tune_factors_on_validation,
+from synapse_replenishment.metrics import get_peak_rss_mb
+from synapse_replenishment.session2_eval import (
+    _build_base_arm_factories,
+    _drain_tape,
+    _eval_drain,
+    _run_cell,
 )
-from synapse_replenishment.tape import ScenarioTape, build_store_tape
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+    from collections.abc import Sequence
 
-    from synapse_kernel.release.objective import Weights
+    from synapse_replenishment.env import DecisionRecord
 
+__all__ = [
+    "_build_base_arm_factories",
+    "_build_parser",
+    "_drain_tape",
+    "_eval_drain",
+    "_holm_adjust_paired_bca",
+    "_store_metric_verdict",
+    "main",
+    "run_session2",
+]
 F64 = npt.NDArray[np.float64]
 I64 = npt.NDArray[np.int64]
 SESSION2_MODES: Final = ("exposure_profile", "synthetic_planted")
@@ -109,65 +93,6 @@ def _git_sha(root: Path) -> str:
         return p.stdout.strip() if p.returncode == 0 else "unknown"
     except OSError:
         return "unknown"
-
-
-def _drain_tape(tape: ScenarioTape, tail_168: F64, drain_h: int) -> ScenarioTape:
-    d_days = max(1, math.ceil(drain_h / HOURS_PER_DAY))
-    ext_h, n_it, sh = d_days * HOURS_PER_DAY, tape.demand.shape[1], int(tape.demand.shape[0])
-    idx = (tape.day_of_week_start * HOURS_PER_DAY + sh + np.arange(ext_h)) % 168
-    t_dem = np.rint(np.maximum(tail_168[idx, :], 0.0)).astype(np.int64)
-    t_dow = ((tape.day_of_week_start + sh // HOURS_PER_DAY) + np.arange(d_days)) % 7
-    tb = np.zeros((ext_h, n_it), dtype=bool)
-    sf = np.concatenate([tape.stockout_flags, tb], 0) if tape.stockout_flags is not None else None
-    cm = np.concatenate([tape.censored_mask, tb], 0) if tape.censored_mask is not None else None
-    return dataclasses.replace(
-        tape,
-        name=f"{tape.name}_drain",
-        demand=np.concatenate([tape.demand, t_dem], 0),
-        data_quality_ok=np.concatenate([tape.data_quality_ok, np.ones((ext_h, n_it), bool)], 0),
-        known_dow=np.concatenate([tape.known_dow, t_dow.astype(np.int64)], 0),
-        known_holiday=None,
-        known_discount=None,
-        known_activity=None,
-        stockout_flags=sf,
-        censored_mask=cm,
-        covariate_mode="history_only",
-    )
-
-
-def _eval_drain(
-    ev_t: ScenarioTape,
-    dr_t: ScenarioTape,
-    pfn: Callable[[], V2Policy],
-    tfn: Callable[[], V2Policy],
-    start_h: int,
-    mdays: float,
-    init: I64,
-    cfg: V2Config,
-    w: Weights,
-) -> dict[int, float]:
-    dh = max(s.lead_time_hours for s in ev_t.suppliers) + int(ev_t.shelf_life_hours.max())
-    d_cfg = dataclasses.replace(cfg, record_decisions=False)
-    out = run_common_tail_drain(
-        dr_t,
-        pfn(),
-        tfn(),
-        measured_start_hour=start_h,
-        initial_on_hand=init,
-        decision_end_hour=int(ev_t.demand.shape[0]),
-        drain_hours=dh,
-        config=d_cfg,
-    )
-    if not out.conserved:
-        raise RuntimeError(f"Conservation failure in drain-out for {ev_t.name}")
-    p = np.asarray(dr_t.prices, float)
-    w_tot = w.lost_sale * out.lost + w.waste * out.wasted + w.holding_per_h2 * out.holding2
-    pi = p * w_tot / mdays
-    stores = sorted({int(s) for s in dr_t.store_ids})
-    return {
-        sid: math.fsum(float(pi[int(i)]) for i in np.nonzero(dr_t.store_ids == sid)[0])
-        for sid in stores
-    }
 
 
 def _load_mode(
@@ -227,368 +152,6 @@ def _load_mode(
     )
     rec = recover_demand(coh, mode, seed=ds["seed"])
     return coh, rec, rec, v_sha
-
-
-def _build_base_arm_factories(
-    *,
-    eval_tape: ScenarioTape,
-    baseline: SeasonalMeanBaseline,
-    k_a: F64,
-    k_b1: F64,
-    k_oracle: F64,
-    eval_by_dec: dict[int, F64],
-    or_eval_hourly: F64,
-    oracle_eval_h: F64,
-    q_ratios: dict[str, F64],
-    overdisp: OverdispersionModel,
-    emp_resids: F64,
-    emp_x_max: F64,
-    weights: Weights,
-    bopt_samples: int,
-    bopt_corr_mode: CorrelationMode,
-    bopt_use_analytic: bool,
-    seed: int,
-) -> list[tuple[str, Callable[[], V2Policy]]]:
-    """Build all base arms including all 4 OR baselines (Bug 1 fix)."""
-    phi_g, sups, isup = float(overdisp.global_phi), eval_tape.suppliers, eval_tape.item_supplier
-    sl = eval_tape.shelf_life_hours
-    m168, dow0, pr = baseline.mean_table_168, eval_tape.day_of_week_start, eval_tape.prices
-    return [
-        ("A", lambda: WasteAwareStaticPolicy(sups, isup, m168, k_a, waste_aware=True)),
-        (
-            "B1",
-            lambda: WasteAwareForecastPolicy(
-                sups, isup, hourly_by_decision=eval_by_dec, factors=k_b1
-            ),
-        ),
-        (
-            "BSP-low-EW",
-            lambda: BSPLowEWPolicy(
-                sups, isup, hourly_forecast=or_eval_hourly, overdispersion=phi_g
-            ),
-        ),
-        ("CBS", lambda: CappedBaseStockPolicy(sups, isup, hourly_forecast=or_eval_hourly)),
-        (
-            "Emp-NV",
-            lambda: EmpiricalNewsvendorPolicy(
-                sups,
-                isup,
-                hourly_forecast=or_eval_hourly,
-                residual_multipliers=emp_resids,
-                x_max=emp_x_max,
-                weights=weights,
-                overdispersion=phi_g,
-            ),
-        ),
-        (
-            "DualBal",
-            lambda: DualBalancingPolicy(
-                sups, isup, hourly_forecast=or_eval_hourly, weights=weights, overdispersion=phi_g
-            ),
-        ),
-        (
-            "C-Null",
-            lambda: DeepStockResidualPolicy(
-                sups,
-                isup,
-                sl,
-                alpha_grid=DEFAULT_ALPHA_GRID,
-                factors=k_b1,
-                hourly_by_decision=eval_by_dec,
-                quantile_ratios=q_ratios,
-                covariate_mode="history_only",
-                force_null=True,
-            ),
-        ),
-        (
-            "B-Opt",
-            lambda: ForecastStochasticOptPolicy(
-                sups,
-                isup,
-                sl,
-                overdispersion=overdisp,
-                hourly_by_decision=eval_by_dec,
-                prices=pr,
-                weights=weights,
-                continuation_factors=k_b1,
-                n_samples=bopt_samples,
-                max_candidates=0,
-                seed=seed,
-                correlation_mode=bopt_corr_mode,
-                use_analytic_when_exact=bopt_use_analytic,
-            ),
-        ),
-        (
-            "O-Oracle",
-            lambda: WasteAwareForecastPolicy(
-                sups,
-                isup,
-                hourly_forecast=oracle_eval_h,
-                factors=k_oracle,
-                tail_mean_168=m168,
-                day_of_week_start=dow0,
-            ),
-        ),
-    ]
-
-
-def _run_cell(
-    key: str,
-    mode: str,
-    pack: int,
-    c_raw: CohortData,
-    rec: RecoveredDemand,
-    base: SeasonalMeanBaseline,
-    b2_h: F64,
-    va_d: dict[int, F64],
-    ev_d: dict[int, F64],
-    or_v: F64,
-    or_e: F64,
-    q_rat: dict[str, F64],
-    v_obs: F64,
-    v_pred: F64,
-    v_msk: npt.NDArray[np.bool_],
-    emp_r: F64,
-    *,
-    sups: tuple[Any, ...],
-    shelf_grid: tuple[int, ...],
-    price: float,
-    w: Weights,
-    wu_v: int,
-    wu_e: int,
-    max_lt: int,
-    max_sl: int,
-    bopt_m: int,
-    bopt_corr: CorrelationMode,
-    use_an: bool,
-    do_drain: bool,
-    seed: int,
-    ckpt: Path | None,
-) -> tuple[
-    dict[str, StoreMetrics],
-    dict[str, tuple[DecisionRecord, ...]],
-    dict[str, Any],
-    dict[str, dict[int, float]],
-    list[dict[str, Any]],
-    list[dict[str, Any]],
-    dict[str, Any],
-    dict[str, Any],
-    dict[str, Any],
-    StoreAssumptions,
-    ScenarioTape,
-]:
-    sp = c_raw.splits
-    ev_md = sp.total_days - sp.eval_start - wu_e
-    asmp = StoreAssumptions(
-        suppliers=sups,
-        shelf_life_hours_grid=shelf_grid,
-        price=price,
-        margin=w.margin,
-        beyond=w.beyond,
-        carrying=w.carrying,
-        case_pack=pack,
-    )
-    va_t = build_store_tape(
-        c_raw,
-        rec,
-        asmp,
-        start_day=sp.val_start,
-        end_day=sp.eval_start,
-        covariate_mode="history_only",
-        seed=seed,
-        name=f"va_{key}",
-    )
-    ev_t = build_store_tape(
-        c_raw,
-        rec,
-        asmp,
-        start_day=sp.eval_start,
-        end_day=sp.total_days,
-        covariate_mode="history_only",
-        seed=seed,
-        name=f"ev_{key}",
-    )
-    init, ev_cfg = (
-        initial_stock_from_means(sups, ev_t.item_supplier, base.mean_table_168),
-        V2Config(enforce_case_pack=(pack > 1), record_decisions=True),
-    )
-
-    def _va_a(f: F64) -> V2Policy:
-        return WasteAwareStaticPolicy(
-            sups, va_t.item_supplier, base.mean_table_168, f, waste_aware=True
-        )
-
-    def _va_b1(f: F64) -> V2Policy:
-        return WasteAwareForecastPolicy(
-            sups, va_t.item_supplier, hourly_by_decision=va_d, factors=f
-        )
-
-    def _va_or(f: F64) -> V2Policy:
-        return WasteAwareForecastPolicy(
-            sups,
-            va_t.item_supplier,
-            hourly_forecast=or_v,
-            factors=f,
-            tail_mean_168=base.mean_table_168,
-            day_of_week_start=va_t.day_of_week_start,
-        )
-
-    k_a = tune_factors_on_validation(
-        va_t,
-        _va_a,
-        measured_start_hour=wu_v * 24,
-        initial_on_hand=init,
-        grid=DEFAULT_FACTOR_GRID,
-        tier_by=va_t.shelf_life_hours,
-        weights=w,
-    )
-    k_b1 = tune_factors_on_validation(
-        va_t,
-        _va_b1,
-        measured_start_hour=wu_v * 24,
-        initial_on_hand=init,
-        grid=DEFAULT_FACTOR_GRID,
-        tier_by=va_t.shelf_life_hours,
-        weights=w,
-    )
-    k_or = tune_factors_on_validation(
-        va_t,
-        _va_or,
-        measured_start_hour=wu_v * 24,
-        initial_on_hand=init,
-        grid=DEFAULT_FACTOR_GRID,
-        tier_by=va_t.shelf_life_hours,
-        weights=w,
-    )
-    od = fit_overdispersion(
-        v_obs,
-        v_pred,
-        val_mask=(v_msk if int(v_msk.sum()) >= 30 else None),
-        shelf_life_hours=ev_t.shelf_life_hours,
-    )
-    or_h = _pad_hourly(b2_h, base.mean_table_168, ev_t.day_of_week_start, ev_t.demand.shape[1])
-    emp_x = np.maximum(
-        np.ceil(base.daily_rate * (ev_t.shelf_life_hours / 24.0 + max_lt / 24.0) * 4.0),
-        ev_t.case_pack.astype(float),
-    )
-    dr_t = _drain_tape(ev_t, base.mean_table_168, max_lt + max_sl) if do_drain else None
-
-    def _dtail() -> V2Policy:
-        return WasteAwareStaticPolicy(
-            sups, ev_t.item_supplier, base.mean_table_168, k_a, waste_aware=True
-        )
-
-    arms = _build_base_arm_factories(
-        eval_tape=ev_t,
-        baseline=base,
-        k_a=k_a,
-        k_b1=k_b1,
-        k_oracle=k_or,
-        eval_by_dec=ev_d,
-        or_eval_hourly=or_h,
-        oracle_eval_h=or_e,
-        q_ratios=q_rat,
-        overdisp=od,
-        emp_resids=emp_r,
-        emp_x_max=emp_x,
-        weights=w,
-        bopt_samples=bopt_m,
-        bopt_corr_mode=bopt_corr,
-        bopt_use_analytic=use_an,
-        seed=seed,
-    )
-    s_arms: list[str] = []
-    if ckpt is not None:
-        s_arms.append("C-Residual")
-        arms.append(
-            (
-                "C-Residual",
-                lambda: make_residual_policy_from_checkpoint(
-                    ckpt,
-                    suppliers=sups,
-                    item_supplier=ev_t.item_supplier,
-                    shelf_life_hours=ev_t.shelf_life_hours,
-                    factors=k_b1,
-                    hourly_by_decision=ev_d,
-                    quantile_ratios=q_rat,
-                ),
-            )
-        )
-    ma, da, co, cd, diags, st_rows, ep_rows, bopt_st = {}, {}, {}, {}, {}, [], [], {}
-    for a_id, pfn in arms:
-        pol, ta = pfn(), time.perf_counter()
-        out = run_tape(
-            ev_t, pol, measured_start_hour=wu_e * 24, initial_on_hand=init, config=ev_cfg
-        )
-        if not out.conserved:
-            raise RuntimeError(f"Conservation failure arm={a_id} cell={key}")
-        met = evaluate_outcome(
-            ev_t, out, arm=a_id, measured_days=ev_md, weights=w, expected_daily_rate=base.daily_rate
-        )
-        ams = (time.perf_counter() - ta) * 1000.0
-        dr = (
-            _eval_drain(ev_t, dr_t, pfn, _dtail, wu_e * 24, float(ev_md), init, ev_cfg, w)
-            if (dr_t is not None and a_id != "O-Oracle")
-            else None
-        )
-        if dr is not None:
-            cd[a_id] = dr
-        if isinstance(pol, ForecastStochasticOptPolicy):
-            bopt_st[f"{key}:{a_id}"] = {
-                "analytic_evals": pol.analytic_evals,
-                "crn_evals": pol.crn_evals,
-            }
-        di = pol.diagnostics() if isinstance(pol, DeepStockResidualPolicy) else {}
-        if di:
-            diags[a_id] = di
-        ma[a_id], da[a_id], co[a_id] = met, out.decisions, (ev_t, out, float(ev_md))
-        st_rows.extend(
-            per_store_rows_for_arm(
-                ev_t,
-                out,
-                cell=key,
-                seed=seed,
-                arm=a_id,
-                measured_days=float(ev_md),
-                weights=w,
-                drain_by_store=dr,
-                arm_latency_ms=ams,
-            )
-        )
-        ep_rows.append(
-            {
-                "mode": mode,
-                "case_pack": pack,
-                "arm": a_id,
-                "total_cost_per_day": f"{met.total_cost_per_day:.6f}",
-                "terminal_adj_cost_zero_salvage": f"{met.terminal_adj_cost_zero_salvage:.6f}",
-                "waste_units": met.waste_units,
-                "waste_share": f"{met.waste_share:.6f}",
-                "lost_units": met.lost_units,
-                "fill_rate": f"{met.fill_rate:.6f}",
-                "osa_rate": f"{met.osa_rate:.6f}",
-                "fallback_count": met.fallback_count,
-                "constraint_violations": met.constraint_violations,
-                "override_rate": f"{float(di['override_rate']):.6f}" if di else "",
-                "pack_rounded_rate": f"{float(di['pack_rounded_rate']):.6f}" if di else "",
-                "alpha_bound_rate": f"{float(di['alpha_bound_rate']):.6f}" if di else "",
-                "alpha_mean": f"{float(di['alpha_mean']):.6f}" if di else "",
-            }
-        )
-    assert_same_orders(da["B1"], da["C-Null"], f"{key}:C-Null==B1")
-    return (
-        ma,
-        da,
-        co,
-        cd,
-        st_rows,
-        ep_rows,
-        {"s_arms": s_arms, "diags": diags, "bopt_st": bopt_st},
-        {"global_phi": float(od.global_phi), "daily_ar1_rho": float(od.daily_ar1_rho)},
-        {},
-        asmp,
-        ev_t,
-    )
 
 
 def run_session2(
@@ -694,45 +257,56 @@ def run_session2(
             c_fit, base, "history_only", horizon_days=2, seed=seed, lgb_params=lgb_p
         ).predict_daily_matrix(c_pred)
         q_rat = quantile_ratios_from_bundle(slice_bundle(b2, sp.val_start, sp.eval_start))
+        bkw: dict[str, Any] = {
+            "bundle_gap1": b1,
+            "bundle_gap2": b2,
+            "tail_mean_168": base.mean_table_168,
+            "suppliers": sups,
+            "max_horizon_hours": max_hor,
+        }
         va_d = build_causal_hourly_by_decision(
-            bundle_gap1=b1,
-            bundle_gap2=b2,
-            tail_mean_168=base.mean_table_168,
-            suppliers=sups,
             start_day=sp.val_start,
             end_day=sp.eval_start,
             day_of_week_start=int(c_raw.dow[sp.val_start]),
-            max_horizon_hours=max_hor,
+            **bkw,
         )
         ev_d = build_causal_hourly_by_decision(
-            bundle_gap1=b1,
-            bundle_gap2=b2,
-            tail_mean_168=base.mean_table_168,
-            suppliers=sups,
             start_day=sp.eval_start,
             end_day=sp.total_days,
             day_of_week_start=int(c_raw.dow[sp.eval_start]),
-            max_horizon_hours=max_hor,
+            **bkw,
         )
-        or_v, or_e = (
-            build_oracle_hourly(c_raw, rec, base, sp.val_start, sp.eval_start),
-            build_oracle_hourly(c_raw, rec, base, sp.eval_start, sp.total_days),
-        )
+        or_v = build_oracle_hourly(c_raw, rec, base, sp.val_start, sp.eval_start)
+        or_e = build_oracle_hourly(c_raw, rec, base, sp.eval_start, sp.total_days)
         v_obs = np.rint(
             np.maximum(c_raw.hours_sale_units[:, sp.val_start : sp.eval_start, :], 0.0)
         ).sum(-1)
-        v_pred, v_msk = (
-            b1.mean[:, sp.val_start : sp.eval_start],
-            np.asarray(~c_raw.oos[:, sp.val_start : sp.eval_start, :].any(-1), bool),
-        )
+        v_pred = b1.mean[:, sp.val_start : sp.eval_start]
+        v_msk = np.asarray(~c_raw.oos[:, sp.val_start : sp.eval_start, :].any(-1), bool)
         em = v_msk & (v_pred > 0.1)
         emp_r = (
             np.clip(v_obs[em] / v_pred[em], 0.0, 10.0) if bool(em.any()) else np.array([1.0], float)
         )
         b2_h = b2.hourly_table[sp.eval_start : sp.total_days].reshape(-1, c_raw.n_series)
+        cc: dict[str, Any] = {
+            "sups": sups,
+            "shelf_grid": shelf_grid,
+            "price": price,
+            "w": w,
+            "wu_v": wu_v,
+            "wu_e": wu_e,
+            "max_lt": max_lt,
+            "max_sl": max_sl,
+            "bopt_m": bopt_m,
+            "bopt_corr": bopt_corr,
+            "use_an": use_an,
+            "do_drain": do_drain,
+            "seed": seed,
+            "ckpt": c_residual_checkpoint,
+        }
         for pack in packs:
             key = f"{mode}_p{pack}"
-            ma, da, co, cd, sr, er, info, odm, _, asmp, ev_t = _run_cell(
+            ma, da, co, cd, sr, er, info, odm, asmp, ev_t = _run_cell(
                 key,
                 mode,
                 pack,
@@ -749,41 +323,26 @@ def run_session2(
                 v_pred,
                 v_msk,
                 emp_r,
-                sups=sups,
-                shelf_grid=shelf_grid,
-                price=price,
-                w=w,
-                wu_v=wu_v,
-                wu_e=wu_e,
-                max_lt=max_lt,
-                max_sl=max_sl,
-                bopt_m=bopt_m,
-                bopt_corr=bopt_corr,
-                use_an=use_an,
-                do_drain=do_drain,
-                seed=seed,
-                ckpt=c_residual_checkpoint,
+                cc,
             )
             sa = info["s_arms"]
-            (
-                all_m[(mode, pack)],
-                out_cell[key],
-                dr_cell[(mode, pack)],
-                s_cell[(mode, pack)],
-                od_meta[key],
-            ) = ma, co, cd, sa, odm
+            all_m[(mode, pack)], out_cell[key], dr_cell[(mode, pack)] = ma, co, cd
+            s_cell[(mode, pack)], od_meta[key] = sa, odm
             st_rows.extend(sr)
             ep_rows.extend(er)
             bopt_st.update(info["bopt_st"])
             diags.update({(mode, pack, a): d for a, d in info["diags"].items()})
+            agg_raw = {a: m.total_cost_per_day for a, m in ma.items()}
+            fills = {a: m.fill_rate for a, m in ma.items()}
+            no_h = {s: False for s in sa}
             raw_v[(mode, pack)] = store_metric_verdict(
                 {a: m.per_store_cost for a, m in ma.items()},
-                {a: m.total_cost_per_day for a, m in ma.items()},
-                {a: m.fill_rate for a, m in ma.items()},
+                agg_raw,
+                fills,
                 sa,
                 seed=seed,
                 metric_name="raw_cost",
-                holm_rejected_bopt={s: False for s in sa},
+                holm_rejected_bopt=no_h,
             )
             zs_s = {
                 a: {
@@ -796,20 +355,12 @@ def run_session2(
                 }
                 for a, (ta, oa, mda) in co.items()
             }
+            agg_zs = {a: m.terminal_adj_cost_zero_salvage for a, m in ma.items()}
             zs_v[(mode, pack)] = store_metric_verdict(
-                zs_s,
-                {a: m.terminal_adj_cost_zero_salvage for a, m in ma.items()},
-                {a: m.fill_rate for a, m in ma.items()},
-                sa,
-                seed=seed,
-                metric_name="zs_cost",
-                holm_rejected_bopt={s: False for s in sa},
+                zs_s, agg_zs, fills, sa, seed=seed, metric_name="zs_cost", holm_rejected_bopt=no_h
             )
-            pmap = (
-                cd
-                if (do_drain and all(a in cd for a in ("A", "B1", "B-Opt", *sa)))
-                else {a: m.per_store_cost for a, m in ma.items()}
-            )
+            use_dr = do_drain and all(a in cd for a in ("A", "B1", "B-Opt", *sa))
+            pmap = cd if use_dr else {a: m.per_store_cost for a, m in ma.items()}
             holm_s.update({f"{key}:{s}": (pmap["B-Opt"], pmap[s]) for s in sa})
             if mode == modes[0] and (pack == 6 or not card_ctx):
                 decs: dict[str, list[DecisionRecord]] = {
@@ -837,42 +388,29 @@ def run_session2(
         else ""
     )
     v_holm = holm_adjust_paired_bca(holm_s, seed=seed)
-    verdicts = {
-        ct: store_metric_verdict(
-            cd
-            if (do_drain and all(a in cd for a in ("A", "B1", "B-Opt", *s_cell[ct])))
-            else {a: m.per_store_cost for a, m in ma.items()},
-            {
-                a: math.fsum(
-                    float(v)
-                    for v in (
-                        cd
-                        if (do_drain and all(a in cd for a in ("A", "B1", "B-Opt", *s_cell[ct])))
-                        else {a: m.per_store_cost for a, m in ma.items()}
-                    )[a].values()
-                )
-                for a in ("A", "B1", "B-Opt", *s_cell[ct])
-            },
+    verdicts: dict[tuple[str, int], dict[str, Any]] = {}
+    for ct, ma in sorted(all_m.items()):
+        cd, sa = dr_cell[ct], s_cell[ct]
+        use_dr = do_drain and all(a in cd for a in ("A", "B1", "B-Opt", *sa))
+        sm = cd if use_dr else {a: m.per_store_cost for a, m in ma.items()}
+        agg = {a: math.fsum(float(v) for v in sm[a].values()) for a in ("A", "B1", "B-Opt", *sa)}
+        h_rej = {
+            s: bool(
+                v_holm["hypotheses"]
+                .get(f"{ct[0]}_p{ct[1]}:{s}", {})
+                .get("holm_rejected_025", False)
+            )
+            for s in sa
+        }
+        verdicts[ct] = store_metric_verdict(
+            sm,
+            agg,
             {a: m.fill_rate for a, m in ma.items()},
-            s_cell[ct],
+            sa,
             seed=seed,
-            metric_name=(
-                "drain_cost"
-                if (do_drain and all(a in cd for a in ("A", "B1", "B-Opt", *s_cell[ct])))
-                else "raw_cost"
-            ),
-            holm_rejected_bopt={
-                s: bool(
-                    v_holm["hypotheses"]
-                    .get(f"{ct[0]}_p{ct[1]}:{s}", {})
-                    .get("holm_rejected_025", False)
-                )
-                for s in s_cell[ct]
-            },
+            metric_name=("drain_cost" if use_dr else "raw_cost"),
+            holm_rejected_bopt=h_rej,
         )
-        for ct, ma in sorted(all_m.items())
-        for cd in (dr_cell[ct],)
-    }
     if w_grid == "band" and out_cell:
         write_json(run_dir / "band_sensitivity.json", evaluate_band_sensitivity(out_cell))
     manifest: dict[str, Any] = {
