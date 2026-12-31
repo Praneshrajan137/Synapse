@@ -35,3 +35,11 @@
 - **Generic CSV (`generic`):** `date, sku, store, sales, on_hand` plus optional `price, cost, shelf_life_days, case_pack, stockout_flag, promo`.
 - **Degraded-mode honesty:** Missing `cost` defaults to `0.60 * price` (40% assumed margin); missing `price` defaults to `$5.00`; missing `shelf_life_days` defaults to `3` days; missing `case_pack` defaults to `1`; missing `on_hand` defaults to `0`. Every assumption emits a plain-English warning in `IngestResult.warnings`.
 - **Synthetic sample files (`data/sample_exports/`):** `generic_fresh_sample.csv`, `shopify_shaped_sample.csv`, and `square_shaped_sample.csv` are **100% synthetic, anonymized retail series** created deterministically for local smoke testing and demos — never merchant data or sealed benchmark truth.
+
+## 4. Standalone Install & Run
+
+```sh
+python -m pip install -r api/requirements-shadow.txt
+python -m uvicorn api.shadow_audit:app --reload
+```
+
