@@ -34,9 +34,22 @@ Source: `artifacts/ci_52948404237_frn/session2_20261231T103125Z_2eaf250/{summary
 - **FRN-shaped synthetic (`92f78b9`, `4×4` SKUs, 72d, `seed=31`, `pack=1`, `PRIMARY`; tuned `B1 = 17.122`, fill `0.954`):** Once tuned on `val` with `ev_d`, **`DualBal` (`30.445 → 14.152`, `-53.5%`, fill `0.901`)**, **`Emp-NV` (`30.492 → 15.241`, `-50.0%`, fill `0.901`)**, and **`CBS` (`22.297 → 16.409`, `-26.4%`, fill `0.862`)** all **beat `B1`**; `BSP-low-EW` improved `24.817 → 17.520` (`-29.4%`, fill `0.946`).
 - **VN2 synthetic (`6493461`, `3×2` SKUs, 32w, `eval_weeks=12`, `seed=20261231`):** `B-Opt` dropped **`3,496.47 → 480.05`** (`τ=0.38`, vs `Global-GBDT 465.05`, `Emp-NV 466.21`, `DualBal 497.89`, `A/B1/BSP 567.53`), **`2,143.00 → 337.00`** (`τ=0.50`, vs `Emp-NV 352.00`, `DualBal 360.00`, `Global-GBDT 364.00`, `A/B1/BSP 540.00`), and **`1,153.92 → 223.15`** (`τ=0.65`, vs `DualBal 239.31`, `Emp-NV 254.08`, `Global-GBDT 257.62`, `A/B1/BSP 301.38`). *(Overlapping weekly orders run CRN despite the `B-Opt(analytic)` label.)* Kill gate: **`C-Residual: FREEZE`**.
 
-## 4. Pending: Fair-Tuned `train.parquet` CI Run
+## 4. Dec 31 CI Run `52954023877` (`961d32d`, fair-tuned OR baselines + fixed `O-Oracle` drain)
 
-> **PENDING (`@coordinator` to populate when running CI job completes):** Run ID `<PENDING>` | SHA `<PENDING>` | Runtime `<PENDING>` | Peak RSS `<PENDING>` | `B-Opt` / `B1` / `A` / tuned `CBS` / `BSP-low-EW` / `DualBal` / `Emp-NV` / `O-Oracle` drain costs & verdict `<PENDING>`.
+Source: `artifacts/ci_52954023877_frn/session2_20261231T111157Z_2eaf250/{summary.md,store_metrics.csv}` (`train.parquet`, `64` stores, `exposure_profile`, `case_pack=1`, `PRIMARY`, runner **`1,107.73s`** / CI wall **`19m18s`**, peak RSS **`4,113.1 MiB`**; verdict **`b1_sufficient_or_inconclusive — No C-Residual seeds ran (drain_cost)`**; VN2 SYNTHETIC smoke passed in **`33s`** with `B-Opt = 480.05 / 337.00 / 223.15`, Holm `True` at all 3 `τ`).
+
+| Arm | Drain | Raw | Zero-Salv | Fill (store) | Waste Units | Latency (ms/store) | Paired vs `A` (Drain, 95% CI) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `O-Oracle` | **447.222** | **293.451** | 501.926 | 0.956 | 2,179 | 15.6 | `+872.50` `[+735.71, +1018.08]` |
+| `B-Opt` | **1,265.541** | 1,110.977 | **1,304.998** | 0.814 | **4,364** | 7,495.7 | `+54.18` `[-2.65, +113.10]` |
+| `B1` (`C-Null` exact) | 1,272.633 | **1,105.555** | 1,316.084 | 0.816 | 4,460 | **15.2** | `+47.09` `[-12.95, +107.23]` |
+| `BSP-low-EW` (tuned) | 1,274.892 | 1,105.929 | 1,321.379 | **0.817** | 4,601 | **26.5** | `+44.83` `[-16.56, +102.90]` |
+| `A` (static I2) | 1,319.719 | 1,161.613 | 1,393.609 | 0.837 | 9,221 | 14.9 | baseline |
+| `CBS` (tuned) | 1,633.225 | 1,468.030 | 1,566.843 | 0.783 | 8,925 | 15.6 | `-313.51` `[-421.91, -217.09]` |
+| `DualBal` (tuned) | 1,705.556 | 1,545.517 | 1,615.383 | 0.761 | 7,969 | 23.7 | `-385.84` `[-513.75, -283.71]` |
+| `Emp-NV` (tuned) | 1,736.088 | 1,577.025 | 1,639.451 | 0.752 | 7,776 | 67.2 | `-416.37` `[-530.56, -304.39]` |
+
+- **Key scientific finding:** Fair-tuning `BSP-low-EW` dropped it **`1,800.39 → 1,274.89` (`-29.2%`)** — tying `B1` within **`0.18%`** and `B-Opt` within **`0.73%`** at **`283×`** lower latency than `B-Opt` (`7,496 ms`). All three cut physical waste **in half** vs `A` (`9,221 → 4,364–4,601`), yet all three 95% CIs vs `A` cross zero on `drain_cost`, while `O-Oracle` sits **`$818.32/day`** lower (`447.22` vs `1,265.54`). Ordering math is saturated; real gains live in forecast/demand signals + phantom-stock audits.
 
 - **`eval.parquet` holdout lock:** **NOT dispatched.** Canonical manifest [`frn_eval_prereg_v2.json`](../synapse_replenishment/configs/frn_eval_prereg_v2.json) SHA-256 **`0c6d1b2094282843c779c3d832b5fd20dfbb4f3898e67c97d49c2be961c3ea1c`** (`1` shot `case_pack=1`; `case_pack=6` separate auth). Pass requires BCa 95% CI upper `< 0`, Holm-Bonferroni `alpha=0.025` (`holm_ok==True`, fail-closed), `fill_rate` drop `<=0.02` (code default `0.01`). See [`docs/frn_eval_prereg_v2.md`](frn_eval_prereg_v2.md).
 - **`C-Residual` status:** **FROZEN** & archived (`archive/replenishment_benchmarks/`); re-enable only on `>=2%` win over the best non-residual arm across required regimes.
