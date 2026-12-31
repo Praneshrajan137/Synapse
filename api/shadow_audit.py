@@ -37,11 +37,16 @@ _ORDER_CARD_FIELDS: Final[tuple[str, ...]] = (
 _OVERRIDE_FIELDS: Final[tuple[str, ...]] = (
     "timestamp_utc", "kind", "sku", "store", "previous_value", "new_value", "note",
 )
+_ABLATION_KEYS: Final[tuple[str, ...]] = (
+    "use_signal_forecast", "use_evsi_audit", "use_network_alloc",
+    "use_lateral_rebalance", "use_markdown_opt",
+)
 
 app = FastAPI(title="SYNAPSE 90-Day Shadow Audit", version="0.1.0")
 if WEB_DIR.is_dir():
     app.mount("/static", StaticFiles(directory=str(WEB_DIR)), name="static")
 app.state.last_order_card = []
+app.state.last_darkstore_pack = None
 
 
 @app.middleware("http")
@@ -61,6 +66,55 @@ class OverridePayload(BaseModel):
     value: float = Field(ge=0.0)
     previous_value: float | None = Field(default=None, ge=0.0)
     note: str = Field(default="", max_length=300)
+
+
+class DarkStoreRunPayload(BaseModel):
+    """Request payload for the Tab 4 cardboard dark-store preset sandbox."""
+    preset: str
+    seed: int = 20261231
+    horizon_days: int = 30
+    ablations: dict[str, Any] | None = None
+
+
+def _darkstore_presets() -> list[str]:
+    """Load canonical dark-store preset names lazily (no fake fallback)."""
+    return [str(p) for p in importlib.import_module("synapse_darkstore.world").PRESETS]
+
+
+def _run_darkstore_pack(
+    preset: str, *, seed: int, horizon_days: int, ablations: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Validate inputs, run lazy-imported engine comparison, and build proof pack."""
+    if preset not in _darkstore_presets():
+        raise HTTPException(status_code=400, detail=f"Unknown preset: {preset!r}.")
+    if not (7 <= horizon_days <= 60):
+        raise HTTPException(status_code=400, detail="horizon_days must be between 7 and 60.")
+    clean_abl: dict[str, bool] | None = None
+    if ablations is not None:
+        bad = sorted(k for k in ablations if k not in _ABLATION_KEYS)
+        if bad:
+            raise HTTPException(status_code=400, detail=f"Unknown ablation key(s): {bad}.")
+        if not all(isinstance(v, bool) for v in ablations.values()):
+            raise HTTPException(status_code=400, detail="Ablation values must be booleans.")
+        clean_abl = dict(ablations)
+    res: dict[str, Any] = importlib.import_module("synapse_darkstore.engine").run_preset_comparison(
+        preset, seed=seed, horizon_days=horizon_days, ablations=clean_abl
+    )
+    pack: dict[str, Any] = {
+        "where_it_fails": res.get("where_it_fails", []), "schema_version": "1.0",
+        "is_cardboard": True,
+        "replay_config": {
+            "preset": preset, "seed": seed, "horizon_days": horizon_days,
+            "ablations": clean_abl if clean_abl is not None else {},
+        },
+        "run_digest": res.get("run_digest", ""), "conserved": bool(res.get("conserved", False)),
+        "cardboard_flags": res.get("cardboard_flags", []),
+        "rival_row1": res.get("rival_row1", {}), "synapse": res.get("synapse", {}),
+        "delta": res.get("delta", {}), "worst_store": res.get("worst_store", {}),
+        "warnings": res.get("warnings", []),
+    }
+    app.state.last_darkstore_pack = pack
+    return pack
 
 
 def _safe_csv_text(value: Any) -> Any:
@@ -230,7 +284,7 @@ def _run_audit_bytes(
 
 @app.get("/")
 def serve_index() -> FileResponse:
-    """Serve the 3-tab Shadow Audit single-page interface."""
+    """Serve the 4-tab Shadow Audit single-page interface."""
     index_path = WEB_DIR / "index.html"
     if not index_path.is_file():
         raise HTTPException(status_code=404, detail="web_shadow/index.html not found.")
@@ -339,4 +393,51 @@ def download_order_card_csv(
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="order_card.csv"'},
+    )
+
+
+@app.get("/api/darkstore/presets")
+def list_darkstore_presets() -> JSONResponse:
+    """Return available cardboard dark-store sandbox presets."""
+    return JSONResponse({"presets": _darkstore_presets(), "is_cardboard": True})
+
+
+@app.post("/api/darkstore/run")
+def run_darkstore_sandbox(body: DarkStoreRunPayload) -> JSONResponse:
+    """Execute a validated preset comparison and cache its downloadable proof pack."""
+    pack = _run_darkstore_pack(
+        body.preset, seed=body.seed, horizon_days=body.horizon_days, ablations=body.ablations
+    )
+    return JSONResponse(pack)
+
+
+@app.get("/api/darkstore/proof-pack.json")
+def download_darkstore_proof_pack(
+    preset: Annotated[str | None, Query()] = None,
+    seed: Annotated[int | None, Query()] = None,
+    horizon_days: Annotated[int | None, Query()] = None,
+) -> Response:
+    """Download the latest or query-replayed dark-store proof pack (where_it_fails first)."""
+    if preset is None and seed is None and horizon_days is None:
+        pack = app.state.last_darkstore_pack
+        if pack is None:
+            raise HTTPException(
+                status_code=404, detail="No dark-store run yet; run the sandbox first."
+            )
+    else:
+        last = app.state.last_darkstore_pack
+        use_preset = preset if preset is not None else (
+            str(last["replay_config"]["preset"]) if last else ""
+        )
+        if not use_preset:
+            raise HTTPException(status_code=400, detail="Provide preset query parameter.")
+        pack = _run_darkstore_pack(
+            use_preset,
+            seed=20261231 if seed is None else seed,
+            horizon_days=30 if horizon_days is None else horizon_days,
+        )
+    return Response(
+        content=json.dumps(pack, indent=2),
+        media_type="application/json; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="darkstore_proof_pack.json"'},
     )

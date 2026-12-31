@@ -14,6 +14,10 @@
     </div>
     <div id="status-pill" class="pill pill-muted">Ready</div>
   </header>
+  <div class="honesty-strip" role="note">
+    <span class="pill pill-warn">SIMULATED / ADVISORY</span>
+    <span>Where this fails &amp; what is simulated: missing on-hand/cost defaults, unobserved stockouts, and <strong>CARDBOARD</strong> physics in Tab 4 (synthetic presets, not live store profit).</span>
+  </div>
 
   <main class="container">
     <section class="panel controls">
@@ -54,6 +58,7 @@
       <button class="tab active" data-tab="phantom" role="tab" type="button">Phantom-Stock Audit Today</button>
       <button class="tab" data-tab="shadow" role="tab" type="button">90-Day $ Shadow Diff</button>
       <button class="tab" data-tab="order" role="tab" type="button">Tomorrow's 1-Click Order Card</button>
+      <button class="tab" data-tab="sandbox" role="tab" type="button">Dark-Store Sandbox (No CSV Needed)</button>
     </nav>
 
     <section id="tab-phantom" class="panel tab-panel active">
@@ -154,6 +159,61 @@
             </tr>
           </thead>
           <tbody id="order-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-sandbox" class="panel tab-panel">
+      <div class="control-row ds-controls">
+        <label class="field">
+          <span>Preset Scenario <span class="pill pill-warn badge-inline">CARDBOARD SIMULATION</span></span>
+          <select id="ds-preset"></select>
+        </label>
+        <label class="field field-sm">
+          <span>Horizon (d)</span>
+          <input id="ds-horizon" type="number" min="7" max="60" value="30">
+        </label>
+        <label class="field field-sm">
+          <span>Seed</span>
+          <input id="ds-seed" type="number" value="20261231">
+        </label>
+        <div class="btn-group">
+          <button id="ds-run-btn" class="btn btn-primary" type="button">Run Sandbox</button>
+          <button id="ds-reset-btn" class="btn btn-secondary" type="button">Reset / Undo</button>
+          <button id="ds-proof-btn" class="btn btn-secondary" type="button">Download 10-Min Proof Pack</button>
+        </div>
+      </div>
+      <div class="ds-toggles" role="group" aria-label="Sandbox ablation toggles">
+        <label class="ds-check"><input id="abl-signal" type="checkbox" checked> Promo/Holiday Signals</label>
+        <label class="ds-check"><input id="abl-evsi" type="checkbox" checked> EVSI Phantom Counts</label>
+        <label class="ds-check"><input id="abl-mw" type="checkbox" checked> 2-Echelon MW Alloc</label>
+        <label class="ds-check"><input id="abl-lat" type="checkbox" checked> Lateral Rebalance</label>
+        <label class="ds-check"><input id="abl-md" type="checkbox" checked> Near-Expiry Markdowns</label>
+      </div>
+      <div id="ds-meta" class="meta-badges ds-meta hidden">
+        <span class="pill pill-warn">CARDBOARD SIMULATION</span>
+        <span id="ds-conserved-badge" class="pill pill-muted">Conserved: —</span>
+        <span class="meta-text">Digest: <span id="ds-digest" class="mono">—</span></span>
+        <span id="ds-flags" class="meta-text"></span>
+      </div>
+      <div id="ds-where-fails" class="alert-warn ds-fails hidden">
+        <strong>Where It Fails (Read First)</strong>
+        <ul id="ds-where-fails-list" class="warnings"></ul>
+      </div>
+      <ul id="ds-warnings" class="warnings hidden"></ul>
+      <div class="table-wrap">
+        <table id="ds-scoreboard">
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th>Row 1: Fair-Tuned Simple Rival</th>
+              <th>SYNAPSE Dark-Store</th>
+              <th>Delta (SYNAPSE &minus; Rival)</th>
+            </tr>
+          </thead>
+          <tbody id="ds-tbody">
+            <tr><td colspan="4" class="muted">Select a preset and click Run Sandbox (no CSV required).</td></tr>
+          </tbody>
         </table>
       </div>
     </section>

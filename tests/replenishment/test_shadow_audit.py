@@ -355,3 +355,160 @@ def test_overrides_history_capped_newest_first_and_keeps_older_latest_count(
     assert ov["overrides"][0]["sku"] == "SKU-54"
     assert ov["overrides"][-1]["sku"] == "SKU-5"
     assert ov["latest_phantom_counts"]["OLD-SKU::s1"]["value"] == 2.0
+
+
+_DS_PRESETS = (
+    "calm",
+    "monsoon_double_whammy",
+    "persistent_phantom",
+    "mw_rationing",
+    "markdown_cannibalization",
+    "chiller_cap",
+)
+
+
+@pytest.fixture()
+def stub_darkstore(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """Inject synapse_darkstore.{world,engine} stubs for isolated API tests."""
+    calls: list[dict[str, Any]] = []
+    world_mod = types.ModuleType("synapse_darkstore.world")
+    world_mod.PRESETS = _DS_PRESETS  # type: ignore[attr-defined]
+    engine_mod = types.ModuleType("synapse_darkstore.engine")
+
+    def _fake_compare(
+        preset: str,
+        *,
+        seed: int = 20261231,
+        horizon_days: int = 30,
+        ablations: dict[str, bool] | None = None,
+    ) -> dict[str, Any]:
+        calls.append({
+            "preset": preset, "seed": seed, "horizon_days": horizon_days, "ablations": ablations
+        })
+        return {
+            "preset": preset,
+            "is_cardboard": True,
+            "cardboard_flags": ["synthetic_demand", "modeled_elasticity"],
+            "rival_row1": {
+                "net_profit": 3000.0,
+                "fill_rate": 0.88,
+                "lost_basket_rate": 0.06,
+                "spoilage_pct": 5.2,
+                "picker_walk_minutes": 42.0,
+                "worst_store_profit": 410.0,
+            },
+            "synapse": {
+                "net_profit": 3600.0,
+                "fill_rate": 0.93,
+                "lost_basket_rate": 0.03,
+                "spoilage_pct": 3.4,
+                "picker_walk_minutes": 38.5,
+                "worst_store_profit": 520.0,
+            },
+            "delta": {"net_profit": 600.0, "fill_rate": 0.05},
+            "worst_store": {"store": "S2", "rival_row1": 410.0, "synapse": 520.0},
+            "warnings": ["CARDBOARD simulation only."],
+            "where_it_fails": ["Fails if markdown elasticity <= 0.5.", "Synthetic rain surge."],
+            "run_digest": "deadbeef1234567890abcdef",
+            "conserved": True,
+        }
+
+    engine_mod.run_preset_comparison = _fake_compare  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "synapse_darkstore.world", world_mod)
+    monkeypatch.setitem(sys.modules, "synapse_darkstore.engine", engine_mod)
+    app.state.last_darkstore_pack = None
+    return calls
+
+
+def test_darkstore_presets_and_run_validation(stub_darkstore: list[dict[str, Any]]) -> None:
+    client = TestClient(app)
+    presets_resp = client.get("/api/darkstore/presets")
+    assert presets_resp.status_code == 200
+    assert presets_resp.json() == {"presets": list(_DS_PRESETS), "is_cardboard": True}
+
+    ok = client.post(
+        "/api/darkstore/run",
+        json={
+            "preset": "monsoon_double_whammy",
+            "seed": 42,
+            "horizon_days": 14,
+            "ablations": {"use_evsi_audit": False, "use_markdown_opt": True},
+        },
+    )
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["is_cardboard"] is True
+    assert body["conserved"] is True
+    assert body["run_digest"] == "deadbeef1234567890abcdef"
+    assert body["where_it_fails"][0].startswith("Fails if")
+    assert stub_darkstore[0]["ablations"] == {"use_evsi_audit": False, "use_markdown_opt": True}
+
+    assert client.post("/api/darkstore/run", json={"preset": "not_a_preset"}).status_code == 400
+    assert client.post(
+        "/api/darkstore/run", json={"preset": "calm", "horizon_days": 6}
+    ).status_code == 400
+    assert client.post(
+        "/api/darkstore/run", json={"preset": "calm", "horizon_days": 61}
+    ).status_code == 400
+    assert client.post(
+        "/api/darkstore/run", json={"preset": "calm", "ablations": {"evil_key": True}}
+    ).status_code == 400
+    assert client.post(
+        "/api/darkstore/run", json={"preset": "calm", "ablations": {"use_evsi_audit": "yes"}}
+    ).status_code == 400
+
+
+def test_darkstore_proof_pack_lifecycle_and_honesty_order(
+    stub_darkstore: list[dict[str, Any]],
+) -> None:
+    client = TestClient(app)
+    assert client.get("/api/darkstore/proof-pack.json").status_code == 404
+
+    assert client.post(
+        "/api/darkstore/run", json={"preset": "persistent_phantom", "seed": 7, "horizon_days": 21}
+    ).status_code == 200
+    dl = client.get("/api/darkstore/proof-pack.json")
+    assert dl.status_code == 200
+    assert 'filename="darkstore_proof_pack.json"' in dl.headers["content-disposition"]
+    pack = json.loads(dl.text)
+    assert next(iter(pack.keys())) == "where_it_fails"
+    assert pack["schema_version"] == "1.0"
+    assert pack["is_cardboard"] is True
+    assert pack["run_digest"] == "deadbeef1234567890abcdef"
+    assert pack["replay_config"] == {
+        "preset": "persistent_phantom", "seed": 7, "horizon_days": 21, "ablations": {}
+    }
+
+    replayed = client.get("/api/darkstore/proof-pack.json?preset=calm&seed=99&horizon_days=10")
+    assert replayed.status_code == 200
+    assert json.loads(replayed.text)["replay_config"]["preset"] == "calm"
+    assert client.get("/api/darkstore/proof-pack.json?preset=bogus").status_code == 400
+    assert client.get(
+        "/api/darkstore/proof-pack.json?preset=calm&horizon_days=3"
+    ).status_code == 400
+
+
+def test_darkstore_missing_module_raises_import_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "synapse_darkstore.world", None)
+    monkeypatch.setitem(sys.modules, "synapse_darkstore.engine", None)
+    client = TestClient(app, raise_server_exceptions=True)
+    with pytest.raises(ImportError):
+        client.get("/api/darkstore/presets")
+    with pytest.raises(ImportError):
+        client.post("/api/darkstore/run", json={"preset": "calm"})
+
+
+def test_web_shadow_zero_unsafe_dom_sinks_and_tab4_present() -> None:
+    web_dir = Path(__file__).resolve().parents[2] / "web_shadow"
+    for name in ("app.js", "index.html"):
+        text = (web_dir / name).read_text(encoding="utf-8")
+        for sink in (
+            "innerHTML", "outerHTML", "insertAdjacentHTML",
+            "document.write", "eval(", "new Function",
+        ):
+            assert sink not in text, f"unsafe sink {sink} in {name}"
+    html = (web_dir / "index.html").read_text(encoding="utf-8")
+    assert "Dark-Store Sandbox (No CSV Needed)" in html
+    assert "Where this fails" in html
+    assert "CARDBOARD SIMULATION" in html
+    assert "Download 10-Min Proof Pack" in html

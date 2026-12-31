@@ -35,6 +35,139 @@
   let sliderTimer = null;
   let tauMode = "auto";
   let auditAbort = null;
+  let dsPrevState = null;
+  let dsLastState = null;
+  let dsHasRun = false;
+  const DS_LABELS = {
+    calm: "Calm Baseline (Normal Demand)",
+    monsoon_double_whammy: "Monsoon Double-Whammy (2.5× Demand + Crunch)",
+    persistent_phantom: "Persistent Phantom Stock (Stuck Book OH)",
+    mw_rationing: "Mother-Warehouse Rationing Crunch",
+    markdown_cannibalization: "Near-Expiry Markdown Cannibalization",
+    chiller_cap: "Chiller Volume Cap Binding",
+  };
+  const DS_ABL_IDS = [
+    ["abl-signal", "use_signal_forecast"], ["abl-evsi", "use_evsi_audit"],
+    ["abl-mw", "use_network_alloc"], ["abl-lat", "use_lateral_rebalance"],
+    ["abl-md", "use_markdown_opt"],
+  ];
+  const inrFmt = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const fmtInr = (v) => {
+    if (v === undefined || v === null || !Number.isFinite(Number(v))) return "—";
+    const n = Number(v);
+    return n < 0 ? `-${inrFmt.format(Math.abs(n))}` : inrFmt.format(n);
+  };
+  const fmtPctVal = (v, isRatio) => {
+    if (v === undefined || v === null || !Number.isFinite(Number(v))) return "—";
+    const n = Number(v);
+    return `${(isRatio && Math.abs(n) <= 1.0 ? n * 100 : n).toFixed(1)}%`;
+  };
+  const dsReadState = () => ({
+    preset: $("ds-preset").value || "calm",
+    horizon_days: Number($("ds-horizon").value || 30),
+    seed: Number($("ds-seed").value || 20261231),
+    ablations: Object.fromEntries(DS_ABL_IDS.map(([id, key]) => [key, $(id).checked])),
+  });
+  const dsDefaultState = () => ({
+    preset: $("ds-preset").options.length ? $("ds-preset").options[0].value : "calm",
+    horizon_days: 30,
+    seed: 20261231,
+    ablations: Object.fromEntries(DS_ABL_IDS.map(([, key]) => [key, true])),
+  });
+  const dsApplyState = (st) => {
+    if (st.preset) $("ds-preset").value = st.preset;
+    $("ds-horizon").value = String(st.horizon_days);
+    $("ds-seed").value = String(st.seed);
+    DS_ABL_IDS.forEach(([id, key]) => { $(id).checked = Boolean(st.ablations[key]); });
+  };
+  const renderList = (ul, items) => {
+    ul.replaceChildren();
+    const arr = Array.isArray(items) ? items : (items ? [items] : []);
+    arr.forEach((txt) => ul.appendChild(el("li", typeof txt === "string" ? txt : JSON.stringify(txt))));
+    return arr.length;
+  };
+  const renderSandbox = (pack) => {
+    const r = pack.rival_row1 || {};
+    const s = pack.synapse || {};
+    const d = pack.delta || {};
+    const hDays = Math.max(1, Number((pack.replay_config && pack.replay_config.horizon_days) || 30));
+    const perDay = (obj) => (obj.net_profit_per_day !== undefined ? Number(obj.net_profit_per_day) : Number(obj.net_profit || 0) / hDays);
+    $("ds-meta").classList.remove("hidden");
+    const cBadge = $("ds-conserved-badge");
+    cBadge.textContent = pack.conserved ? "Conserved: YES" : "Conserved: NO";
+    cBadge.className = `pill ${pack.conserved ? "pill-ok" : "pill-err"}`;
+    const dg = String(pack.run_digest || "");
+    const dgEl = $("ds-digest");
+    dgEl.textContent = dg ? `${dg.slice(0, 12)}…` : "—";
+    dgEl.title = dg;
+    const flags = Array.isArray(pack.cardboard_flags) ? pack.cardboard_flags : [];
+    $("ds-flags").textContent = flags.length ? `Flags: ${flags.join(", ")}` : "";
+    const failCount = renderList($("ds-where-fails-list"), pack.where_it_fails);
+    $("ds-where-fails").classList.toggle("hidden", failCount === 0);
+    const warnCount = renderList($("ds-warnings"), pack.warnings);
+    $("ds-warnings").classList.toggle("hidden", warnCount === 0);
+    const ws = pack.worst_store || {};
+    const rWorst = r.worst_store_profit !== undefined ? r.worst_store_profit : ws.rival_row1;
+    const sWorst = s.worst_store_profit !== undefined ? s.worst_store_profit : ws.synapse;
+    const rPd = perDay(r);
+    const sPd = perDay(s);
+    const dPd = d.net_profit_per_day !== undefined ? Number(d.net_profit_per_day) : sPd - rPd;
+    const rows = [
+      ["Net Profit (₹/day)", fmtInr(rPd), fmtInr(sPd), fmtInr(dPd), false, `Total R1=${fmtInr(r.net_profit)} vs SYNAPSE=${fmtInr(s.net_profit)}`],
+      ["Fill %", fmtPctVal(r.fill_rate, true), fmtPctVal(s.fill_rate, true), d.fill_rate !== undefined ? fmtPctVal(d.fill_rate, true) : "—", false, ""],
+      ["Lost-Basket %", fmtPctVal(r.lost_basket_rate, true), fmtPctVal(s.lost_basket_rate, true), d.lost_basket_rate !== undefined ? fmtPctVal(d.lost_basket_rate, true) : "—", false, ""],
+      ["Spoilage %", fmtPctVal(r.spoilage_pct, false), fmtPctVal(s.spoilage_pct, false), d.spoilage_pct !== undefined ? fmtPctVal(d.spoilage_pct, false) : "—", false, ""],
+      ["Picker Walk-Min", r.picker_walk_minutes !== undefined ? Number(r.picker_walk_minutes).toFixed(1) : "—", s.picker_walk_minutes !== undefined ? Number(s.picker_walk_minutes).toFixed(1) : "—", d.picker_walk_minutes !== undefined ? Number(d.picker_walk_minutes).toFixed(1) : "—", false, ""],
+      ["Worst Store Profit", fmtInr(rWorst), fmtInr(sWorst), (rWorst !== undefined && sWorst !== undefined) ? fmtInr(Number(sWorst) - Number(rWorst)) : "—", true, ws.store ? `Store: ${ws.store}` : ""],
+    ];
+    const tbody = $("ds-tbody");
+    tbody.replaceChildren();
+    rows.forEach(([label, rv, sv, dv, isWorst, tip]) => {
+      const tr = el("tr", null, isWorst ? "ds-row-worst" : "");
+      if (tip) tr.title = tip;
+      tr.appendChild(el("td", label));
+      tr.appendChild(el("td", rv, "mono"));
+      tr.appendChild(el("td", sv, "mono"));
+      tr.appendChild(el("td", dv, "mono"));
+      tbody.appendChild(tr);
+    });
+  };
+  const runSandbox = async () => {
+    const st = dsReadState();
+    showError("");
+    setStatus("Simulating...", "pill-info");
+    try {
+      const resp = await fetch("/api/darkstore/run", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(st),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || resp.statusText);
+      if (dsLastState && JSON.stringify(dsLastState) !== JSON.stringify(st)) dsPrevState = dsLastState;
+      dsLastState = st;
+      dsHasRun = true;
+      renderSandbox(data);
+      setStatus("Ready", "pill-info");
+    } catch (err) {
+      setStatus("Error", "pill-warn");
+      showError(err.message || "Sandbox run failed.");
+    }
+  };
+  const loadDarkstorePresets = async () => {
+    try {
+      const resp = await fetch("/api/darkstore/presets");
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const sel = $("ds-preset");
+      sel.replaceChildren();
+      (data.presets || []).forEach((name) => {
+        const opt = document.createElement("option");
+        opt.value = name;
+        opt.textContent = DS_LABELS[name] || name;
+        sel.appendChild(opt);
+      });
+      dsLastState = dsReadState();
+    } catch (_err) { /* Leave selector empty until backend engine is mounted. */ }
+  };
 
   const setStatus = (text, cls) => {
     const el = $("status-pill");
@@ -415,8 +548,22 @@
       showError(err.message);
     }
   });
+  $("ds-run-btn").addEventListener("click", runSandbox);
+  $("ds-reset-btn").addEventListener("click", () => {
+    const cur = dsReadState();
+    const target = dsPrevState && JSON.stringify(dsPrevState) !== JSON.stringify(cur) ? dsPrevState : dsDefaultState();
+    const label = target === dsPrevState ? "Restored previous toggle state." : "Reset sandbox to default toggles.";
+    dsPrevState = cur;
+    dsApplyState(target);
+    showToast(label);
+    if (dsHasRun) runSandbox();
+  });
+  $("ds-proof-btn").addEventListener("click", () => {
+    window.location.href = "/api/darkstore/proof-pack.json";
+  });
 
   loadOverrides();
+  loadDarkstorePresets();
   fetch("/api/samples")
     .then((r) => r.json())
     .then((data) => {
